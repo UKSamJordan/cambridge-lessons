@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Volume &amp; Pitch Sound Matrix — Cambridge Stage 5 Science Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, -apple-system, sans-serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 48%, #fdf4ff 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+    .stage-shell {
+      background: radial-gradient(circle at 50% 35%, #162148 0%, #0b1024 75%, #060916 100%);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #three-canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      outline: none;
+    }
+    #three-canvas-container canvas:active {
+      cursor: grabbing;
+    }
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .sound-tile {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .sound-tile:hover {
+      transform: translateY(-2px);
+    }
+    .sound-tile:active {
+      transform: scale(0.97);
+    }
+    .sound-tile.active-tile {
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35), 0 8px 20px -4px rgba(79, 70, 229, 0.28);
+    }
+    .play-pulse {
+      animation: pulseGlow 0.7s ease-in-out infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
+      to { box-shadow: 0 0 0 12px rgba(99, 102, 241, 0); }
+    }
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 3px solid #4f46e5;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 3px solid #4f46e5;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    .tab-btn.active-tab {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+    }
+    .quad-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .quad-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .quad-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-200 selection:text-indigo-900">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-5">
+
+    <!-- TOP STUDIO HEADER -->
+    <header class="bg-white/90 backdrop-blur-md rounded-3xl border border-indigo-100 shadow-lg shadow-indigo-100/60 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500 text-white flex items-center justify-center text-2xl shadow-md shadow-indigo-300/60 shrink-0">
+          🎚️
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3D Volume &amp; Pitch Sound Matrix</h1>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Stage 5 • 5Ps.02</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">Explore loud &amp; quiet sounds (dB) and high &amp; low pitch in a glowing 4-quadrant 3D studio!</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-mute" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition shadow-sm" aria-pressed="false">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label">Sound On</span>
+        </button>
+        <button id="btn-reset" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition shadow-sm">
+          <span>↺</span>
+          <span>Reset Stage</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL SOUND STAGE -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="stage-shell rounded-3xl border-2 border-indigo-900/60 shadow-2xl shadow-indigo-950/30 flex-1 min-h-[470px] sm:min-h-[540px] flex flex-col">
+
+          <!-- TOP HUD OVERLAY -->
+          <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+            <!-- Live Readout Badges -->
+            <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+              <div id="hud-volume" class="glass-pill rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5 shadow">
+                <span>🔊</span>
+                <span id="hud-volume-text">92 dB • LOUD</span>
+              </div>
+              <div id="hud-pitch" class="glass-pill rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold text-sky-300 flex items-center gap-1.5 shadow">
+                <span>🎵</span>
+                <span id="hud-pitch-text">LOW PITCH</span>
+              </div>
+              <div id="hud-quadrant" class="glass-pill rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold text-orange-300 flex items-center gap-1.5 shadow">
+                <span>✦</span>
+                <span id="hud-quadrant-text">Loud + Low</span>
+              </div>
+            </div>
+
+            <!-- Camera View Switcher Pills -->
+            <div class="glass-pill rounded-2xl p-1 flex items-center gap-1 pointer-events-auto shadow">
+              <button type="button" data-cam="3d" class="cam-pill px-3 py-1 rounded-xl text-xs font-bold bg-indigo-500 text-white transition">3D</button>
+              <button type="button" data-cam="front" class="cam-pill px-3 py-1 rounded-xl text-xs font-bold text-slate-200 hover:bg-white/10 transition">Front</button>
+              <button type="button" data-cam="top" class="cam-pill px-3 py-1 rounded-xl text-xs font-bold text-slate-200 hover:bg-white/10 transition">Top</button>
+            </div>
+          </div>
+
+          <!-- ACTIVE SOUND BANNER (Subtle Centre-Top Badge when Arcade or Active) -->
+          <div id="stage-banner" class="absolute top-16 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden">
+            <div class="glass-pill rounded-full px-4 py-1 text-xs sm:text-sm font-bold text-fuchsia-200 border border-fuchsia-400/50 shadow-lg whitespace-nowrap">
+              🎯 Arcade Mystery Sound Active — Watch the 3D Wave &amp; Listen!
+            </div>
+          </div>
+
+          <!-- THREE.JS CANVAS MOUNT -->
+          <div id="three-canvas-container" class="w-full h-full flex-1 min-h-[470px] sm:min-h-[540px]"></div>
+
+          <!-- WEBGL FALLBACK MESSAGE -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 z-20 bg-slate-900/95 text-white p-8 flex flex-col items-center justify-center text-center gap-3">
+            <div class="text-5xl">🎛️</div>
+            <h2 class="text-xl font-bold">3D View Unavailable on This Device</h2>
+            <p class="text-sm text-slate-300 max-w-md">Your browser could not start WebGL for the 3D studio stage. You can still play all 8 synthesised sounds, mix waves, explore the decibel scale, and play the 4-Quadrant Sound Sorter Arcade below!</p>
+          </div>
+
+          <!-- BOTTOM HUD OVERLAY -->
+          <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="glass-pill rounded-xl px-3 py-1 text-[11px] sm:text-xs font-medium text-slate-200">
+              🖱️ Drag to orbit • Scroll to zoom
+            </div>
+            <div class="glass-pill rounded-xl px-3 py-1 text-[11px] sm:text-xs font-semibold text-indigo-200 flex items-center gap-2.5">
+              <span>↕ Tall peaks = <strong class="text-amber-300">Loud</strong></span>
+              <span class="text-slate-500">|</span>
+              <span>↔ Packed peaks = <strong class="text-fuchsia-300">High Pitch</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <div class="lg:col-span-5 flex flex-col gap-3.5">
+
+        <!-- 8 EVERYDAY SOUND MAKERS CARD -->
+        <div class="bg-white/95 rounded-3xl border border-indigo-100 shadow-lg shadow-indigo-100/50 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span>🎭</span>
+              <span>Everyday Sound Makers</span>
+            </h2>
+            <span id="active-mode-pill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800">Thundercloud</span>
+          </div>
+
+          <div id="sound-tiles-grid" class="grid grid-cols-2 gap-2">
+            <!-- Populated cleanly via JS -->
+          </div>
+
+          <!-- PLAY SOUND BIG ACTION BUTTON -->
+          <div class="flex items-center gap-2 pt-1">
+            <button id="btn-play-sound" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-display font-bold text-base sm:text-lg shadow-lg shadow-indigo-300/60 flex items-center justify-center gap-2 transition active:scale-95">
+              <span class="text-xl">🔊</span>
+              <span id="play-btn-text">Play Sound!</span>
+            </button>
+            <button id="btn-jump-arcade" type="button" class="py-3 px-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-display font-bold text-sm shadow-sm transition active:scale-95 whitespace-nowrap" title="Jump to the 4-Quadrant Sound Sorter Arcade">
+              🎯 Arcade
+            </button>
+          </div>
+        </div>
+
+        <!-- FREE WAVE MIXER CARD -->
+        <div class="bg-white/95 rounded-3xl border border-indigo-100 shadow-lg shadow-indigo-100/50 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span>🎛️</span>
+              <span>Free Wave Mixer</span>
+            </h2>
+            <span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">Craft Any Sound Live!</span>
+          </div>
+
+          <!-- Volume Slider -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <label for="slider-volume" class="text-slate-700 flex items-center gap-1.5">
+                <span>↕ Volume (Wave Height)</span>
+              </label>
+              <span id="mixer-vol-label" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900">92 dB (Loud)</span>
+            </div>
+            <input id="slider-volume" type="range" min="30" max="98" value="92" class="studio-slider w-full bg-gradient-to-r from-emerald-300 via-amber-300 to-rose-400" />
+            <div class="flex justify-between text-[11px] text-slate-500 font-medium">
+              <span>30 dB Quiet</span>
+              <span>65 dB Threshold</span>
+              <span>98 dB Very Loud</span>
+            </div>
+          </div>
+
+          <!-- Pitch Slider -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <label for="slider-pitch" class="text-slate-700 flex items-center gap-1.5">
+                <span>↔ Pitch (Wave Closeness)</span>
+              </label>
+              <span id="mixer-pitch-label" class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-900">Low Pitch</span>
+            </div>
+            <input id="slider-pitch" type="range" min="0" max="100" value="14" class="studio-slider w-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
+            <div class="flex justify-between text-[11px] text-slate-500 font-medium">
+              <span>Deep Low</span>
+              <span>Middle</span>
+              <span>Squeaky High</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DYNAMIC SCIENCE SECRET CARD -->
+        <div id="science-secret-card" class="rounded-3xl border-2 border-amber-200 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 p-4 shadow-md space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-bold text-amber-950 flex items-center gap-1.5">
+              <span>💡</span>
+              <span id="secret-title">Science Secret: Myth Busted!</span>
+            </h3>
+            <span id="secret-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-200 text-orange-950">Loud + Low</span>
+          </div>
+          <p id="secret-body" class="text-xs sm:text-sm text-amber-900 leading-relaxed">
+            Loud does <strong>NOT</strong> mean high pitch! Thunder booms at 92 dB with <strong>tall wave peaks</strong>, yet its pitch is <strong>LOW</strong> with wide, stretched-out waves.
+          </p>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <div class="bg-white/95 rounded-3xl border border-indigo-100 shadow-xl shadow-indigo-100/50 p-4 sm:p-6 space-y-5">
+
+      <!-- TAB NAVIGATION -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div class="flex flex-wrap gap-2" role="tablist" aria-label="Sound Matrix Explorer Tabs">
+          <button type="button" role="tab" data-tab="guide" aria-selected="true" class="tab-btn active-tab px-4 py-2.5 rounded-2xl text-sm font-display font-bold transition flex items-center gap-2">
+            <span>📊</span>
+            <span>Volume vs Pitch Guide</span>
+          </button>
+          <button type="button" role="tab" data-tab="decibel" aria-selected="false" class="tab-btn px-4 py-2.5 rounded-2xl text-sm font-display font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2">
+            <span>📏</span>
+            <span>Everyday Decibel Scale</span>
+          </button>
+          <button type="button" role="tab" data-tab="arcade" aria-selected="false" class="tab-btn px-4 py-2.5 rounded-2xl text-sm font-display font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2">
+            <span>🎯</span>
+            <span>4-Quadrant Sound Sorter Arcade</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 font-extrabold">8 Rounds</span>
+          </button>
+        </div>
+        <div class="text-xs font-semibold text-slate-500">
+          Cambridge Primary Science • Unit 2.2 Volume &amp; Pitch
+        </div>
+      </div>
+
+      <!-- TAB 1: VOLUME VS PITCH VISUAL GUIDE -->
+      <div id="tab-panel-guide" class="tab-panel">
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Volume Wave Height Card -->
+            <div class="rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-amber-950">🔊 Volume = Wave Height</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-200 text-amber-950">Measured in dB</span>
+              </div>
+              <p class="text-sm text-slate-700">
+                <strong>Volume</strong> describes how <strong>loud</strong> or <strong>quiet</strong> a sound is. On our 3D wave ribbon, look at how <strong>tall</strong> the peaks are!
+              </p>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white rounded-xl p-3 border border-amber-200 text-center space-y-1.5">
+                  <svg viewBox="0 0 180 76" class="w-full h-16" aria-label="Tall wave representing a loud sound">
+                    <line x1="6" y1="38" x2="174" y2="38" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5" />
+                    <path d="M 6 38 Q 27 4, 48 38 T 90 38 T 132 38 T 174 38" fill="none" stroke="#f97316" stroke-width="4" stroke-linecap="round" />
+                  </svg>
+                  <div class="text-xs font-bold text-orange-700">TALL Peaks = LOUD</div>
+                  <div class="text-[11px] text-slate-500">High dB (e.g., 92 dB Thunder)</div>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-emerald-200 text-center space-y-1.5">
+                  <svg viewBox="0 0 180 76" class="w-full h-16" aria-label="Short wave representing a quiet sound">
+                    <line x1="6" y1="38" x2="174" y2="38" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5" />
+                    <path d="M 6 38 Q 27 28, 48 38 T 90 38 T 132 38 T 174 38" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" />
+                  </svg>
+                  <div class="text-xs font-bold text-emerald-700">SHORT Peaks = QUIET</div>
+                  <div class="text-[11px] text-slate-500">Low dB (e.g., 34 dB Purring Cat)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pitch Wave Closeness Card -->
+            <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-indigo-950">🎵 Pitch = Wave Closeness</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-200 text-indigo-950">High vs Low</span>
+              </div>
+              <p class="text-sm text-slate-700">
+                <strong>Pitch</strong> describes how <strong>high</strong> (squeaky) or <strong>low</strong> (deep) a sound is. On our 3D wave ribbon, look at how <strong>close together</strong> the peaks are!
+              </p>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white rounded-xl p-3 border border-fuchsia-200 text-center space-y-1.5">
+                  <svg viewBox="0 0 180 76" class="w-full h-16" aria-label="Closely packed wave representing a high pitch sound">
+                    <line x1="6" y1="38" x2="174" y2="38" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5" />
+                    <path d="M 6 38 Q 13 12, 20 38 T 34 38 T 48 38 T 62 38 T 76 38 T 90 38 T 104 38 T 118 38 T 132 38 T 146 38 T 160 38 T 174 38" fill="none" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round" />
+                  </svg>
+                  <div class="text-xs font-bold text-rose-700">PACKED Peaks = HIGH Pitch</div>
+                  <div class="text-[11px] text-slate-500">Fast waves (Whistle, Mosquito)</div>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-cyan-200 text-center space-y-1.5">
+                  <svg viewBox="0 0 180 76" class="w-full h-16" aria-label="Widely spaced wave representing a low pitch sound">
+                    <line x1="6" y1="38" x2="174" y2="38" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5" />
+                    <path d="M 6 38 Q 48 10, 90 38 T 174 38" fill="none" stroke="#0891b2" stroke-width="4" stroke-linecap="round" />
+                  </svg>
+                  <div class="text-xs font-bold text-cyan-700">WIDE Peaks = LOW Pitch</div>
+                  <div class="text-[11px] text-slate-500">Slow waves (Thunder, Bass Drum)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4-Quadrant Myth-Buster Quick Jump Cards -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-slate-900">🧠 Bust the Big Myth: Volume and Pitch Are Independent!</h3>
+              <span class="text-xs font-medium text-slate-600">Click any quadrant card to jump straight to it on the 3D stage</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <button type="button" data-quick-sound="thunder" class="text-left rounded-2xl p-3.5 bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 transition space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wide text-orange-700">Loud + Low</span>
+                  <span class="text-xl">⛈️🥁</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900">Tall &amp; Wide Waves</div>
+                <p class="text-xs text-slate-600">A giant drum or thunder is super loud yet deep and low!</p>
+              </button>
+              <button type="button" data-quick-sound="alarm" class="text-left rounded-2xl p-3.5 bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 transition space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wide text-rose-700">Loud + High</span>
+                  <span class="text-xl">🚨📣</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900">Tall &amp; Packed Waves</div>
+                <p class="text-xs text-slate-600">Fire alarms and whistles are both very loud and piercing high!</p>
+              </button>
+              <button type="button" data-quick-sound="cat" class="text-left rounded-2xl p-3.5 bg-cyan-50 hover:bg-cyan-100 border-2 border-cyan-200 transition space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wide text-cyan-700">Quiet + Low</span>
+                  <span class="text-xl">🐱🧊</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900">Short &amp; Wide Waves</div>
+                <p class="text-xs text-slate-600">A purring cat or humming fridge is gentle, soft, and deep!</p>
+              </button>
+              <button type="button" data-quick-sound="mosquito" class="text-left rounded-2xl p-3.5 bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 transition space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold uppercase tracking-wide text-emerald-700">Quiet + High</span>
+                  <span class="text-xl">🦟🔔</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900">Short &amp; Packed Waves</div>
+                <p class="text-xs text-slate-600">A mosquito or tiny silver bell is very quiet yet high-pitched!</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: EVERYDAY DECIBEL SCALE -->
+      <div id="tab-panel-decibel" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold text-slate-900">📏 Everyday Decibel (dB) Scale</h3>
+              <span class="text-xs font-semibold text-slate-500">Click any bar to inspect &amp; preview on the 3D Meter!</span>
+            </div>
+            <div id="db-scale-list" class="space-y-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4">
+            <div id="db-detail-card" class="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 to-sky-50 p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span id="db-detail-emoji" class="text-4xl">🤫</span>
+                <span id="db-detail-badge" class="text-sm font-extrabold px-3 py-1 rounded-full bg-emerald-200 text-emerald-950">25 dB • Safe &amp; Quiet</span>
+              </div>
+              <h4 id="db-detail-title" class="text-xl font-bold text-slate-900">Soft Whisper / Rustling Leaves</h4>
+              <p id="db-detail-desc" class="text-sm text-slate-700 leading-relaxed">
+                Very gentle sounds around 25 dB have tiny wave peaks. You need a quiet room to recognise them clearly!
+              </p>
+            </div>
+
+            <div class="rounded-3xl border-2 border-rose-300 bg-gradient-to-br from-rose-50 to-amber-50 p-5 space-y-2">
+              <div class="flex items-center gap-2 text-rose-900 font-display font-bold text-base">
+                <span class="text-xl">⚠️</span>
+                <span>Ear Safety Warning (Above 85 dB)</span>
+              </div>
+              <p class="text-xs sm:text-sm text-rose-950/90 leading-relaxed">
+                We measure sound volume with a <strong>sound level meter</strong> in <strong>decibels (dB)</strong>. Sounds above <strong>85 dB</strong> (like fire alarms, whistles blown close up, or thunder right overhead) can harm the delicate parts inside our ears if we listen for too long. Always move further away or turn the volume down to protect your hearing!
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 4-QUADRANT SOUND SORTER ARCADE -->
+      <div id="tab-panel-arcade" class="tab-panel hidden">
+        <div class="space-y-5">
+          <!-- Arcade Header & Scoreboard -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-900 via-violet-900 to-fuchsia-900 text-white rounded-3xl p-4 sm:p-5 shadow-lg">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🎯</span>
+                <h3 class="text-lg sm:text-xl font-bold">4-Quadrant Sound Sorter Arcade</h3>
+              </div>
+              <p class="text-xs sm:text-sm text-indigo-200">Hear the mystery audio clue, inspect the 3D Wave Ribbon &amp; Decibel Tower, then pick the matching quadrant!</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="bg-white/15 backdrop-blur rounded-2xl px-3.5 py-2 text-center min-w-[78px]">
+                <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Round</div>
+                <div id="arcade-round-display" class="text-lg font-display font-bold">1 / 8</div>
+              </div>
+              <div class="bg-white/15 backdrop-blur rounded-2xl px-3.5 py-2 text-center min-w-[78px]">
+                <div class="text-[10px] uppercase tracking-wider text-amber-200 font-bold">Score</div>
+                <div id="arcade-score-display" class="text-lg font-display font-bold text-amber-300">0</div>
+              </div>
+              <div class="bg-white/15 backdrop-blur rounded-2xl px-3.5 py-2 text-center min-w-[78px]">
+                <div class="text-[10px] uppercase tracking-wider text-emerald-200 font-bold">Streak</div>
+                <div id="arcade-streak-display" class="text-lg font-display font-bold text-emerald-300">🔥 0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arcade Start / Active / Complete Area -->
+          <div id="arcade-start-screen" class="rounded-3xl border-2 border-dashed border-indigo-300 bg-indigo-50/70 p-6 sm:p-8 text-center space-y-4">
+            <div class="text-5xl">🎧✨</div>
+            <h4 class="text-xl sm:text-2xl font-bold text-slate-900">Ready to Sort 8 Mystery Sounds?</h4>
+            <p class="text-sm text-slate-600 max-w-xl mx-auto">
+              In each round, a mystery sound appears inside the glowing 3D cube on the stage above. Watch the <strong>3D Wave Ribbon</strong> (height = volume, closeness = pitch) and listen carefully — then sort it into the correct quadrant!
+            </p>
+            <button id="btn-arcade-start" type="button" class="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-display font-bold text-lg shadow-lg shadow-indigo-300/60 transition active:scale-95">
+              <span>🚀</span>
+              <span>Start Mystery Arcade!</span>
+            </button>
+          </div>
+
+          <div id="arcade-play-screen" class="hidden space-y-4">
+            <!-- Clue Prompt Row -->
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span id="arcade-clue-tag" class="text-xs font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800">Mystery Clue #1</span>
+                  <span id="arcade-visual-hint" class="text-xs font-semibold text-slate-500">Look at the 3D Wave Ribbon &amp; Decibel Meter above!</span>
+                </div>
+                <p id="arcade-clue-text" class="text-sm sm:text-base font-bold text-slate-900">
+                  Press "Replay Clue" and watch the wave peaks carefully!
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-arcade-replay" type="button" class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-sm shadow transition flex items-center gap-1.5 active:scale-95">
+                  <span>🔊</span>
+                  <span>Replay Clue</span>
+                </button>
+                <button id="btn-arcade-exit" type="button" class="px-3.5 py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition">
+                  Exit Arcade
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Quadrant Answer Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <button type="button" data-answer="loud-low" class="quad-btn rounded-2xl p-4 border-2 border-orange-300 bg-gradient-to-br from-orange-50 to-amber-100 hover:from-orange-100 hover:to-amber-200 text-left space-y-1 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-base font-display font-bold text-orange-900">🟠 Loud + Low</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-200 text-orange-950">Tall &amp; Wide</span>
+                </div>
+                <p class="text-xs text-orange-900/80">High dB, deep booming pitch</p>
+              </button>
+              <button type="button" data-answer="loud-high" class="quad-btn rounded-2xl p-4 border-2 border-rose-300 bg-gradient-to-br from-rose-50 to-pink-100 hover:from-rose-100 hover:to-pink-200 text-left space-y-1 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-base font-display font-bold text-rose-900">🔴 Loud + High</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-950">Tall &amp; Packed</span>
+                </div>
+                <p class="text-xs text-rose-900/80">High dB, bright piercing pitch</p>
+              </button>
+              <button type="button" data-answer="quiet-low" class="quad-btn rounded-2xl p-4 border-2 border-cyan-300 bg-gradient-to-br from-cyan-50 to-sky-100 hover:from-cyan-100 hover:to-sky-200 text-left space-y-1 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-base font-display font-bold text-cyan-900">🔵 Quiet + Low</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-200 text-cyan-950">Short &amp; Wide</span>
+                </div>
+                <p class="text-xs text-cyan-900/80">Low dB, soft deep rumble</p>
+              </button>
+              <button type="button" data-answer="quiet-high" class="quad-btn rounded-2xl p-4 border-2 border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-100 hover:from-emerald-100 hover:to-teal-200 text-left space-y-1 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-base font-display font-bold text-emerald-900">🟢 Quiet + High</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">Short &amp; Packed</span>
+                </div>
+                <p class="text-xs text-emerald-900/80">Low dB, tiny squeaky/bright pitch</p>
+              </button>
+            </div>
+
+            <!-- Instant Feedback Strip -->
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <span id="arcade-fb-icon" class="text-3xl">🎉</span>
+                <div>
+                  <div id="arcade-fb-title" class="font-display font-bold text-base">Spot On!</div>
+                  <p id="arcade-fb-desc" class="text-xs sm:text-sm"></p>
+                </div>
+              </div>
+              <button id="btn-arcade-next" type="button" class="hidden px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-sm shadow transition active:scale-95">
+                Next Mystery Sound ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Trophy Finish Screen -->
+          <div id="arcade-finish-screen" class="hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50 to-fuchsia-50 p-6 sm:p-8 text-center space-y-4">
+            <div id="arcade-trophy-icon" class="text-6xl">🏆</div>
+            <h4 id="arcade-trophy-title" class="text-2xl sm:text-3xl font-bold text-slate-900">Gold Sound Scientist!</h4>
+            <p id="arcade-trophy-summary" class="text-sm sm:text-base text-slate-700 max-w-lg mx-auto">
+              You sorted all 8 mystery sounds using volume (dB) and pitch!
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <button id="btn-arcade-restart" type="button" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-display font-bold text-base shadow-lg transition active:scale-95">
+                🔄 Play Again (Shuffled)
+              </button>
+              <button id="btn-arcade-back-explore" type="button" class="px-5 py-3 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-display font-bold text-base transition">
+                🎛️ Back to Free Studio
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. SCIENTIFIC DATA & SOUND CATALOGUE (Cambridge Stage 5 • 5Ps.02)
+      // =========================================================================
+      const QUADRANTS = {
+        'loud-low': {
+          id: 'loud-low',
+          label: 'Loud + Low',
+          hex: 0xf97316,
+          cssBadge: 'bg-orange-200 text-orange-950',
+          hudTextClass: 'text-orange-300',
+          tileAccent: 'border-orange-300 bg-orange-50/70',
+          secretTitle: 'Science Secret: Myth Busted!',
+          secretBody: 'Loud does NOT mean high pitch! This sound is booming loud with TALL wave peaks, yet its pitch is LOW with wide, stretched-out waves.'
+        },
+        'loud-high': {
+          id: 'loud-high',
+          label: 'Loud + High',
+          hex: 0xf43f5e,
+          cssBadge: 'bg-rose-200 text-rose-950',
+          hudTextClass: 'text-rose-300',
+          tileAccent: 'border-rose-300 bg-rose-50/70',
+          secretTitle: 'Science Secret: Double Alert!',
+          secretBody: 'Tall wave peaks show LOUD volume (high dB), and tightly packed peaks show HIGH pitch — that is why alarms and whistles grab our attention right away!'
+        },
+        'quiet-low': {
+          id: 'quiet-low',
+          label: 'Quiet + Low',
+          hex: 0x06b6d4,
+          cssBadge: 'bg-cyan-200 text-cyan-950',
+          hudTextClass: 'text-cyan-300',
+          tileAccent: 'border-cyan-300 bg-cyan-50/70',
+          secretTitle: 'Science Secret: Gentle & Deep!',
+          secretBody: 'Short wave peaks mean QUIET volume (low dB), and wide spaced waves mean LOW pitch — creating a calm, soothing background hum.'
+        },
+        'quiet-high': {
+          id: 'quiet-high',
+          label: 'Quiet + High',
+          hex: 0x10b981,
+          cssBadge: 'bg-emerald-200 text-emerald-950',
+          hudTextClass: 'text-emerald-300',
+          tileAccent: 'border-emerald-300 bg-emerald-50/70',
+          secretTitle: 'Science Secret: Myth Busted!',
+          secretBody: 'Quiet does NOT mean low pitch! This sound is super quiet with SHORT wave peaks, yet its pitch is HIGH with closely packed waves.'
+        }
+      };
+
+      const SOUNDS = [
+        {
+          id: 'thunder',
+          name: 'Thundercloud',
+          emoji: '⛈️',
+          db: 92,
+          pitchVal: 14,
+          pitchWord: 'LOW PITCH',
+          volWord: 'LOUD',
+          quadrant: 'loud-low',
+          clue: 'Listen to the giant rumble rolling across the stormy sky — check how tall and how wide the 3D waves are!',
+          secretTitle: 'Science Secret: Myth Busted!',
+          secretBody: 'Loud does <strong>NOT</strong> mean high pitch! Thunder booms at 92 dB with <strong>tall wave peaks</strong>, yet its pitch is <strong>LOW</strong> with wide, stretched-out waves.'
+        },
+        {
+          id: 'drum',
+          name: 'Giant Bass Drum',
+          emoji: '🥁',
+          db: 86,
+          pitchVal: 20,
+          pitchWord: 'LOW PITCH',
+          volWord: 'LOUD',
+          quadrant: 'loud-low',
+          clue: 'Feel two big booming thumps in the studio — are the waves tall or short? Packed or wide?',
+          secretTitle: 'Science Secret: Deep & Powerful!',
+          secretBody: 'A giant bass drum reaches 86 dB (<strong>loud</strong>) with tall waves, while its deep booming note gives wide, <strong>low-pitch</strong> waves!'
+        },
+        {
+          id: 'alarm',
+          name: 'Fire Alarm Bell',
+          emoji: '🚨',
+          db: 95,
+          pitchVal: 86,
+          pitchWord: 'HIGH PITCH',
+          volWord: 'LOUD',
+          quadrant: 'loud-high',
+          clue: 'This emergency warning rings fast and strong across a whole school building!',
+          secretTitle: 'Science Secret: Emergency Clarity!',
+          secretBody: 'At 95 dB with rapid closely packed waves, a fire alarm combines <strong>LOUD volume</strong> and <strong>HIGH pitch</strong> so everyone can recognise it immediately.'
+        },
+        {
+          id: 'whistle',
+          name: 'Referee Whistle',
+          emoji: '📣',
+          db: 90,
+          pitchVal: 94,
+          pitchWord: 'HIGH PITCH',
+          volWord: 'LOUD',
+          quadrant: 'loud-high',
+          clue: 'A referee blows across the football pitch — listen closely and inspect the 3D wave height and spacing!',
+          secretTitle: 'Science Secret: Sharp & Strong!',
+          secretBody: 'A referee whistle hits 90 dB (<strong>tall waves</strong>) and a very <strong>high pitch</strong> (tightly packed peaks) so players hear it clearly from far away.'
+        },
+        {
+          id: 'cat',
+          name: 'Purring Cat',
+          emoji: '🐱',
+          db: 34,
+          pitchVal: 18,
+          pitchWord: 'LOW PITCH',
+          volWord: 'QUIET',
+          quadrant: 'quiet-low',
+          clue: 'A cosy sleepy pet makes a very soft, gentle rumble right beside you.',
+          secretTitle: 'Science Secret: Soft & Deep!',
+          secretBody: 'A purring cat is only 34 dB (<strong>short wave peaks</strong>) and has a gentle <strong>LOW pitch</strong> (widely spaced waves) — quiet and deep!'
+        },
+        {
+          id: 'fridge',
+          name: 'Humming Fridge',
+          emoji: '🧊',
+          db: 40,
+          pitchVal: 24,
+          pitchWord: 'LOW PITCH',
+          volWord: 'QUIET',
+          quadrant: 'quiet-low',
+          clue: 'Listen to this kitchen appliance running at night — inspect both the wave height and the spacing between peaks.',
+          secretTitle: 'Science Secret: Calm Background Hum!',
+          secretBody: 'At 40 dB, a humming fridge stays in the <strong>QUIET</strong> zone with short peaks, and its steady drone has wide, <strong>LOW-pitch</strong> waves.'
+        },
+        {
+          id: 'mosquito',
+          name: 'Buzzing Mosquito',
+          emoji: '🦟',
+          db: 32,
+          pitchVal: 82,
+          pitchWord: 'HIGH PITCH',
+          volWord: 'QUIET',
+          quadrant: 'quiet-high',
+          clue: 'A tiny flying insect buzzes near your ear — listen closely and compare the wave height with the wave spacing!',
+          secretTitle: 'Science Secret: Myth Busted!',
+          secretBody: 'Quiet does <strong>NOT</strong> mean low pitch! A buzzing mosquito is super quiet at 32 dB (<strong>short waves</strong>), yet its pitch is <strong>HIGH</strong> with tightly packed waves!'
+        },
+        {
+          id: 'bell',
+          name: 'Tiny Silver Bell',
+          emoji: '🔔',
+          db: 42,
+          pitchVal: 90,
+          pitchWord: 'HIGH PITCH',
+          volWord: 'QUIET',
+          quadrant: 'quiet-high',
+          clue: 'A small silver chime rings in the studio — listen carefully and inspect both the wave height and wave spacing!',
+          secretTitle: 'Science Secret: Delicate & Bright!',
+          secretBody: 'A tiny silver bell is gentle and <strong>QUIET</strong> (42 dB, short wave height), yet its bright ringing note is very <strong>HIGH pitch</strong>!'
+        }
+      ];
+
+      const DECIBEL_SCALE = [
+        { db: 25, emoji: '🤫', title: 'Soft Whisper / Rustling Leaves', zone: 'Safe & Very Quiet', barClass: 'bg-emerald-400', badgeClass: 'bg-emerald-200 text-emerald-950', desc: 'Very gentle sounds around 25 dB have tiny wave peaks. You need a calm, quiet room to recognise them clearly.' },
+        { db: 34, emoji: '🐱', title: 'Purring Cat / Quiet Library', zone: 'Safe & Quiet', barClass: 'bg-emerald-500', badgeClass: 'bg-emerald-200 text-emerald-950', desc: 'Peaceful sounds between 30 dB and 45 dB are comfortable for studying, reading, and resting.' },
+        { db: 60, emoji: '🗣️', title: 'Normal Classroom Conversation', zone: 'Safe Moderate Volume', barClass: 'bg-sky-500', badgeClass: 'bg-sky-200 text-sky-950', desc: 'Friendly talking sits near 60 dB — medium wave height that is easy to hear without straining your ears.' },
+        { db: 75, emoji: '🚗', title: 'Busy City Traffic / Vacuum Cleaner', zone: 'Getting Loud', barClass: 'bg-amber-400', badgeClass: 'bg-amber-200 text-amber-950', desc: 'At 75 dB, waves grow noticeably taller and you have to speak up to be heard over the background noise.' },
+        { db: 85, emoji: '⚠️', title: '85 dB — Ear Safety Warning Line!', zone: 'Caution Threshold', barClass: 'bg-orange-500', badgeClass: 'bg-orange-200 text-orange-950', desc: 'Scientists mark 85 dB as the caution threshold! Listening above 85 dB for long periods can start to tire or harm inner ear cells.' },
+        { db: 92, emoji: '⛈️', title: 'Thunderclap / Referee Whistle / Fire Alarm', zone: 'Very Loud — Protect Ears', barClass: 'bg-rose-500', badgeClass: 'bg-rose-200 text-rose-950', desc: 'Between 90 dB and 95 dB, sound waves have very tall peaks! These sounds are useful warnings, but keep a safe distance.' },
+        { db: 100, emoji: '🚀', title: '100 dB — Loud Siren / Concert Speakers', zone: 'Ear Safety Danger Zone', barClass: 'bg-red-600', badgeClass: 'bg-red-200 text-red-950', desc: 'At 100 dB and above, sound waves carry huge energy! Never stand right next to roaring speakers or sirens — step back to protect your hearing.' }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        mode: 'preset', // 'preset' | 'mixer' | 'arcade'
+        activeSoundId: 'thunder',
+        db: 92,
+        pitchVal: 14, // 0..100
+        muted: false,
+        playing: false,
+        playTimer: null,
+        playBoost: 0, // 0..1 animated wave boost
+        morphProgress: 1,
+        camPreset: '3d',
+        arcade: {
+          active: false,
+          deck: [],
+          roundIdx: 0,
+          score: 0,
+          streak: 0,
+          bestStreak: 0,
+          attemptsThisRound: 0,
+          revealed: false
+        }
+      };
+
+      function getQuadrantFromValues(db, pitchVal) {
+        const isLoud = db >= 65;
+        const isHigh = pitchVal >= 50;
+        if (isLoud && !isHigh) return 'loud-low';
+        if (isLoud && isHigh) return 'loud-high';
+        if (!isLoud && !isHigh) return 'quiet-low';
+        return 'quiet-high';
+      }
+
+      function getPitchLabel(pitchVal) {
+        if (pitchVal < 22) return 'Very Low Pitch';
+        if (pitchVal < 48) return 'Low Pitch';
+        if (pitchVal < 54) return 'Middle Pitch';
+        if (pitchVal < 78) return 'High Pitch';
+        return 'Very High Pitch';
+      }
+
+      // =========================================================================
+      // 3. SAFE OFFLINE WEB AUDIO API SYNTHESISER
+      // =========================================================================
+      let audioCtx = null;
+      let activeNodes = [];
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function stopAllAudio() {
+        activeNodes.forEach(function (node) {
+          try { node.stop(); } catch (e) {}
+          try { node.disconnect(); } catch (e) {}
+        });
+        activeNodes = [];
+      }
+
+      function createNoiseBuffer(ctx, durationSec) {
+        const len = Math.floor(ctx.sampleRate * durationSec);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.04 * white) / 1.04;
+          data[i] = last * 3.5;
+        }
+        return buf;
+      }
+
+      function playUiChime(type) {
+        if (state.muted) return;
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.18, now);
+        master.connect(ctx.destination);
+
+        if (type === 'click') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(740, now + 0.07);
+          g.gain.setValueAtTime(0.4, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'correct') {
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, i) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            g.gain.setValueAtTime(0.001, now + i * 0.08);
+            g.gain.linearRampToValueAtTime(0.45, now + i * 0.08 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.28);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.3);
+          });
+        } else if (type === 'wrong') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(170, now + 0.22);
+          g.gain.setValueAtTime(0.28, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else if (type === 'fanfare') {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (freq, i) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.1;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.5, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(t);
+            osc.stop(t + 0.48);
+          });
+        }
+      }
+
+      function playSynthesisedSound(soundId, customDb, customPitch) {
+        triggerPlayAnimation();
+        if (state.muted) return;
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        stopAllAudio();
+
+        const now = ctx.currentTime;
+        // Ear-safe master limiter gain
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.85, now);
+        master.connect(ctx.destination);
+
+        if (soundId === 'custom') {
+          const normVol = Math.max(0, Math.min(1, (customDb - 30) / 68));
+          const gainAmt = 0.06 + normVol * 0.36; // Safe 0.06..0.42
+          const freq = 85 * Math.pow(21, customPitch / 100); // 85 Hz .. ~1785 Hz
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 1.003, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(gainAmt, now + 0.08);
+          g.gain.setValueAtTime(gainAmt, now + 1.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+          osc1.connect(g);
+          osc2.connect(g);
+          g.connect(master);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 1.5);
+          osc2.stop(now + 1.5);
+          activeNodes.push(osc1, osc2);
+          return;
+        }
+
+        if (soundId === 'thunder') {
+          const noise = ctx.createBufferSource();
+          noise.buffer = createNoiseBuffer(ctx, 1.8);
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(190, now);
+          filter.frequency.exponentialRampToValueAtTime(62, now + 1.6);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.01, now);
+          nGain.gain.linearRampToValueAtTime(0.55, now + 0.06);
+          nGain.gain.exponentialRampToValueAtTime(0.008, now + 1.75);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(master);
+          noise.start(now);
+          noise.stop(now + 1.8);
+
+          const sub = ctx.createOscillator();
+          const sGain = ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(72, now);
+          sub.frequency.exponentialRampToValueAtTime(36, now + 1.4);
+          sGain.gain.setValueAtTime(0.45, now);
+          sGain.gain.exponentialRampToValueAtTime(0.005, now + 1.5);
+          sub.connect(sGain);
+          sGain.connect(master);
+          sub.start(now);
+          sub.stop(now + 1.55);
+          activeNodes.push(noise, sub);
+        } else if (soundId === 'drum') {
+          [0, 0.55].forEach(function (offset) {
+            const t = now + offset;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(125, t);
+            osc.frequency.exponentialRampToValueAtTime(44, t + 0.36);
+            g.gain.setValueAtTime(0.52, t);
+            g.gain.exponentialRampToValueAtTime(0.004, t + 0.48);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(t);
+            osc.stop(t + 0.5);
+            activeNodes.push(osc);
+          });
+        } else if (soundId === 'alarm') {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const amp = ctx.createGain();
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(1480, now);
+          osc2.frequency.setValueAtTime(2220, now);
+          lfo.frequency.setValueAtTime(18, now);
+          lfoGain.gain.setValueAtTime(0.16, now);
+          amp.gain.setValueAtTime(0.22, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(amp.gain);
+          osc1.connect(amp);
+          osc2.connect(amp);
+          amp.connect(master);
+          amp.gain.setValueAtTime(0.22, now + 1.15);
+          amp.gain.exponentialRampToValueAtTime(0.002, now + 1.38);
+          osc1.start(now);
+          osc2.start(now);
+          lfo.start(now);
+          osc1.stop(now + 1.4);
+          osc2.stop(now + 1.4);
+          lfo.stop(now + 1.4);
+          activeNodes.push(osc1, osc2, lfo);
+        } else if (soundId === 'whistle') {
+          const osc = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(2350, now);
+          lfo.frequency.setValueAtTime(34, now);
+          lfoGain.gain.setValueAtTime(95, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.26, now + 0.05);
+          g.gain.setValueAtTime(0.26, now + 1.0);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          lfo.start(now);
+          osc.stop(now + 1.28);
+          lfo.stop(now + 1.28);
+          activeNodes.push(osc, lfo);
+        } else if (soundId === 'cat') {
+          const osc = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(96, now);
+          lfo.frequency.setValueAtTime(25, now);
+          lfoGain.gain.setValueAtTime(0.055, now);
+          g.gain.setValueAtTime(0.085, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(g.gain);
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.001, now);
+          env.gain.linearRampToValueAtTime(1.0, now + 0.25);
+          env.gain.setValueAtTime(1.0, now + 1.2);
+          env.gain.exponentialRampToValueAtTime(0.001, now + 1.65);
+          osc.connect(g);
+          g.connect(env);
+          env.connect(master);
+          osc.start(now);
+          lfo.start(now);
+          osc.stop(now + 1.7);
+          lfo.stop(now + 1.7);
+          activeNodes.push(osc, lfo);
+        } else if (soundId === 'fridge') {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(100, now);
+          osc2.frequency.setValueAtTime(200, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.11, now + 0.15);
+          g.gain.setValueAtTime(0.11, now + 1.25);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+          osc1.connect(g);
+          osc2.connect(g);
+          g.connect(master);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 1.65);
+          osc2.stop(now + 1.65);
+          activeNodes.push(osc1, osc2);
+        } else if (soundId === 'mosquito') {
+          const osc = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const filter = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(1060, now);
+          osc.frequency.linearRampToValueAtTime(1180, now + 0.75);
+          osc.frequency.linearRampToValueAtTime(980, now + 1.5);
+          lfo.frequency.setValueAtTime(9, now);
+          lfoGain.gain.setValueAtTime(28, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1150, now);
+          filter.Q.setValueAtTime(3, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.07, now + 0.2);
+          g.gain.setValueAtTime(0.07, now + 1.25);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+          osc.connect(filter);
+          filter.connect(g);
+          g.connect(master);
+          osc.start(now);
+          lfo.start(now);
+          osc.stop(now + 1.65);
+          lfo.stop(now + 1.65);
+          activeNodes.push(osc, lfo);
+        } else if (soundId === 'bell') {
+          [0, 0.45].forEach(function (offset) {
+            const t = now + offset;
+            [1880, 3760].forEach(function (freq, idx) {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, t);
+              const peak = idx === 0 ? 0.085 : 0.04;
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(peak, t + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0008, t + 0.75);
+              osc.connect(g);
+              g.connect(master);
+              osc.start(t);
+              osc.stop(t + 0.78);
+              activeNodes.push(osc);
+            });
+          });
+        }
+      }
+
+      function triggerPlayAnimation() {
+        state.playing = true;
+        state.playBoost = 1.0;
+        const btn = document.getElementById('btn-play-sound');
+        if (btn) btn.classList.add('play-pulse');
+        if (state.playTimer) clearTimeout(state.playTimer);
+        state.playTimer = setTimeout(function () {
+          state.playing = false;
+          if (btn) btn.classList.remove('play-pulse');
+        }, 1600);
+      }
+
+      // =========================================================================
+      // 4. THREE.JS r128 3D SOUND-STAGE SCENE
+      // =========================================================================
+      let scene, camera, renderer;
+      let threeReady = false;
+      let clock;
+
+      // Orbit Camera Controller (Smooth Spherical Interpolation)
+      const camCtrl = {
+        theta: 0.42,
+        phi: 1.06,
+        radius: 13.4,
+        targetTheta: 0.42,
+        targetPhi: 1.06,
+        targetRadius: 13.4,
+        lookAt: null,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pointerId: null
+      };
+
+      const CAM_PRESETS = {
+        '3d': { theta: 0.42, phi: 1.06, radius: 13.4 },
+        'front': { theta: 0.0, phi: 1.36, radius: 12.2 },
+        'top': { theta: 0.0, phi: 0.24, radius: 14.5 }
+      };
+
+      // Scene Objects
+      const quadrantMeshes = {};
+      const quadrantRims = {};
+      let pedestalHaloMesh = null;
+      let spotlightBeam = null;
+      let modelHolder = null;
+      const soundModels = {};
+      let waveRibbonMesh = null;
+      let waveBeads = [];
+      let waveLinePoints = [];
+      const WAVE_SEGMENTS = 76;
+      const dbLedSegments = [];
+      let dbCapMesh = null;
+      const pulseRings = [];
+      let activeSoundObjectParts = {};
+
+      function makeQuadrantTexture(title, subtitle, hexStr) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Deep studio tile base
+        ctx.fillStyle = '#0e1733';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle grid lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 2;
+        for (let i = 64; i < 512; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+
+        // Neon glow border inside tile
+        ctx.strokeStyle = hexStr;
+        ctx.lineWidth = 14;
+        ctx.strokeRect(16, 16, 480, 480);
+
+        // Soft corner glow
+        const grad = ctx.createRadialGradient(256, 256, 30, 256, 256, 260);
+        grad.addColorStop(0, hexStr + '44');
+        grad.addColorStop(1, 'rgba(14,23,51,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Crisp readable quadrant label
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title, 256, 232);
+
+        ctx.fillStyle = hexStr;
+        ctx.font = 'bold 30px Inter, sans-serif';
+        ctx.fillText(subtitle, 256, 294);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function makeQuestionTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 256, 256);
+        g.addColorStop(0, '#6366f1');
+        g.addColorStop(1, '#d946ef');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(12, 12, 232, 232);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 148px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 128, 138);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function buildSoundModels() {
+        // 1. THUNDERCLOUD
+        const thunderGrp = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.1 });
+        const puffCoords = [
+          [0, 1.55, 0, 0.72],
+          [-0.65, 1.4, 0.1, 0.56],
+          [0.65, 1.42, -0.05, 0.58],
+          [-0.3, 1.85, -0.15, 0.52],
+          [0.32, 1.82, 0.16, 0.5],
+          [0, 1.35, 0.45, 0.44]
+        ];
+        puffCoords.forEach(function (p) {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(p[3], 18, 14), cloudMat);
+          m.position.set(p[0], p[1], p[2]);
+          m.castShadow = true;
+          thunderGrp.add(m);
+        });
+        // Zig-zag 3D Lightning Bolt
+        const boltMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xfacc15,
+          emissiveIntensity: 0.9,
+          roughness: 0.2
+        });
+        const boltGroup = new THREE.Group();
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.16), boltMat);
+        b1.position.set(0.05, 0.88, 0.12);
+        b1.rotation.z = -0.35;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.16), boltMat);
+        b2.position.set(-0.08, 0.42, 0.12);
+        b2.rotation.z = 0.35;
+        boltGroup.add(b1, b2);
+        thunderGrp.add(boltGroup);
+        activeSoundObjectParts.thunderBolt = boltGroup;
+        soundModels.thunder = thunderGrp;
+
+        // 2. GIANT BASS DRUM
+        const drumGrp = new THREE.Group();
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.3 });
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.7 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.85, 32), shellMat);
+        body.rotation.x = Math.PI / 2;
+        body.position.y = 1.25;
+        drumGrp.add(body);
+        const frontHead = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.89, 32), headMat);
+        frontHead.rotation.x = Math.PI / 2;
+        frontHead.position.y = 1.25;
+        drumGrp.add(frontHead);
+        [-0.44, 0.44].forEach(function (zOff) {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.06, 12, 32), rimMat);
+          rim.position.set(0, 1.25, zOff);
+          drumGrp.add(rim);
+        });
+        // Stand legs
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 });
+        [-0.65, 0.65].forEach(function (xOff) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.8, 12), legMat);
+          leg.position.set(xOff, 0.38, 0);
+          leg.rotation.z = xOff > 0 ? 0.35 : -0.35;
+          drumGrp.add(leg);
+        });
+        // Animated Mallet
+        const malletPivot = new THREE.Group();
+        malletPivot.position.set(0.95, 0.75, 0.75);
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.95, 10), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+        stick.position.set(-0.25, 0.35, 0);
+        stick.rotation.z = 0.65;
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        pad.position.set(-0.55, 0.62, 0);
+        malletPivot.add(stick, pad);
+        drumGrp.add(malletPivot);
+        activeSoundObjectParts.drumMallet = malletPivot;
+        activeSoundObjectParts.drumBody = body;
+        soundModels.drum = drumGrp;
+
+        // 3. FIRE ALARM BELL
+        const alarmGrp = new THREE.Group();
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.75, 0.16), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 }));
+        plate.position.set(0, 1.2, -0.2);
+        alarmGrp.add(plate);
+        const bellDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.75, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.18, metalness: 0.55, emissive: 0x991b1b, emissiveIntensity: 0.3 })
+        );
+        bellDome.rotation.x = Math.PI / 2;
+        bellDome.position.set(0, 1.32, 0.25);
+        alarmGrp.add(bellDome);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
+        cap.rotation.x = Math.PI / 2;
+        cap.position.set(0, 1.32, 0.66);
+        alarmGrp.add(cap);
+        const strikerPivot = new THREE.Group();
+        strikerPivot.position.set(0, 0.45, 0.12);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8 }));
+        arm.position.y = 0.22;
+        const hammer = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6 }));
+        hammer.position.y = 0.44;
+        strikerPivot.add(arm, hammer);
+        alarmGrp.add(strikerPivot);
+        activeSoundObjectParts.alarmStriker = strikerPivot;
+        activeSoundObjectParts.alarmDome = bellDome;
+        soundModels.alarm = alarmGrp;
+
+        // 4. REFEREE WHISTLE
+        const whistleGrp = new THREE.Group();
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.88, roughness: 0.15 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.3 });
+        const chamber = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.52, 28), metalMat);
+        chamber.rotation.x = Math.PI / 2;
+        chamber.position.set(-0.22, 1.15, 0);
+        whistleGrp.add(chamber);
+        const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.44), metalMat);
+        nozzle.position.set(0.45, 1.38, 0);
+        nozzle.rotation.z = 0.12;
+        whistleGrp.add(nozzle);
+        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        slot.position.set(0.18, 1.56, 0);
+        whistleGrp.add(slot);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 10, 24), accentMat);
+        ring.position.set(-0.88, 1.15, 0);
+        whistleGrp.add(ring);
+        // Shimmering air puffs
+        const puffGrp = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+          const p = new THREE.Mesh(
+            new THREE.TorusGeometry(0.16 + i * 0.1, 0.028, 8, 20),
+            new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.7 })
+          );
+          p.rotation.x = Math.PI / 2;
+          p.position.set(0.2, 1.75 + i * 0.25, 0);
+          puffGrp.add(p);
+        }
+        whistleGrp.add(puffGrp);
+        activeSoundObjectParts.whistlePuffs = puffGrp;
+        soundModels.whistle = whistleGrp;
+
+        // 5. PURRING CAT
+        const catGrp = new THREE.Group();
+        const furMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.7 });
+        const creamMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.7 });
+        const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 18), furMat);
+        catBody.scale.set(1.15, 0.85, 0.95);
+        catBody.position.set(0, 0.66, 0);
+        catGrp.add(catBody);
+        const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), furMat);
+        catHead.position.set(0.5, 1.18, 0.1);
+        catGrp.add(catHead);
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), creamMat);
+        belly.position.set(0.32, 0.65, 0.34);
+        catGrp.add(belly);
+        // Ears
+        [-0.22, 0.22].forEach(function (eOff) {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), furMat);
+          ear.position.set(0.5 + eOff * 0.65, 1.62, 0.1 + eOff * 0.5);
+          ear.rotation.z = -eOff * 0.6;
+          catGrp.add(ear);
+        });
+        // Happy closed eyes & pink nose
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+        [-0.14, 0.14].forEach(function (zOff) {
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.11), eyeMat);
+          eye.position.set(0.91, 1.24, 0.1 + zOff);
+          catGrp.add(eye);
+        });
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+        nose.position.set(0.95, 1.13, 0.1);
+        catGrp.add(nose);
+        // Swaying tail
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-0.68, 0.62, 0);
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.9, 12), furMat);
+        tail.position.set(-0.22, 0.35, 0);
+        tail.rotation.z = 0.6;
+        tailPivot.add(tail);
+        catGrp.add(tailPivot);
+        activeSoundObjectParts.catTail = tailPivot;
+        activeSoundObjectParts.catBody = catBody;
+        soundModels.cat = catGrp;
+
+        // 6. HUMMING FRIDGE
+        const fridgeGrp = new THREE.Group();
+        const fridgeMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.25, metalness: 0.2 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.15 });
+        const mainBox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.05, 0.95), fridgeMat);
+        mainBox.position.y = 1.08;
+        fridgeGrp.add(mainBox);
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.04, 0.97), new THREE.MeshStandardMaterial({ color: 0x0e7490 }));
+        seam.position.y = 1.48;
+        fridgeGrp.add(seam);
+        // Handles
+        const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.36, 10), chromeMat);
+        h1.position.set(0.4, 1.72, 0.52);
+        const h2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.55, 10), chromeMat);
+        h2.position.set(0.4, 1.05, 0.52);
+        fridgeGrp.add(h1, h2);
+        // Cool light indicator
+        const disp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x06b6d4, emissiveIntensity: 0.5 }));
+        disp.position.set(-0.18, 1.1, 0.47);
+        fridgeGrp.add(disp);
+        activeSoundObjectParts.fridgeBox = fridgeGrp;
+        soundModels.fridge = fridgeGrp;
+
+        // 7. BUZZING MOSQUITO
+        const mosqGrp = new THREE.Group();
+        const bugMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.3 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.4 });
+        const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), bugMat);
+        thorax.position.set(0.1, 1.38, 0);
+        mosqGrp.add(thorax);
+        const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.72, 12), stripeMat);
+        abdomen.rotation.z = Math.PI / 2 + 0.25;
+        abdomen.position.set(-0.34, 1.26, 0);
+        mosqGrp.add(abdomen);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), bugMat);
+        head.position.set(0.38, 1.44, 0);
+        mosqGrp.add(head);
+        const proboscis = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.45, 8), bugMat);
+        proboscis.rotation.z = -Math.PI / 2 - 0.35;
+        proboscis.position.set(0.68, 1.34, 0);
+        mosqGrp.add(proboscis);
+        // Fast fluttering wings
+        const wingMat = new THREE.MeshStandardMaterial({
+          color: 0xa7f3d0,
+          emissive: 0x34d399,
+          emissiveIntensity: 0.4,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide
+        });
+        const wingL = new THREE.Group();
+        wingL.position.set(0.08, 1.54, 0.14);
+        const wlMesh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), wingMat);
+        wlMesh.scale.set(0.42, 0.06, 1.25);
+        wlMesh.position.set(-0.08, 0, 0.36);
+        wingL.add(wlMesh);
+
+        const wingR = new THREE.Group();
+        wingR.position.set(0.08, 1.54, -0.14);
+        const wrMesh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), wingMat);
+        wrMesh.scale.set(0.42, 0.06, 1.25);
+        wrMesh.position.set(-0.08, 0, -0.36);
+        wingR.add(wrMesh);
+        mosqGrp.add(wingL, wingR);
+        activeSoundObjectParts.mosqWingL = wingL;
+        activeSoundObjectParts.mosqWingR = wingR;
+        activeSoundObjectParts.mosqWhole = mosqGrp;
+        soundModels.mosquito = mosqGrp;
+
+        // 8. TINY SILVER BELL
+        const bellGrp = new THREE.Group();
+        const bellSwing = new THREE.Group();
+        bellSwing.position.set(0, 1.85, 0);
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.65, 14), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 }));
+        handle.position.y = -0.15;
+        bellSwing.add(handle);
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 });
+        const bellCup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.56, 0.72, 24, 1, true), silverMat);
+        bellCup.material.side = THREE.DoubleSide;
+        bellCup.position.y = -0.78;
+        bellSwing.add(bellCup);
+        const bellLip = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.045, 10, 28), silverMat);
+        bellLip.rotation.x = Math.PI / 2;
+        bellLip.position.y = -1.14;
+        bellSwing.add(bellLip);
+        const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.7 }));
+        clapper.position.y = -1.14;
+        bellSwing.add(clapper);
+        bellGrp.add(bellSwing);
+        activeSoundObjectParts.tinyBellSwing = bellSwing;
+        soundModels.bell = bellGrp;
+
+        // 9. FREE WAVE MIXER SYNTH ORB
+        const synthGrp = new THREE.Group();
+        const orbMat = new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x6366f1, emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.5 });
+        const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.68, 2), orbMat);
+        orb.position.y = 1.25;
+        synthGrp.add(orb);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 10, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        r1.position.y = 1.25;
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.04, 10, 32), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+        r2.position.y = 1.25;
+        r2.rotation.x = Math.PI / 2;
+        synthGrp.add(r1, r2);
+        activeSoundObjectParts.synthOrb = orb;
+        activeSoundObjectParts.synthRing1 = r1;
+        activeSoundObjectParts.synthRing2 = r2;
+        soundModels.custom = synthGrp;
+
+        // 10. ARCADE MYSTERY CUBE
+        const mystGrp = new THREE.Group();
+        const qTex = makeQuestionTexture();
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(1.35, 1.35, 1.35),
+          new THREE.MeshStandardMaterial({ map: qTex, roughness: 0.25, metalness: 0.2 })
+        );
+        cube.position.y = 1.25;
+        mystGrp.add(cube);
+        activeSoundObjectParts.mysteryCube = cube;
+        soundModels.mystery = mystGrp;
+
+        Object.keys(soundModels).forEach(function (k) {
+          soundModels[k].visible = false;
+          modelHolder.add(soundModels[k]);
+        });
+      }
+
+      function initThreeScene() {
+        const container = document.getElementById('three-canvas-container');
+        const fallback = document.getElementById('webgl-fallback');
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+          camCtrl.lookAt = new THREE.Vector3(0, 1.35, 0);
+          scene = new THREE.Scene();
+          scene.fog = new THREE.FogExp2(0x090e24, 0.022);
+
+          const w = Math.max(container.clientWidth, 300);
+          const h = Math.max(container.clientHeight, 400);
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          container.innerHTML = '';
+          container.appendChild(renderer.domElement);
+
+          // Studio Lighting
+          const hemi = new THREE.HemisphereLight(0xc7d2fe, 0x0f172a, 0.95);
+          scene.add(hemi);
+
+          const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+          keyLight.position.set(6, 12, 8);
+          keyLight.castShadow = true;
+          scene.add(keyLight);
+
+          const rimLight = new THREE.PointLight(0x818cf8, 1.3, 28);
+          rimLight.position.set(-7, 6, -6);
+          scene.add(rimLight);
+
+          // 4-QUADRANT GLOWING NEON FLOOR MATRIX
+          const quadDefs = [
+            { id: 'loud-low', x: -3.2, z: 3.2, title: 'LOUD + LOW', sub: 'Tall & Wide', hex: '#f97316', col: 0xf97316 },
+            { id: 'loud-high', x: 3.2, z: 3.2, title: 'LOUD + HIGH', sub: 'Tall & Packed', hex: '#f43f5e', col: 0xf43f5e },
+            { id: 'quiet-low', x: -3.2, z: -3.2, title: 'QUIET + LOW', sub: 'Short & Wide', hex: '#06b6d4', col: 0x06b6d4 },
+            { id: 'quiet-high', x: 3.2, z: -3.2, title: 'QUIET + HIGH', sub: 'Short & Packed', hex: '#10b981', col: 0x10b981 }
+          ];
+
+          quadDefs.forEach(function (qd) {
+            const tex = makeQuadrantTexture(qd.title, qd.sub, qd.hex);
+            const mat = new THREE.MeshStandardMaterial({
+              map: tex,
+              emissive: new THREE.Color(qd.col),
+              emissiveIntensity: 0.14,
+              roughness: 0.35,
+              metalness: 0.25
+            });
+            const tile = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.26, 6.1), mat);
+            tile.position.set(qd.x, -0.14, qd.z);
+            tile.receiveShadow = true;
+            scene.add(tile);
+            quadrantMeshes[qd.id] = tile;
+
+            const rimMat = new THREE.MeshBasicMaterial({ color: qd.col, transparent: true, opacity: 0.4 });
+            const rim = new THREE.Mesh(new THREE.RingGeometry(2.7, 2.95, 4), rimMat);
+            rim.rotation.x = -Math.PI / 2;
+            rim.rotation.z = Math.PI / 4;
+            rim.position.set(qd.x, 0.015, qd.z);
+            scene.add(rim);
+            quadrantRims[qd.id] = rim;
+          });
+
+          // Glowing Cross Axis Dividers
+          const divMat = new THREE.MeshBasicMaterial({ color: 0x6366f1 });
+          const divX = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.06, 0.1), divMat);
+          divX.position.set(0, 0.02, 0);
+          const divZ = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 12.6), divMat);
+          divZ.position.set(0, 0.02, 0);
+          scene.add(divX, divZ);
+
+          // CENTRAL 3D STAGE PEDESTAL
+          const pedBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.75, 2.05, 0.38, 36),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.7 })
+          );
+          pedBase.position.y = 0.19;
+          scene.add(pedBase);
+
+          const pedTop = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.5, 1.62, 0.14, 36),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.6 })
+          );
+          pedTop.position.y = 0.44;
+          scene.add(pedTop);
+
+          pedestalHaloMesh = new THREE.Mesh(
+            new THREE.TorusGeometry(1.66, 0.07, 12, 48),
+            new THREE.MeshBasicMaterial({ color: 0xf97316 })
+          );
+          pedestalHaloMesh.rotation.x = Math.PI / 2;
+          pedestalHaloMesh.position.y = 0.46;
+          scene.add(pedestalHaloMesh);
+
+          // Soft Translucent Spotlight Cone
+          spotlightBeam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.85, 2.1, 6.2, 24, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+          );
+          spotlightBeam.position.y = 3.5;
+          scene.add(spotlightBeam);
+
+          // Expanding Sound-Pulse Rings
+          for (let i = 0; i < 3; i++) {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(1.4, 0.04, 8, 40),
+              new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.52;
+            ring.userData = { phase: i / 3 };
+            scene.add(ring);
+            pulseRings.push(ring);
+          }
+
+          // Model Holder perched on Pedestal
+          modelHolder = new THREE.Group();
+          modelHolder.position.y = 0.52;
+          scene.add(modelHolder);
+          buildSoundModels();
+
+          // ANIMATED 3D SOUND-WAVE RIBBON (Positioned behind pedestal so crystal clear in 3D & Front views!)
+          const waveBackdrop = new THREE.Mesh(
+            new THREE.PlaneGeometry(10.6, 3.8),
+            new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+          );
+          waveBackdrop.position.set(0, 3.1, -3.65);
+          scene.add(waveBackdrop);
+
+          // Baseline dashed axis on wave display
+          const baseLineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-5.1, 3.1, -3.55),
+            new THREE.Vector3(5.1, 3.1, -3.55)
+          ]);
+          const baseLine = new THREE.Line(baseLineGeo, new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 }));
+          scene.add(baseLine);
+
+          // Dynamic Ribbon Geometry (Ribbon strip built with BufferGeometry triangles)
+          const ribbonVertCount = (WAVE_SEGMENTS + 1) * 2;
+          const positions = new Float32Array(ribbonVertCount * 3);
+          const indices = [];
+          for (let i = 0; i < WAVE_SEGMENTS; i++) {
+            const a = i * 2;
+            const b = a + 1;
+            const c = a + 2;
+            const d = a + 3;
+            indices.push(a, b, c, b, d, c);
+          }
+          const ribbonGeo = new THREE.BufferGeometry();
+          ribbonGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          ribbonGeo.setIndex(indices);
+          const ribbonMat = new THREE.MeshBasicMaterial({
+            color: 0xf97316,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.92
+          });
+          waveRibbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+          scene.add(waveRibbonMesh);
+
+          // Glowing Wave Beads along the ribbon
+          const beadGeo = new THREE.SphereGeometry(0.11, 10, 10);
+          for (let i = 0; i < 19; i++) {
+            const bMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const bead = new THREE.Mesh(beadGeo, bMat);
+            scene.add(bead);
+            waveBeads.push(bead);
+          }
+
+          // GLOWING 3D DECIBEL METER BAR TOWER (Right side of stage)
+          const meterGroup = new THREE.Group();
+          meterGroup.position.set(5.45, 0, -1.8);
+          const towerFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 5.2, 0.72),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 })
+          );
+          towerFrame.position.y = 2.6;
+          meterGroup.add(towerFrame);
+
+          for (let i = 0; i < 14; i++) {
+            const ratio = i / 13;
+            let segCol = 0x10b981; // Green safe quiet
+            if (ratio >= 0.48 && ratio < 0.78) segCol = 0xf59e0b; // Amber loud
+            if (ratio >= 0.78) segCol = 0xf43f5e; // Crimson ear-safety zone
+            const segMat = new THREE.MeshStandardMaterial({
+              color: segCol,
+              emissive: segCol,
+              emissiveIntensity: 0.1,
+              roughness: 0.25
+            });
+            const seg = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.26, 0.78), segMat);
+            seg.position.y = 0.45 + i * 0.33;
+            seg.userData = { thresholdDb: 30 + (i / 13) * 68, baseColor: segCol };
+            meterGroup.add(seg);
+            dbLedSegments.push(seg);
+          }
+
+          dbCapMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.1, 0.9),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          dbCapMesh.position.y = 4.6;
+          meterGroup.add(dbCapMesh);
+          scene.add(meterGroup);
+
+          // Wire Pointer Orbit Controls with setPointerCapture + Wheel Zoom
+          const dom = renderer.domElement;
+          dom.addEventListener('pointerdown', function (e) {
+            camCtrl.dragging = true;
+            camCtrl.pointerId = e.pointerId;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+            try { dom.setPointerCapture(e.pointerId); } catch (err) {}
+          });
+          dom.addEventListener('pointermove', function (e) {
+            if (!camCtrl.dragging) return;
+            const dx = e.clientX - camCtrl.lastX;
+            const dy = e.clientY - camCtrl.lastY;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+            camCtrl.targetTheta -= dx * 0.0075;
+            camCtrl.targetPhi = Math.max(0.18, Math.min(1.48, camCtrl.targetPhi - dy * 0.0065));
+          });
+          function endDrag(e) {
+            if (!camCtrl.dragging) return;
+            camCtrl.dragging = false;
+            try {
+              if (camCtrl.pointerId !== null) dom.releasePointerCapture(camCtrl.pointerId);
+            } catch (err) {}
+            camCtrl.pointerId = null;
+          }
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+          dom.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            camCtrl.targetRadius = Math.max(8.2, Math.min(20.5, camCtrl.targetRadius + e.deltaY * 0.008));
+          }, { passive: false });
+
+          clock = new THREE.Clock();
+          threeReady = true;
+          handleResize();
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(handleResize).observe(container);
+          }
+          animate3D();
+        } catch (err) {
+          threeReady = false;
+          if (fallback) fallback.classList.remove('hidden');
+        }
+      }
+
+      function handleResize() {
+        if (!threeReady || !renderer || !camera) return;
+        const container = document.getElementById('three-canvas-container');
+        if (!container) return;
+        const w = Math.max(container.clientWidth, 280);
+        const h = Math.max(container.clientHeight, 360);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+      }
+
+      function update3DActiveVisuals() {
+        if (!threeReady) return;
+        const hideQuadrant = state.arcade.active && !state.arcade.revealed;
+        const activeQuadId = getQuadrantFromValues(state.db, state.pitchVal);
+        const qInfo = QUADRANTS[activeQuadId];
+        const accentHex = hideQuadrant ? 0xa855f7 : qInfo.hex;
+
+        // Show matching 3D model
+        let modelKey = state.activeSoundId;
+        if (state.mode === 'mixer') modelKey = 'custom';
+        if (hideQuadrant) modelKey = 'mystery';
+
+        Object.keys(soundModels).forEach(function (k) {
+          soundModels[k].visible = (k === modelKey);
+        });
+
+        // Trigger morph spring bounce
+        state.morphProgress = 0.05;
+
+        // Highlight active neon quadrant floor (or neutralise during unrevealed arcade round)
+        Object.keys(quadrantMeshes).forEach(function (qId) {
+          const isMatch = !hideQuadrant && qId === activeQuadId;
+          quadrantMeshes[qId].material.emissiveIntensity = isMatch ? 0.58 : 0.09;
+          quadrantRims[qId].material.opacity = isMatch ? 0.92 : 0.18;
+        });
+
+        if (pedestalHaloMesh) pedestalHaloMesh.material.color.setHex(accentHex);
+        if (spotlightBeam) spotlightBeam.material.color.setHex(accentHex);
+        if (waveRibbonMesh) waveRibbonMesh.material.color.setHex(accentHex);
+      }
+
+      function animate3D() {
+        if (!threeReady) return;
+        requestAnimationFrame(animate3D);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.getElapsedTime();
+
+        // Smooth camera spherical orbit interpolation
+        camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * 0.1;
+        camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * 0.1;
+        camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * 0.1;
+
+        camera.position.x = camCtrl.radius * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+        camera.position.y = camCtrl.radius * Math.cos(camCtrl.phi) + 1.1;
+        camera.position.z = camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+        camera.lookAt(camCtrl.lookAt);
+
+        // Morph bounce easing
+        if (state.morphProgress < 1) {
+          state.morphProgress = Math.min(1, state.morphProgress + dt * 4.5);
+        }
+        const s = 0.25 + 0.75 * (1 - Math.pow(1 - state.morphProgress, 3));
+        if (modelHolder) {
+          modelHolder.scale.set(s, s, s);
+          modelHolder.rotation.y = Math.sin(t * 0.55) * 0.22;
+        }
+
+        // Decay play boost smoothly
+        if (!state.playing && state.playBoost > 0) {
+          state.playBoost = Math.max(0, state.playBoost - dt * 1.4);
+        }
+
+        // Update 3D Sound-Wave Ribbon (Height = Volume dB, Closeness = Pitch!)
+        const normVol = Math.max(0, Math.min(1, (state.db - 30) / 68));
+        const normPitch = Math.max(0, Math.min(1, state.pitchVal / 100));
+        const amplitude = (0.16 + normVol * 1.38) * (1 + state.playBoost * 0.18);
+        const cycles = 1.4 + normPitch * 8.2; // Low pitch = ~1.8 wide peaks, High pitch = ~9 packed peaks!
+        const speed = 2.8 + normPitch * 5.2 + state.playBoost * 3.5;
+
+        if (waveRibbonMesh) {
+          const posAttr = waveRibbonMesh.geometry.attributes.position;
+          const halfRibbon = 0.14 + state.playBoost * 0.06;
+          for (let i = 0; i <= WAVE_SEGMENTS; i++) {
+            const u = i / WAVE_SEGMENTS;
+            const x = -5.0 + u * 10.0;
+            const envelope = Math.sin(u * Math.PI); // Smooth tapered ends
+            const yWave = Math.sin(u * Math.PI * 2 * cycles - t * speed) * amplitude * (0.28 + 0.72 * envelope);
+            const yCenter = 3.1 + yWave;
+            const zCenter = -3.45 + Math.cos(u * Math.PI * 2 * cycles - t * speed) * 0.12;
+            posAttr.setXYZ(i * 2, x, yCenter + halfRibbon, zCenter);
+            posAttr.setXYZ(i * 2 + 1, x, yCenter - halfRibbon, zCenter);
+          }
+          posAttr.needsUpdate = true;
+
+          // Update glowing beads
+          for (let j = 0; j < waveBeads.length; j++) {
+            const u = j / (waveBeads.length - 1);
+            const x = -5.0 + u * 10.0;
+            const env = Math.sin(u * Math.PI);
+            const yWave = Math.sin(u * Math.PI * 2 * cycles - t * speed) * amplitude * (0.28 + 0.72 * env);
+            waveBeads[j].position.set(x, 3.1 + yWave, -3.32);
+            const bScale = 0.75 + normVol * 0.45 + state.playBoost * 0.25;
+            waveBeads[j].scale.setScalar(bScale);
+          }
+        }
+
+        // Update 3D Decibel Meter Bar LEDs
+        const liveDb = state.db + (state.playBoost > 0.05 ? Math.sin(t * 18) * 2.5 * state.playBoost : 0);
+        let highestLitY = 0.45;
+        for (let i = 0; i < dbLedSegments.length; i++) {
+          const seg = dbLedSegments[i];
+          const lit = liveDb >= seg.userData.thresholdDb - 2;
+          seg.material.emissiveIntensity = lit ? (0.85 + state.playBoost * 0.5) : 0.05;
+          seg.scale.x = lit ? 1.06 : 0.92;
+          if (lit) highestLitY = seg.position.y + 0.2;
+        }
+        if (dbCapMesh) {
+          dbCapMesh.position.y += (highestLitY - dbCapMesh.position.y) * 0.18;
+        }
+
+        // Expanding Sound-Pulse Rings
+        const hideQuadrant = state.arcade.active && !state.arcade.revealed;
+        const activeQ = QUADRANTS[getQuadrantFromValues(state.db, state.pitchVal)];
+        const ringColor = hideQuadrant ? 0xa855f7 : activeQ.hex;
+        pulseRings.forEach(function (ring) {
+          const spd = 0.38 + normPitch * 0.55 + state.playBoost * 0.75;
+          ring.userData.phase = (ring.userData.phase + dt * spd) % 1;
+          const p = ring.userData.phase;
+          const maxScale = 1.15 + normVol * 1.9;
+          const curScale = 0.65 + p * maxScale;
+          ring.scale.set(curScale, curScale, 1);
+          ring.material.color.setHex(ringColor);
+          ring.material.opacity = (1 - p) * (0.16 + state.playBoost * 0.52);
+        });
+
+        // Animate Individual 3D Sound Makers!
+        const energy = 0.35 + state.playBoost * 1.5;
+        if (activeSoundObjectParts.thunderBolt) {
+          const flash = state.playBoost > 0.1 ? (Math.sin(t * 28) > 0 ? 1.6 : 0.4) : 0.7;
+          activeSoundObjectParts.thunderBolt.scale.setScalar(0.95 + state.playBoost * 0.2);
+          activeSoundObjectParts.thunderBolt.children.forEach(function (c) { c.material.emissiveIntensity = flash; });
+        }
+        if (activeSoundObjectParts.drumMallet) {
+          activeSoundObjectParts.drumMallet.rotation.z = Math.sin(t * (4 + state.playBoost * 10)) * 0.32 * energy;
+          if (activeSoundObjectParts.drumBody) {
+            const wobble = 1 + Math.sin(t * 14) * 0.04 * state.playBoost;
+            activeSoundObjectParts.drumBody.scale.set(wobble, 1, wobble);
+          }
+        }
+        if (activeSoundObjectParts.alarmStriker) {
+          activeSoundObjectParts.alarmStriker.rotation.z = Math.sin(t * (16 + state.playBoost * 24)) * 0.42;
+          if (activeSoundObjectParts.alarmDome) {
+            activeSoundObjectParts.alarmDome.material.emissiveIntensity = 0.25 + Math.abs(Math.sin(t * 12)) * (0.3 + state.playBoost * 0.9);
+          }
+        }
+        if (activeSoundObjectParts.whistlePuffs) {
+          activeSoundObjectParts.whistlePuffs.children.forEach(function (puff, idx) {
+            const ph = (t * (1.8 + state.playBoost * 2.5) + idx * 0.33) % 1;
+            puff.position.y = 1.65 + ph * 0.95;
+            puff.scale.setScalar(0.6 + ph * 1.1);
+            puff.material.opacity = (1 - ph) * (0.35 + state.playBoost * 0.6);
+          });
+        }
+        if (activeSoundObjectParts.catTail) {
+          activeSoundObjectParts.catTail.rotation.z = Math.sin(t * 2.2) * 0.25;
+          if (activeSoundObjectParts.catBody) {
+            const purr = 1 + Math.sin(t * 18) * (0.012 + state.playBoost * 0.025);
+            activeSoundObjectParts.catBody.scale.set(1.15 * purr, 0.85 * purr, 0.95);
+          }
+        }
+        if (activeSoundObjectParts.fridgeBox) {
+          activeSoundObjectParts.fridgeBox.position.x = Math.sin(t * 36) * (0.008 + state.playBoost * 0.02);
+        }
+        if (activeSoundObjectParts.mosqWingL && activeSoundObjectParts.mosqWingR) {
+          const flap = Math.sin(t * 48) * 0.68;
+          activeSoundObjectParts.mosqWingL.rotation.x = flap;
+          activeSoundObjectParts.mosqWingR.rotation.x = -flap;
+          if (activeSoundObjectParts.mosqWhole) {
+            activeSoundObjectParts.mosqWhole.position.y = Math.sin(t * 5) * 0.14;
+          }
+        }
+        if (activeSoundObjectParts.tinyBellSwing) {
+          activeSoundObjectParts.tinyBellSwing.rotation.z = Math.sin(t * (5 + state.playBoost * 9)) * (0.14 + state.playBoost * 0.38);
+        }
+        if (activeSoundObjectParts.synthOrb) {
+          activeSoundObjectParts.synthOrb.rotation.y = t * (0.8 + normPitch * 2.2);
+          activeSoundObjectParts.synthRing1.rotation.x = t * 1.4;
+          activeSoundObjectParts.synthRing1.rotation.y = t * 0.9;
+          activeSoundObjectParts.synthRing2.rotation.z = -t * 1.6;
+        }
+        if (activeSoundObjectParts.mysteryCube) {
+          activeSoundObjectParts.mysteryCube.rotation.y = t * 1.1;
+          activeSoundObjectParts.mysteryCube.rotation.x = Math.sin(t * 1.5) * 0.22;
+          activeSoundObjectParts.mysteryCube.position.y = 1.25 + Math.sin(t * 2.4) * 0.12;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // =========================================================================
+      // 5. UI RENDERING & STATE SYNCHRONISATION
+      // =========================================================================
+      function renderSoundTiles() {
+        const grid = document.getElementById('sound-tiles-grid');
+        grid.innerHTML = '';
+        SOUNDS.forEach(function (snd) {
+          const q = QUADRANTS[snd.quadrant];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.soundId = snd.id;
+          btn.className = 'sound-tile text-left rounded-2xl p-2.5 border-2 bg-white hover:bg-slate-50 border-slate-200 flex items-center gap-2.5';
+          btn.innerHTML =
+            '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-2xl bg-slate-100 shrink-0">' + snd.emoji + '</div>' +
+            '<div class="min-w-0 flex-1">' +
+              '<div class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + snd.name + '</div>' +
+              '<div class="flex items-center gap-1 mt-0.5">' +
+                '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700">' + snd.db + ' dB</span>' +
+                '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ' + q.cssBadge + '">' + q.label + '</span>' +
+              '</div>' +
+            '</div>';
+          btn.addEventListener('click', function () {
+            if (state.arcade.active) {
+              exitArcadeMode();
+            }
+            selectPresetSound(snd.id, true);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderDecibelScale() {
+        const list = document.getElementById('db-scale-list');
+        list.innerHTML = '';
+        DECIBEL_SCALE.forEach(function (item, idx) {
+          const pct = Math.min(100, Math.round((item.db / 100) * 100));
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'w-full text-left rounded-2xl p-2.5 border border-slate-200 hover:border-indigo-400 bg-slate-50/80 hover:bg-indigo-50/60 transition flex items-center gap-3';
+          row.innerHTML =
+            '<span class="text-2xl w-8 text-center shrink-0">' + item.emoji + '</span>' +
+            '<div class="flex-1 min-w-0">' +
+              '<div class="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">' +
+                '<span class="truncate">' + item.title + '</span>' +
+                '<span class="ml-2 shrink-0 px-2 py-0.5 rounded-full ' + item.badgeClass + '">' + item.db + ' dB</span>' +
+              '</div>' +
+              '<div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">' +
+                '<div class="h-full rounded-full ' + item.barClass + '" style="width:' + pct + '%"></div>' +
+              '</div>' +
+            '</div>';
+          row.addEventListener('click', function () {
+            playUiChime('click');
+            document.getElementById('db-detail-emoji').textContent = item.emoji;
+            document.getElementById('db-detail-title').textContent = item.title;
+            document.getElementById('db-detail-desc').textContent = item.desc;
+            const badge = document.getElementById('db-detail-badge');
+            badge.textContent = item.db + ' dB • ' + item.zone;
+            badge.className = 'text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full ' + item.badgeClass;
+
+            // Preview dB height on 3D mixer if not in arcade
+            if (!state.arcade.active) {
+              state.mode = 'mixer';
+              state.db = Math.max(30, Math.min(98, item.db));
+              syncAllUI();
+            }
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function syncCameraButtons() {
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          const active = btn.dataset.cam === state.camPreset;
+          if (active) {
+            btn.className = 'cam-pill px-3 py-1 rounded-xl text-xs font-bold bg-indigo-500 text-white transition';
+          } else {
+            btn.className = 'cam-pill px-3 py-1 rounded-xl text-xs font-bold text-slate-200 hover:bg-white/10 transition';
+          }
+        });
+      }
+
+      function setCameraPreset(presetName) {
+        const p = CAM_PRESETS[presetName] || CAM_PRESETS['3d'];
+        state.camPreset = presetName;
+        camCtrl.targetTheta = p.theta;
+        camCtrl.targetPhi = p.phi;
+        camCtrl.targetRadius = p.radius;
+        syncCameraButtons();
+      }
+
+      function syncAllUI() {
+        const hideArcadeHints = state.arcade.active && !state.arcade.revealed;
+        const qId = getQuadrantFromValues(state.db, state.pitchVal);
+        const q = QUADRANTS[qId];
+        const isLoud = state.db >= 65;
+        const isHigh = state.pitchVal >= 50;
+
+        // Sliders & Mixer Labels (mask during unrevealed Arcade rounds)
+        const volSlider = document.getElementById('slider-volume');
+        const pitchSlider = document.getElementById('slider-pitch');
+        if (hideArcadeHints) {
+          volSlider.value = 65;
+          pitchSlider.value = 50;
+          volSlider.disabled = true;
+          pitchSlider.disabled = true;
+          document.getElementById('mixer-vol-label').textContent = '??? dB (Hidden in Arcade)';
+          document.getElementById('mixer-pitch-label').textContent = '??? (Hidden in Arcade)';
+        } else {
+          volSlider.disabled = false;
+          pitchSlider.disabled = false;
+          volSlider.value = state.db;
+          pitchSlider.value = state.pitchVal;
+          document.getElementById('mixer-vol-label').textContent = state.db + ' dB (' + (isLoud ? 'Loud' : 'Quiet') + ')';
+          document.getElementById('mixer-pitch-label').textContent = getPitchLabel(state.pitchVal);
+        }
+
+        // 3D Stage Top HUD Badges
+        const hudVolText = document.getElementById('hud-volume-text');
+        const hudPitchText = document.getElementById('hud-pitch-text');
+        const hudQuadText = document.getElementById('hud-quadrant-text');
+        const hudQuadPill = document.getElementById('hud-quadrant');
+        const banner = document.getElementById('stage-banner');
+
+        if (hideArcadeHints) {
+          hudVolText.textContent = '??? dB • WATCH WAVE HEIGHT';
+          hudPitchText.textContent = '??? • WATCH WAVE CLOSENESS';
+          hudQuadText.textContent = 'Mystery Quadrant';
+          hudQuadPill.className = 'glass-pill rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold text-fuchsia-300 flex items-center gap-1.5 shadow';
+          banner.classList.remove('hidden');
+        } else {
+          hudVolText.textContent = state.db + ' dB • ' + (isLoud ? 'LOUD' : 'QUIET');
+          hudPitchText.textContent = isHigh ? 'HIGH PITCH' : 'LOW PITCH';
+          hudQuadText.textContent = q.label;
+          hudQuadPill.className = 'glass-pill rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold ' + q.hudTextClass + ' flex items-center gap-1.5 shadow';
+          banner.classList.add('hidden');
+        }
+
+        // Highlight active sound tile
+        document.querySelectorAll('.sound-tile').forEach(function (tile) {
+          const isAct = (state.mode === 'preset' || (state.arcade.active && state.arcade.revealed)) && tile.dataset.soundId === state.activeSoundId;
+          if (isAct) {
+            tile.classList.add('active-tile', 'border-indigo-500', 'bg-indigo-50/70');
+            tile.classList.remove('border-slate-200', 'bg-white');
+          } else {
+            tile.classList.remove('active-tile', 'border-indigo-500', 'bg-indigo-50/70');
+            tile.classList.add('border-slate-200', 'bg-white');
+          }
+        });
+
+        // Mode pill & Science Secret card
+        const modePill = document.getElementById('active-mode-pill');
+        const secTitle = document.getElementById('secret-title');
+        const secBody = document.getElementById('secret-body');
+        const secBadge = document.getElementById('secret-badge');
+
+        if (hideArcadeHints) {
+          modePill.textContent = '🎯 Mystery Sound';
+          modePill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800';
+          secTitle.textContent = 'Detective Tip: Inspect the 3D Wave!';
+          secBody.innerHTML = 'Compare <strong>Wave Height</strong> (tall = loud, short = quiet) and <strong>Wave Closeness</strong> (packed = high pitch, wide = low pitch) before choosing a quadrant!';
+          secBadge.textContent = 'Arcade Mode';
+          secBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-fuchsia-200 text-fuchsia-950';
+        } else if (state.mode === 'mixer') {
+          modePill.textContent = '🎛️ Custom Wave';
+          modePill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800';
+          secTitle.textContent = q.secretTitle;
+          secBody.innerHTML = q.secretBody;
+          secBadge.textContent = q.label;
+          secBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + q.cssBadge;
+        } else {
+          const snd = SOUNDS.find(function (s) { return s.id === state.activeSoundId; }) || SOUNDS[0];
+          modePill.textContent = snd.emoji + ' ' + snd.name;
+          modePill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full ' + q.cssBadge;
+          secTitle.textContent = snd.secretTitle;
+          secBody.innerHTML = snd.secretBody;
+          secBadge.textContent = q.label;
+          secBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + q.cssBadge;
+        }
+
+        update3DActiveVisuals();
+      }
+
+      function selectPresetSound(soundId, autoPlay) {
+        const snd = SOUNDS.find(function (s) { return s.id === soundId; });
+        if (!snd) return;
+        state.mode = 'preset';
+        state.activeSoundId = snd.id;
+        state.db = snd.db;
+        state.pitchVal = snd.pitchVal;
+        syncAllUI();
+        if (autoPlay) {
+          playSynthesisedSound(snd.id, snd.db, snd.pitchVal);
+        }
+      }
+
+      // =========================================================================
+      // 6. TAB NAVIGATION
+      // =========================================================================
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          const isAct = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          if (isAct) {
+            btn.className = 'tab-btn active-tab px-4 py-2.5 rounded-2xl text-sm font-display font-bold transition flex items-center gap-2';
+          } else {
+            btn.className = 'tab-btn px-4 py-2.5 rounded-2xl text-sm font-display font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2';
+          }
+        });
+        document.querySelectorAll('.tab-panel').forEach(function (panel) {
+          panel.classList.add('hidden');
+        });
+        const target = document.getElementById('tab-panel-' + tabName);
+        if (target) target.classList.remove('hidden');
+      }
+
+      // =========================================================================
+      // 7. 4-QUADRANT SOUND SORTER ARCADE LOGIC
+      // =========================================================================
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function updateArcadeScoreboard() {
+        document.getElementById('arcade-round-display').textContent = Math.min(state.arcade.roundIdx + 1, 8) + ' / 8';
+        document.getElementById('arcade-score-display').textContent = state.arcade.score;
+        document.getElementById('arcade-streak-display').textContent = '🔥 ' + state.arcade.streak;
+      }
+
+      function startArcadeGame() {
+        state.arcade.active = true;
+        state.arcade.deck = shuffleArray(SOUNDS);
+        state.arcade.roundIdx = 0;
+        state.arcade.score = 0;
+        state.arcade.streak = 0;
+        state.arcade.bestStreak = 0;
+        state.arcade.attemptsThisRound = 0;
+        state.arcade.revealed = false;
+
+        document.getElementById('arcade-start-screen').classList.add('hidden');
+        document.getElementById('arcade-finish-screen').classList.add('hidden');
+        document.getElementById('arcade-play-screen').classList.remove('hidden');
+
+        loadArcadeRound();
+      }
+
+      function loadArcadeRound() {
+        const currentSnd = state.arcade.deck[state.arcade.roundIdx];
+        state.mode = 'arcade';
+        state.activeSoundId = currentSnd.id;
+        state.db = currentSnd.db;
+        state.pitchVal = currentSnd.pitchVal;
+        state.arcade.attemptsThisRound = 0;
+        state.arcade.revealed = false;
+
+        updateArcadeScoreboard();
+        document.getElementById('arcade-clue-tag').textContent = 'Mystery Clue #' + (state.arcade.roundIdx + 1);
+        document.getElementById('arcade-clue-text').textContent = currentSnd.clue;
+        document.getElementById('arcade-feedback').classList.add('hidden');
+        document.getElementById('btn-arcade-next').classList.add('hidden');
+
+        document.querySelectorAll('.quad-btn').forEach(function (b) {
+          b.disabled = false;
+          b.classList.remove('opacity-50', 'ring-4', 'ring-emerald-400', 'ring-rose-400');
+        });
+
+        syncAllUI();
+        playSynthesisedSound(currentSnd.id, currentSnd.db, currentSnd.pitchVal);
+      }
+
+      function handleArcadeGuess(chosenQuad, btnEl) {
+        if (!state.arcade.active || state.arcade.revealed) return;
+        const currentSnd = state.arcade.deck[state.arcade.roundIdx];
+        const correctQuad = currentSnd.quadrant;
+        const fbBox = document.getElementById('arcade-feedback');
+        const fbIcon = document.getElementById('arcade-fb-icon');
+        const fbTitle = document.getElementById('arcade-fb-title');
+        const fbDesc = document.getElementById('arcade-fb-desc');
+        const nextBtn = document.getElementById('btn-arcade-next');
+
+        fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-950', 'bg-amber-50', 'border-amber-300', 'text-amber-950', 'bg-rose-50', 'border-rose-300', 'text-rose-950');
+
+        if (chosenQuad === correctQuad) {
+          playUiChime('correct');
+          state.arcade.revealed = true;
+          if (state.arcade.attemptsThisRound === 0) {
+            state.arcade.score += 1;
+            state.arcade.streak += 1;
+            if (state.arcade.streak > state.arcade.bestStreak) state.arcade.bestStreak = state.arcade.streak;
+          } else {
+            state.arcade.streak = 0;
+          }
+          updateArcadeScoreboard();
+
+          btnEl.classList.add('ring-4', 'ring-emerald-400');
+          document.querySelectorAll('.quad-btn').forEach(function (b) { b.disabled = true; });
+
+          fbBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
+          fbIcon.textContent = currentSnd.emoji;
+          fbTitle.textContent = 'Brilliant! It is the ' + currentSnd.name + ' (' + QUADRANTS[correctQuad].label + ')!';
+          fbDesc.textContent = 'At ' + currentSnd.db + ' dB (' + currentSnd.volWord + ') with ' + currentSnd.pitchWord + ', its 3D model is now revealed on the glowing stage!';
+          nextBtn.textContent = state.arcade.roundIdx < 7 ? 'Next Mystery Sound ➔' : 'See My Trophy 🏆';
+          nextBtn.classList.remove('hidden');
+          syncAllUI();
+        } else {
+          playUiChime('wrong');
+          state.arcade.attemptsThisRound += 1;
+          state.arcade.streak = 0;
+          updateArcadeScoreboard();
+
+          btnEl.disabled = true;
+          btnEl.classList.add('opacity-50', 'ring-4', 'ring-rose-400');
+
+          if (state.arcade.attemptsThisRound >= 2) {
+            // Reveal after 2 tries to keep learners encouraged!
+            state.arcade.revealed = true;
+            document.querySelectorAll('.quad-btn').forEach(function (b) { b.disabled = true; });
+            fbBox.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-950');
+            fbIcon.textContent = currentSnd.emoji;
+            fbTitle.textContent = 'Revealed: ' + currentSnd.name + ' is ' + QUADRANTS[correctQuad].label + '!';
+            fbDesc.textContent = 'Check the 3D wave: ' + currentSnd.db + ' dB means ' + currentSnd.volWord + ' volume, and the wave spacing shows ' + currentSnd.pitchWord + '.';
+            nextBtn.textContent = state.arcade.roundIdx < 7 ? 'Next Mystery Sound ➔' : 'See My Trophy 🏆';
+            nextBtn.classList.remove('hidden');
+            syncAllUI();
+          } else {
+            fbBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-950');
+            fbIcon.textContent = '🔎';
+            const chosenLoud = chosenQuad.startsWith('loud');
+            const actualLoud = correctQuad.startsWith('loud');
+            const hint = chosenLoud !== actualLoud
+              ? 'Check the WAVE HEIGHT and the 3D Decibel Meter Bar on the right — is it tall (Loud) or short (Quiet)?'
+              : 'You nailed the volume! Now check the WAVE CLOSENESS — are the peaks packed closely together (High) or widely spaced (Low)?';
+            fbTitle.textContent = 'Not quite — have another listen!';
+            fbDesc.textContent = hint;
+            nextBtn.classList.add('hidden');
+          }
+        }
+      }
+
+      function finishArcadeGame() {
+        playUiChime('fanfare');
+        state.arcade.active = false;
+        document.getElementById('arcade-play-screen').classList.add('hidden');
+        document.getElementById('arcade-finish-screen').classList.remove('hidden');
+
+        const s = state.arcade.score;
+        const iconEl = document.getElementById('arcade-trophy-icon');
+        const titleEl = document.getElementById('arcade-trophy-title');
+        const sumEl = document.getElementById('arcade-trophy-summary');
+
+        if (s >= 7) {
+          iconEl.textContent = '🏆';
+          titleEl.textContent = 'Gold Sound Matrix Master! (' + s + ' / 8)';
+        } else if (s >= 5) {
+          iconEl.textContent = '🥈';
+          titleEl.textContent = 'Silver Wave Detective! (' + s + ' / 8)';
+        } else {
+          iconEl.textContent = '🌟';
+          titleEl.textContent = 'Rising Sound Explorer! (' + s + ' / 8)';
+        }
+        sumEl.textContent = 'You got ' + s + ' out of 8 first-try matches with a best streak of ' + state.arcade.bestStreak + '! You proved that volume (dB) and pitch are completely separate properties of sound.';
+        syncAllUI();
+      }
+
+      function exitArcadeMode() {
+        state.arcade.active = false;
+        state.arcade.revealed = false;
+        document.getElementById('arcade-play-screen').classList.add('hidden');
+        document.getElementById('arcade-finish-screen').classList.add('hidden');
+        document.getElementById('arcade-start-screen').classList.remove('hidden');
+        selectPresetSound(state.activeSoundId || 'thunder', false);
+      }
+
+      // =========================================================================
+      // 8. EVENT LISTENERS & INITIALISATION
+      // =========================================================================
+      function bindEvents() {
+        // Mute toggle
+        document.getElementById('btn-mute').addEventListener('click', function () {
+          state.muted = !state.muted;
+          if (state.muted) stopAllAudio();
+          const btn = document.getElementById('btn-mute');
+          document.getElementById('mute-icon').textContent = state.muted ? '🔇' : '🔊';
+          document.getElementById('mute-label').textContent = state.muted ? 'Muted' : 'Sound On';
+          btn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+          btn.className = state.muted
+            ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition shadow-sm'
+            : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition shadow-sm';
+        });
+
+        // Reset Stage (also syncs camera pills cleanly!)
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          stopAllAudio();
+          playUiChime('click');
+          if (state.arcade.active) exitArcadeMode();
+          setCameraPreset('3d');
+          selectPresetSound('thunder', false);
+        });
+
+        // Camera preset buttons
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playUiChime('click');
+            setCameraPreset(btn.dataset.cam);
+          });
+        });
+
+        // Play Sound button
+        document.getElementById('btn-play-sound').addEventListener('click', function () {
+          if (state.mode === 'mixer') {
+            playSynthesisedSound('custom', state.db, state.pitchVal);
+          } else {
+            playSynthesisedSound(state.activeSoundId, state.db, state.pitchVal);
+          }
+        });
+
+        // Quick jump to Arcade tab
+        document.getElementById('btn-jump-arcade').addEventListener('click', function () {
+          playUiChime('click');
+          switchTab('arcade');
+          document.getElementById('tab-panel-arcade').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        // Free Wave Mixer Sliders
+        const volSlider = document.getElementById('slider-volume');
+        const pitchSlider = document.getElementById('slider-pitch');
+        function onMixerChange() {
+          if (state.arcade.active) exitArcadeMode();
+          state.mode = 'mixer';
+          state.db = parseInt(volSlider.value, 10);
+          state.pitchVal = parseInt(pitchSlider.value, 10);
+          syncAllUI();
+        }
+        volSlider.addEventListener('input', onMixerChange);
+        pitchSlider.addEventListener('input', onMixerChange);
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playUiChime('click');
+            switchTab(btn.dataset.tab);
+          });
+        });
+
+        // Quick inspect buttons in Tab 1
+        document.querySelectorAll('[data-quick-sound]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (state.arcade.active) exitArcadeMode();
+            selectPresetSound(btn.dataset.quickSound, true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // Arcade buttons
+        document.getElementById('btn-arcade-start').addEventListener('click', startArcadeGame);
+        document.getElementById('btn-arcade-restart').addEventListener('click', startArcadeGame);
+        document.getElementById('btn-arcade-exit').addEventListener('click', exitArcadeMode);
+        document.getElementById('btn-arcade-back-explore').addEventListener('click', function () {
+          exitArcadeMode();
+          switchTab('guide');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        document.getElementById('btn-arcade-replay').addEventListener('click', function () {
+          if (!state.arcade.active) return;
+          const snd = state.arcade.deck[state.arcade.roundIdx];
+          playSynthesisedSound(snd.id, snd.db, snd.pitchVal);
+        });
+        document.getElementById('btn-arcade-next').addEventListener('click', function () {
+          if (state.arcade.roundIdx < 7) {
+            state.arcade.roundIdx += 1;
+            loadArcadeRound();
+          } else {
+            finishArcadeGame();
+          }
+        });
+        document.querySelectorAll('.quad-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            handleArcadeGuess(btn.dataset.answer, btn);
+          });
+        });
+      }
+
+      // Boot
+      renderSoundTiles();
+      renderDecibelScale();
+      bindEvents();
+      initThreeScene();
+      selectPresetSound('thunder', false);
+      syncCameraButtons();
+    })();
+  </script>
+</body>
+</html>

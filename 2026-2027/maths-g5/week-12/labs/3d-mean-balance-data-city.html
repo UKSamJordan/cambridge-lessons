@@ -1,0 +1,2456 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Mean Balance &amp; Data City — Cambridge Stage 6 Maths Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+      color: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px);
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 25%, #1e1b4b 0%, #0f172a 68%, #020617 100%);
+      touch-action: none;
+    }
+    input[type="range"].tower-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].tower-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+      cursor: pointer;
+    }
+    input[type="range"].tower-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+      cursor: pointer;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    }
+    .pulse-amber {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-indigo-100 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-2xl shadow-md shadow-indigo-200">
+          🏙️
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+            3D Mean Balance &amp; Data City
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Cambridge Stage 6 • 6Ss.03</span>
+            <span>Mode • Bimodal • Median • Mean • Range &amp; Outliers</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound" type="button" class="tactile-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center gap-1.5 border border-slate-200">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <button id="btn-reset" type="button" class="tactile-btn px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-1.5 shadow-sm shadow-indigo-200">
+          <span>↺</span>
+          <span>Reset City</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+    <!-- 12-Column Interactive 3D Stage + Hands-On Controls -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Left 7 Columns: 3D Data City Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div id="stage-container" class="stage-wrapper relative w-full h-[450px] sm:h-[520px] lg:h-[620px] rounded-3xl overflow-hidden shadow-xl shadow-indigo-950/20 border-2 border-indigo-500/30 select-none">
+          <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900 text-white">
+            <div class="text-5xl mb-3">🏙️</div>
+            <h2 class="text-xl font-bold mb-2">3D WebGL View Unavailable</h2>
+            <p class="text-slate-300 text-sm max-w-md">
+              Your browser could not start the 3D graphics engine. You can still use the live maths readouts, sliders, outlier explorer, and Detective Arcade below!
+            </p>
+          </div>
+
+          <!-- Top-Left Live Maths HUD Pills -->
+          <div class="absolute top-3 left-3 right-36 flex flex-wrap gap-1.5 pointer-events-none z-10">
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-amber-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-xs text-amber-300 font-bold uppercase tracking-wide">Mean</span>
+              <span id="hud-mean" class="text-sm sm:text-base font-extrabold text-amber-300 font-display">6</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-fuchsia-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-xs text-fuchsia-300 font-bold uppercase tracking-wide">Median</span>
+              <span id="hud-median" class="text-sm sm:text-base font-extrabold text-fuchsia-300 font-display">6</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-emerald-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-xs text-emerald-300 font-bold uppercase tracking-wide">Mode</span>
+              <span id="hud-mode" class="text-sm sm:text-base font-extrabold text-emerald-300 font-display">6</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-cyan-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-xs text-cyan-300 font-bold uppercase tracking-wide">Range</span>
+              <span id="hud-range" class="text-sm sm:text-base font-extrabold text-cyan-300 font-display">4</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-indigo-400/40 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-xs text-indigo-200 font-bold uppercase tracking-wide">Total</span>
+              <span id="hud-total" class="text-xs sm:text-sm font-bold text-indigo-100">30 ÷ 5</span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera View Pills -->
+          <div class="absolute top-3 right-3 flex flex-col sm:flex-row gap-1 hud-glass p-1 rounded-xl border border-white/15 z-10 shadow-lg">
+            <button type="button" data-cam="3d" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition bg-indigo-500 text-white">3D</button>
+            <button type="button" data-cam="front" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">Front</button>
+            <button type="button" data-cam="top" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">Top</button>
+          </div>
+
+          <!-- Bottom Status & Controls Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+            <div id="stage-status" class="hud-glass px-3 py-1.5 rounded-xl border border-white/15 text-xs font-semibold text-indigo-100 shadow-lg">
+              ✨ Drag to orbit • Scroll to zoom • Raise or lower towers to reshape Data City!
+            </div>
+            <div id="outlier-badge" class="hidden hud-glass px-3 py-1.5 rounded-xl border border-rose-400/70 text-xs font-bold text-rose-300 shadow-lg">
+              🚨 Outlier Skyscraper Detected!
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 5 Columns: Hands-On Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Presets Card -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <span>⚡</span> City Presets
+            </h2>
+            <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+              <button id="btn-count-5" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-indigo-600 text-white">5 Towers (Odd)</button>
+              <button id="btn-count-6" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">6 Towers (Even)</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-preset="balanced" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 transition">
+              <div class="text-sm font-bold text-indigo-900">⚖️ Balanced Squad</div>
+              <div class="text-[11px] font-medium text-indigo-600">5 towers • Clean Mean 6</div>
+            </button>
+            <button type="button" data-preset="bimodal" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 transition">
+              <div class="text-sm font-bold text-emerald-900">👯 Bimodal Twins</div>
+              <div class="text-[11px] font-medium text-emerald-700">Two tied Modes: 3 &amp; 11</div>
+            </button>
+            <button type="button" data-preset="outlier" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-rose-200 bg-rose-50/70 hover:bg-rose-100 transition">
+              <div class="text-sm font-bold text-rose-900">🏙️ Outlier Skyscraper!</div>
+              <div class="text-[11px] font-medium text-rose-700">Tower 6 shoots to 24!</div>
+            </button>
+            <button type="button" data-preset="even6" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-violet-200 bg-violet-50/70 hover:bg-violet-100 transition">
+              <div class="text-sm font-bold text-violet-900">🌆 Even 6-Tower City</div>
+              <div class="text-[11px] font-medium text-violet-700">Twin-middle Median bridge</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Visualiser Action Toggles -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80 space-y-2">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5 mb-1">
+            <span>🎛️</span> 3D Visualiser Tools
+          </h2>
+          <button id="btn-level-mean" type="button" class="tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 transition">
+            <span class="flex items-center gap-2"><span>⚖️</span> Level Towers (Show Mean!)</span>
+            <span id="badge-level" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-amber-700 border border-amber-200">OFF</span>
+          </button>
+          <button id="btn-sort-median" type="button" class="tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-fuchsia-300 bg-fuchsia-50 text-fuchsia-950 hover:bg-fuchsia-100 transition">
+            <span class="flex items-center gap-2"><span>🔢</span> Sort Towers (Show Median!)</span>
+            <span id="badge-sort" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-fuchsia-700 border border-fuchsia-200">OFF</span>
+          </button>
+          <button id="btn-mode-range" type="button" class="tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 transition">
+            <span class="flex items-center gap-2"><span>⭐</span> Highlight Mode &amp; Range Bridge</span>
+            <span id="badge-mode-range" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-emerald-700 border border-emerald-200">OFF</span>
+          </button>
+        </div>
+
+        <!-- Tower Height Sliders -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <span>🧱</span> Tower Heights <span class="text-xs font-semibold text-slate-400">(1 to 24 blocks)</span>
+            </h2>
+            <button id="btn-random-city" type="button" class="tactile-btn text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-xl border border-indigo-100">
+              🎲 Shuffle
+            </button>
+          </div>
+          <div id="tower-controls-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Dynamic Maths Secret Card -->
+        <div id="maths-secret-card" class="rounded-3xl p-4 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-200 shadow-sm">
+          <div class="flex items-start gap-2.5">
+            <div class="text-2xl leading-none mt-0.5">💡</div>
+            <div>
+              <h3 id="secret-title" class="text-sm font-bold text-amber-900 uppercase tracking-wide">Maths Secret</h3>
+              <p id="secret-body" class="text-xs sm:text-sm text-amber-950/90 mt-1 leading-relaxed font-medium">
+                Tap "Level Towers" to watch glowing blocks fly off tall towers onto short towers until every tower shares the exact golden Mean Horizon!
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Lower Tabbed Explorer -->
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200/70 border border-slate-200/80 overflow-hidden">
+      <!-- Tab Headers -->
+      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/80 p-2 gap-2">
+        <button type="button" data-tab="measures" class="tab-btn tactile-btn flex-1 min-w-[160px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition bg-indigo-600 text-white shadow-sm">
+          🧭 Meet the 4 Measures
+        </button>
+        <button type="button" data-tab="outliers" class="tab-btn tactile-btn flex-1 min-w-[160px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition text-slate-600 hover:bg-white hover:text-slate-900">
+          🏙️ Outlier &amp; Context Picker
+        </button>
+        <button type="button" data-tab="arcade" class="tab-btn tactile-btn flex-1 min-w-[160px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition text-slate-600 hover:bg-white hover:text-slate-900">
+          🕵️ Data City Detective Arcade
+        </button>
+      </div>
+
+      <!-- Tab 1: Meet the 4 Measures -->
+      <div id="tab-measures" class="tab-panel p-5 sm:p-6 space-y-5">
+        <div class="rounded-2xl bg-cyan-50 border-2 border-cyan-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="text-3xl">⚠️</div>
+          <div>
+            <h3 class="font-display font-bold text-cyan-950 text-base">Crucial Cambridge Rule: Range is SPREAD, NOT an Average!</h3>
+            <p class="text-sm text-cyan-900 mt-0.5">
+              <strong>Mode</strong>, <strong>Median</strong>, and <strong>Mean</strong> are the <strong>3 averages</strong> (they find a typical centre of the data).
+              <strong>Range</strong> (Largest − Smallest) tells us how <strong>spread out</strong> or consistent the towers are — a smaller range means more consistent data!
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Mode Card -->
+          <div class="rounded-2xl p-4 bg-emerald-50/70 border-2 border-emerald-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">AVERAGE #1</span>
+                <span class="text-2xl">⭐</span>
+              </div>
+              <h3 class="font-display text-xl font-bold text-emerald-950">Mode</h3>
+              <p class="text-xs font-bold text-emerald-700 uppercase tracking-wide mt-0.5">Most Frequent Value</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                Look for the tower height that appears <strong>most often</strong>. A set can have <strong>no mode</strong> (all heights appear once) or be <strong>bimodal</strong> (two tied heights!).
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-emerald-200">
+              <div class="text-xs font-bold text-emerald-800 uppercase">Current City Mode</div>
+              <div id="card-mode-calc" class="text-base font-extrabold text-emerald-950 font-display mt-0.5">6</div>
+            </div>
+          </div>
+
+          <!-- Median Card -->
+          <div class="rounded-2xl p-4 bg-fuchsia-50/70 border-2 border-fuchsia-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-fuchsia-600 text-white text-xs font-bold">AVERAGE #2</span>
+                <span class="text-2xl">🔢</span>
+              </div>
+              <h3 class="font-display text-xl font-bold text-fuchsia-950">Median</h3>
+              <p class="text-xs font-bold text-fuchsia-700 uppercase tracking-wide mt-0.5">Exact Middle (Ordered!)</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                <strong>Always sort smallest to largest first!</strong> For an odd count, pick the middle tower. For an even count, find halfway between the <strong>two middle towers</strong>.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-fuchsia-200">
+              <div class="text-xs font-bold text-fuchsia-800 uppercase">Current City Median</div>
+              <div id="card-median-calc" class="text-sm font-extrabold text-fuchsia-950 mt-0.5">Sorted: 4, 6, [6], 6, 8 → 6</div>
+            </div>
+          </div>
+
+          <!-- Mean Card -->
+          <div class="rounded-2xl p-4 bg-amber-50/70 border-2 border-amber-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold">AVERAGE #3</span>
+                <span class="text-2xl">⚖️</span>
+              </div>
+              <h3 class="font-display text-xl font-bold text-amber-950">Mean</h3>
+              <p class="text-xs font-bold text-amber-700 uppercase tracking-wide mt-0.5">Fair Equal Share</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                <strong>Add all blocks together</strong>, then <strong>divide by the number of towers</strong>. Levelling the towers into a flat skyline physically shows the Mean!
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-amber-200">
+              <div class="text-xs font-bold text-amber-800 uppercase">Current City Mean</div>
+              <div id="card-mean-calc" class="text-sm font-extrabold text-amber-950 mt-0.5">30 ÷ 5 = 6</div>
+            </div>
+          </div>
+
+          <!-- Range Card -->
+          <div class="rounded-2xl p-4 bg-cyan-50/70 border-2 border-cyan-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-cyan-600 text-white text-xs font-bold">MEASURE OF SPREAD</span>
+                <span class="text-2xl">📏</span>
+              </div>
+              <h3 class="font-display text-xl font-bold text-cyan-950">Range</h3>
+              <p class="text-xs font-bold text-cyan-700 uppercase tracking-wide mt-0.5">Largest − Smallest</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                Subtract the shortest tower from the tallest tower. Range measures how <strong>spread out</strong> the data is — never call it an average!
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-cyan-200">
+              <div class="text-xs font-bold text-cyan-800 uppercase">Current City Range</div>
+              <div id="card-range-calc" class="text-sm font-extrabold text-cyan-950 mt-0.5">8 − 4 = 4</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Outlier & Context Picker Guide -->
+      <div id="tab-outliers" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Live Outlier Impact Lab -->
+          <div class="lg:col-span-5 rounded-2xl p-5 bg-slate-900 text-white border border-indigo-500/30 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-lg font-bold text-amber-300">🔬 Live Tallest-Tower Impact Meter</h3>
+              <button id="btn-trigger-outlier" type="button" class="tactile-btn px-3 py-1 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold">
+                🏙️ Drop 24-Block Outlier!
+              </button>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Watch how removing the single tallest tower (<span id="impact-max-label" class="font-bold text-rose-300">8</span> blocks) changes the <strong>Mean</strong> compared with the <strong>Median</strong>:
+            </p>
+            <div class="space-y-3 bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span class="text-amber-300">Mean Shift (Pulled by Outliers!)</span>
+                  <span id="impact-mean-text" class="text-white">6 → 5.5 (shift: 0.5)</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-slate-700 overflow-hidden">
+                  <div id="impact-mean-bar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 rounded-full transition-all duration-300" style="width: 15%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span class="text-fuchsia-300">Median Shift (Stays Calm &amp; Steady!)</span>
+                  <span id="impact-median-text" class="text-white">6 → 6 (shift: 0)</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-slate-700 overflow-hidden">
+                  <div id="impact-median-bar" class="h-full bg-gradient-to-r from-fuchsia-400 to-indigo-400 rounded-full transition-all duration-300" style="width: 5%"></div>
+                </div>
+              </div>
+            </div>
+            <div id="impact-verdict" class="text-xs font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 rounded-xl p-3">
+              Your city is currently balanced — both Mean and Median sit close to the centre!
+            </div>
+          </div>
+
+          <!-- Context Picker Table + Loadable Real-World Scenarios -->
+          <div class="lg:col-span-7 space-y-3">
+            <h3 class="font-display text-lg font-bold text-slate-900">🎯 Which Average Should You Choose in Real Life?</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="rounded-2xl p-3.5 bg-amber-50 border border-amber-200 flex flex-col justify-between">
+                <div>
+                  <div class="text-lg font-bold text-amber-900">⚖️ Use MEAN</div>
+                  <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                    Best when all numbers are fairly close together with <strong>no extreme outlier</strong>, and every value matters equally (e.g. fair quiz scores or daily rainfall).
+                  </p>
+                </div>
+                <button type="button" data-scenario="goals" class="scenario-btn tactile-btn mt-3 w-full py-1.5 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">
+                  ⚽ Load Weekly Goals
+                </button>
+              </div>
+
+              <div class="rounded-2xl p-3.5 bg-fuchsia-50 border border-fuchsia-200 flex flex-col justify-between">
+                <div>
+                  <div class="text-lg font-bold text-fuchsia-900">🔢 Use MEDIAN</div>
+                  <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                    Best when an <strong>extreme outlier</strong> crashes the data (e.g. one mega-mansion on a street of modest cottages). The Median ignores the extreme height!
+                  </p>
+                </div>
+                <button type="button" data-scenario="houses" class="scenario-btn tactile-btn mt-3 w-full py-1.5 px-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+                  🏠 Load Street Houses
+                </button>
+              </div>
+
+              <div class="rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200 flex flex-col justify-between">
+                <div>
+                  <div class="text-lg font-bold text-emerald-900">⭐ Use MODE</div>
+                  <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                    Best for finding the <strong>most popular size or category</strong> (e.g. which trainer size a shop should restock, or favourite ice-cream flavour!).
+                  </p>
+                </div>
+                <button type="button" data-scenario="shoes" class="scenario-btn tactile-btn mt-3 w-full py-1.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                  👟 Load Shoe Sizes
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-3.5 bg-indigo-50/70 border border-indigo-200 text-xs sm:text-sm text-indigo-950">
+              <strong>🔍 Pro Detective Check:</strong> Whenever you compare two groups (like Team A vs Team B), always report <strong>one average</strong> (Mean or Median) <em>and</em> the <strong>Range</strong> so you know both how high they score AND how consistent they are!
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Data City Detective Arcade -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-4">
+          <!-- Arcade Top Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-900 via-violet-900 to-slate-900 text-white rounded-2xl p-4 shadow-md">
+            <div>
+              <h3 class="font-display text-xl font-bold flex items-center gap-2">
+                <span>🕵️</span> Data City Detective Arcade
+              </h3>
+              <p class="text-xs text-indigo-200">Solve 8 randomised Cambridge Stage 6 data mysteries to earn your Chief Analyst Badge!</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-center">
+                <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Score</div>
+                <div id="arcade-score" class="font-display text-lg font-bold text-amber-300">0 / 8</div>
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-center">
+                <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Streak</div>
+                <div id="arcade-streak" class="font-display text-lg font-bold text-emerald-300">🔥 0</div>
+              </div>
+              <button id="btn-new-mission" type="button" class="tactile-btn px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow">
+                🔄 New Mission
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-bold text-slate-500">
+              <span id="arcade-progress-label">Case 1 of 8</span>
+              <span id="arcade-case-tag" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Missing Tower Mean</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div id="arcade-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 rounded-full transition-all duration-300" style="width: 12.5%"></div>
+            </div>
+          </div>
+
+          <!-- Active Question Container -->
+          <div id="arcade-question-card" class="rounded-3xl border-2 border-slate-200 bg-slate-50/70 p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <h4 id="arcade-prompt" class="font-display text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                Loading your first Data City case...
+              </h4>
+              <button id="btn-load-case-3d" type="button" class="tactile-btn hidden shrink-0 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-bold border border-indigo-200">
+                🏙️ Show Towers in 3D!
+              </button>
+            </div>
+
+            <div id="arcade-data-strip" class="flex flex-wrap gap-2"></div>
+
+            <div id="arcade-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 text-sm font-medium border-2"></div>
+
+            <div class="flex justify-end">
+              <button id="btn-next-case" type="button" class="tactile-btn hidden px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md">
+                Next Case →
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Mission Summary -->
+          <div id="arcade-summary" class="hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-indigo-50 p-6 text-center space-y-3">
+            <div id="summary-medal" class="text-6xl">🏆</div>
+            <h4 id="summary-title" class="font-display text-2xl font-bold text-slate-900">Mission Complete!</h4>
+            <p id="summary-text" class="text-slate-600 text-sm max-w-md mx-auto"></p>
+            <div class="pt-2">
+              <button id="btn-replay-mission" type="button" class="tactile-btn px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md">
+                🚀 Play Fresh 8-Case Mission
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. OFFLINE WEB AUDIO SYNTHESISER (With Mute Toggle)
+      // =========================================================================
+      const AudioFX = (function () {
+        let ctx = null;
+        let muted = false;
+
+        function ensureCtx() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(function () {});
+          }
+          return ctx;
+        }
+
+        function tone(freq, duration, type, gainPeak, delay) {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const t0 = ac.currentTime + (delay || 0);
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gainPeak || 0.12, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        }
+
+        return {
+          setMuted: function (m) { muted = !!m; },
+          isMuted: function () { return muted; },
+          blockNote: function (height) {
+            const base = 220 + height * 22;
+            tone(base, 0.11, 'triangle', 0.11, 0);
+          },
+          toggleOn: function () {
+            tone(440, 0.11, 'sine', 0.1, 0);
+            tone(660, 0.15, 'sine', 0.11, 0.07);
+          },
+          toggleOff: function () {
+            tone(420, 0.09, 'sine', 0.08, 0);
+            tone(310, 0.12, 'sine', 0.08, 0.06);
+          },
+          levelBell: function () {
+            tone(523.25, 0.18, 'triangle', 0.11, 0);
+            tone(659.25, 0.18, 'triangle', 0.11, 0.09);
+            tone(783.99, 0.28, 'sine', 0.13, 0.18);
+          },
+          whoosh: function () {
+            tone(330, 0.14, 'sine', 0.09, 0);
+            tone(494, 0.16, 'sine', 0.09, 0.08);
+          },
+          outlierAlarm: function () {
+            tone(290, 0.14, 'sawtooth', 0.07, 0);
+            tone(580, 0.22, 'triangle', 0.11, 0.1);
+            tone(870, 0.26, 'sine', 0.11, 0.22);
+          },
+          correct: function () {
+            tone(523.25, 0.14, 'triangle', 0.12, 0);
+            tone(659.25, 0.14, 'triangle', 0.12, 0.08);
+            tone(783.99, 0.18, 'triangle', 0.13, 0.16);
+            tone(1046.5, 0.28, 'sine', 0.12, 0.24);
+          },
+          wrong: function () {
+            tone(280, 0.16, 'sawtooth', 0.07, 0);
+            tone(210, 0.24, 'sawtooth', 0.07, 0.12);
+          },
+          fanfare: function () {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            notes.forEach(function (n, idx) {
+              tone(n, 0.22, 'triangle', 0.12, idx * 0.09);
+            });
+          }
+        };
+      })();
+
+      // =========================================================================
+      // 2. DATA STATE & STATISTICS ENGINE
+      // =========================================================================
+      const TOWER_PALETTE = [
+        { hex: '#6366f1', three: 0x6366f1, label: 'Indigo' },
+        { hex: '#06b6d4', three: 0x06b6d4, label: 'Cyan' },
+        { hex: '#8b5cf6', three: 0x8b5cf6, label: 'Violet' },
+        { hex: '#ec4899', three: 0xec4899, label: 'Pink' },
+        { hex: '#3b82f6', three: 0x3b82f6, label: 'Blue' },
+        { hex: '#f97316', three: 0xf97316, label: 'Orange' }
+      ];
+
+      const PRESETS = {
+        balanced: { heights: [4, 6, 6, 8, 6], label: 'Balanced Squad' },
+        bimodal:  { heights: [3, 3, 7, 11, 11], label: 'Bimodal Twins' },
+        outlier:  { heights: [3, 5, 5, 5, 6, 24], label: 'Outlier Skyscraper!' },
+        even6:    { heights: [4, 6, 6, 9, 10, 13], label: 'Even 6-Tower City' }
+      };
+
+      const SCENARIOS = {
+        goals:  { heights: [4, 5, 6, 5, 5], label: 'Weekly Football Goals (Balanced — Mean shines!)' },
+        houses: { heights: [3, 4, 4, 5, 4, 24], label: 'Street House Heights (1 Mansion Outlier — Median shines!)' },
+        shoes:  { heights: [4, 6, 6, 6, 7, 9], label: 'Trainer Sizes Sold (Popular Size 6 — Mode shines!)' }
+      };
+
+      const state = {
+        heights: [4, 6, 6, 8, 6],
+        isLevelled: false,
+        isSorted: false,
+        showModeRange: false,
+        activeCamera: '3d',
+        lastPresetNote: ''
+      };
+
+      function fmtNum(val) {
+        if (Math.abs(val - Math.round(val)) < 1e-9) {
+          return String(Math.round(val));
+        }
+        const fixed2 = Number(val.toFixed(2));
+        return String(fixed2);
+      }
+
+      function computeStats(arr) {
+        const n = arr.length;
+        const total = arr.reduce(function (a, b) { return a + b; }, 0);
+        const mean = total / n;
+
+        const indexed = arr.map(function (h, i) { return { h: h, origIdx: i }; });
+        indexed.sort(function (a, b) {
+          if (a.h !== b.h) return a.h - b.h;
+          return a.origIdx - b.origIdx;
+        });
+
+        const sortedVals = indexed.map(function (item) { return item.h; });
+        const min = sortedVals[0];
+        const max = sortedVals[n - 1];
+        const range = max - min;
+
+        let median;
+        let medianIndices = [];
+        if (n % 2 === 1) {
+          const mid = Math.floor(n / 2);
+          median = sortedVals[mid];
+          medianIndices = [indexed[mid].origIdx];
+        } else {
+          const m1 = n / 2 - 1;
+          const m2 = n / 2;
+          median = (sortedVals[m1] + sortedVals[m2]) / 2;
+          medianIndices = [indexed[m1].origIdx, indexed[m2].origIdx];
+        }
+
+        // Mode frequency count
+        const freq = {};
+        let maxFreq = 0;
+        for (let i = 0; i < n; i++) {
+          const v = arr[i];
+          freq[v] = (freq[v] || 0) + 1;
+          if (freq[v] > maxFreq) maxFreq = freq[v];
+        }
+        const distinctVals = Object.keys(freq).map(Number).sort(function (a, b) { return a - b; });
+        let modes = [];
+        let modeType = 'none';
+        if (maxFreq === 1) {
+          modes = [];
+          modeType = 'none';
+        } else {
+          modes = distinctVals.filter(function (v) { return freq[v] === maxFreq; });
+          if (modes.length === 1) modeType = 'single';
+          else if (modes.length === 2) modeType = 'bimodal';
+          else modeType = 'multimodal';
+        }
+
+        // Outlier detection (clear dramatic skyscraper jump)
+        const secondMax = sortedVals[n - 2];
+        const hasOutlier = (max >= median * 2 && (max - secondMax) >= 7) || (max >= 20 && (max - secondMax) >= 8);
+        const outlierIdx = hasOutlier ? indexed[n - 1].origIdx : -1;
+
+        return {
+          n: n,
+          total: total,
+          mean: mean,
+          median: median,
+          medianIndices: medianIndices,
+          sortedIndexed: indexed,
+          sortedVals: sortedVals,
+          min: min,
+          max: max,
+          range: range,
+          modes: modes,
+          modeType: modeType,
+          maxFreq: maxFreq,
+          hasOutlier: hasOutlier,
+          outlierIdx: outlierIdx
+        };
+      }
+
+      function formatModeShort(stats) {
+        if (stats.modeType === 'none') return 'None';
+        if (stats.modeType === 'single') return String(stats.modes[0]);
+        if (stats.modeType === 'bimodal') return stats.modes[0] + ' & ' + stats.modes[1];
+        return stats.modes.join(', ');
+      }
+
+      // =========================================================================
+      // 3. THREE.JS r128 3D DATA CITY ENGINE
+      // =========================================================================
+      const BLOCK_STEP = 0.56;
+      const BLOCK_H = 0.48;
+      const BLOCK_W = 1.18;
+      const TOWER_SPACING = 2.25;
+
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let webglReady = false;
+      let clock = null;
+
+      // Orbit state
+      const orbit = {
+        theta: 0.48,
+        phi: 1.15,
+        radius: 19.5,
+        targetTheta: 0.48,
+        targetPhi: 1.15,
+        targetRadius: 19.5,
+        targetY: 4.5,
+        currentY: 4.5,
+        isDragging: false,
+        pointerId: null,
+        lastX: 0,
+        lastY: 0
+      };
+
+      const CAM_PRESETS = {
+        '3d':    { theta: 0.48, phi: 1.14, radius: 19.8 },
+        'front': { theta: 0.0,  phi: 1.44, radius: 19.2 },
+        'top':   { theta: 0.0,  phi: 0.24, radius: 22.0 }
+      };
+
+      // Scene groups & dynamic visualisers
+      let cityRoot = null;
+      let towerObjects = [];
+      let flyingBlocks = [];
+      let meanPlaneGroup = null;
+      let meanLabelSprite = null;
+      let medianGroup = null;
+      let rangeGroup = null;
+      let sharedBlockGeo = null;
+      let sharedEdgeGeo = null;
+
+      function createTextSprite(text, opts) {
+        const o = opts || {};
+        const bg = o.bg || 'rgba(15, 23, 42, 0.9)';
+        const border = o.border || '#818cf8';
+        const fg = o.fg || '#ffffff';
+        const fontSize = o.fontSize || 42;
+        const padX = o.padX || 26;
+        const padY = o.padY || 14;
+        const scaleMult = o.scale || 1;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const fontStr = '700 ' + fontSize + 'px Fredoka, Inter, sans-serif';
+        ctx.font = fontStr;
+        const metrics = ctx.measureText(text);
+        const w = Math.ceil(metrics.width + padX * 2);
+        const h = Math.ceil(fontSize + padY * 2);
+        canvas.width = Math.max(64, w);
+        canvas.height = Math.max(48, h);
+
+        // Re-apply font after canvas resize
+        ctx.font = fontStr;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const r = Math.min(20, canvas.height / 2);
+        ctx.beginPath();
+        ctx.moveTo(r, 3);
+        ctx.lineTo(canvas.width - r, 3);
+        ctx.quadraticCurveTo(canvas.width - 3, 3, canvas.width - 3, r);
+        ctx.lineTo(canvas.width - 3, canvas.height - r);
+        ctx.quadraticCurveTo(canvas.width - 3, canvas.height - 3, canvas.width - r, canvas.height - 3);
+        ctx.lineTo(r, canvas.height - 3);
+        ctx.quadraticCurveTo(3, canvas.height - 3, 3, canvas.height - r);
+        ctx.lineTo(3, r);
+        ctx.quadraticCurveTo(3, 3, r, 3);
+        ctx.closePath();
+
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = border;
+        ctx.stroke();
+
+        ctx.fillStyle = fg;
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthTest: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        sprite.renderOrder = 20;
+        const aspect = canvas.width / canvas.height;
+        const baseH = 0.85 * scaleMult;
+        sprite.scale.set(baseH * aspect, baseH, 1);
+        sprite.userData._tex = tex;
+        sprite.userData._mat = mat;
+        return sprite;
+      }
+
+      function disposeGroup(grp) {
+        if (!grp) return;
+        while (grp.children.length > 0) {
+          const child = grp.children[0];
+          grp.remove(child);
+          if (child.children && child.children.length > 0) {
+            disposeGroup(child);
+          }
+          if (child.userData && child.userData._tex) {
+            child.userData._tex.dispose();
+          }
+          if (child.geometry && child.geometry !== sharedBlockGeo && child.geometry !== sharedEdgeGeo) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(function (m) { m.dispose(); });
+            } else {
+              child.material.dispose();
+            }
+          }
+        }
+      }
+
+      function getSlotX(slotIdx, count) {
+        return (slotIdx - (count - 1) / 2) * TOWER_SPACING;
+      }
+
+      function buildPlazaAndRuler() {
+        // Futuristic glowing plaza platform
+        const plazaGeo = new THREE.BoxGeometry(19.5, 0.5, 9.5);
+        const plazaMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.45,
+          metalness: 0.35
+        });
+        const plaza = new THREE.Mesh(plazaGeo, plazaMat);
+        plaza.position.set(0, -0.25, 0);
+        plaza.receiveShadow = true;
+        scene.add(plaza);
+
+        // Glowing neon plaza border trim
+        const trimGeo = new THREE.EdgesGeometry(plazaGeo);
+        const trimMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+        const trim = new THREE.LineSegments(trimGeo, trimMat);
+        trim.position.copy(plaza.position);
+        scene.add(trim);
+
+        // Plaza floor grid
+        const grid = new THREE.GridHelper(18, 18, 0x4f46e5, 0x1e293b);
+        grid.position.set(0, 0.015, 0);
+        scene.add(grid);
+
+        // Ambient starfield sparkles in sky
+        const starCount = 180;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          starPositions[i * 3] = (Math.random() - 0.5) * 70;
+          starPositions[i * 3 + 1] = Math.random() * 34 + 3;
+          starPositions[i * 3 + 2] = (Math.random() - 0.5) * 60 - 12;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xc7d2fe, size: 0.16, transparent: true, opacity: 0.75 });
+        scene.add(new THREE.Points(starGeo, starMat));
+
+        // Back holographic height ruler wall (0 to 24 blocks)
+        const rulerGroup = new THREE.Group();
+        rulerGroup.position.set(0, 0, -3.2);
+        const wallHeight = 24 * BLOCK_STEP + 0.6;
+        const backPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(17.5, wallHeight),
+          new THREE.MeshBasicMaterial({
+            color: 0x1e1b4b,
+            transparent: true,
+            opacity: 0.24,
+            side: THREE.DoubleSide
+          })
+        );
+        backPlane.position.set(0, wallHeight / 2, -0.05);
+        rulerGroup.add(backPlane);
+
+        for (let h = 0; h <= 24; h += 2) {
+          const y = h * BLOCK_STEP;
+          const isMajor = (h % 4 === 0);
+          const lineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-8.4, y, 0),
+            new THREE.Vector3(8.4, y, 0)
+          ]);
+          const lineMat = new THREE.LineBasicMaterial({
+            color: isMajor ? 0x6366f1 : 0x334155,
+            transparent: true,
+            opacity: isMajor ? 0.55 : 0.35
+          });
+          rulerGroup.add(new THREE.Line(lineGeo, lineMat));
+
+          if (isMajor && h > 0) {
+            const tickLabel = createTextSprite(String(h), {
+              bg: 'rgba(30, 27, 75, 0.85)',
+              border: '#6366f1',
+              fg: '#c7d2fe',
+              fontSize: 32,
+              padX: 16,
+              padY: 8,
+              scale: 0.65
+            });
+            tickLabel.position.set(-8.9, y, 0.05);
+            rulerGroup.add(tickLabel);
+          }
+        }
+        scene.add(rulerGroup);
+      }
+
+      function initThree() {
+        const container = document.getElementById('stage-container');
+        const canvas = document.getElementById('three-canvas');
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(container.clientWidth, container.clientHeight, false);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          scene = new THREE.Scene();
+          scene.fog = new THREE.FogExp2(0x0b1120, 0.015);
+
+          camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 160);
+          clock = new THREE.Clock();
+
+          // Lighting
+          scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+          const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.5);
+          scene.add(hemi);
+
+          const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+          dir.position.set(10, 22, 14);
+          dir.castShadow = true;
+          dir.shadow.mapSize.width = 1024;
+          dir.shadow.mapSize.height = 1024;
+          scene.add(dir);
+
+          const rim = new THREE.PointLight(0x38bdf8, 0.9, 40);
+          rim.position.set(-12, 10, -8);
+          scene.add(rim);
+
+          const warmAccent = new THREE.PointLight(0xf59e0b, 0.6, 35);
+          warmAccent.position.set(12, 12, 8);
+          scene.add(warmAccent);
+
+          sharedBlockGeo = new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
+          sharedEdgeGeo = new THREE.EdgesGeometry(sharedBlockGeo);
+
+          buildPlazaAndRuler();
+
+          cityRoot = new THREE.Group();
+          scene.add(cityRoot);
+
+          meanPlaneGroup = new THREE.Group();
+          scene.add(meanPlaneGroup);
+
+          medianGroup = new THREE.Group();
+          scene.add(medianGroup);
+
+          rangeGroup = new THREE.Group();
+          scene.add(rangeGroup);
+
+          webglReady = true;
+          setupOrbitEvents(canvas);
+          handleResize();
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(handleResize).observe(container);
+          }
+
+          rebuildCity3D(false);
+          animate();
+        } catch (err) {
+          webglReady = false;
+          document.getElementById('webgl-fallback').classList.remove('hidden');
+        }
+      }
+
+      function handleResize() {
+        if (!webglReady || !renderer || !camera) return;
+        const container = document.getElementById('stage-container');
+        const w = Math.max(1, container.clientWidth);
+        const h = Math.max(1, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+
+      function setupOrbitEvents(canvas) {
+        canvas.addEventListener('pointerdown', function (e) {
+          orbit.isDragging = true;
+          orbit.pointerId = e.pointerId;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          if (!orbit.isDragging || e.pointerId !== orbit.pointerId) return;
+          const dx = e.clientX - orbit.lastX;
+          const dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          orbit.targetTheta -= dx * 0.008;
+          orbit.targetPhi = Math.max(0.18, Math.min(1.50, orbit.targetPhi - dy * 0.007));
+        });
+
+        function endDrag(e) {
+          if (orbit.isDragging && e.pointerId === orbit.pointerId) {
+            orbit.isDragging = false;
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+        }
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        canvas.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          orbit.targetRadius = Math.max(10.5, Math.min(34, orbit.targetRadius + e.deltaY * 0.014));
+        }, { passive: false });
+      }
+
+      function setCameraPreset(presetName) {
+        const p = CAM_PRESETS[presetName] || CAM_PRESETS['3d'];
+        state.activeCamera = presetName;
+        orbit.targetTheta = p.theta;
+        orbit.targetPhi = p.phi;
+        orbit.targetRadius = p.radius;
+
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          const isActive = btn.getAttribute('data-cam') === presetName;
+          btn.className = 'cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition ' +
+            (isActive ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white');
+        });
+      }
+
+      // Clear active flying blocks
+      function clearFlyingBlocks() {
+        for (let i = 0; i < flyingBlocks.length; i++) {
+          const fb = flyingBlocks[i];
+          scene.remove(fb.mesh);
+          fb.mesh.material.dispose();
+        }
+        flyingBlocks = [];
+      }
+
+      // Launch smooth flying blocks from tall towers to short towers when Levelling!
+      function launchFlyingBlocks(stats) {
+        clearFlyingBlocks();
+        if (!webglReady) return;
+        const mean = stats.mean;
+        const count = stats.n;
+        const slotMap = computeSlotMap(stats);
+
+        // Build donor block list and recipient slot list
+        const donors = [];
+        const recipients = [];
+
+        for (let i = 0; i < count; i++) {
+          const h = state.heights[i];
+          const x = getSlotX(slotMap[i], count);
+          if (h > mean + 0.05) {
+            const wholeAbove = Math.ceil(h - mean - 0.001);
+            for (let b = 0; b < wholeAbove; b++) {
+              const fromLevel = h - 1 - b;
+              donors.push({ x: x, y: fromLevel * BLOCK_STEP + BLOCK_H / 2, color: TOWER_PALETTE[i].three });
+            }
+          } else if (h < mean - 0.05) {
+            const need = Math.ceil(mean - h - 0.001);
+            for (let b = 0; b < need; b++) {
+              const toLevel = h + b;
+              recipients.push({ x: x, y: Math.min(mean * BLOCK_STEP - BLOCK_H / 2, toLevel * BLOCK_STEP + BLOCK_H / 2) });
+            }
+          }
+        }
+
+        const pairCount = Math.min(donors.length, recipients.length, 28);
+        for (let p = 0; p < pairCount; p++) {
+          const d = donors[p];
+          const r = recipients[p];
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.65,
+            roughness: 0.25,
+            metalness: 0.25
+          });
+          const mesh = new THREE.Mesh(sharedBlockGeo, mat);
+          mesh.scale.set(0.92, 0.92, 0.92);
+          mesh.position.set(d.x, d.y, 0);
+          mesh.visible = false;
+          scene.add(mesh);
+
+          const midX = (d.x + r.x) / 2;
+          const peakY = Math.max(d.y, r.y) + 2.4 + (p % 3) * 0.55;
+          flyingBlocks.push({
+            mesh: mesh,
+            start: new THREE.Vector3(d.x, d.y, 0),
+            ctrl: new THREE.Vector3(midX, peakY, (p % 2 === 0 ? 1.1 : -1.1)),
+            end: new THREE.Vector3(r.x, r.y, 0),
+            delay: p * 0.045,
+            duration: 0.68,
+            elapsed: 0,
+            done: false
+          });
+        }
+      }
+
+      function computeSlotMap(stats) {
+        const n = stats.n;
+        const map = new Array(n);
+        if (state.isSorted) {
+          for (let pos = 0; pos < n; pos++) {
+            map[stats.sortedIndexed[pos].origIdx] = pos;
+          }
+        } else {
+          for (let i = 0; i < n; i++) {
+            map[i] = i;
+          }
+        }
+        return map;
+      }
+
+      function rebuildCity3D(triggerFlight) {
+        if (!webglReady) return;
+        const stats = computeStats(state.heights);
+        const slotMap = computeSlotMap(stats);
+
+        // Preserve current x positions for smooth sliding when sorting/unsorting
+        const prevX = {};
+        towerObjects.forEach(function (t) {
+          prevX[t.origIdx] = t.group.position.x;
+        });
+
+        disposeGroup(cityRoot);
+        towerObjects = [];
+
+        const mean = stats.mean;
+        const meanFloor = Math.floor(mean + 1e-6);
+        const meanFrac = mean - meanFloor;
+
+        for (let i = 0; i < stats.n; i++) {
+          const h = state.heights[i];
+          const targetX = getSlotX(slotMap[i], stats.n);
+          const startX = (prevX[i] !== undefined) ? prevX[i] : targetX;
+
+          const group = new THREE.Group();
+          group.position.set(startX, 0, 0);
+
+          const isModeTower = state.showModeRange && stats.modes.indexOf(h) !== -1;
+          const isMedianTower = state.isSorted && stats.medianIndices.indexOf(i) !== -1;
+          const isOutlierTower = stats.hasOutlier && stats.outlierIdx === i && !state.isLevelled;
+
+          // Base colour logic
+          let blockColor = TOWER_PALETTE[i].three;
+          let emissiveColor = 0x111827;
+          let emissiveInt = 0.22;
+
+          if (state.isLevelled) {
+            blockColor = 0xf59e0b;
+            emissiveColor = 0xb45309;
+            emissiveInt = 0.35;
+          } else if (isModeTower) {
+            blockColor = 0x10b981;
+            emissiveColor = 0x059669;
+            emissiveInt = 0.5;
+          } else if (isOutlierTower) {
+            blockColor = 0xf43f5e;
+            emissiveColor = 0xbe123c;
+            emissiveInt = 0.45;
+          } else if (isMedianTower) {
+            blockColor = 0xd946ef;
+            emissiveColor = 0xa21caf;
+            emissiveInt = 0.42;
+          }
+
+          // Pedestal pad
+          const padGeo = new THREE.CylinderGeometry(0.84, 0.94, 0.14, 24);
+          const padMat = new THREE.MeshStandardMaterial({
+            color: isModeTower ? 0x065f46 : (isMedianTower ? 0x701a75 : 0x1e293b),
+            emissive: isModeTower ? 0x10b981 : (isMedianTower ? 0xd946ef : TOWER_PALETTE[i].three),
+            emissiveIntensity: (isModeTower || isMedianTower) ? 0.55 : 0.25,
+            roughness: 0.35,
+            metalness: 0.4
+          });
+          const pad = new THREE.Mesh(padGeo, padMat);
+          pad.position.set(0, 0.07, 0);
+          group.add(pad);
+
+          // Glowing pedestal label (T1..T6)
+          const baseTag = createTextSprite('T' + (i + 1), {
+            bg: 'rgba(15, 23, 42, 0.92)',
+            border: TOWER_PALETTE[i].hex,
+            fg: '#ffffff',
+            fontSize: 30,
+            padX: 14,
+            padY: 8,
+            scale: 0.62
+          });
+          baseTag.position.set(0, 0.35, 1.38);
+          group.add(baseTag);
+
+          // Stack individual 3D blocks
+          const stackCount = state.isLevelled ? meanFloor : h;
+          const blockMat = new THREE.MeshStandardMaterial({
+            color: blockColor,
+            emissive: emissiveColor,
+            emissiveIntensity: emissiveInt,
+            roughness: 0.28,
+            metalness: 0.18
+          });
+          const edgeMat = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.36
+          });
+
+          for (let b = 0; b < stackCount; b++) {
+            const cube = new THREE.Mesh(sharedBlockGeo, blockMat);
+            cube.position.set(0, b * BLOCK_STEP + BLOCK_H / 2 + 0.12, 0);
+            cube.castShadow = true;
+            cube.receiveShadow = true;
+            group.add(cube);
+
+            const wire = new THREE.LineSegments(sharedEdgeGeo, edgeMat);
+            wire.position.copy(cube.position);
+            group.add(wire);
+          }
+
+          // If levelled & fractional mean, add glowing golden fair-share cap
+          let topY = stackCount * BLOCK_STEP + 0.12;
+          if (state.isLevelled && meanFrac > 0.01) {
+            const capH = Math.max(0.08, meanFrac * BLOCK_STEP - 0.04);
+            const capGeo = new THREE.BoxGeometry(BLOCK_W, capH, BLOCK_W);
+            const capMat = new THREE.MeshStandardMaterial({
+              color: 0xfde047,
+              emissive: 0xf59e0b,
+              emissiveIntensity: 0.7,
+              transparent: true,
+              opacity: 0.88,
+              roughness: 0.2
+            });
+            const cap = new THREE.Mesh(capGeo, capMat);
+            cap.position.set(0, stackCount * BLOCK_STEP + capH / 2 + 0.12, 0);
+            group.add(cap);
+            topY = mean * BLOCK_STEP + 0.12;
+          }
+
+          // When levelled, show a subtle translucent ghost silhouette of each tower's original height
+          if (state.isLevelled && Math.abs(h - mean) > 0.15) {
+            const origH = h * BLOCK_STEP;
+            const ghostGeo = new THREE.BoxGeometry(BLOCK_W + 0.08, origH, BLOCK_W + 0.08);
+            const ghostEdges = new THREE.EdgesGeometry(ghostGeo);
+            const ghostMat = new THREE.LineBasicMaterial({
+              color: h > mean ? 0xfb7185 : 0x38bdf8,
+              transparent: true,
+              opacity: 0.42
+            });
+            const ghostWire = new THREE.LineSegments(ghostEdges, ghostMat);
+            ghostWire.position.set(0, origH / 2 + 0.12, 0);
+            group.add(ghostWire);
+            ghostGeo.dispose();
+          }
+
+          // Outlier beacon spire
+          let pulseRing = null;
+          if (isOutlierTower) {
+            const spire = new THREE.Mesh(
+              new THREE.ConeGeometry(0.32, 0.9, 12),
+              new THREE.MeshStandardMaterial({
+                color: 0xfb7185,
+                emissive: 0xf43f5e,
+                emissiveIntensity: 0.9
+              })
+            );
+            spire.position.set(0, topY + 0.45, 0);
+            group.add(spire);
+          }
+
+          // Mode / Median glowing halo ring
+          if (isModeTower || isMedianTower) {
+            const ringGeo = new THREE.RingGeometry(0.95, 1.18, 32);
+            const ringMat = new THREE.MeshBasicMaterial({
+              color: isModeTower ? 0x34d399 : 0xe879f9,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.85
+            });
+            pulseRing = new THREE.Mesh(ringGeo, ringMat);
+            pulseRing.rotation.x = -Math.PI / 2;
+            pulseRing.position.set(0, 0.16, 0);
+            group.add(pulseRing);
+          }
+
+          // Top height badge
+          const displayH = state.isLevelled ? fmtNum(mean) : String(h);
+          const badgeBorder = state.isLevelled
+            ? '#fbbf24'
+            : (isModeTower ? '#34d399' : (isOutlierTower ? '#fb7185' : (isMedianTower ? '#e879f9' : TOWER_PALETTE[i].hex)));
+
+          const heightSprite = createTextSprite(displayH, {
+            bg: 'rgba(15, 23, 42, 0.92)',
+            border: badgeBorder,
+            fg: state.isLevelled ? '#fde68a' : '#ffffff',
+            fontSize: 40,
+            padX: 20,
+            padY: 10,
+            scale: 0.78
+          });
+          heightSprite.position.set(0, topY + (isOutlierTower ? 1.45 : 0.78), 0);
+          group.add(heightSprite);
+
+          // Mode crown tag
+          if (isModeTower && !state.isLevelled) {
+            const crownText = stats.modeType === 'bimodal' ? 'BIMODAL' : 'MODE';
+            const modeTag = createTextSprite(crownText, {
+              bg: 'rgba(6, 78, 59, 0.95)',
+              border: '#34d399',
+              fg: '#a7f3d0',
+              fontSize: 28,
+              padX: 16,
+              padY: 8,
+              scale: 0.62
+            });
+            modeTag.position.set(0, topY + 1.55, 0);
+            group.add(modeTag);
+          }
+
+          cityRoot.add(group);
+          towerObjects.push({
+            origIdx: i,
+            group: group,
+            targetX: targetX,
+            pulseRing: pulseRing,
+            topY: topY
+          });
+        }
+
+        // Update golden Mean Horizon Plane
+        rebuildMeanPlane(stats);
+        // Update Median spotlight / Twin Bridge
+        rebuildMedianVisual(stats);
+        // Update Cyan Range Measuring Pillar
+        rebuildRangeVisual(stats, slotMap);
+
+        // Adjust vertical camera look target gently for tall outliers
+        const maxDisplayH = state.isLevelled ? stats.mean : stats.max;
+        orbit.targetY = Math.max(3.6, Math.min(7.5, maxDisplayH * BLOCK_STEP * 0.48 + 1.2));
+
+        if (triggerFlight && state.isLevelled) {
+          launchFlyingBlocks(stats);
+        } else if (!state.isLevelled) {
+          clearFlyingBlocks();
+        }
+      }
+
+      function rebuildMeanPlane(stats) {
+        disposeGroup(meanPlaneGroup);
+        if (!state.isLevelled) return;
+
+        const meanY = stats.mean * BLOCK_STEP + 0.12;
+        const planeW = stats.n * TOWER_SPACING + 2.4;
+        const planeGeo = new THREE.PlaneGeometry(planeW, 4.4);
+        const planeMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.55,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide
+        });
+        const plane = new THREE.Mesh(planeGeo, planeMat);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.set(0, meanY, 0);
+        meanPlaneGroup.add(plane);
+
+        // Glowing golden horizon frame
+        const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(planeW, 0.05, 4.4));
+        const frameMat = new THREE.LineBasicMaterial({ color: 0xfde047 });
+        const frame = new THREE.LineSegments(frameGeo, frameMat);
+        frame.position.set(0, meanY, 0);
+        meanPlaneGroup.add(frame);
+
+        meanLabelSprite = createTextSprite('⚖️ Mean Horizon = ' + fmtNum(stats.mean), {
+          bg: 'rgba(120, 53, 15, 0.95)',
+          border: '#fde047',
+          fg: '#fef08a',
+          fontSize: 34,
+          padX: 24,
+          padY: 12,
+          scale: 0.9
+        });
+        meanLabelSprite.position.set(0, meanY + 1.65, 1.9);
+        meanPlaneGroup.add(meanLabelSprite);
+
+        // If Median differs noticeably from Mean (e.g. Outlier Skyscraper), draw a violet Median comparison beam!
+        if (Math.abs(stats.mean - stats.median) >= 0.45) {
+          const medY = stats.median * BLOCK_STEP + 0.12;
+          const medLineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-planeW / 2, medY, 1.8),
+            new THREE.Vector3(planeW / 2, medY, 1.8)
+          ]);
+          const medLineMat = new THREE.LineBasicMaterial({ color: 0xe879f9 });
+          meanPlaneGroup.add(new THREE.Line(medLineGeo, medLineMat));
+
+          const medRefLabel = createTextSprite('🎯 Median stayed at ' + fmtNum(stats.median), {
+            bg: 'rgba(112, 26, 117, 0.92)',
+            border: '#f0abfc',
+            fg: '#fae8ff',
+            fontSize: 28,
+            padX: 18,
+            padY: 8,
+            scale: 0.72
+          });
+          medRefLabel.position.set(-planeW / 2 + 2.6, medY + 0.55, 2.0);
+          meanPlaneGroup.add(medRefLabel);
+        }
+      }
+
+      function rebuildMedianVisual(stats) {
+        disposeGroup(medianGroup);
+        if (!state.isSorted || state.isLevelled) return;
+
+        const n = stats.n;
+        if (n % 2 === 1) {
+          const midSlot = Math.floor(n / 2);
+          const x = getSlotX(midSlot, n);
+          const medY = stats.median * BLOCK_STEP + 0.12;
+
+          // Vertical translucent spotlight beam
+          const beamGeo = new THREE.CylinderGeometry(0.95, 1.15, medY + 2.6, 24, 1, true);
+          const beamMat = new THREE.MeshBasicMaterial({
+            color: 0xd946ef,
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide
+          });
+          const beam = new THREE.Mesh(beamGeo, beamMat);
+          beam.position.set(x, (medY + 2.6) / 2, 0);
+          medianGroup.add(beam);
+
+          const label = createTextSprite('🎯 MEDIAN = ' + fmtNum(stats.median), {
+            bg: 'rgba(112, 26, 117, 0.95)',
+            border: '#f0abfc',
+            fg: '#fae8ff',
+            fontSize: 34,
+            padX: 22,
+            padY: 10,
+            scale: 0.85
+          });
+          label.position.set(x, medY + 1.85, 0);
+          medianGroup.add(label);
+        } else {
+          // Even count: Twin middle towers + glowing halfway bridge!
+          const s1 = n / 2 - 1;
+          const s2 = n / 2;
+          const x1 = getSlotX(s1, n);
+          const x2 = getSlotX(s2, n);
+          const midX = (x1 + x2) / 2;
+          const h1 = stats.sortedVals[s1];
+          const h2 = stats.sortedVals[s2];
+          const medY = stats.median * BLOCK_STEP + 0.12;
+          const topPairY = Math.max(h1, h2) * BLOCK_STEP + 0.12;
+
+          // Glowing violet halfway bridge bar
+          const bridgeGeo = new THREE.BoxGeometry(TOWER_SPACING + 1.25, 0.16, 1.38);
+          const bridgeMat = new THREE.MeshStandardMaterial({
+            color: 0xe879f9,
+            emissive: 0xc026d3,
+            emissiveIntensity: 0.8,
+            transparent: true,
+            opacity: 0.85
+          });
+          const bridge = new THREE.Mesh(bridgeGeo, bridgeMat);
+          bridge.position.set(midX, medY, 0);
+          medianGroup.add(bridge);
+
+          const label = createTextSprite('🎯 TWIN MEDIAN: (' + h1 + ' + ' + h2 + ') ÷ 2 = ' + fmtNum(stats.median), {
+            bg: 'rgba(112, 26, 117, 0.95)',
+            border: '#f0abfc',
+            fg: '#fae8ff',
+            fontSize: 30,
+            padX: 22,
+            padY: 10,
+            scale: 0.86
+          });
+          label.position.set(midX, topPairY + 1.85, 0.6);
+          medianGroup.add(label);
+        }
+      }
+
+      function rebuildRangeVisual(stats, slotMap) {
+        disposeGroup(rangeGroup);
+        if (!state.showModeRange || state.isLevelled) return;
+
+        const minY = stats.min * BLOCK_STEP + 0.12;
+        const maxY = stats.max * BLOCK_STEP + 0.12;
+        const pillarX = getSlotX(stats.n - 1, stats.n) + 2.35;
+
+        // Find x of shortest & tallest towers
+        const minOrigIdx = stats.sortedIndexed[0].origIdx;
+        const maxOrigIdx = stats.sortedIndexed[stats.n - 1].origIdx;
+        const minTowerX = getSlotX(slotMap[minOrigIdx], stats.n);
+        const maxTowerX = getSlotX(slotMap[maxOrigIdx], stats.n);
+
+        // Glowing cyan vertical Range Pillar
+        const spanH = Math.max(0.08, maxY - minY);
+        const pillarGeo = new THREE.CylinderGeometry(0.14, 0.14, spanH, 16);
+        const pillarMat = new THREE.MeshStandardMaterial({
+          color: 0x22d3ee,
+          emissive: 0x06b6d4,
+          emissiveIntensity: 0.9
+        });
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(pillarX, (minY + maxY) / 2, 0);
+        rangeGroup.add(pillar);
+
+        // End caps (min & max discs)
+        [minY, maxY].forEach(function (yy) {
+          const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.32, 0.32, 0.1, 18),
+            pillarMat
+          );
+          cap.position.set(pillarX, yy, 0);
+          rangeGroup.add(cap);
+        });
+
+        // Horizontal cyan guide lasers from min & max tower tops to the Range Pillar
+        const laserMat = new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85 });
+        const minLaserGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(minTowerX, minY, 0),
+          new THREE.Vector3(pillarX, minY, 0)
+        ]);
+        rangeGroup.add(new THREE.Line(minLaserGeo, laserMat));
+
+        const maxLaserGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(maxTowerX, maxY, 0),
+          new THREE.Vector3(pillarX, maxY, 0)
+        ]);
+        rangeGroup.add(new THREE.Line(maxLaserGeo, laserMat));
+
+        // Floating Range label
+        const rangeLabel = createTextSprite('📏 Range: ' + stats.max + ' − ' + stats.min + ' = ' + stats.range, {
+          bg: 'rgba(8, 51, 68, 0.95)',
+          border: '#22d3ee',
+          fg: '#cffafe',
+          fontSize: 32,
+          padX: 20,
+          padY: 10,
+          scale: 0.84
+        });
+        rangeLabel.position.set(pillarX + 0.35, (minY + maxY) / 2 + 0.4, 0.9);
+        rangeGroup.add(rangeLabel);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!webglReady) return;
+
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.getElapsedTime();
+
+        // Smooth camera orbit damping
+        orbit.theta += (orbit.targetTheta - orbit.theta) * 0.12;
+        orbit.phi += (orbit.targetPhi - orbit.phi) * 0.12;
+        orbit.radius += (orbit.targetRadius - orbit.radius) * 0.12;
+        orbit.currentY += (orbit.targetY - orbit.currentY) * 0.08;
+
+        camera.position.x = orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        camera.position.y = orbit.currentY + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.lookAt(0, orbit.currentY, 0);
+
+        // Smooth tower horizontal glide (Sort / Unsort) & halo pulse
+        for (let i = 0; i < towerObjects.length; i++) {
+          const obj = towerObjects[i];
+          obj.group.position.x += (obj.targetX - obj.group.position.x) * 0.14;
+          if (obj.pulseRing) {
+            const s = 1 + Math.sin(t * 4 + i) * 0.08;
+            obj.pulseRing.scale.set(s, s, 1);
+          }
+        }
+
+        // Flying blocks along quadratic Bezier arcs
+        for (let i = flyingBlocks.length - 1; i >= 0; i--) {
+          const fb = flyingBlocks[i];
+          fb.elapsed += dt;
+          if (fb.elapsed < fb.delay) continue;
+          fb.mesh.visible = true;
+          const u = Math.min(1, (fb.elapsed - fb.delay) / fb.duration);
+          // Smoothstep ease
+          const e = u * u * (3 - 2 * u);
+          const inv = 1 - e;
+          const x = inv * inv * fb.start.x + 2 * inv * e * fb.ctrl.x + e * e * fb.end.x;
+          const y = inv * inv * fb.start.y + 2 * inv * e * fb.ctrl.y + e * e * fb.end.y;
+          const z = inv * inv * fb.start.z + 2 * inv * e * fb.ctrl.z + e * e * fb.end.z;
+          fb.mesh.position.set(x, y, z);
+          fb.mesh.rotation.y = e * Math.PI * 2;
+          fb.mesh.rotation.x = Math.sin(e * Math.PI) * 0.6;
+          if (u >= 1) {
+            scene.remove(fb.mesh);
+            fb.mesh.material.dispose();
+            flyingBlocks.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // =========================================================================
+      // 4. UI SYNCHRONISATION & DYNAMIC MATHS SECRET
+      // =========================================================================
+      function renderTowerSliders() {
+        const grid = document.getElementById('tower-controls-grid');
+        grid.innerHTML = '';
+
+        state.heights.forEach(function (h, idx) {
+          const col = TOWER_PALETTE[idx];
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl p-2.5 bg-slate-50 border border-slate-200 flex flex-col gap-1.5';
+
+          card.innerHTML =
+            '<div class="flex items-center justify-between">' +
+              '<span class="flex items-center gap-1.5 text-xs font-bold text-slate-700">' +
+                '<span class="w-3 h-3 rounded-full inline-block" style="background:' + col.hex + '"></span>' +
+                'Tower ' + (idx + 1) +
+              '</span>' +
+              '<div class="flex items-center gap-1">' +
+                '<button type="button" data-step="-1" data-idx="' + idx + '" class="step-btn tactile-btn w-6 h-6 rounded-lg bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 font-extrabold text-sm leading-none flex items-center justify-center">−</button>' +
+                '<span id="val-t-' + idx + '" class="min-w-[26px] text-center text-sm font-extrabold text-slate-900 font-display">' + h + '</span>' +
+                '<button type="button" data-step="1" data-idx="' + idx + '" class="step-btn tactile-btn w-6 h-6 rounded-lg bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 font-extrabold text-sm leading-none flex items-center justify-center">+</button>' +
+              '</div>' +
+            '</div>' +
+            '<input type="range" min="1" max="24" value="' + h + '" data-idx="' + idx + '" class="tower-slider w-full" />';
+
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll('.tower-slider').forEach(function (slider) {
+          slider.addEventListener('input', function () {
+            const idx = Number(this.getAttribute('data-idx'));
+            const val = Number(this.value);
+            updateTowerHeight(idx, val);
+          });
+        });
+
+        grid.querySelectorAll('.step-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const idx = Number(this.getAttribute('data-idx'));
+            const delta = Number(this.getAttribute('data-step'));
+            const next = Math.max(1, Math.min(24, state.heights[idx] + delta));
+            if (next !== state.heights[idx]) {
+              updateTowerHeight(idx, next);
+            }
+          });
+        });
+      }
+
+      function updateTowerHeight(idx, newVal) {
+        state.heights[idx] = newVal;
+        state.lastPresetNote = '';
+        // If user edits heights while levelled, unlevel gently so they see their exact new blocks
+        if (state.isLevelled) {
+          state.isLevelled = false;
+        }
+        AudioFX.blockNote(newVal);
+        const valEl = document.getElementById('val-t-' + idx);
+        if (valEl) valEl.textContent = String(newVal);
+        const sliderEl = document.querySelector('.tower-slider[data-idx="' + idx + '"]');
+        if (sliderEl && Number(sliderEl.value) !== newVal) sliderEl.value = String(newVal);
+        syncAllUI(false);
+      }
+
+      function syncToggleButtons() {
+        const btnLevel = document.getElementById('btn-level-mean');
+        const badgeLevel = document.getElementById('badge-level');
+        if (state.isLevelled) {
+          btnLevel.className = 'tactile-btn pulse-amber w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-amber-500 bg-amber-400 text-slate-950 shadow-md transition';
+          badgeLevel.textContent = 'ON';
+          badgeLevel.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-slate-950 text-amber-300';
+        } else {
+          btnLevel.className = 'tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 transition';
+          badgeLevel.textContent = 'OFF';
+          badgeLevel.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-amber-700 border border-amber-200';
+        }
+
+        const btnSort = document.getElementById('btn-sort-median');
+        const badgeSort = document.getElementById('badge-sort');
+        if (state.isSorted) {
+          btnSort.className = 'tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-fuchsia-600 bg-fuchsia-600 text-white shadow-md transition';
+          badgeSort.textContent = 'ON';
+          badgeSort.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-white text-fuchsia-700';
+        } else {
+          btnSort.className = 'tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-fuchsia-300 bg-fuchsia-50 text-fuchsia-950 hover:bg-fuchsia-100 transition';
+          badgeSort.textContent = 'OFF';
+          badgeSort.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-fuchsia-700 border border-fuchsia-200';
+        }
+
+        const btnMR = document.getElementById('btn-mode-range');
+        const badgeMR = document.getElementById('badge-mode-range');
+        if (state.showModeRange) {
+          btnMR.className = 'tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-emerald-600 bg-emerald-600 text-white shadow-md transition';
+          badgeMR.textContent = 'ON';
+          badgeMR.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-white text-emerald-700';
+        } else {
+          btnMR.className = 'tactile-btn w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 transition';
+          badgeMR.textContent = 'OFF';
+          badgeMR.className = 'px-2 py-0.5 rounded-full text-xs font-extrabold bg-white/80 text-emerald-700 border border-emerald-200';
+        }
+
+        // Sync 5 vs 6 tower buttons
+        const is6 = state.heights.length === 6;
+        document.getElementById('btn-count-5').className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition ' +
+          (!is6 ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900');
+        document.getElementById('btn-count-6').className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition ' +
+          (is6 ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900');
+      }
+
+      function syncAllUI(triggerFlight) {
+        const stats = computeStats(state.heights);
+
+        // HUD pills
+        document.getElementById('hud-mean').textContent = fmtNum(stats.mean);
+        document.getElementById('hud-median').textContent = fmtNum(stats.median);
+        document.getElementById('hud-mode').textContent = formatModeShort(stats);
+        document.getElementById('hud-range').textContent = String(stats.range);
+        document.getElementById('hud-total').textContent = stats.total + ' ÷ ' + stats.n;
+
+        // Outlier HUD pill
+        const outBadge = document.getElementById('outlier-badge');
+        if (stats.hasOutlier) {
+          outBadge.classList.remove('hidden');
+        } else {
+          outBadge.classList.add('hidden');
+        }
+
+        // Status banner on 3D stage
+        const statusEl = document.getElementById('stage-status');
+        if (state.isLevelled) {
+          statusEl.textContent = '⚖️ Levelled! All ' + stats.total + ' blocks shared equally across ' + stats.n + ' towers → Mean = ' + fmtNum(stats.mean);
+        } else if (state.isSorted) {
+          statusEl.textContent = stats.n % 2 === 1
+            ? '🔢 Sorted ascending! Spotlight on the middle tower → Median = ' + fmtNum(stats.median)
+            : '🔢 Sorted ascending! Twin Median Bridge spans the two middle towers → Median = ' + fmtNum(stats.median);
+        } else if (state.showModeRange) {
+          statusEl.textContent = '⭐ Emerald towers = Mode (' + formatModeShort(stats) + ') • Cyan Pillar = Range (' + stats.max + ' − ' + stats.min + ' = ' + stats.range + ')';
+        } else if (state.lastPresetNote) {
+          statusEl.textContent = '🏙️ ' + state.lastPresetNote;
+        } else {
+          statusEl.textContent = '✨ Drag to orbit • Scroll to zoom • Raise or lower towers to reshape Data City!';
+        }
+
+        // Dynamic Maths Secret card
+        const secTitle = document.getElementById('secret-title');
+        const secBody = document.getElementById('secret-body');
+        if (state.isLevelled) {
+          secTitle.textContent = 'Maths Secret: Equal Fair Share!';
+          secBody.textContent = 'Mean = Total ÷ Number of Towers = ' + stats.total + ' ÷ ' + stats.n + ' = ' + fmtNum(stats.mean) +
+            '. Glowing blocks flew from tall towers onto short towers so every tower matches the exact golden Mean Horizon!';
+        } else if (stats.hasOutlier) {
+          const withoutOutlier = stats.sortedVals.slice(0, -1);
+          const sWithout = computeStats(withoutOutlier);
+          secTitle.textContent = 'Outlier Secret: Mean Jumps, Median Stays Calm!';
+          secBody.textContent = 'Tower ' + (stats.outlierIdx + 1) + ' (' + stats.max + ' blocks) pulled the Mean up from ' +
+            fmtNum(sWithout.mean) + ' to ' + fmtNum(stats.mean) + ', while the Median barely budged (' +
+            fmtNum(sWithout.median) + ' → ' + fmtNum(stats.median) + '). Choose Median when an outlier crashes the data!';
+        } else if (state.isSorted) {
+          secTitle.textContent = 'Maths Secret: Always Sort Before Finding Median!';
+          if (stats.n % 2 === 1) {
+            secBody.textContent = 'Ordered list: ' + stats.sortedVals.join(', ') +
+              '. With 5 towers (odd), there is 1 exact middle tower right in the centre: ' + fmtNum(stats.median) + '!';
+          } else {
+            const m1 = stats.sortedVals[2];
+            const m2 = stats.sortedVals[3];
+            secBody.textContent = 'Ordered list: ' + stats.sortedVals.join(', ') +
+              '. With 6 towers (even), two towers share the centre (' + m1 + ' and ' + m2 + '). Halfway between them is (' + m1 + ' + ' + m2 + ') ÷ 2 = ' + fmtNum(stats.median) + '!';
+          }
+        } else if (state.showModeRange && stats.modeType === 'bimodal') {
+          secTitle.textContent = 'Maths Secret: Bimodal Twins Spotted!';
+          secBody.textContent = 'Two different heights (' + stats.modes[0] + ' and ' + stats.modes[1] + ') tied as the most frequent (' +
+            stats.maxFreq + ' towers each), making this city bimodal! Meanwhile the cyan Range Pillar measures spread: ' +
+            stats.max + ' − ' + stats.min + ' = ' + stats.range + '.';
+        } else if (state.showModeRange) {
+          secTitle.textContent = 'Maths Secret: Mode vs Spread (Range)!';
+          secBody.textContent = (stats.modeType === 'none'
+            ? 'Every tower has a unique height, so there is NO mode! '
+            : 'Mode = ' + formatModeShort(stats) + ' (appears ' + stats.maxFreq + ' times). ') +
+            'The cyan Range Pillar shows spread: ' + stats.max + ' − ' + stats.min + ' = ' + stats.range + '. Remember: Range is spread, not an average!';
+        } else {
+          secTitle.textContent = 'Maths Secret: Explore All 4 Measures!';
+          secBody.textContent = 'Try clicking "Level Towers" to see blocks fly into the Mean (' + fmtNum(stats.mean) +
+            '), or "Sort Towers" to spotlight the Median (' + fmtNum(stats.median) + ')!';
+        }
+
+        // Tab 1 live cards
+        document.getElementById('card-mode-calc').textContent =
+          stats.modeType === 'none'
+            ? 'No Mode (all heights appear once)'
+            : (stats.modeType === 'bimodal' ? 'Bimodal: ' : '') + formatModeShort(stats) + ' (×' + stats.maxFreq + ')';
+
+        const medDisplay = stats.sortedVals.map(function (v, idx) {
+          const isMid = (stats.n % 2 === 1) ? (idx === Math.floor(stats.n / 2)) : (idx === stats.n / 2 - 1 || idx === stats.n / 2);
+          return isMid ? '[' + v + ']' : String(v);
+        }).join(', ');
+        document.getElementById('card-median-calc').textContent = medDisplay + ' → ' + fmtNum(stats.median);
+        document.getElementById('card-mean-calc').textContent = stats.total + ' ÷ ' + stats.n + ' = ' + fmtNum(stats.mean);
+        document.getElementById('card-range-calc').textContent = stats.max + ' − ' + stats.min + ' = ' + stats.range;
+
+        // Tab 2 Outlier Impact Meter
+        const withoutMax = stats.sortedVals.slice(0, -1);
+        const sNoMax = computeStats(withoutMax);
+        const meanShift = Math.abs(stats.mean - sNoMax.mean);
+        const medShift = Math.abs(stats.median - sNoMax.median);
+
+        document.getElementById('impact-max-label').textContent = String(stats.max);
+        document.getElementById('impact-mean-text').textContent =
+          fmtNum(stats.mean) + ' → ' + fmtNum(sNoMax.mean) + ' (shift: ' + fmtNum(meanShift) + ')';
+        document.getElementById('impact-median-text').textContent =
+          fmtNum(stats.median) + ' → ' + fmtNum(sNoMax.median) + ' (shift: ' + fmtNum(medShift) + ')';
+
+        document.getElementById('impact-mean-bar').style.width = Math.min(100, Math.max(6, meanShift * 22)) + '%';
+        document.getElementById('impact-median-bar').style.width = Math.min(100, Math.max(4, medShift * 22)) + '%';
+
+        const verdict = document.getElementById('impact-verdict');
+        if (meanShift >= 1.8 && medShift <= 0.6) {
+          verdict.className = 'text-xs font-semibold text-rose-200 bg-rose-950/70 border border-rose-500/40 rounded-xl p-3';
+          verdict.textContent = '🚨 Huge Outlier Effect! Removing that single ' + stats.max + '-block skyscraper dropped the Mean by ' +
+            fmtNum(meanShift) + ' blocks, while the Median moved by only ' + fmtNum(medShift) + '! Median is the fairest average here.';
+        } else {
+          verdict.className = 'text-xs font-semibold text-emerald-200 bg-emerald-950/60 border border-emerald-500/30 rounded-xl p-3';
+          verdict.textContent = '✅ Fairly Balanced Skyline! Both Mean (' + fmtNum(stats.mean) + ') and Median (' + fmtNum(stats.median) +
+            ') stay steady, so Mean works brilliantly here.';
+        }
+
+        syncToggleButtons();
+        rebuildCity3D(triggerFlight);
+      }
+
+      // =========================================================================
+      // 5. DATA CITY DETECTIVE ARCADE (8 Randomised Cambridge Stage 6 Cases)
+      // =========================================================================
+      const arcade = {
+        cases: [],
+        index: 0,
+        score: 0,
+        streak: 0,
+        answered: false
+      };
+
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function shuffleArr(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function uniqueNumericOptions(correctVal, candidates) {
+        const set = [correctVal];
+        const pool = shuffleArr(candidates);
+        for (let i = 0; i < pool.length && set.length < 4; i++) {
+          const v = pool[i];
+          if (v > 0 && set.indexOf(v) === -1) set.push(v);
+        }
+        let fallback = Math.max(1, Math.round(correctVal) + 1);
+        while (set.length < 4) {
+          if (set.indexOf(fallback) === -1) set.push(fallback);
+          fallback++;
+        }
+        return shuffleArr(set).map(function (v) { return fmtNum(v); });
+      }
+
+      function generateMissionCases() {
+        const list = [];
+
+        // Case 1: Missing 5th Tower for a Target Mean
+        (function () {
+          const targetMean = randInt(5, 9);
+          const totalNeeded = targetMean * 5;
+          const t1 = randInt(targetMean - 3, targetMean + 1);
+          const t2 = randInt(targetMean - 2, targetMean + 2);
+          const t3 = randInt(targetMean - 2, targetMean + 3);
+          const t4 = randInt(Math.max(2, targetMean - 3), targetMean + 1);
+          let missing = totalNeeded - (t1 + t2 + t3 + t4);
+          let arr4 = [t1, t2, t3, t4];
+          if (missing < 2 || missing > 16) {
+            arr4 = [targetMean - 2, targetMean - 1, targetMean + 1, targetMean];
+            missing = totalNeeded - (arr4[0] + arr4[1] + arr4[2] + arr4[3]);
+          }
+          const sum4 = arr4[0] + arr4[1] + arr4[2] + arr4[3];
+          list.push({
+            tag: 'Missing Tower Mean',
+            prompt: 'Four towers have heights ' + arr4.join(', ') + '. A 5th mystery tower is added so the Mean of all 5 towers is ' + targetMean + '. How tall must the 5th tower be?',
+            chips: arr4.map(String).concat(['?']),
+            previewHeights: arr4.concat([missing]),
+            options: uniqueNumericOptions(missing, [missing - 2, missing - 1, missing + 1, missing + 2, targetMean, missing + 3]),
+            answer: String(missing),
+            explain: 'For 5 towers to have a Mean of ' + targetMean + ', the total must be 5 × ' + targetMean + ' = ' + totalNeeded +
+              '. The first 4 towers sum to ' + sum4 + ', so the 5th tower must be ' + totalNeeded + ' − ' + sum4 + ' = ' + missing + '!'
+          });
+        })();
+
+        // Case 2: Spot the Bimodal Towers
+        (function () {
+          const m1 = randInt(3, 6);
+          const m2 = randInt(8, 12);
+          let extra = randInt(4, 10);
+          while (extra === m1 || extra === m2) extra = randInt(2, 13);
+          const raw = shuffleArr([m1, m1, m2, m2, extra]);
+          const ans = m1 + ' and ' + m2 + ' (Bimodal)';
+          list.push({
+            tag: 'Bimodal Detective',
+            prompt: 'Inspect this 5-tower skyline carefully. What is the Mode of these tower heights?',
+            chips: raw.map(String),
+            previewHeights: raw,
+            options: shuffleArr([
+              ans,
+              extra + ' only',
+              'No Mode',
+              fmtNum((m1 + m2) / 2) + ' (halfway between them)'
+            ]),
+            answer: ans,
+            explain: 'Both ' + m1 + ' and ' + m2 + ' appear twice (more than ' + extra + ', which appears once). Because two heights tie for most frequent, this data set is bimodal: ' + m1 + ' and ' + m2 + '!'
+          });
+        })();
+
+        // Case 3: Even 6-Tower Median Bridge (with .5 decimal!)
+        (function () {
+          const base = randInt(3, 8);
+          const sorted = [base - 2, base - 1, base, base + 1, base + 3, base + 5];
+          const unsorted = shuffleArr(sorted);
+          const med = (base + (base + 1)) / 2;
+          list.push({
+            tag: 'Even-Count Median',
+            prompt: 'These 6 towers are jumbled up! Put them in ascending order and find the exact Median height.',
+            chips: unsorted.map(String),
+            previewHeights: unsorted,
+            options: uniqueNumericOptions(med, [base, base + 1, med + 1, med - 1, base + 2]),
+            answer: fmtNum(med),
+            explain: 'Sorted in order: ' + sorted.join(', ') + '. With 6 towers (even), the two middle towers are ' + base + ' and ' + (base + 1) +
+              '. Halfway between them is (' + base + ' + ' + (base + 1) + ') ÷ 2 = ' + fmtNum(med) + '!'
+          });
+        })();
+
+        // Case 4: Outlier Skyscraper — Fairest Average
+        (function () {
+          const typical = randInt(4, 6);
+          const heights = [typical - 1, typical, typical, typical + 1, typical, 24];
+          const s = computeStats(heights);
+          const ans = 'Median (' + fmtNum(s.median) + '), because the 24-block outlier pulls the Mean too high';
+          list.push({
+            tag: 'Outlier Analyst',
+            prompt: 'A giant 24-block Outlier Skyscraper joins a quiet neighbourhood of small buildings. Which average best describes a typical building on this street?',
+            chips: heights.map(String),
+            previewHeights: heights,
+            options: shuffleArr([
+              ans,
+              'Mean (' + fmtNum(s.mean) + '), because outliers never affect the Mean',
+              'Range (' + s.range + '), because Range is always the fairest average',
+              'Total (' + s.total + '), because bigger numbers are more accurate'
+            ]),
+            answer: ans,
+            explain: 'The 24-block skyscraper drags the Mean up to ' + fmtNum(s.mean) + ', which is taller than 5 of the 6 buildings! The Median (' + fmtNum(s.median) + ') stays right in the true centre.'
+          });
+        })();
+
+        // Case 5: Range Is SPREAD, Not an Average!
+        (function () {
+          const lowA = randInt(4, 6);
+          const teamA = [lowA, lowA + 1, lowA + 1, lowA + 2, lowA + 2]; // Range 2
+          const teamB = [lowA - 3, lowA - 1, lowA + 1, lowA + 4, lowA + 5]; // Range 8
+          const rA = computeStats(teamA).range;
+          const rB = computeStats(teamB).range;
+          const ans = 'Squad A — it has the smaller Range (' + rA + ' vs ' + rB + '), showing tighter spread';
+          list.push({
+            tag: 'Spread & Consistency',
+            prompt: 'Two robot squads have the SAME average score, but Squad A scored [' + teamA.join(', ') + '] and Squad B scored [' + teamB.join(', ') + ']. Which squad is MORE consistent?',
+            chips: ['Squad A: ' + teamA.join(', '), 'Squad B: ' + teamB.join(', ')],
+            previewHeights: teamB,
+            options: shuffleArr([
+              ans,
+              'Squad B — a bigger Range (' + rB + ') always means more consistent',
+              'Both are equally consistent because their Means match',
+              'Squad B — because Range is the highest average'
+            ]),
+            answer: ans,
+            explain: 'Range (Largest − Smallest) measures SPREAD, not an average! Squad A has a tiny Range of ' + rA + ' compared with Squad B (' + rB + '), so Squad A is much more consistent.'
+          });
+        })();
+
+        // Case 6: Reverse Range Mystery
+        (function () {
+          const shortest = randInt(3, 8);
+          const rangeVal = randInt(9, 15);
+          const tallest = shortest + rangeVal;
+          list.push({
+            tag: 'Reverse Range',
+            prompt: 'In Rainbow District, the shortest tower is ' + shortest + ' blocks tall and the Range of tower heights is ' + rangeVal + ' blocks. How tall is the tallest tower?',
+            chips: ['Shortest = ' + shortest, 'Range = ' + rangeVal, 'Tallest = ?'],
+            previewHeights: [shortest, shortest + 3, shortest + 5, shortest + 7, tallest],
+            options: uniqueNumericOptions(tallest, [rangeVal - shortest, tallest - 2, tallest + 2, shortest + 2, tallest - 1]),
+            answer: String(tallest),
+            explain: 'Since Range = Tallest − Shortest, we add backwards: Tallest = Shortest + Range = ' + shortest + ' + ' + rangeVal + ' = ' + tallest + ' blocks!'
+          });
+        })();
+
+        // Case 7: Fair-Share Mean Calculation (Clean Integer)
+        (function () {
+          const m = randInt(5, 10);
+          const d1 = randInt(1, 3);
+          const d2 = randInt(1, 3);
+          const heights = shuffleArr([m - d1, m + d1, m - d2, m + d2, m]);
+          const sum = heights.reduce(function (a, b) { return a + b; }, 0);
+          list.push({
+            tag: 'Fair-Share Mean',
+            prompt: 'If you level these 5 neon towers so every single tower has the exact same height, how many blocks tall will each tower be (the Mean)?',
+            chips: heights.map(String),
+            previewHeights: heights,
+            options: uniqueNumericOptions(m, [m - 1, m + 1, m + 2, m - 2]),
+            answer: String(m),
+            explain: 'Add all 5 towers: ' + heights.join(' + ') + ' = ' + sum + '. Divide equally across 5 towers: ' + sum + ' ÷ 5 = ' + m + ' blocks!'
+          });
+        })();
+
+        // Case 8: Real-Life Context Picker (Shoe Shop Mode)
+        (function () {
+          const sizes = [4, 5, 6, 6, 6, 8];
+          const ans = 'Mode (Size 6) — it tells the manager which exact size sells most often';
+          list.push({
+            tag: 'Real-Life Context',
+            prompt: 'A trainer shop sells sizes [4, 5, 6, 6, 6, 8] in one morning. Which average helps the shop manager decide which size to restock the most?',
+            chips: sizes.map(function (s) { return 'Size ' + s; }),
+            previewHeights: sizes,
+            options: shuffleArr([
+              ans,
+              'Mean (Size 5.83) — shops should order size 5.83 trainers',
+              'Range (4) — because 4 is the spread between largest and smallest',
+              'Total (35) — because adding all shoe sizes gives the best size'
+            ]),
+            answer: ans,
+            explain: 'You cannot manufacture a "size 5.83" shoe! The Mode (Size 6) identifies the exact most popular size to restock.'
+          });
+        })();
+
+        return shuffleArr(list);
+      }
+
+      function startArcadeMission() {
+        arcade.cases = generateMissionCases();
+        arcade.index = 0;
+        arcade.score = 0;
+        arcade.streak = 0;
+        arcade.answered = false;
+
+        document.getElementById('arcade-summary').classList.add('hidden');
+        document.getElementById('arcade-question-card').classList.remove('hidden');
+        renderArcadeCase();
+      }
+
+      function renderArcadeCase() {
+        const c = arcade.cases[arcade.index];
+        arcade.answered = false;
+
+        document.getElementById('arcade-score').textContent = arcade.score + ' / ' + arcade.cases.length;
+        document.getElementById('arcade-streak').textContent = '🔥 ' + arcade.streak;
+        document.getElementById('arcade-progress-label').textContent = 'Case ' + (arcade.index + 1) + ' of ' + arcade.cases.length;
+        document.getElementById('arcade-case-tag').textContent = c.tag;
+        document.getElementById('arcade-progress-bar').style.width = (((arcade.index + 1) / arcade.cases.length) * 100) + '%';
+
+        document.getElementById('arcade-prompt').textContent = c.prompt;
+
+        const btn3d = document.getElementById('btn-load-case-3d');
+        const hidePreAnswer = (c.tag === 'Bimodal Detective' || c.tag === 'Even-Count Median' || c.tag === 'Fair-Share Mean');
+        if (c.previewHeights && c.previewHeights.length >= 5 && !hidePreAnswer) {
+          btn3d.classList.remove('hidden');
+        } else {
+          btn3d.classList.add('hidden');
+        }
+
+        // Data chips
+        const strip = document.getElementById('arcade-data-strip');
+        strip.innerHTML = '';
+        c.chips.forEach(function (ch) {
+          const pill = document.createElement('span');
+          pill.className = 'px-3 py-1 rounded-xl bg-white border-2 border-indigo-200 text-indigo-900 font-display font-bold text-sm shadow-sm';
+          pill.textContent = ch;
+          strip.appendChild(pill);
+        });
+
+        // Options
+        const optWrap = document.getElementById('arcade-options');
+        optWrap.innerHTML = '';
+        c.options.forEach(function (optText) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'arcade-opt tactile-btn text-left p-3.5 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 font-semibold text-sm text-slate-800 transition shadow-sm';
+          btn.textContent = optText;
+          btn.addEventListener('click', function () {
+            handleArcadeAnswer(optText, btn);
+          });
+          optWrap.appendChild(btn);
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.add('hidden');
+        document.getElementById('btn-next-case').classList.add('hidden');
+      }
+
+      function handleArcadeAnswer(selected, clickedBtn) {
+        if (arcade.answered) return;
+        arcade.answered = true;
+        const c = arcade.cases[arcade.index];
+        const isCorrect = (selected === c.answer);
+
+        if (isCorrect) {
+          arcade.score++;
+          arcade.streak++;
+          AudioFX.correct();
+        } else {
+          arcade.streak = 0;
+          AudioFX.wrong();
+        }
+
+        document.getElementById('arcade-score').textContent = arcade.score + ' / ' + arcade.cases.length;
+        document.getElementById('arcade-streak').textContent = '🔥 ' + arcade.streak;
+
+        document.querySelectorAll('.arcade-opt').forEach(function (b) {
+          b.disabled = true;
+          if (b.textContent === c.answer) {
+            b.className = 'arcade-opt text-left p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-500 font-bold text-sm text-emerald-950 shadow-sm';
+          } else if (b === clickedBtn && !isCorrect) {
+            b.className = 'arcade-opt text-left p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-400 font-semibold text-sm text-rose-900 opacity-90';
+          } else {
+            b.className = 'arcade-opt text-left p-3.5 rounded-2xl bg-slate-100 border-2 border-slate-200 font-medium text-sm text-slate-400';
+          }
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.remove('hidden');
+        if (isCorrect) {
+          fb.className = 'rounded-2xl p-4 text-sm font-medium border-2 bg-emerald-50 border-emerald-300 text-emerald-950';
+          fb.innerHTML = '<strong>🎉 Brilliant Detective Work!</strong> ' + c.explain;
+        } else {
+          fb.className = 'rounded-2xl p-4 text-sm font-medium border-2 bg-rose-50 border-rose-300 text-rose-950';
+          fb.innerHTML = '<strong>🔍 Not quite — check this clue:</strong> ' + c.explain;
+        }
+
+        const btn3d = document.getElementById('btn-load-case-3d');
+        if (c.previewHeights && c.previewHeights.length >= 5) {
+          btn3d.classList.remove('hidden');
+        }
+
+        const nextBtn = document.getElementById('btn-next-case');
+        nextBtn.textContent = (arcade.index === arcade.cases.length - 1) ? 'View Final Badge 🏆' : 'Next Case →';
+        nextBtn.classList.remove('hidden');
+      }
+
+      function showArcadeSummary() {
+        document.getElementById('arcade-question-card').classList.add('hidden');
+        document.getElementById('arcade-summary').classList.remove('hidden');
+        AudioFX.fanfare();
+
+        const score = arcade.score;
+        const medalEl = document.getElementById('summary-medal');
+        const titleEl = document.getElementById('summary-title');
+        const textEl = document.getElementById('summary-text');
+
+        if (score >= 7) {
+          medalEl.textContent = '🏆';
+          titleEl.textContent = 'Chief Data City Architect! (' + score + ' / 8)';
+          textEl.textContent = 'Outstanding mastery of Mode, Bimodal sets, Median bridges, Mean fair-sharing, Outliers, and Range!';
+        } else if (score >= 5) {
+          medalEl.textContent = '🌟';
+          titleEl.textContent = 'Senior Data Detective! (' + score + ' / 8)';
+          textEl.textContent = 'Super effort! Use the 3D skyline visualiser to double-check tricky outliers and even-count medians, then go for 8/8!';
+        } else {
+          medalEl.textContent = '🧭';
+          titleEl.textContent = 'Apprentice City Explorer (' + score + ' / 8)';
+          textEl.textContent = 'Great warm-up! Play with "Level Towers" and "Sort Towers" in the 3D city above, then launch a fresh mission!';
+        }
+      }
+
+      // =========================================================================
+      // 6. EVENT WIRING & INITIALISATION
+      // =========================================================================
+      function loadHeights(arr, note, opts) {
+        const o = opts || {};
+        state.heights = arr.slice();
+        state.isLevelled = !!o.level;
+        state.isSorted = !!o.sort;
+        state.showModeRange = !!o.modeRange;
+        state.lastPresetNote = note || '';
+        renderTowerSliders();
+        syncAllUI(!!o.level);
+      }
+
+      function wireUI() {
+        // Sound toggle
+        document.getElementById('btn-sound').addEventListener('click', function () {
+          const nextMute = !AudioFX.isMuted();
+          AudioFX.setMuted(nextMute);
+          document.getElementById('sound-icon').textContent = nextMute ? '🔇' : '🔊';
+          document.getElementById('sound-label').textContent = nextMute ? 'Muted' : 'Sound On';
+          if (!nextMute) AudioFX.toggleOn();
+        });
+
+        // Reset City (syncs camera pill & city state!)
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          AudioFX.whoosh();
+          setCameraPreset('3d');
+          loadHeights(PRESETS.balanced.heights, 'City reset to Balanced Squad!');
+        });
+
+        // Camera pills
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            AudioFX.toggleOn();
+            setCameraPreset(this.getAttribute('data-cam'));
+          });
+        });
+
+        // 5 vs 6 Towers switch
+        document.getElementById('btn-count-5').addEventListener('click', function () {
+          if (state.heights.length === 5) return;
+          AudioFX.toggleOn();
+          loadHeights(state.heights.slice(0, 5), 'Switched to 5 Towers (Odd count — 1 exact middle tower!)');
+        });
+        document.getElementById('btn-count-6').addEventListener('click', function () {
+          if (state.heights.length === 6) return;
+          AudioFX.toggleOn();
+          loadHeights(state.heights.concat([8]), 'Switched to 6 Towers (Even count — Twin Median Bridge!)');
+        });
+
+        // City Presets
+        document.querySelectorAll('.preset-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const key = this.getAttribute('data-preset');
+            const p = PRESETS[key];
+            if (!p) return;
+            if (key === 'outlier') {
+              AudioFX.outlierAlarm();
+              loadHeights(p.heights, 'Outlier Skyscraper dropped at Tower 6 (24 blocks)! Toggle Mean vs Median!', { sort: false, modeRange: false });
+            } else if (key === 'bimodal') {
+              AudioFX.toggleOn();
+              loadHeights(p.heights, 'Bimodal Twins! Notice 3 and 11 glow emerald together!', { modeRange: true });
+            } else if (key === 'even6') {
+              AudioFX.whoosh();
+              loadHeights(p.heights, 'Even 6-Tower City sorted to reveal the Twin Median Bridge!', { sort: true });
+            } else {
+              AudioFX.toggleOn();
+              loadHeights(p.heights, 'Balanced Squad loaded — Mean, Median, and Mode all agree at 6!');
+            }
+          });
+        });
+
+        // Shuffle button
+        document.getElementById('btn-random-city').addEventListener('click', function () {
+          AudioFX.whoosh();
+          const count = state.heights.length;
+          const fresh = [];
+          for (let i = 0; i < count; i++) fresh.push(randInt(2, 14));
+          loadHeights(fresh, 'Fresh random skyline generated! Analyse its Mode, Median, Mean & Range!');
+        });
+
+        // 3D Action toggles
+        document.getElementById('btn-level-mean').addEventListener('click', function () {
+          state.isLevelled = !state.isLevelled;
+          if (state.isLevelled) {
+            state.isSorted = false;
+            state.showModeRange = false;
+            AudioFX.levelBell();
+            syncAllUI(true);
+          } else {
+            AudioFX.toggleOff();
+            syncAllUI(false);
+          }
+        });
+
+        document.getElementById('btn-sort-median').addEventListener('click', function () {
+          state.isSorted = !state.isSorted;
+          if (state.isSorted) {
+            state.isLevelled = false;
+            AudioFX.whoosh();
+          } else {
+            AudioFX.toggleOff();
+          }
+          syncAllUI(false);
+        });
+
+        document.getElementById('btn-mode-range').addEventListener('click', function () {
+          state.showModeRange = !state.showModeRange;
+          if (state.showModeRange) {
+            state.isLevelled = false;
+            AudioFX.toggleOn();
+          } else {
+            AudioFX.toggleOff();
+          }
+          syncAllUI(false);
+        });
+
+        // Tab 2 Outlier button & real-life scenario buttons
+        document.getElementById('btn-trigger-outlier').addEventListener('click', function () {
+          AudioFX.outlierAlarm();
+          loadHeights(PRESETS.outlier.heights, 'Outlier Skyscraper (24 blocks) launched! Compare Mean vs Median!');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        document.querySelectorAll('.scenario-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const key = this.getAttribute('data-scenario');
+            const sc = SCENARIOS[key];
+            if (!sc) return;
+            AudioFX.toggleOn();
+            loadHeights(sc.heights, sc.label, {
+              sort: key === 'houses',
+              modeRange: key === 'shoes'
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // Lower Tabs
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const target = this.getAttribute('data-tab');
+            AudioFX.toggleOn();
+            document.querySelectorAll('.tab-btn').forEach(function (b) {
+              const active = b.getAttribute('data-tab') === target;
+              b.className = 'tab-btn tactile-btn flex-1 min-w-[160px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition ' +
+                (active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900');
+            });
+            document.querySelectorAll('.tab-panel').forEach(function (panel) {
+              if (panel.id === 'tab-' + target) panel.classList.remove('hidden');
+              else panel.classList.add('hidden');
+            });
+          });
+        });
+
+        // Arcade controls
+        document.getElementById('btn-new-mission').addEventListener('click', function () {
+          AudioFX.whoosh();
+          startArcadeMission();
+        });
+        document.getElementById('btn-replay-mission').addEventListener('click', function () {
+          AudioFX.whoosh();
+          startArcadeMission();
+        });
+        document.getElementById('btn-next-case').addEventListener('click', function () {
+          if (arcade.index < arcade.cases.length - 1) {
+            arcade.index++;
+            renderArcadeCase();
+          } else {
+            showArcadeSummary();
+          }
+        });
+        document.getElementById('btn-load-case-3d').addEventListener('click', function () {
+          const c = arcade.cases[arcade.index];
+          if (c && c.previewHeights) {
+            AudioFX.whoosh();
+            // Do not spoil mystery tower heights before the student answers!
+            if (c.tag === 'Missing Tower Mean' && !arcade.answered) {
+              const hintArr = c.previewHeights.slice(0, 4).concat([1]);
+              loadHeights(hintArr, 'Detective Preview! Raise Tower 5 until the Mean reaches the target!');
+            } else if (c.tag === 'Reverse Range' && !arcade.answered) {
+              const baseMin = c.previewHeights[0];
+              const hintArr = [baseMin, baseMin + 1, baseMin + 2, baseMin + 2, baseMin + 3];
+              loadHeights(hintArr, 'Detective Preview! Raise Tower 5 until the Cyan Range Pillar matches the clue!', { modeRange: true });
+            } else {
+              loadHeights(c.previewHeights, 'Loaded Detective Case into 3D Data City!');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        wireUI();
+        renderTowerSliders();
+        initThree();
+        syncAllUI(false);
+        startArcadeMission();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Planetary Gravity &amp; Forcemeter Lab — Grade 5 Science</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .chunky-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .chunky-btn:active {
+      transform: translateY(2px);
+    }
+    #stage-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #stage-container canvas:active {
+      cursor: grabbing;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .drop-pulse {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-100 via-sky-50 to-indigo-100 text-slate-800 antialiased">
+
+  <!-- Top Mission Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 flex items-center justify-center text-2xl shadow-md border-b-4 border-indigo-800">
+          🪐
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700">
+              Grade 5 Science • 6Pf.01 &amp; 6Pf.02
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700">
+              Unit 5.1 Mass &amp; Weight
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Planetary Gravity &amp; Forcemeter Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound" type="button"
+          class="chunky-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-300 border-b-4 flex items-center gap-1.5"
+          aria-pressed="true">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound ON</span>
+        </button>
+        <button id="btn-reset" type="button"
+          class="chunky-btn px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm border border-sky-600 border-b-4 border-b-sky-700 flex items-center gap-1.5 shadow-sm">
+          <span>↺</span>
+          <span>Reset Lab</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- MAIN 12-COLUMN INTERACTIVE STAGE + CONTROL PANEL -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- LEFT 7 COLS: 3D WEBGL SPACE LAB STAGE -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div id="stage-wrapper" class="relative rounded-3xl overflow-hidden bg-slate-950 border-2 border-slate-300 shadow-xl h-[470px] sm:h-[540px] lg:h-[610px] select-none">
+
+          <!-- Three.js Canvas Mount -->
+          <div id="stage-container" class="w-full h-full"></div>
+
+          <!-- WebGL Fallback (hidden unless error) -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-slate-900 text-white p-8 flex flex-col items-center justify-center text-center">
+            <div class="text-5xl mb-3">🛸</div>
+            <h2 class="text-2xl font-bold mb-2">3D Graphics Unavailable</h2>
+            <p class="text-slate-300 max-w-md text-sm">
+              Your browser could not start WebGL for the 3D Space Lab. You can still use the World Teleporter, Cargo Picker, Comparison Table, and Interplanetary Weigh-In Arcade below!
+            </p>
+          </div>
+
+          <!-- Top-Left Live World & Cargo HUD -->
+          <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 z-10">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="hud-world" class="px-3 py-1.5 rounded-2xl bg-slate-900/80 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/20 shadow-lg flex items-center gap-1.5">
+                <span>🌍</span>
+                <span>Earth • 10 N/kg</span>
+              </div>
+              <div id="hud-cargo" class="px-3 py-1.5 rounded-2xl bg-slate-900/80 backdrop-blur-md text-sky-200 text-xs sm:text-sm font-bold border border-sky-400/30 shadow-lg flex items-center gap-1.5">
+                <span>🪨</span>
+                <span>Moon Rock (1 kg)</span>
+              </div>
+            </div>
+
+            <!-- Top-Right Camera View Pills -->
+            <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/80 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-lg" role="group" aria-label="Camera views">
+              <button type="button" data-cam="3d" class="cam-pill px-2.5 py-1 rounded-xl text-xs font-bold transition bg-sky-500 text-white shadow">
+                3D
+              </button>
+              <button type="button" data-cam="front" class="cam-pill px-2.5 py-1 rounded-xl text-xs font-bold transition text-slate-200 hover:bg-white/10">
+                Front
+              </button>
+              <button type="button" data-cam="closeup" class="cam-pill px-2.5 py-1 rounded-xl text-xs font-bold transition text-slate-200 hover:bg-white/10">
+                Close-Up
+              </button>
+            </div>
+          </div>
+
+          <!-- Drop Test Floating Telemetry Banner (shows during/after drop) -->
+          <div id="hud-drop-banner" class="pointer-events-none hidden absolute top-16 left-3 z-10 px-3.5 py-2 rounded-2xl bg-indigo-950/90 backdrop-blur-md border border-indigo-400/50 text-white shadow-lg text-xs sm:text-sm font-semibold">
+            <span id="hud-drop-text">⬇️ Dropping from 5 m...</span>
+          </div>
+
+          <!-- Bottom Live Instrument Readouts & Orbit Hint -->
+          <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 z-10">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="px-3 py-1.5 rounded-2xl bg-emerald-950/85 backdrop-blur-md border border-emerald-400/50 text-emerald-200 text-xs sm:text-sm font-bold shadow-lg flex items-center gap-1.5">
+                <span>⚖️</span>
+                <span>Balance:</span>
+                <span id="hud-balance" class="text-white">1 kg</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/30 text-emerald-100 uppercase">Locked</span>
+              </div>
+              <div id="hud-force-pill" class="px-3 py-1.5 rounded-2xl bg-amber-950/85 backdrop-blur-md border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold shadow-lg flex items-center gap-1.5">
+                <span>🪝</span>
+                <span>Forcemeter:</span>
+                <span id="hud-weight" class="text-white">10 N</span>
+              </div>
+            </div>
+
+            <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/75 backdrop-blur-md border border-white/15 text-[11px] font-medium text-slate-300">
+              <span>🖱️ Drag to orbit</span>
+              <span>•</span>
+              <span>Scroll to zoom</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: HANDS-ON MISSION CONTROL PANEL -->
+      <div class="lg:col-span-5 flex flex-col gap-3.5">
+
+        <!-- Live LOCKED Mass vs CHANGING Weight Dual Readout -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-3.5 text-white shadow-md border-b-4 border-emerald-700 relative overflow-hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-100">🔒 Mass (Matter)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20">SAME EVERYWHERE</span>
+            </div>
+            <div id="readout-mass" class="font-display text-3xl sm:text-4xl font-bold mt-1 leading-none">1 kg</div>
+            <div class="text-xs text-emerald-100 mt-1.5 font-medium">⚖️ Measured on Balance Scale</div>
+          </div>
+
+          <div id="weight-card" class="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 p-3.5 text-white shadow-md border-b-4 border-orange-700 relative overflow-hidden transition-colors duration-300">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-100">⬇️ Weight (Force)</span>
+              <span id="weight-status-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20">CHANGES!</span>
+            </div>
+            <div id="readout-weight" class="font-display text-3xl sm:text-4xl font-bold mt-1 leading-none">10 N</div>
+            <div id="readout-formula" class="text-xs text-amber-100 mt-1.5 font-semibold">1 kg × 10 N/kg = 10 N</div>
+          </div>
+        </div>
+
+        <!-- World Teleporter -->
+        <div class="rounded-2xl bg-white p-4 shadow-md border border-slate-200">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <span>🌌</span> 1. Teleport to a World
+            </h2>
+            <span id="world-gravity-pill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">
+              Gravity: 10 N/kg
+            </span>
+          </div>
+          <div id="world-buttons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Cargo Picker -->
+        <div class="rounded-2xl bg-white p-4 shadow-md border border-slate-200">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <span>📦</span> 2. Pick Cargo Object
+            </h2>
+            <span class="text-xs font-semibold text-slate-500">5 Space Items</span>
+          </div>
+          <div id="cargo-buttons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Action Buttons: Drop Test & Bounce Test -->
+        <div class="grid grid-cols-12 gap-2.5">
+          <button id="btn-drop-test" type="button"
+            class="col-span-8 chunky-btn drop-pulse py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-display font-bold text-base sm:text-lg border-b-4 border-indigo-900 shadow-md flex items-center justify-center gap-2">
+            <span>⬇️</span>
+            <span>Drop Test! (5 m)</span>
+          </button>
+          <button id="btn-bounce" type="button"
+            class="col-span-4 chunky-btn py-3 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs sm:text-sm border border-amber-300 border-b-4 border-b-amber-400 flex items-center justify-center gap-1">
+            <span>🪝</span>
+            <span>Bounce Spring</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Science Secret Card -->
+        <div class="rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-4 shadow-md border-2 border-indigo-200 flex-1">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="w-7 h-7 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center text-sm font-bold shadow-sm">💡</span>
+            <h3 id="secret-title" class="font-display text-base font-bold text-indigo-950">Science Secret: Earth Gravity</h3>
+          </div>
+          <p id="secret-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            On Earth, gravity pulls with <strong>10 N</strong> on every <strong>1 kg</strong> of mass. Look at both instruments: the balance scale shows <strong>1 kg</strong> of matter, and the spring forcemeter measures <strong>10 N</strong> of downward pull!
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- BOTTOM TABBED EXPLORER -->
+    <section class="rounded-3xl bg-white shadow-xl border border-slate-200 overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap items-center gap-2 p-3 bg-slate-100 border-b border-slate-200" role="tablist">
+        <button type="button" role="tab" data-tab="rules" aria-selected="true"
+          class="tab-btn chunky-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-indigo-600 text-white border-b-4 border-indigo-800 shadow-sm flex items-center gap-2">
+          <span>⚖️</span> <span>Mass vs Weight Rules</span>
+        </button>
+        <button type="button" role="tab" data-tab="table" aria-selected="false"
+          class="tab-btn chunky-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 border-b-4 flex items-center gap-2">
+          <span>🪐</span> <span>Planetary Gravity Table</span>
+        </button>
+        <button type="button" role="tab" data-tab="arcade" aria-selected="false"
+          class="tab-btn chunky-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 border-b-4 flex items-center gap-2">
+          <span>🚀</span> <span>Interplanetary Cargo Weigh-In</span>
+          <span id="arcade-tab-badge" class="ml-1 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-extrabold">0/8</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: MASS VS WEIGHT GOLDEN RULES -->
+      <div id="tab-panel-rules" class="tab-panel p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl p-5 bg-emerald-50 border-2 border-emerald-200">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="text-3xl">⚖️</span>
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Golden Rule 1</span>
+                <h3 class="font-display text-xl font-bold text-emerald-950">MASS (kilograms, kg)</h3>
+              </div>
+            </div>
+            <ul class="space-y-2 text-sm text-emerald-950/90">
+              <li class="flex gap-2"><span>✅</span><span><strong>What is it?</strong> The amount of matter (stuff) inside an object.</span></li>
+              <li class="flex gap-2"><span>✅</span><span><strong>Instrument:</strong> Measured with a <strong>balance scale</strong> comparing against standard kilogram masses.</span></li>
+              <li class="flex gap-2"><span>✅</span><span><strong>Across planets:</strong> Mass <strong>NEVER changes</strong>! A 6 kg crate has 6 kg of matter on Earth, the Moon, Mars, Jupiter, and even in Deep Space.</span></li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl p-5 bg-amber-50 border-2 border-amber-200">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="text-3xl">🪝</span>
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">Golden Rule 2</span>
+                <h3 class="font-display text-xl font-bold text-amber-950">WEIGHT (newtons, N)</h3>
+              </div>
+            </div>
+            <ul class="space-y-2 text-sm text-amber-950/90">
+              <li class="flex gap-2"><span>⬇️</span><span><strong>What is it?</strong> The downward <strong>force of gravity</strong> pulling on an object's mass.</span></li>
+              <li class="flex gap-2"><span>⬇️</span><span><strong>Instrument:</strong> Measured with a <strong>forcemeter</strong> (spring scale) in <strong>newtons (N)</strong>.</span></li>
+              <li class="flex gap-2"><span>⬇️</span><span><strong>Across planets:</strong> Weight <strong>CHANGES</strong> when gravity changes! Bigger planets pull harder, stretching the spring further.</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Live Formula Strip & Fair Test Tip -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div class="md:col-span-7 rounded-2xl p-4 bg-indigo-950 text-white flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-sky-300">The Space Physicist's Formula</div>
+              <div class="font-display text-lg sm:text-xl font-bold mt-0.5">
+                Weight (N) = Mass (kg) × Gravity (N/kg)
+              </div>
+            </div>
+            <div id="rules-live-calc" class="px-4 py-2 rounded-xl bg-white/15 border border-white/25 font-bold text-amber-300 text-sm sm:text-base whitespace-nowrap">
+              1 kg × 10 N/kg = 10 N
+            </div>
+          </div>
+
+          <div class="md:col-span-5 rounded-2xl p-4 bg-sky-50 border-2 border-sky-200 text-sm text-sky-950">
+            <div class="font-display font-bold text-sky-900 mb-1">🔬 Fair Test Secret!</div>
+            <p class="leading-snug">
+              To make a <strong>fair test</strong> comparing gravity across worlds, keep the <strong>same cargo object</strong> (control variable) and only change the <strong>planet</strong> (independent variable), then measure the <strong>weight in newtons</strong>!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PLANETARY GRAVITY COMPARISON TABLE -->
+      <div id="tab-panel-table" class="tab-panel hidden p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xl font-bold text-slate-900">Planetary Gravity Comparison Table</h3>
+            <p class="text-sm text-slate-600">
+              Showing live readings for <strong id="table-cargo-name" class="text-indigo-700">Moon Rock (1 kg)</strong>. Click any row to teleport the 3D lab!
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">
+            Active World Highlighted ✨
+          </span>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider">
+                <th class="py-3 px-4 font-extrabold">World</th>
+                <th class="py-3 px-4 font-extrabold">Gravity Strength</th>
+                <th class="py-3 px-4 font-extrabold">Cargo Mass (Balance)</th>
+                <th class="py-3 px-4 font-extrabold">Cargo Weight (Forcemeter)</th>
+                <th class="py-3 px-4 font-extrabold hidden sm:table-cell">Spring Stretch</th>
+                <th class="py-3 px-4 font-extrabold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-tbody" class="divide-y divide-slate-200 text-sm">
+              <!-- Populated dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: INTERPLANETARY CARGO WEIGH-IN ARCADE -->
+      <div id="tab-panel-arcade" class="tab-panel hidden p-5 sm:p-6">
+        <div class="max-w-3xl mx-auto">
+          <!-- Arcade Header Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="font-display text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🚀</span> Interplanetary Cargo Weigh-In
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600">Use the 3D Lab above to test your ideas, then solve all 8 space-physics missions!</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3.5 py-1.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-sm">
+                ⭐ Score: <span id="arcade-score">0</span> / 8
+              </div>
+              <div class="px-3.5 py-1.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-sm">
+                🔥 Streak: <span id="arcade-streak">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcade-dots" class="flex items-center gap-2 mb-5"></div>
+
+          <!-- Active Question Card -->
+          <div id="arcade-card" class="rounded-3xl bg-gradient-to-br from-slate-50 to-indigo-50/70 border-2 border-indigo-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span id="arcade-q-badge" class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wider">
+                Mission 1 of 8
+              </span>
+              <button id="arcade-sync-btn" type="button"
+                class="chunky-btn px-3 py-1 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-bold border border-sky-300 flex items-center gap-1">
+                <span>🔭</span> <span>Test Setup in 3D Lab</span>
+              </button>
+            </div>
+
+            <h4 id="arcade-question" class="font-display text-lg sm:text-xl font-bold text-slate-900 mb-4 leading-snug">
+              Loading mission...
+            </h4>
+
+            <div id="arcade-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Feedback Box -->
+            <div id="arcade-feedback" class="hidden mt-4 p-4 rounded-2xl border-2 text-sm leading-relaxed">
+              <div id="arcade-feedback-title" class="font-display font-bold text-base mb-1"></div>
+              <p id="arcade-feedback-body"></p>
+            </div>
+
+            <div class="mt-4 flex justify-end">
+              <button id="arcade-next-btn" type="button"
+                class="hidden chunky-btn px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-base border-b-4 border-indigo-800 shadow-md">
+                Next Mission →
+              </button>
+            </div>
+          </div>
+
+          <!-- Arcade Victory Card -->
+          <div id="arcade-complete" class="hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-600 text-white p-7 text-center shadow-xl">
+            <div class="text-5xl mb-2">🏆</div>
+            <h4 id="arcade-rank" class="font-display text-2xl sm:text-3xl font-bold">Chief Planetary Physicist!</h4>
+            <p id="arcade-final-summary" class="text-sky-100 mt-2 text-sm sm:text-base max-w-lg mx-auto"></p>
+            <button id="arcade-restart-btn" type="button"
+              class="mt-5 chunky-btn px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-display font-bold text-base border-b-4 border-amber-600 shadow-lg">
+              🔄 Play Weigh-In Again
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-xs text-slate-500">
+    Cambridge Primary Science Stage 6 (Grade 5) • Learning Objectives 6Pf.01 &amp; 6Pf.02: Mass (kg) vs Weight (N) across Worlds
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. SCIENTIFIC DATA: WORLDS, CARGO OBJECTS & ARCADE MISSIONS
+      // ============================================================
+      const WORLDS = [
+        {
+          id: 'earth',
+          name: 'Earth',
+          icon: '🌍',
+          g: 10,
+          gLabel: '10 N/kg',
+          shortNote: 'Home gravity',
+          skyHex: 0x5ea9f5,
+          fogHex: 0x8cc6fc,
+          fogDensity: 0.016,
+          groundType: 'earth',
+          ambientColor: 0xcfe8ff,
+          ambientInt: 0.72,
+          sunColor: 0xfff8e6,
+          sunInt: 1.05,
+          starsOpacity: 0.0,
+          btnClass: 'from-sky-500 to-emerald-500 border-sky-700',
+          pitch: 440,
+          secret: (cargo, w) =>
+            `On <strong>Earth</strong>, gravity pulls with <strong>10 N</strong> on every 1 kg of mass. Your ${cargo.name} has a mass of <strong>${cargo.mass} kg</strong> on the balance scale and weighs <strong>${w} N</strong> on the spring forcemeter!`
+        },
+        {
+          id: 'moon',
+          name: 'Moon',
+          icon: '🌕',
+          g: 1.6,
+          gLabel: '1.6 N/kg',
+          shortNote: '≈ 1/6 of Earth',
+          skyHex: 0x070b18,
+          fogHex: 0x0c1326,
+          fogDensity: 0.012,
+          groundType: 'moon',
+          ambientColor: 0x9fb3d6,
+          ambientInt: 0.45,
+          sunColor: 0xffffff,
+          sunInt: 1.25,
+          starsOpacity: 0.98,
+          btnClass: 'from-slate-500 to-slate-700 border-slate-800',
+          pitch: 523,
+          secret: (cargo, w) =>
+            `The <strong>Moon</strong> has much weaker gravity (<strong>1.6 N/kg</strong>, roughly 1/6 of Earth). Notice that the balance scale STILL balances at <strong>${cargo.mass} kg</strong>, yet the spring barely stretches — only <strong>${w} N</strong>!`
+        },
+        {
+          id: 'mars',
+          name: 'Mars',
+          icon: '🔴',
+          g: 3.7,
+          gLabel: '3.7 N/kg',
+          shortNote: 'Rusty Red Planet',
+          skyHex: 0xc86b49,
+          fogHex: 0xd47d5a,
+          fogDensity: 0.02,
+          groundType: 'mars',
+          ambientColor: 0xffc6a8,
+          ambientInt: 0.62,
+          sunColor: 0xffdfc2,
+          sunInt: 1.0,
+          starsOpacity: 0.15,
+          btnClass: 'from-orange-600 to-rose-600 border-rose-800',
+          pitch: 392,
+          secret: (cargo, w) =>
+            `<strong>Mars</strong> is smaller than Earth, so its gravity is <strong>3.7 N/kg</strong> (just over one-third of Earth). Your ${cargo.name} keeps its exact <strong>${cargo.mass} kg</strong> mass, while its weight drops to <strong>${w} N</strong>!`
+        },
+        {
+          id: 'jupiter',
+          name: 'Jupiter',
+          icon: '🟠',
+          g: 25,
+          gLabel: '25 N/kg',
+          shortNote: '2.5× Earth!',
+          skyHex: 0x7c3e1d,
+          fogHex: 0x9c552b,
+          fogDensity: 0.018,
+          groundType: 'jupiter',
+          ambientColor: 0xffd7a8,
+          ambientInt: 0.68,
+          sunColor: 0xffe4b5,
+          sunInt: 1.15,
+          starsOpacity: 0.25,
+          btnClass: 'from-amber-600 to-orange-700 border-amber-900',
+          pitch: 247,
+          secret: (cargo, w) =>
+            `Whoa! <strong>Jupiter</strong> is a giant planet with huge gravity (<strong>25 N/kg</strong> — 2.5 times Earth!). The spring forcemeter stretches dramatically to <strong>${w} N</strong>, yet the balance scale STILL reads <strong>${cargo.mass} kg</strong> because both pans feel the extra gravity equally!`
+        },
+        {
+          id: 'space',
+          name: 'Deep Space',
+          icon: '🛰️',
+          g: 0,
+          gLabel: '0 N/kg',
+          shortNote: 'Zero gravity!',
+          skyHex: 0x02040d,
+          fogHex: 0x04091a,
+          fogDensity: 0.008,
+          groundType: 'space',
+          ambientColor: 0x8ad8ff,
+          ambientInt: 0.58,
+          sunColor: 0xdcf4ff,
+          sunInt: 1.05,
+          starsOpacity: 1.0,
+          btnClass: 'from-indigo-600 to-cyan-600 border-indigo-900',
+          pitch: 660,
+          secret: (cargo, w) =>
+            `<strong>Zero-Gravity Myth Busted!</strong> In <strong>Deep Space</strong> (0 N/kg), your ${cargo.name} floats with <strong>0 N</strong> of weight — the spring does not stretch at all! However, all the atoms are still inside it, so its <strong>mass is STILL ${cargo.mass} kg</strong>!`
+        }
+      ];
+
+      const CARGOS = [
+        { id: 'rock', name: 'Moon Rock', icon: '🪨', mass: 1, color: 0x64748b, accent: 0x94a3b8 },
+        { id: 'helmet', name: 'Astronaut Helmet', icon: '🧑‍🚀', mass: 2, color: 0xf8fafc, accent: 0xf59e0b },
+        { id: 'toolkit', name: 'Toolkit', icon: '🧰', mass: 4, color: 0xdc2626, accent: 0xfef08a },
+        { id: 'crate', name: 'Lunar Sample Crate', icon: '📦', mass: 6, color: 0xeab308, accent: 0x38bdf8 },
+        { id: 'wheel', name: 'Mars Rover Wheel', icon: '🛞', mass: 10, color: 0x334155, accent: 0xf59e0b }
+      ];
+
+      const ARCADE_QUESTIONS = [
+        {
+          prompt: 'A 4 kg Toolkit hangs from the spring forcemeter on Earth (10 N/kg). What weight does the forcemeter show?',
+          options: ['4 N', '14 N', '40 N', '400 N'],
+          answerIndex: 2,
+          syncWorld: 'earth',
+          syncCargo: 'toolkit',
+          explanation: 'Weight = Mass × Gravity Strength = 4 kg × 10 N/kg = 40 N on Earth!'
+        },
+        {
+          prompt: 'You teleport a 6 kg Lunar Sample Crate from Earth to the Moon. What is its MASS on the Moon?',
+          options: ['1 kg', '6 kg', '9.6 kg', '0 kg'],
+          answerIndex: 1,
+          syncWorld: 'moon',
+          syncCargo: 'crate',
+          explanation: 'Mass is the amount of matter inside the crate, so it NEVER changes when you travel — it stays 6 kg!'
+        },
+        {
+          prompt: 'A 10 kg Mars Rover Wheel is hung on a forcemeter on the Moon (gravity = 1.6 N/kg). What is its weight?',
+          options: ['1.6 N', '10 N', '16 N', '100 N'],
+          answerIndex: 2,
+          syncWorld: 'moon',
+          syncCargo: 'wheel',
+          explanation: 'Weight = 10 kg × 1.6 N/kg = 16 N! That is much lighter than its 100 N weight on Earth.'
+        },
+        {
+          prompt: 'An Astronaut Helmet has a mass of 2 kg. On Jupiter (25 N/kg), what does the spring forcemeter read?',
+          options: ['25 N', '50 N', '20 N', '2 kg'],
+          answerIndex: 1,
+          syncWorld: 'jupiter',
+          syncCargo: 'helmet',
+          explanation: 'Weight = 2 kg × 25 N/kg = 50 N! Remember that weight is always measured in newtons (N), not kilograms.'
+        },
+        {
+          prompt: 'Mystery Planet! Your 10 kg Mars Rover Wheel stretches the forcemeter to 37 N. Which world did you land on?',
+          options: ['🌍 Earth (10 N/kg)', '🌕 Moon (1.6 N/kg)', '🔴 Mars (3.7 N/kg)', '🟠 Jupiter (25 N/kg)'],
+          answerIndex: 2,
+          syncWorld: 'mars',
+          syncCargo: 'wheel',
+          explanation: '37 N ÷ 10 kg = 3.7 N/kg! That matches Mars, the Rusty Red Planet.'
+        },
+        {
+          prompt: 'Inside a drifting spacecraft far out in Deep Space (0 N/kg), a 4 kg Toolkit floats in mid-air. What are its MASS and WEIGHT?',
+          options: [
+            'Mass = 0 kg, Weight = 0 N',
+            'Mass = 4 kg, Weight = 0 N',
+            'Mass = 0 kg, Weight = 4 N',
+            'Mass = 4 kg, Weight = 40 N'
+          ],
+          answerIndex: 1,
+          syncWorld: 'space',
+          syncCargo: 'toolkit',
+          explanation: 'Great myth-busting! With no gravity pulling it, its weight is 0 N, yet the toolkit still contains 4 kg of matter (mass).'
+        },
+        {
+          prompt: 'Mystery Planet! A 6 kg Lunar Sample Crate stretches the spring wildly to 150 N! Where is your lab?',
+          options: ['🌍 Earth (10 N/kg)', '🔴 Mars (3.7 N/kg)', '🟠 Jupiter (25 N/kg)', '🛰️ Deep Space (0 N/kg)'],
+          answerIndex: 2,
+          syncWorld: 'jupiter',
+          syncCargo: 'crate',
+          explanation: '150 N ÷ 6 kg = 25 N/kg — Jupiter! Its enormous gravity pulls 2.5 times harder than Earth.'
+        },
+        {
+          prompt: 'Which instrument gives the EXACT SAME reading on Earth and on Mars for a 1 kg Moon Rock, and why?',
+          options: [
+            'Forcemeter (10 N) — springs never stretch on Mars',
+            'Balance scale (1 kg) — gravity pulls equally on both pans, comparing mass',
+            'Forcemeter (1 kg) — kilograms change with gravity',
+            'Neither instrument works on Mars'
+          ],
+          answerIndex: 1,
+          syncWorld: 'mars',
+          syncCargo: 'rock',
+          explanation: 'A balance scale compares the cargo pan against standard kilogram masses. Because gravity pulls equally on both pans, it measures mass (1 kg) identically on every planet!'
+        }
+      ];
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      const state = {
+        worldIndex: 0,
+        cargoIndex: 0,
+        soundEnabled: true,
+        cameraMode: '3d',
+        arcadeIndex: 0,
+        arcadeScore: 0,
+        arcadeStreak: 0,
+        arcadeAnswered: new Array(ARCADE_QUESTIONS.length).fill(null),
+        dropActive: false,
+        dropHeight: 5.0,
+        dropVel: 0,
+        dropTime: 0,
+        dropBounced: false,
+        dropDone: false
+      };
+
+      function getWorld() { return WORLDS[state.worldIndex]; }
+      function getCargo() { return CARGOS[state.cargoIndex]; }
+      function formatNum(n) {
+        if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+        return n.toFixed(1);
+      }
+      function getWeight(world = getWorld(), cargo = getCargo()) {
+        return Math.round(cargo.mass * world.g * 10) / 10;
+      }
+
+      // ============================================================
+      // 3. WEB AUDIO API OFFLINE SOUND ENGINE
+      // ============================================================
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.14, slideTo = null, delay = 0) {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function sfxTeleport(pitch) {
+        playTone(pitch * 0.6, 0.18, 'triangle', 0.12, pitch * 1.2, 0);
+        playTone(pitch * 1.2, 0.24, 'sine', 0.11, pitch * 1.5, 0.1);
+      }
+      function sfxCargoSwap(mass) {
+        const base = Math.max(150, 420 - mass * 22);
+        playTone(base, 0.12, 'triangle', 0.13, base * 1.25, 0);
+        playTone(base * 1.3, 0.14, 'sine', 0.09, base * 1.1, 0.07);
+      }
+      function sfxSpringBounce() {
+        playTone(280, 0.16, 'sine', 0.1, 520, 0);
+        playTone(460, 0.18, 'sine', 0.08, 320, 0.12);
+      }
+      function sfxDropRelease() {
+        playTone(620, 0.12, 'sine', 0.1, 340, 0);
+      }
+      function sfxDropImpact(g) {
+        if (g >= 20) {
+          playTone(110, 0.28, 'sawtooth', 0.16, 42, 0);
+          playTone(85, 0.32, 'triangle', 0.18, 35, 0.02);
+        } else if (g >= 8) {
+          playTone(170, 0.18, 'triangle', 0.14, 70, 0);
+        } else if (g > 0) {
+          playTone(250, 0.16, 'sine', 0.1, 140, 0);
+        }
+      }
+      function sfxCorrect() {
+        playTone(523.25, 0.14, 'triangle', 0.14, null, 0);
+        playTone(659.25, 0.14, 'triangle', 0.14, null, 0.1);
+        playTone(783.99, 0.26, 'sine', 0.15, null, 0.2);
+      }
+      function sfxWrong() {
+        playTone(240, 0.18, 'sawtooth', 0.09, 175, 0);
+        playTone(175, 0.22, 'sawtooth', 0.08, 140, 0.14);
+      }
+
+      // ============================================================
+      // 4. PROCEDURAL CANVAS TEXTURES FOR 3D WORLD & DIALS
+      // ============================================================
+      function makeGroundTexture(type) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        if (type === 'earth') {
+          ctx.fillStyle = '#3b9b4f';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 450; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(74, 222, 128, 0.28)' : 'rgba(22, 101, 52, 0.24)';
+            ctx.beginPath();
+            ctx.arc(Math.random() * 512, Math.random() * 512, 4 + Math.random() * 18, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (type === 'moon') {
+          ctx.fillStyle = '#8b93a1';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 65; i++) {
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const r = 8 + Math.random() * 34;
+            ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+        } else if (type === 'mars') {
+          ctx.fillStyle = '#b44d2d';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 320; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(234, 88, 12, 0.3)' : 'rgba(124, 45, 18, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(Math.random() * 512, Math.random() * 512, 10 + Math.random() * 30, 5 + Math.random() * 14, Math.random() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (type === 'jupiter') {
+          const bands = ['#c97b42', '#e8c49a', '#a84f29', '#dfa46c', '#943c1e', '#f1d6b5', '#bd6434', '#d9965b'];
+          const bandH = 512 / bands.length;
+          bands.forEach((col, idx) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(0, idx * bandH, 512, bandH + 2);
+          });
+          // Swirling turbulent streaks & Great Red Spot motif
+          for (let i = 0; i < 80; i++) {
+            ctx.fillStyle = 'rgba(255, 240, 220, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(Math.random() * 512, Math.random() * 512, 25 + Math.random() * 65, 4 + Math.random() * 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#b8371c';
+          ctx.beginPath();
+          ctx.ellipse(340, 290, 62, 34, 0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#f8d5b0';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+        } else {
+          // Deep space holo-grid
+          ctx.fillStyle = '#040b1d';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 2;
+          for (let p = 0; p <= 512; p += 32) {
+            ctx.beginPath();
+            ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(type === 'jupiter' ? 2 : 5, type === 'jupiter' ? 2 : 5);
+        return tex;
+      }
+
+      function makeBadgeTexture(title, value, bgHex, borderHex, textHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, 512, 192);
+
+        // Rounded rect
+        const r = 28;
+        ctx.fillStyle = bgHex;
+        ctx.beginPath();
+        ctx.moveTo(r, 8);
+        ctx.lineTo(504 - r, 8);
+        ctx.quadraticCurveTo(504, 8, 504, 8 + r);
+        ctx.lineTo(504, 184 - r);
+        ctx.quadraticCurveTo(504, 184, 504 - r, 184);
+        ctx.lineTo(r, 184);
+        ctx.quadraticCurveTo(8, 184, 8, 184 - r);
+        ctx.lineTo(8, 8 + r);
+        ctx.quadraticCurveTo(8, 8, r, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = borderHex;
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 32px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 256, 62);
+
+        ctx.fillStyle = textHex;
+        ctx.font = '700 74px Fredoka, Inter, sans-serif';
+        ctx.fillText(value, 256, 146);
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // Dynamic Newton Dial Canvas
+      const dialCanvas = document.createElement('canvas');
+      dialCanvas.width = 512;
+      dialCanvas.height = 512;
+      const dialCtx = dialCanvas.getContext('2d');
+      let dialTexture = null;
+
+      function redrawNewtonDial(weightN, maxN = 250) {
+        const ctx = dialCtx;
+        const cx = 256;
+        const cy = 256;
+        ctx.clearRect(0, 0, 512, 512);
+
+        // Outer metallic rim
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rimColor = weightN === 0 ? '#38bdf8' : weightN > 120 ? '#ef4444' : weightN > 45 ? '#f59e0b' : '#10b981';
+        ctx.lineWidth = 16;
+        ctx.strokeStyle = rimColor;
+        ctx.stroke();
+
+        // Inner glossy dial face
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Arc zone ticks from 135 deg to 405 deg (270 deg sweep)
+        const startAng = Math.PI * 0.75;
+        const sweep = Math.PI * 1.5;
+
+        // Zone arcs
+        const zones = [
+          { from: 0, to: 0.25, col: '#10b981' },
+          { from: 0.25, to: 0.6, col: '#f59e0b' },
+          { from: 0.6, to: 1.0, col: '#ef4444' }
+        ];
+        zones.forEach(z => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 192, startAng + z.from * sweep, startAng + z.to * sweep);
+          ctx.lineWidth = 18;
+          ctx.strokeStyle = z.col;
+          ctx.stroke();
+        });
+
+        // Scale ticks & numbers (0, 50, 100, 150, 200, 250)
+        for (let val = 0; val <= maxN; val += 10) {
+          const frac = val / maxN;
+          const ang = startAng + frac * sweep;
+          const isMajor = val % 50 === 0;
+          const rIn = isMajor ? 154 : 168;
+          const rOut = 184;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+          ctx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
+          ctx.strokeStyle = isMajor ? '#f8fafc' : '#94a3b8';
+          ctx.lineWidth = isMajor ? 5 : 2.5;
+          ctx.stroke();
+
+          if (isMajor) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '700 28px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const rx = cx + Math.cos(ang) * 124;
+            const ry = cy + Math.sin(ang) * 124;
+            ctx.fillText(String(val), rx, ry);
+          }
+        }
+
+        // Label
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '800 26px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('FORCEMETER (N)', cx, 192);
+
+        // Digital box at bottom of dial
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(136, 332, 240, 74);
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(136, 332, 240, 74);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 48px Fredoka, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${formatNum(weightN)} N`, cx, 370);
+
+        // Pointer Needle
+        const clamped = Math.min(maxN, Math.max(0, weightN));
+        const needleAng = startAng + (clamped / maxN) * sweep;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(needleAng);
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.moveTo(-26, -9);
+        ctx.lineTo(164, 0);
+        ctx.lineTo(-26, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Centre hub cap
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (dialTexture) dialTexture.needsUpdate = true;
+      }
+
+      // Drop Ruler Texture (0 m to 5 m)
+      function makeRulerTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 128, 512);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 122, 506);
+
+        for (let m = 0; m <= 5; m++) {
+          const y = 475 - (m / 5) * 435;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(8, y);
+          ctx.lineTo(44, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 32px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${m} m`, 50, y);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // ============================================================
+      // 5. PROCEDURAL 3D CARGO MODELS BUILDER
+      // ============================================================
+      function createCargoMesh(cargoId, scale = 1) {
+        const g = new THREE.Group();
+
+        if (cargoId === 'rock') {
+          // Moon Rock (1 kg)
+          const geo = new THREE.IcosahedronGeometry(0.42, 1);
+          const pos = geo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+            const n = 0.86 + 0.24 * Math.sin(vx * 7.1 + vy * 5.3) * Math.cos(vz * 6.7);
+            pos.setXYZ(i, vx * n, vy * n * 0.85, vz * n);
+          }
+          geo.computeVertexNormals();
+          const mat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, metalness: 0.08, flatShading: true });
+          const rock = new THREE.Mesh(geo, mat);
+          rock.castShadow = true;
+          g.add(rock);
+
+          // Sparkly mineral specks
+          const speckMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.3 });
+          [[0.22, 0.14, 0.24], [-0.2, 0.18, 0.18], [0.05, -0.15, 0.3]].forEach(p => {
+            const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), speckMat);
+            s.position.set(p[0], p[1], p[2]);
+            g.add(s);
+          });
+        } else if (cargoId === 'helmet') {
+          // Astronaut Helmet (2 kg)
+          const shellMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.15 });
+          const shell = new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 20), shellMat);
+          shell.castShadow = true;
+          g.add(shell);
+
+          // Gold reflective visor
+          const visorMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.12, metalness: 0.9, emissive: 0x78350f, emissiveIntensity: 0.25 });
+          const visor = new THREE.Mesh(new THREE.SphereGeometry(0.39, 20, 16, -Math.PI * 0.36, Math.PI * 0.72, Math.PI * 0.22, Math.PI * 0.48), visorMat);
+          visor.rotation.y = Math.PI * 0.5;
+          visor.position.z = 0.08;
+          g.add(visor);
+
+          // Neck ring & ear comms
+          const ringMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.065, 10, 24), ringMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = -0.34;
+          g.add(ring);
+
+          const earGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16);
+          const earL = new THREE.Mesh(earGeo, ringMat);
+          earL.rotation.z = Math.PI / 2;
+          earL.position.set(-0.44, 0, 0);
+          const earR = earL.clone();
+          earR.position.x = 0.44;
+          g.add(earL, earR);
+        } else if (cargoId === 'toolkit') {
+          // Space Toolkit (4 kg)
+          const boxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38, metalness: 0.35 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.56), boxMat);
+          body.castShadow = true;
+          g.add(body);
+
+          // Lid seam & metallic stripe
+          const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.75 });
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.59), trimMat);
+          band.position.y = 0.08;
+          g.add(band);
+
+          // Yellow latches
+          const latchMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.4 });
+          [-0.26, 0.26].forEach(lx => {
+            const latch = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.06), latchMat);
+            latch.position.set(lx, 0.08, 0.29);
+            g.add(latch);
+          });
+
+          // Top handle
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.038, 8, 16, Math.PI), trimMat);
+          handle.position.y = 0.25;
+          g.add(handle);
+        } else if (cargoId === 'crate') {
+          // Lunar Sample Crate (6 kg)
+          const mainMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.25 });
+          const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.6 });
+          const glowMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.65, roughness: 0.2 });
+
+          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.72), mainMat);
+          cube.castShadow = true;
+          g.add(cube);
+
+          // Reinforced frame ribs
+          const ribH = new THREE.Mesh(new THREE.BoxGeometry(0.89, 0.12, 0.77), frameMat);
+          ribH.position.y = 0.28;
+          const ribB = ribH.clone();
+          ribB.position.y = -0.28;
+          g.add(ribH, ribB);
+
+          // Glowing cyan sample viewport
+          const view = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.75), glowMat);
+          g.add(view);
+        } else {
+          // Mars Rover Wheel (10 kg)
+          const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.55 });
+          const hubMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
+          const ribMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.75 });
+
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.44, 24), tyreMat);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.castShadow = true;
+          g.add(wheel);
+
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.48, 16), hubMat);
+          hub.rotation.z = Math.PI / 2;
+          g.add(hub);
+
+          // 12 radial chevron treads
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2;
+            const tread = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.08), ribMat);
+            tread.position.set(0, Math.cos(ang) * 0.54, Math.sin(ang) * 0.54);
+            tread.rotation.x = -ang;
+            g.add(tread);
+          }
+        }
+
+        // Add subtle top hanging eye-ring on every cargo
+        const hookEye = new THREE.Mesh(
+          new THREE.TorusGeometry(0.08, 0.022, 8, 16),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
+        );
+        hookEye.position.y = cargoId === 'wheel' ? 0.56 : cargoId === 'crate' ? 0.4 : cargoId === 'toolkit' ? 0.42 : 0.44;
+        g.add(hookEye);
+
+        g.scale.setScalar(scale);
+        return g;
+      }
+
+      // ============================================================
+      // 6. THREE.JS 3D SPACE LAB SCENE SETUP
+      // ============================================================
+      let renderer, scene, camera;
+      let ambientLight, sunLight, rimLight;
+      let groundMesh, groundTextures = {};
+      let starsPoints, earthInSky, cloudsGroup, marsRocksGroup, moonCratersGroup, jupiterCloudRing;
+
+      // Balance scale animated refs
+      let balanceBeamGroup, balancePointer, leftPanGroup, rightPanGroup, leftPanCargoSlot, rightPanWeightsSlot, massBadgeMesh;
+      let balanceTilt = 0, balanceTiltVel = 0;
+
+      // Forcemeter animated refs
+      let springMesh, springMaterial, hookAssembly, forcemeterCargoSlot, linearMarkerMesh, weightBadgeMesh;
+      let currentStretch = 0.25, springVel = 0;
+      let displayedDialN = 10;
+
+      // Drop test refs
+      let dropBallMesh, dropRingMesh, dropZeroGParticles;
+
+      // Orbit Camera Controller
+      const camPresets = {
+        '3d':      { theta: 0.32, phi: 1.24, radius: 11.4, target: new THREE.Vector3(0.65, 2.35, 0) },
+        'front':   { theta: 0.0,  phi: 1.42, radius: 11.2, target: new THREE.Vector3(0.65, 2.35, 0) },
+        'closeup': { theta: 0.14, phi: 1.38, radius: 6.4,  target: new THREE.Vector3(0.15, 2.55, 0) }
+      };
+      const orbit = {
+        theta: camPresets['3d'].theta,
+        phi: camPresets['3d'].phi,
+        radius: camPresets['3d'].radius,
+        target: camPresets['3d'].target.clone(),
+        goalTheta: camPresets['3d'].theta,
+        goalPhi: camPresets['3d'].phi,
+        goalRadius: camPresets['3d'].radius,
+        goalTarget: camPresets['3d'].target.clone(),
+        dragging: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      const targetSkyColor = new THREE.Color(WORLDS[0].skyHex);
+      const currentSkyColor = new THREE.Color(WORLDS[0].skyHex);
+
+      function buildHelixGeometry(turns = 11, radius = 0.2, height = 1.0) {
+        class HelixCurve extends THREE.Curve {
+          getPoint(t) {
+            const angle = t * turns * Math.PI * 2;
+            return new THREE.Vector3(
+              Math.cos(angle) * radius,
+              -t * height,
+              Math.sin(angle) * radius
+            );
+          }
+        }
+        return new THREE.TubeGeometry(new HelixCurve(), 140, 0.036, 8, false);
+      }
+
+      function rebuildStandardKgWeights(massKg) {
+        if (!rightPanWeightsSlot) return;
+        while (rightPanWeightsSlot.children.length > 0) {
+          rightPanWeightsSlot.remove(rightPanWeightsSlot.children[0]);
+        }
+
+        // Decompose mass into brass standard weights (5 kg, 2 kg, 1 kg)
+        const pieces = [];
+        let rem = massKg;
+        while (rem >= 5) { pieces.push(5); rem -= 5; }
+        while (rem >= 2) { pieces.push(2); rem -= 2; }
+        while (rem >= 1) { pieces.push(1); rem -= 1; }
+
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.82, roughness: 0.24 });
+        const topMat = new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.7, roughness: 0.22 });
+
+        const spacing = 0.42;
+        const startX = -((pieces.length - 1) * spacing) / 2;
+
+        pieces.forEach((kg, idx) => {
+          const wGroup = new THREE.Group();
+          const r = kg === 5 ? 0.21 : kg === 2 ? 0.17 : 0.14;
+          const h = kg === 5 ? 0.44 : kg === 2 ? 0.34 : 0.26;
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, h, 18), brassMat);
+          cyl.position.y = h / 2;
+          cyl.castShadow = true;
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(r * 0.36, 12, 10), topMat);
+          knob.position.y = h + r * 0.25;
+          wGroup.add(cyl, knob);
+          wGroup.position.set(startX + idx * spacing, 0.04, 0);
+          rightPanWeightsSlot.add(wGroup);
+        });
+      }
+
+      function update3DCargoModels() {
+        const cargo = getCargo();
+        if (leftPanCargoSlot) {
+          while (leftPanCargoSlot.children.length > 0) {
+            leftPanCargoSlot.remove(leftPanCargoSlot.children[0]);
+          }
+          const smallCargo = createCargoMesh(cargo.id, 0.62);
+          smallCargo.position.y = 0.34;
+          leftPanCargoSlot.add(smallCargo);
+        }
+        if (forcemeterCargoSlot) {
+          while (forcemeterCargoSlot.children.length > 0) {
+            forcemeterCargoSlot.remove(forcemeterCargoSlot.children[0]);
+          }
+          const fullCargo = createCargoMesh(cargo.id, 0.96);
+          fullCargo.position.y = -0.52;
+          forcemeterCargoSlot.add(fullCargo);
+        }
+        rebuildStandardKgWeights(cargo.mass);
+
+        // Update drop ball colour to match cargo
+        if (dropBallMesh) {
+          dropBallMesh.material.color.setHex(cargo.accent);
+          dropBallMesh.material.emissive.setHex(cargo.color);
+        }
+
+        // Trigger physical jiggle on swap
+        balanceTiltVel += 0.22;
+        springVel += 0.14;
+        update3DBadges();
+      }
+
+      function update3DBadges() {
+        const cargo = getCargo();
+        const world = getWorld();
+        const weight = getWeight(world, cargo);
+
+        if (massBadgeMesh) {
+          if (massBadgeMesh.material.map) massBadgeMesh.material.map.dispose();
+          massBadgeMesh.material.map = makeBadgeTexture(
+            'BALANCE SCALE (MASS)',
+            `${cargo.mass} kg LOCKED`,
+            '#064e3b',
+            '#34d399',
+            '#ffffff'
+          );
+          massBadgeMesh.material.needsUpdate = true;
+        }
+        if (weightBadgeMesh) {
+          if (weightBadgeMesh.material.map) weightBadgeMesh.material.map.dispose();
+          const isZero = weight === 0;
+          const isExtreme = weight >= 100;
+          weightBadgeMesh.material.map = makeBadgeTexture(
+            'SPRING FORCEMETER',
+            `${formatNum(weight)} N`,
+            isZero ? '#082f49' : isExtreme ? '#7f1d1d' : '#78350f',
+            isZero ? '#38bdf8' : isExtreme ? '#f87171' : '#fbbf24',
+            '#ffffff'
+          );
+          weightBadgeMesh.material.needsUpdate = true;
+        }
+      }
+
+      function applyWorldEnvironment() {
+        const world = getWorld();
+        targetSkyColor.setHex(world.skyHex);
+        if (scene && scene.fog) {
+          scene.fog.density = world.fogDensity;
+        }
+        if (groundMesh && groundTextures[world.groundType]) {
+          groundMesh.material.map = groundTextures[world.groundType];
+          groundMesh.material.transparent = world.groundType === 'space';
+          groundMesh.material.opacity = world.groundType === 'space' ? 0.72 : 1.0;
+          groundMesh.material.needsUpdate = true;
+        }
+        if (ambientLight) {
+          ambientLight.color.setHex(world.ambientColor);
+          ambientLight.intensity = world.ambientInt;
+        }
+        if (sunLight) {
+          sunLight.color.setHex(world.sunColor);
+          sunLight.intensity = world.sunInt;
+        }
+        if (starsPoints) {
+          starsPoints.material.opacity = world.starsOpacity;
+          starsPoints.visible = world.starsOpacity > 0.02;
+        }
+        if (cloudsGroup) cloudsGroup.visible = world.id === 'earth';
+        if (earthInSky) earthInSky.visible = world.id === 'moon' || world.id === 'space';
+        if (moonCratersGroup) moonCratersGroup.visible = world.id === 'moon';
+        if (marsRocksGroup) marsRocksGroup.visible = world.id === 'mars';
+        if (jupiterCloudRing) jupiterCloudRing.visible = world.id === 'jupiter';
+
+        // Give spring & balance a realistic reaction to sudden gravity change
+        springVel += 0.25;
+        balanceTiltVel += 0.14;
+        resetDropBall();
+        update3DBadges();
+      }
+
+      function initThreeScene() {
+        const container = document.getElementById('stage-container');
+        const fallback = document.getElementById('webgl-fallback');
+        try {
+          if (!window.THREE) throw new Error('Three.js not loaded');
+
+          scene = new THREE.Scene();
+          scene.background = currentSkyColor.clone();
+          scene.fog = new THREE.FogExp2(WORLDS[0].fogHex, WORLDS[0].fogDensity);
+
+          const w = Math.max(container.clientWidth, 300);
+          const h = Math.max(container.clientHeight, 300);
+          camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 150);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          container.appendChild(renderer.domElement);
+
+          // Lights
+          ambientLight = new THREE.AmbientLight(0xcfe8ff, 0.72);
+          scene.add(ambientLight);
+
+          sunLight = new THREE.DirectionalLight(0xfff8e6, 1.05);
+          sunLight.position.set(8, 14, 9);
+          sunLight.castShadow = true;
+          sunLight.shadow.mapSize.width = 1024;
+          sunLight.shadow.mapSize.height = 1024;
+          sunLight.shadow.camera.near = 1;
+          sunLight.shadow.camera.far = 35;
+          sunLight.shadow.camera.left = -9;
+          sunLight.shadow.camera.right = 9;
+          sunLight.shadow.camera.top = 9;
+          sunLight.shadow.camera.bottom = -9;
+          scene.add(sunLight);
+
+          rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+          rimLight.position.set(-8, 6, -7);
+          scene.add(rimLight);
+
+          // Pre-build planet ground textures
+          ['earth', 'moon', 'mars', 'jupiter', 'space'].forEach(t => {
+            groundTextures[t] = makeGroundTexture(t);
+          });
+
+          // Terrain disc
+          const groundGeo = new THREE.CircleGeometry(38, 48);
+          const groundMat = new THREE.MeshStandardMaterial({ map: groundTextures.earth, roughness: 0.9, metalness: 0.05 });
+          groundMesh = new THREE.Mesh(groundGeo, groundMat);
+          groundMesh.rotation.x = -Math.PI / 2;
+          groundMesh.position.y = 0;
+          groundMesh.receiveShadow = true;
+          scene.add(groundMesh);
+
+          // Starfield
+          const starCount = 700;
+          const starPos = new Float32Array(starCount * 3);
+          for (let i = 0; i < starCount; i++) {
+            const r = 34 + Math.random() * 25;
+            const th = Math.random() * Math.PI * 2;
+            const ph = Math.acos(2 * Math.random() - 1);
+            starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+            starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) + 2;
+            starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+          }
+          const starGeo = new THREE.BufferGeometry();
+          starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+          starsPoints = new THREE.Points(
+            starGeo,
+            new THREE.PointsMaterial({ color: 0xffffff, size: 0.28, transparent: true, opacity: 0.0 })
+          );
+          starsPoints.visible = false;
+          scene.add(starsPoints);
+
+          // Distant blue Earth in sky (visible on Moon & Deep Space)
+          earthInSky = new THREE.Group();
+          const eSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(2.1, 24, 24),
+            new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.5 })
+          );
+          const eLand = new THREE.Mesh(
+            new THREE.SphereGeometry(2.14, 16, 16, 0.4, 1.3, 0.7, 1.1),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 })
+          );
+          earthInSky.add(eSphere, eLand);
+          earthInSky.position.set(-12, 11, -18);
+          earthInSky.visible = false;
+          scene.add(earthInSky);
+
+          // Earth fluffy clouds
+          cloudsGroup = new THREE.Group();
+          const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+          [[-9, 8.5, -12], [6, 9.5, -14], [12, 7.8, -10], [-2, 10.2, -16]].forEach(pos => {
+            const cl = new THREE.Group();
+            [[0, 0, 0, 1.1], [0.9, -0.2, 0.1, 0.85], [-0.9, -0.15, -0.1, 0.9]].forEach(b => {
+              const puff = new THREE.Mesh(new THREE.SphereGeometry(b[3], 12, 10), cloudMat);
+              puff.position.set(b[0], b[1], b[2]);
+              cl.add(puff);
+            });
+            cl.position.set(pos[0], pos[1], pos[2]);
+            cloudsGroup.add(cl);
+          });
+          scene.add(cloudsGroup);
+
+          // Moon craters around pad
+          moonCratersGroup = new THREE.Group();
+          const craterMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 });
+          [[-7, -5, 1.4], [8, -6, 1.8], [-8.5, 4, 1.1], [9, 3.5, 1.5], [1, -9, 2.2]].forEach(c => {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(c[2], 0.22, 8, 22), craterMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.set(c[0], 0.08, c[1]);
+            moonCratersGroup.add(rim);
+          });
+          moonCratersGroup.visible = false;
+          scene.add(moonCratersGroup);
+
+          // Mars boulders
+          marsRocksGroup = new THREE.Group();
+          const mRockMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.92, flatShading: true });
+          [[-7.5, -4, 0.9], [8.2, -5.5, 1.1], [-6.5, 5, 0.7], [7.5, 4.5, 0.85], [2, -8, 1.3]].forEach(r => {
+            const b = new THREE.Mesh(new THREE.DodecahedronGeometry(r[2], 0), mRockMat);
+            b.position.set(r[0], r[2] * 0.45, r[1]);
+            b.rotation.set(r[0], r[1], 0.4);
+            marsRocksGroup.add(b);
+          });
+          marsRocksGroup.visible = false;
+          scene.add(marsRocksGroup);
+
+          // Jupiter swirling atmospheric halo rings
+          jupiterCloudRing = new THREE.Group();
+          const jRing1 = new THREE.Mesh(
+            new THREE.TorusGeometry(13, 0.55, 10, 48),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.35, transparent: true, opacity: 0.55 })
+          );
+          jRing1.rotation.x = Math.PI / 2;
+          jRing1.position.y = 2.6;
+          const jRing2 = new THREE.Mesh(
+            new THREE.TorusGeometry(16.5, 0.8, 10, 48),
+            new THREE.MeshStandardMaterial({ color: 0xfed7aa, emissive: 0xc2410c, emissiveIntensity: 0.25, transparent: true, opacity: 0.4 })
+          );
+          jRing2.rotation.x = Math.PI / 2;
+          jRing2.position.y = 4.8;
+          jupiterCloudRing.add(jRing1, jRing2);
+          jupiterCloudRing.visible = false;
+          scene.add(jupiterCloudRing);
+
+          // ============================================================
+          // SLEEK SPACE LAB PLATFORM BASE
+          // ============================================================
+          const padGroup = new THREE.Group();
+          const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.32 });
+          const deckMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.45 });
+          const neonCyanMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7 });
+
+          const mainPad = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.38, 4.6), deckMat);
+          mainPad.position.set(0.9, 0.19, 0);
+          mainPad.receiveShadow = true;
+          padGroup.add(mainPad);
+
+          const padTrim = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.08, 4.8), neonCyanMat);
+          padTrim.position.set(0.9, 0.05, 0);
+          padGroup.add(padTrim);
+          scene.add(padGroup);
+
+          // ============================================================
+          // INSTRUMENT A (LEFT, x = -2.2): 3D BALANCE SCALE (MASS in kg)
+          // ============================================================
+          const balanceRoot = new THREE.Group();
+          balanceRoot.position.set(-2.25, 0.38, 0);
+          scene.add(balanceRoot);
+
+          const emeraldAccent = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.35 });
+          const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 });
+
+          const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.28, 24), titaniumMat);
+          bBase.position.y = 0.14;
+          bBase.castShadow = true;
+          balanceRoot.add(bBase);
+
+          const bRing = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.045, 8, 32), emeraldAccent);
+          bRing.rotation.x = Math.PI / 2;
+          bRing.position.y = 0.28;
+          balanceRoot.add(bRing);
+
+          const bPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.35, 18), chromeMat);
+          bPillar.position.y = 1.45;
+          bPillar.castShadow = true;
+          balanceRoot.add(bPillar);
+
+          // Fulcrum triangle cap
+          const fulcrum = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 4), emeraldAccent);
+          fulcrum.position.y = 2.68;
+          fulcrum.rotation.y = Math.PI / 4;
+          balanceRoot.add(fulcrum);
+
+          // Pivoting Balance Beam
+          balanceBeamGroup = new THREE.Group();
+          balanceBeamGroup.position.set(0, 2.75, 0);
+          balanceRoot.add(balanceBeamGroup);
+
+          const beamBar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.2), chromeMat);
+          beamBar.castShadow = true;
+          balanceBeamGroup.add(beamBar);
+
+          // Central vertical indicator needle
+          balancePointer = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.55, 8), emeraldAccent);
+          balancePointer.position.set(0, 0.32, 0);
+          balanceBeamGroup.add(balancePointer);
+
+          // Helper to build a hanging scale pan
+          function buildPan(xOffset, labelCol) {
+            const panPivot = new THREE.Group();
+            panPivot.position.set(xOffset, -0.05, 0);
+
+            const chainMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 });
+            [[-0.42, 0.22], [0.42, 0.22], [0, -0.45]].forEach(pt => {
+              const len = 1.18;
+              const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 6), chainMat);
+              chain.position.set(pt[0] * 0.5, -len / 2, pt[1] * 0.5);
+              chain.rotation.z = Math.atan2(pt[0], len);
+              chain.rotation.x = -Math.atan2(pt[1], len);
+              panPivot.add(chain);
+            });
+
+            const panDish = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.68, 0.56, 0.1, 24),
+              new THREE.MeshStandardMaterial({ color: labelCol, metalness: 0.55, roughness: 0.3 })
+            );
+            panDish.position.y = -1.16;
+            panDish.castShadow = true;
+            panDish.receiveShadow = true;
+            panPivot.add(panDish);
+
+            const slot = new THREE.Group();
+            slot.position.y = -1.11;
+            panPivot.add(slot);
+
+            return { panPivot, slot };
+          }
+
+          const leftPan = buildPan(-1.42, 0x475569);
+          leftPanGroup = leftPan.panPivot;
+          leftPanCargoSlot = leftPan.slot;
+          balanceBeamGroup.add(leftPanGroup);
+
+          const rightPan = buildPan(1.42, 0x475569);
+          rightPanGroup = rightPan.panPivot;
+          rightPanWeightsSlot = rightPan.slot;
+          balanceBeamGroup.add(rightPanGroup);
+
+          // Floating 3D Mass Badge above Balance Scale
+          massBadgeMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.3, 0.86),
+            new THREE.MeshBasicMaterial({ map: makeBadgeTexture('BALANCE SCALE (MASS)', '1 kg LOCKED', '#064e3b', '#34d399', '#ffffff'), transparent: true })
+          );
+          massBadgeMesh.position.set(0, 4.1, 0);
+          balanceRoot.add(massBadgeMesh);
+
+          // ============================================================
+          // INSTRUMENT B (CENTRE-RIGHT, x = +1.7): 3D SPRING FORCEMETER
+          // ============================================================
+          const meterRoot = new THREE.Group();
+          meterRoot.position.set(1.75, 0.38, 0);
+          scene.add(meterRoot);
+
+          const fmBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 1.8), titaniumMat);
+          fmBase.position.y = 0.12;
+          fmBase.castShadow = true;
+          meterRoot.add(fmBase);
+
+          // Vertical mast (behind spring)
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 4.7, 16), chromeMat);
+          mast.position.set(0, 2.45, -0.58);
+          mast.castShadow = true;
+          meterRoot.add(mast);
+
+          // Overhanging arm
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 1.05), titaniumMat);
+          arm.position.set(0, 4.72, -0.15);
+          arm.castShadow = true;
+          meterRoot.add(arm);
+
+          // Glowing Circular Newton Dial Gauge mounted on gantry top-right
+          dialTexture = new THREE.CanvasTexture(dialCanvas);
+          redrawNewtonDial(10);
+
+          const dialHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.22, 32), titaniumMat);
+          dialHousing.rotation.x = Math.PI / 2;
+          dialHousing.position.set(0.95, 3.85, -0.45);
+          dialHousing.castShadow = true;
+          meterRoot.add(dialHousing);
+
+          const dialFace = new THREE.Mesh(
+            new THREE.CircleGeometry(0.7, 32),
+            new THREE.MeshBasicMaterial({ map: dialTexture })
+          );
+          dialFace.position.set(0.95, 3.85, -0.33);
+          meterRoot.add(dialFace);
+
+          // Connector bar from mast to dial
+          const dialArm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.14), chromeMat);
+          dialArm.position.set(0.45, 3.85, -0.52);
+          meterRoot.add(dialArm);
+
+          // Vertical linear force scale strip behind the spring
+          const linearBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.9, 0.08), titaniumMat);
+          linearBar.position.set(-0.52, 3.1, -0.35);
+          meterRoot.add(linearBar);
+
+          linearMarkerMesh = new THREE.Mesh(
+            new THREE.ConeGeometry(0.11, 0.28, 6),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.65 })
+          );
+          linearMarkerMesh.rotation.z = -Math.PI / 2;
+          linearMarkerMesh.position.set(-0.34, 3.6, -0.25);
+          meterRoot.add(linearMarkerMesh);
+
+          // Helical 3D Spring Coil
+          springMaterial = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            emissive: 0x0ea5e9,
+            emissiveIntensity: 0.15,
+            metalness: 0.85,
+            roughness: 0.2
+          });
+          springMesh = new THREE.Mesh(buildHelixGeometry(11, 0.2, 1.0), springMaterial);
+          springMesh.position.set(0, 4.6, 0.22);
+          springMesh.castShadow = true;
+          meterRoot.add(springMesh);
+
+          // Hook & Cargo Holder attached to bottom of spring
+          hookAssembly = new THREE.Group();
+          hookAssembly.position.set(0, 3.5, 0.22);
+          meterRoot.add(hookAssembly);
+
+          const hookStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), chromeMat);
+          hookStem.position.y = -0.11;
+          const hookCurve = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 16, Math.PI * 1.4), chromeMat);
+          hookCurve.position.y = -0.26;
+          hookCurve.rotation.z = Math.PI * 0.8;
+          hookAssembly.add(hookStem, hookCurve);
+
+          forcemeterCargoSlot = new THREE.Group();
+          forcemeterCargoSlot.position.y = -0.22;
+          hookAssembly.add(forcemeterCargoSlot);
+
+          // Floating 3D Forcemeter Badge above gantry
+          weightBadgeMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.3, 0.86),
+            new THREE.MeshBasicMaterial({ map: makeBadgeTexture('SPRING FORCEMETER', '10 N', '#78350f', '#fbbf24', '#ffffff'), transparent: true })
+          );
+          weightBadgeMesh.position.set(0.35, 5.45, -0.1);
+          meterRoot.add(weightBadgeMesh);
+
+          // ============================================================
+          // INSTRUMENT C (FAR RIGHT, x = +4.8): 5 m DROP TEST TOWER
+          // ============================================================
+          const dropRoot = new THREE.Group();
+          dropRoot.position.set(4.75, 0.38, 0);
+          scene.add(dropRoot);
+
+          const rulerMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 5.1, 0.14),
+            [
+              titaniumMat, titaniumMat, titaniumMat, titaniumMat,
+              new THREE.MeshBasicMaterial({ map: makeRulerTexture() }),
+              titaniumMat
+            ]
+          );
+          rulerMesh.position.set(0.62, 2.55, -0.3);
+          dropRoot.add(rulerMesh);
+
+          // Top release claw
+          const clawBar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.24), titaniumMat);
+          clawBar.position.set(0.18, 5.05, -0.15);
+          dropRoot.add(clawBar);
+
+          // Target bullseye pad
+          const targetPad = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.62, 0.72, 0.12, 24),
+            new THREE.MeshStandardMaterial({ color: 0x6366f1, emissive: 0x4338ca, emissiveIntensity: 0.4, metalness: 0.4, roughness: 0.3 })
+          );
+          targetPad.position.set(-0.08, 0.06, 0.05);
+          dropRoot.add(targetPad);
+
+          // Shockwave ring on impact
+          dropRingMesh = new THREE.Mesh(
+            new THREE.RingGeometry(0.28, 0.45, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+          );
+          dropRingMesh.rotation.x = -Math.PI / 2;
+          dropRingMesh.position.set(-0.08, 0.14, 0.05);
+          dropRoot.add(dropRingMesh);
+
+          // Twin Drop Ball
+          dropBallMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 22, 18),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.35, roughness: 0.28, metalness: 0.45 })
+          );
+          dropBallMesh.castShadow = true;
+          dropBallMesh.position.set(-0.08, 4.72, 0.05);
+          dropRoot.add(dropBallMesh);
+
+          // Zero-G sparkle halo around drop ball in Deep Space
+          dropZeroGParticles = new THREE.Mesh(
+            new THREE.TorusGeometry(0.46, 0.025, 8, 24),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0 })
+          );
+          dropBallMesh.add(dropZeroGParticles);
+
+          // Initial Models & World
+          update3DCargoModels();
+          applyWorldEnvironment();
+
+          // Pointer Orbit Controls with setPointerCapture + wheel zoom
+          const dom = renderer.domElement;
+          dom.addEventListener('pointerdown', (e) => {
+            orbit.dragging = true;
+            orbit.lastX = e.clientX;
+            orbit.lastY = e.clientY;
+            try { dom.setPointerCapture(e.pointerId); } catch (_) {}
+          });
+          dom.addEventListener('pointermove', (e) => {
+            if (!orbit.dragging) return;
+            const dx = e.clientX - orbit.lastX;
+            const dy = e.clientY - orbit.lastY;
+            orbit.lastX = e.clientX;
+            orbit.lastY = e.clientY;
+            orbit.goalTheta -= dx * 0.008;
+            orbit.goalPhi = Math.max(0.45, Math.min(1.52, orbit.goalPhi - dy * 0.007));
+          });
+          const endDrag = (e) => {
+            orbit.dragging = false;
+            try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
+          };
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+
+          dom.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            orbit.goalRadius = Math.max(5.2, Math.min(16.5, orbit.goalRadius + e.deltaY * 0.006));
+          }, { passive: false });
+
+          // Responsive resize listener
+          function handleResize() {
+            if (!renderer || !camera) return;
+            const width = Math.max(container.clientWidth, 260);
+            const height = Math.max(container.clientHeight, 260);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(width, height);
+          }
+          window.addEventListener('resize', handleResize);
+
+          // Main 60fps Animation Loop
+          let lastTime = performance.now();
+          let ringAnim = 0;
+          const badgeWorldPos = new THREE.Vector3();
+
+          function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            const t = now * 0.001;
+
+            const world = getWorld();
+            const cargo = getCargo();
+            const weight = getWeight(world, cargo);
+
+            // 1. Smoothly morph Sky & Fog
+            currentSkyColor.lerp(targetSkyColor, Math.min(1, dt * 4.5));
+            scene.background.copy(currentSkyColor);
+            scene.fog.color.copy(currentSkyColor);
+
+            // 2. Ambient World Motion
+            if (cloudsGroup && cloudsGroup.visible) {
+              cloudsGroup.children.forEach((c, idx) => {
+                c.position.x += dt * (0.28 + idx * 0.06);
+                if (c.position.x > 16) c.position.x = -16;
+              });
+            }
+            if (earthInSky && earthInSky.visible) {
+              earthInSky.rotation.y += dt * 0.14;
+            }
+            if (jupiterCloudRing && jupiterCloudRing.visible) {
+              jupiterCloudRing.rotation.y += dt * 0.38;
+            }
+
+            // 3. Balance Scale Physics (ALWAYS levels to 0 on planets; floats gently in Deep Space!)
+            if (world.g === 0) {
+              balanceTilt = Math.sin(t * 1.4) * 0.06;
+              balanceBeamGroup.rotation.z = balanceTilt;
+              leftPanGroup.rotation.z = -balanceTilt;
+              rightPanGroup.rotation.z = -balanceTilt;
+              // Gently float cargo & weights slightly above pans in 0g
+              leftPanCargoSlot.position.y = -1.11 + 0.18 + Math.sin(t * 2.2) * 0.06;
+              rightPanWeightsSlot.position.y = -1.11 + 0.18 + Math.cos(t * 2.0) * 0.06;
+            } else {
+              const kBal = 28;
+              const dampBal = 4.2;
+              const acc = -kBal * balanceTilt - dampBal * balanceTiltVel;
+              balanceTiltVel += acc * dt;
+              balanceTilt += balanceTiltVel * dt;
+              balanceBeamGroup.rotation.z = balanceTilt;
+              leftPanGroup.rotation.z = -balanceTilt;
+              rightPanGroup.rotation.z = -balanceTilt;
+              leftPanCargoSlot.position.y = -1.11;
+              rightPanWeightsSlot.position.y = -1.11;
+            }
+
+            // 4. Helical Spring Forcemeter Physics (Hooke's Law stretch proportional to Weight N!)
+            // Max weight is 250 N (10 kg × 25 N/kg). Map 0 N -> scaleY 0.55, 250 N -> scaleY 2.72
+            const targetStretch = 0.55 + (Math.min(250, weight) / 250) * 2.17;
+            const springK = 52;
+            const springDamp = 6.2;
+            const sAcc = (targetStretch - currentStretch) * springK - springVel * springDamp;
+            springVel += sAcc * dt;
+            currentStretch = Math.max(0.42, currentStretch + springVel * dt);
+
+            springMesh.scale.y = currentStretch;
+
+            // Spring glow colour reflects tension!
+            if (weight === 0) {
+              springMaterial.emissive.setHex(0x0ea5e9);
+              springMaterial.emissiveIntensity = 0.35;
+            } else if (weight >= 120) {
+              springMaterial.emissive.setHex(0xef4444);
+              springMaterial.emissiveIntensity = 0.55 + Math.sin(t * 14) * 0.12;
+            } else if (weight >= 40) {
+              springMaterial.emissive.setHex(0xf59e0b);
+              springMaterial.emissiveIntensity = 0.25;
+            } else {
+              springMaterial.emissive.setHex(0x10b981);
+              springMaterial.emissiveIntensity = 0.16;
+            }
+
+            const hookY = 4.6 - currentStretch;
+            if (world.g === 0) {
+              // Weightless gentle float & spin in Deep Space!
+              hookAssembly.position.y = hookY + 0.16 + Math.sin(t * 2.1) * 0.08;
+              forcemeterCargoSlot.rotation.y += dt * 0.7;
+              forcemeterCargoSlot.rotation.z = Math.sin(t * 1.5) * 0.14;
+            } else {
+              hookAssembly.position.y = hookY;
+              forcemeterCargoSlot.rotation.y += dt * 0.32;
+              forcemeterCargoSlot.rotation.z *= 0.9;
+            }
+
+            linearMarkerMesh.position.y = hookY;
+
+            // Smoothly animate Newton Dial needle
+            if (Math.abs(displayedDialN - weight) > 0.08) {
+              displayedDialN += (weight - displayedDialN) * Math.min(1, dt * 10);
+              redrawNewtonDial(displayedDialN);
+            } else if (displayedDialN !== weight) {
+              displayedDialN = weight;
+              redrawNewtonDial(displayedDialN);
+            }
+
+            // 5. Drop Test Twin Ball Physics
+            if (state.dropActive) {
+              state.dropTime += dt;
+              if (world.g === 0) {
+                // Zero-G: floats gently near top!
+                const floatY = 4.45 + Math.sin(t * 2.6) * 0.16;
+                dropBallMesh.position.y = floatY;
+                dropBallMesh.rotation.x += dt * 0.9;
+                dropBallMesh.rotation.y += dt * 1.1;
+                dropZeroGParticles.material.opacity = 0.85;
+                dropZeroGParticles.rotation.x += dt * 2.0;
+                if (state.dropTime > 1.8 && !state.dropDone) {
+                  state.dropDone = true;
+                  updateDropBanner(`🛰️ Deep Space (0 N/kg): Floating! Zero fall — no gravity pull!`);
+                }
+              } else {
+                dropZeroGParticles.material.opacity = 0;
+                // Real vertical free-fall kinematics (scaled gently by 0.65 so kids can watch Earth vs Jupiter clearly!)
+                const simG = world.g * 0.55;
+                state.dropVel += simG * dt;
+                state.dropHeight -= state.dropVel * dt;
+
+                if (state.dropHeight <= 0.44) {
+                  state.dropHeight = 0.44;
+                  if (!state.dropBounced) {
+                    state.dropBounced = true;
+                    sfxDropImpact(world.g);
+                    ringAnim = 1.0;
+                    const realTime = Math.sqrt((2 * 5) / world.g);
+                    const impactSpeed = world.g * realTime;
+                    updateDropBanner(
+                      `${world.icon} ${world.name}: 5 m drop took ${realTime.toFixed(2)} s (hit at ${impactSpeed.toFixed(1)} m/s)!`
+                    );
+                  }
+                  // Bounciness higher on low gravity
+                  const bounceFactor = world.g < 4 ? 0.58 : world.g < 12 ? 0.42 : 0.22;
+                  if (Math.abs(state.dropVel) > 0.65) {
+                    state.dropVel = -Math.abs(state.dropVel) * bounceFactor;
+                  } else {
+                    state.dropVel = 0;
+                    state.dropActive = false;
+                  }
+                }
+                dropBallMesh.position.y = state.dropHeight;
+              }
+            } else {
+              if (world.g === 0) {
+                dropBallMesh.position.y = 4.55 + Math.sin(t * 2.2) * 0.1;
+                dropZeroGParticles.material.opacity = 0.7;
+                dropZeroGParticles.rotation.y += dt * 1.5;
+              } else {
+                dropZeroGParticles.material.opacity = 0;
+              }
+            }
+
+            // Impact shockwave animation
+            if (ringAnim > 0) {
+              ringAnim = Math.max(0, ringAnim - dt * 2.2);
+              const s = 1 + (1 - ringAnim) * (world.g > 15 ? 3.0 : 1.7);
+              dropRingMesh.scale.set(s, s, 1);
+              dropRingMesh.material.opacity = ringAnim * 0.9;
+            }
+
+            // Keep 3D Badges gently facing camera horizontally
+            if (massBadgeMesh) {
+              massBadgeMesh.getWorldPosition(badgeWorldPos);
+              massBadgeMesh.lookAt(camera.position.x, badgeWorldPos.y, camera.position.z);
+            }
+            if (weightBadgeMesh) {
+              weightBadgeMesh.getWorldPosition(badgeWorldPos);
+              weightBadgeMesh.lookAt(camera.position.x, badgeWorldPos.y, camera.position.z);
+            }
+
+            // 6. Smooth Camera Orbit Interpolation
+            const camLerp = Math.min(1, dt * 8);
+            orbit.theta += (orbit.goalTheta - orbit.theta) * camLerp;
+            orbit.phi += (orbit.goalPhi - orbit.phi) * camLerp;
+            orbit.radius += (orbit.goalRadius - orbit.radius) * camLerp;
+            orbit.target.lerp(orbit.goalTarget, camLerp);
+
+            camera.position.set(
+              orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+              orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+              orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+            );
+            camera.lookAt(orbit.target);
+
+            renderer.render(scene, camera);
+          }
+
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('WebGL Error:', err);
+          if (fallback) fallback.classList.remove('hidden');
+        }
+      }
+
+      // ============================================================
+      // 7. DROP TEST & CAMERA PRESET HELPERS
+      // ============================================================
+      function updateDropBanner(text) {
+        const banner = document.getElementById('hud-drop-banner');
+        const span = document.getElementById('hud-drop-text');
+        if (!banner || !span) return;
+        span.textContent = text;
+        banner.classList.remove('hidden');
+      }
+
+      function resetDropBall() {
+        state.dropActive = false;
+        state.dropHeight = 4.72;
+        state.dropVel = 0;
+        state.dropTime = 0;
+        state.dropBounced = false;
+        state.dropDone = false;
+        if (dropBallMesh) {
+          dropBallMesh.position.y = 4.72;
+          dropBallMesh.rotation.set(0, 0, 0);
+        }
+        const banner = document.getElementById('hud-drop-banner');
+        if (banner) banner.classList.add('hidden');
+      }
+
+      function triggerDropTest() {
+        const world = getWorld();
+        resetDropBall();
+        state.dropActive = true;
+        sfxDropRelease();
+        if (world.g === 0) {
+          updateDropBanner('🛰️ Released in Deep Space (0 N/kg) — watch what happens!');
+        } else {
+          updateDropBanner(`⬇️ Dropping twin ball on ${world.name} (${world.gLabel})...`);
+        }
+      }
+
+      function setCameraMode(mode) {
+        state.cameraMode = mode;
+        const p = camPresets[mode] || camPresets['3d'];
+        orbit.goalTheta = p.theta;
+        orbit.goalPhi = p.phi;
+        orbit.goalRadius = p.radius;
+        orbit.goalTarget.copy(p.target);
+
+        document.querySelectorAll('.cam-pill').forEach(btn => {
+          const active = btn.dataset.cam === mode;
+          btn.className = active
+            ? 'cam-pill px-2.5 py-1 rounded-xl text-xs font-bold transition bg-sky-500 text-white shadow'
+            : 'cam-pill px-2.5 py-1 rounded-xl text-xs font-bold transition text-slate-200 hover:bg-white/10';
+        });
+      }
+
+      // ============================================================
+      // 8. UI RENDERING & STATE SYNCHRONISATION
+      // ============================================================
+      function renderWorldButtons() {
+        const wrap = document.getElementById('world-buttons');
+        wrap.innerHTML = '';
+        WORLDS.forEach((w, idx) => {
+          const active = idx === state.worldIndex;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? `chunky-btn p-2.5 rounded-2xl text-left text-white bg-gradient-to-br ${w.btnClass} border-b-4 shadow-md ring-2 ring-offset-1 ring-indigo-400`
+            : 'chunky-btn p-2.5 rounded-2xl text-left bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 border-b-4 border-b-slate-300';
+          btn.innerHTML = `
+            <div class="flex items-center gap-1.5 font-display font-bold text-sm leading-tight">
+              <span class="text-base">${w.icon}</span>
+              <span>${w.name}</span>
+            </div>
+            <div class="text-[11px] font-bold mt-0.5 ${active ? 'text-white/90' : 'text-slate-500'}">${w.gLabel}</div>
+          `;
+          btn.addEventListener('click', () => selectWorld(idx));
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderCargoButtons() {
+        const wrap = document.getElementById('cargo-buttons');
+        wrap.innerHTML = '';
+        CARGOS.forEach((c, idx) => {
+          const active = idx === state.cargoIndex;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'chunky-btn p-2.5 rounded-2xl text-left bg-emerald-600 text-white border-b-4 border-emerald-800 shadow-md ring-2 ring-offset-1 ring-emerald-400'
+            : 'chunky-btn p-2.5 rounded-2xl text-left bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 border-b-4 border-b-slate-300';
+          btn.innerHTML = `
+            <div class="flex items-center gap-1.5 font-display font-bold text-xs sm:text-sm leading-tight">
+              <span class="text-base">${c.icon}</span>
+              <span class="truncate">${c.name}</span>
+            </div>
+            <div class="text-[11px] font-extrabold mt-0.5 ${active ? 'text-emerald-100' : 'text-emerald-700'}">${c.mass} kg</div>
+          `;
+          btn.addEventListener('click', () => selectCargo(idx));
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderComparisonTable() {
+        const tbody = document.getElementById('comparison-tbody');
+        const cargo = getCargo();
+        document.getElementById('table-cargo-name').textContent = `${cargo.name} (${cargo.mass} kg)`;
+
+        tbody.innerHTML = '';
+        WORLDS.forEach((w, idx) => {
+          const active = idx === state.worldIndex;
+          const weight = getWeight(w, cargo);
+          const pct = Math.min(100, Math.round((weight / 250) * 100));
+          const barCol = weight === 0 ? 'bg-sky-400' : weight >= 120 ? 'bg-rose-500' : weight >= 40 ? 'bg-amber-500' : 'bg-emerald-500';
+
+          const tr = document.createElement('tr');
+          tr.className = active
+            ? 'bg-indigo-50/90 font-semibold cursor-pointer transition'
+            : 'hover:bg-slate-50 cursor-pointer transition';
+          tr.innerHTML = `
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${w.icon}</span>
+                <div>
+                  <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                    <span>${w.name}</span>
+                    ${active ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-indigo-600 text-white uppercase">Active</span>' : ''}
+                  </div>
+                  <div class="text-xs text-slate-500">${w.shortNote}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-4 font-bold text-slate-700">${w.gLabel}</td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-bold">${cargo.mass} kg</span>
+            </td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-1 rounded-xl ${weight === 0 ? 'bg-sky-100 text-sky-900' : weight >= 120 ? 'bg-rose-100 text-rose-900' : 'bg-amber-100 text-amber-900'} font-extrabold">
+                ${formatNum(weight)} N
+              </span>
+            </td>
+            <td class="py-3 px-4 hidden sm:table-cell w-44">
+              <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full ${barCol} rounded-full transition-all duration-300" style="width: ${Math.max(weight === 0 ? 4 : 8, pct)}%"></div>
+              </div>
+            </td>
+            <td class="py-3 px-4 text-right">
+              <button type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold ${active ? 'bg-indigo-600 text-white' : 'bg-slate-200 hover:bg-indigo-100 text-slate-800'}">
+                ${active ? 'Here Now' : 'Teleport'}
+              </button>
+            </td>
+          `;
+          tr.addEventListener('click', () => {
+            selectWorld(idx);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      function syncAllUI() {
+        const world = getWorld();
+        const cargo = getCargo();
+        const weight = getWeight(world, cargo);
+        const wStr = formatNum(weight);
+
+        // HUD pills
+        document.getElementById('hud-world').innerHTML = `<span>${world.icon}</span><span>${world.name} • ${world.gLabel}</span>`;
+        document.getElementById('hud-cargo').innerHTML = `<span>${cargo.icon}</span><span>${cargo.name} (${cargo.mass} kg)</span>`;
+        document.getElementById('hud-balance').textContent = `${cargo.mass} kg`;
+        document.getElementById('hud-weight').textContent = `${wStr} N`;
+
+        // Control Panel Readouts
+        document.getElementById('readout-mass').textContent = `${cargo.mass} kg`;
+        document.getElementById('readout-weight').textContent = `${wStr} N`;
+        document.getElementById('readout-formula').textContent = `${cargo.mass} kg × ${world.gLabel} = ${wStr} N`;
+        document.getElementById('world-gravity-pill').textContent = `Gravity: ${world.gLabel}`;
+        document.getElementById('rules-live-calc').textContent = `${cargo.mass} kg × ${world.gLabel} = ${wStr} N`;
+
+        // Dynamic Weight Card colour
+        const wCard = document.getElementById('weight-card');
+        const wTag = document.getElementById('weight-status-tag');
+        if (weight === 0) {
+          wCard.className = 'rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 p-3.5 text-white shadow-md border-b-4 border-indigo-800 relative overflow-hidden transition-colors duration-300';
+          wTag.textContent = 'WEIGHTLESS!';
+        } else if (weight >= 120) {
+          wCard.className = 'rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 p-3.5 text-white shadow-md border-b-4 border-red-800 relative overflow-hidden transition-colors duration-300';
+          wTag.textContent = 'EXTREME PULL!';
+        } else {
+          wCard.className = 'rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 p-3.5 text-white shadow-md border-b-4 border-orange-700 relative overflow-hidden transition-colors duration-300';
+          wTag.textContent = 'CHANGES!';
+        }
+
+        // Science Secret Card
+        document.getElementById('secret-title').textContent = `Science Secret: ${world.name}`;
+        document.getElementById('secret-body').innerHTML = world.secret(cargo, wStr);
+
+        renderWorldButtons();
+        renderCargoButtons();
+        renderComparisonTable();
+      }
+
+      function selectWorld(idx, silent = false) {
+        state.worldIndex = idx;
+        if (!silent) sfxTeleport(WORLDS[idx].pitch);
+        applyWorldEnvironment();
+        syncAllUI();
+      }
+
+      function selectCargo(idx, silent = false) {
+        state.cargoIndex = idx;
+        if (!silent) sfxCargoSwap(CARGOS[idx].mass);
+        update3DCargoModels();
+        syncAllUI();
+      }
+
+      // ============================================================
+      // 9. INTERPLANETARY CARGO WEIGH-IN ARCADE (8 CHALLENGES)
+      // ============================================================
+      function renderArcade() {
+        const total = ARCADE_QUESTIONS.length;
+        document.getElementById('arcade-score').textContent = String(state.arcadeScore);
+        document.getElementById('arcade-streak').textContent = String(state.arcadeStreak);
+        document.getElementById('arcade-tab-badge').textContent = `${state.arcadeScore}/${total}`;
+
+        // Progress dots
+        const dots = document.getElementById('arcade-dots');
+        dots.innerHTML = '';
+        for (let i = 0; i < total; i++) {
+          const ans = state.arcadeAnswered[i];
+          const dot = document.createElement('div');
+          let cls = 'h-3 flex-1 rounded-full transition-all ';
+          if (ans === true) cls += 'bg-emerald-500';
+          else if (ans === false) cls += 'bg-rose-400';
+          else if (i === state.arcadeIndex) cls += 'bg-indigo-500 ring-2 ring-indigo-300';
+          else cls += 'bg-slate-200';
+          dot.className = cls;
+          dots.appendChild(dot);
+        }
+
+        const card = document.getElementById('arcade-card');
+        const complete = document.getElementById('arcade-complete');
+
+        if (state.arcadeIndex >= total) {
+          card.classList.add('hidden');
+          complete.classList.remove('hidden');
+          const s = state.arcadeScore;
+          const rank = s === 8 ? '🌟 Chief Planetary Physicist!' : s >= 6 ? '🚀 Senior Space Explorer!' : '🪐 Junior Gravity Cadet!';
+          document.getElementById('arcade-rank').textContent = rank;
+          document.getElementById('arcade-final-summary').textContent =
+            `You solved ${s} out of ${total} Interplanetary Cargo Weigh-In missions! Remember: mass (kg) stays locked across the universe, while weight (N) changes with gravity.`;
+          return;
+        }
+
+        card.classList.remove('hidden');
+        complete.classList.add('hidden');
+
+        const q = ARCADE_QUESTIONS[state.arcadeIndex];
+        document.getElementById('arcade-q-badge').textContent = `Mission ${state.arcadeIndex + 1} of ${total}`;
+        document.getElementById('arcade-question').textContent = q.prompt;
+
+        const optsWrap = document.getElementById('arcade-options');
+        optsWrap.innerHTML = '';
+        const feedbackBox = document.getElementById('arcade-feedback');
+        const nextBtn = document.getElementById('arcade-next-btn');
+        feedbackBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+
+        q.options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'arcade-opt chunky-btn p-3.5 rounded-2xl bg-white hover:bg-indigo-50 text-left font-bold text-slate-800 border-2 border-slate-200 border-b-4 hover:border-indigo-400 text-sm sm:text-base transition';
+          btn.textContent = optText;
+          btn.addEventListener('click', () => handleArcadeAnswer(idx));
+          optsWrap.appendChild(btn);
+        });
+      }
+
+      function handleArcadeAnswer(chosenIdx) {
+        if (state.arcadeAnswered[state.arcadeIndex] !== null) return;
+        const q = ARCADE_QUESTIONS[state.arcadeIndex];
+        const isCorrect = chosenIdx === q.answerIndex;
+        state.arcadeAnswered[state.arcadeIndex] = isCorrect;
+
+        if (isCorrect) {
+          state.arcadeScore += 1;
+          state.arcadeStreak += 1;
+          sfxCorrect();
+        } else {
+          state.arcadeStreak = 0;
+          sfxWrong();
+        }
+
+        const buttons = document.querySelectorAll('.arcade-opt');
+        buttons.forEach((b, idx) => {
+          b.disabled = true;
+          if (idx === q.answerIndex) {
+            b.className = 'arcade-opt p-3.5 rounded-2xl bg-emerald-100 text-emerald-950 text-left font-bold border-2 border-emerald-500 text-sm sm:text-base';
+          } else if (idx === chosenIdx) {
+            b.className = 'arcade-opt p-3.5 rounded-2xl bg-rose-100 text-rose-950 text-left font-bold border-2 border-rose-400 text-sm sm:text-base';
+          } else {
+            b.className = 'arcade-opt p-3.5 rounded-2xl bg-slate-100 text-slate-400 text-left font-bold border-2 border-slate-200 text-sm sm:text-base';
+          }
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.remove('hidden');
+        fb.className = isCorrect
+          ? 'mt-4 p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50 text-emerald-950 text-sm leading-relaxed'
+          : 'mt-4 p-4 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-950 text-sm leading-relaxed';
+        document.getElementById('arcade-feedback-title').textContent = isCorrect ? '🎉 Spot on, Space Scientist!' : '💡 Not quite — check the science!';
+        document.getElementById('arcade-feedback-body').textContent = q.explanation;
+
+        const nextBtn = document.getElementById('arcade-next-btn');
+        nextBtn.textContent = state.arcadeIndex === ARCADE_QUESTIONS.length - 1 ? 'See Final Score 🏆' : 'Next Mission →';
+        nextBtn.classList.remove('hidden');
+
+        // Update score & dots immediately
+        document.getElementById('arcade-score').textContent = String(state.arcadeScore);
+        document.getElementById('arcade-streak').textContent = String(state.arcadeStreak);
+        document.getElementById('arcade-tab-badge').textContent = `${state.arcadeScore}/${ARCADE_QUESTIONS.length}`;
+        const activeDot = document.getElementById('arcade-dots').children[state.arcadeIndex];
+        if (activeDot) {
+          activeDot.className = `h-3 flex-1 rounded-full transition-all ${isCorrect ? 'bg-emerald-500' : 'bg-rose-400'}`;
+        }
+      }
+
+      // ============================================================
+      // 10. EVENT LISTENERS & BOOTSTRAP
+      // ============================================================
+      function bindUIEvents() {
+        // Sound toggle
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          const btn = document.getElementById('btn-sound');
+          btn.setAttribute('aria-pressed', String(state.soundEnabled));
+          document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+          document.getElementById('sound-label').textContent = state.soundEnabled ? 'Sound ON' : 'Muted';
+          if (state.soundEnabled) playTone(520, 0.1, 'sine', 0.1);
+        });
+
+        // Reset Lab button (also syncs camera pills to 3D!)
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          selectWorld(0, true);
+          selectCargo(0, true);
+          setCameraMode('3d');
+          resetDropBall();
+          sfxTeleport(440);
+        });
+
+        // Camera View pills
+        document.querySelectorAll('.cam-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            setCameraMode(btn.dataset.cam);
+            playTone(480, 0.08, 'sine', 0.07);
+          });
+        });
+
+        // Drop Test & Bounce Spring
+        document.getElementById('btn-drop-test').addEventListener('click', triggerDropTest);
+        document.getElementById('btn-bounce').addEventListener('click', () => {
+          springVel += 0.65;
+          balanceTiltVel += 0.35;
+          sfxSpringBounce();
+        });
+
+        // Lower Explorer Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              const active = b.dataset.tab === target;
+              b.setAttribute('aria-selected', String(active));
+              b.className = active
+                ? 'tab-btn chunky-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-indigo-600 text-white border-b-4 border-indigo-800 shadow-sm flex items-center gap-2'
+                : 'tab-btn chunky-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 border-b-4 flex items-center gap-2';
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+              panel.classList.toggle('hidden', panel.id !== `tab-panel-${target}`);
+            });
+            playTone(420, 0.07, 'triangle', 0.06);
+          });
+        });
+
+        // Arcade controls
+        document.getElementById('arcade-sync-btn').addEventListener('click', () => {
+          const q = ARCADE_QUESTIONS[state.arcadeIndex];
+          if (!q) return;
+          const wIdx = WORLDS.findIndex(w => w.id === q.syncWorld);
+          const cIdx = CARGOS.findIndex(c => c.id === q.syncCargo);
+          if (wIdx >= 0) selectWorld(wIdx, true);
+          if (cIdx >= 0) selectCargo(cIdx, true);
+          sfxTeleport(540);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        document.getElementById('arcade-next-btn').addEventListener('click', () => {
+          state.arcadeIndex += 1;
+          renderArcade();
+        });
+
+        document.getElementById('arcade-restart-btn').addEventListener('click', () => {
+          state.arcadeIndex = 0;
+          state.arcadeScore = 0;
+          state.arcadeStreak = 0;
+          state.arcadeAnswered = new Array(ARCADE_QUESTIONS.length).fill(null);
+          renderArcade();
+          sfxTeleport(580);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindUIEvents();
+        syncAllUI();
+        renderArcade();
+        initThreeScene();
+      });
+    })();
+  </script>
+</body>
+</html>
