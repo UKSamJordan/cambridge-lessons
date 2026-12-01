@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Rotational Symmetry Spinner | Cambridge Primary Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            museum: {
+              950: '#0b1026',
+              900: '#131b3a',
+              800: '#1d2852',
+              gold: '#fbbf24'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      touch-action: none;
+      cursor: grab;
+      background: radial-gradient(circle at 50% 35%, #233063 0%, #111834 62%, #090d1f 100%);
+    }
+    #stage-container:active {
+      cursor: grabbing;
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 410px;
+      }
+    }
+    input[type="range"].spin-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #6366f1 0%, #ec4899 50%, #f59e0b 100%);
+      outline: none;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+    input[type="range"].spin-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #f59e0b;
+      box-shadow: 0 3px 10px rgba(245, 158, 11, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].spin-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+    input[type="range"].spin-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #f59e0b;
+      box-shadow: 0 3px 10px rgba(245, 158, 11, 0.45);
+      cursor: pointer;
+    }
+    .btn-chunky {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-chunky:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
+    }
+    .shape-card {
+      transition: all 0.16s ease;
+    }
+    .shape-card.active {
+      border-color: #f59e0b;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      box-shadow: 0 6px 16px -4px rgba(245, 158, 11, 0.35);
+      transform: translateY(-1px);
+    }
+    .tab-btn.active {
+      background: #1e293b;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+    }
+    @keyframes matchPop {
+      0% { transform: scale(0.85); opacity: 0; }
+      35% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-match-pop {
+      animation: matchPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes goldenPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65); }
+      50% { box-shadow: 0 0 0 12px rgba(251, 191, 36, 0); }
+    }
+    .golden-pulse {
+      animation: goldenPulse 0.8s ease-out;
+    }
+    .grid-cell-btn {
+      transition: transform 0.1s ease, box-shadow 0.12s ease;
+    }
+    .grid-cell-btn:hover {
+      transform: scale(1.06);
+    }
+    .grid-cell-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-slate-900">
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-2xl text-white shadow-md">
+          ✦
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              3D Rotational Symmetry Spinner
+            </h1>
+            <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800">
+              Stage 6 · 6Gg.08
+            </span>
+          </div>
+          <p class="text-xs font-medium text-slate-500 sm:text-sm">
+            Spin vibrant 3D museum tiles from 0° to 360° and discover Orders 1, 2, 3, and 4!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="hidden rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 md:inline-flex md:items-center md:gap-1.5">
+          <span>💡</span> Rule: Order 0 NEVER exists!
+        </span>
+        <button
+          id="mute-btn"
+          type="button"
+          class="btn-chunky inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+          aria-label="Toggle sound effects"
+        >
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label">Sound On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5">
+    <!-- Primary 12-Column Interactive 3D Lab -->
+    <section class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <!-- LEFT 7 COLS: 3D WebGL Museum Pedestal Stage -->
+      <div class="lg:col-span-7">
+        <div class="overflow-hidden rounded-3xl border-2 border-slate-800/80 bg-museum-950 shadow-2xl">
+          <!-- Stage Top Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-museum-900/90 px-4 py-2.5">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+              <span class="font-display text-sm font-semibold tracking-wide text-amber-300" id="stage-shape-title">
+                Kite Tile
+              </span>
+              <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-sky-200" id="stage-order-badge">
+                Order 1
+              </span>
+            </div>
+
+            <!-- Camera View Toggles -->
+            <div class="flex items-center gap-1.5 rounded-xl bg-black/30 p-1">
+              <button
+                type="button"
+                data-cam="3d"
+                class="cam-btn rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 transition"
+              >
+                3D View
+              </button>
+              <button
+                type="button"
+                data-cam="top"
+                class="cam-btn rounded-lg px-2.5 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Top-Down
+              </button>
+              <button
+                type="button"
+                data-cam="side"
+                class="cam-btn rounded-lg px-2.5 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Side View
+              </button>
+            </div>
+          </div>
+
+          <!-- 3D Canvas Container + Live HUD Overlays -->
+          <div id="stage-container">
+            <div id="webgl-fallback" class="hidden h-full w-full flex-col items-center justify-center p-6 text-center text-white">
+              <p class="font-display text-xl font-bold text-amber-300">3D WebGL Unavailable</p>
+              <p class="mt-2 max-w-md text-sm text-slate-300">
+                Your browser could not start the 3D scene. Try refreshing or enabling hardware acceleration.
+              </p>
+            </div>
+
+            <!-- Top-Left Live Angle & Match HUD -->
+            <div class="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2">
+              <div class="rounded-2xl border border-white/15 bg-slate-950/75 px-3.5 py-2 backdrop-blur-md">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Turn Angle</div>
+                <div class="font-display text-2xl font-bold text-white" id="hud-angle">0°</div>
+              </div>
+              <div
+                id="hud-matches-box"
+                class="rounded-2xl border border-amber-400/35 bg-slate-950/75 px-3.5 py-2 backdrop-blur-md transition"
+              >
+                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Exact Matches</div>
+                <div class="flex items-baseline gap-1">
+                  <span class="font-display text-2xl font-bold text-amber-400" id="hud-match-count">0</span>
+                  <span class="text-xs font-bold text-slate-400" id="hud-match-total">/ 1</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top-Right Exact Match Celebration Banner -->
+            <div
+              id="match-banner"
+              class="pointer-events-none absolute right-3 top-3 hidden rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2 text-slate-950 shadow-lg shadow-amber-500/30"
+            >
+              <div class="flex items-center gap-1.5 font-display text-sm font-bold">
+                <span>✨</span>
+                <span id="match-banner-text">EXACT MATCH AT 360°!</span>
+              </div>
+            </div>
+
+            <!-- Bottom HUD: Discovered Angle Pips + Orbit Hint -->
+            <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2">
+              <div class="rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 backdrop-blur-md">
+                <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Match Angles (0° → 360°)
+                </div>
+                <div id="hud-angle-pips" class="flex flex-wrap items-center gap-1.5">
+                  <!-- Filled dynamically -->
+                </div>
+              </div>
+
+              <div class="rounded-full border border-white/10 bg-slate-950/65 px-3 py-1 text-[11px] font-medium text-slate-300 backdrop-blur-md">
+                🖱️ Drag to orbit · Scroll to zoom
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <div class="flex flex-col gap-4 lg:col-span-5">
+        <!-- Shape Switcher Card -->
+        <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-lg">
+          <div class="mb-2.5 flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-slate-800">
+              1. Pick a 3D Museum Tile
+            </h2>
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+              6 Interactive Shapes
+            </span>
+          </div>
+
+          <div id="shape-selector-grid" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Compact Live 4x4 Quick Editor (appears when Shape 6 is selected!) -->
+          <div id="quick-custom-panel" class="mt-3 hidden rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="font-display text-xs font-bold text-indigo-900">
+                🎨 Quick 4×4 Sculptor (Tap squares!)
+              </span>
+              <span id="quick-custom-order" class="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                Order 4
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <div id="quick-grid-cells" class="grid grid-cols-4 gap-1 rounded-xl bg-slate-900 p-1.5">
+                <!-- 16 clickable mini cells -->
+              </div>
+              <div class="flex flex-1 flex-col gap-1.5">
+                <div class="text-[11px] font-semibold text-slate-600">Paint Colour:</div>
+                <div id="quick-palette" class="flex flex-wrap gap-1.5"></div>
+                <button
+                  type="button"
+                  id="jump-builder-tab-btn"
+                  class="mt-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 shadow-sm ring-1 ring-indigo-200 hover:bg-indigo-100"
+                >
+                  Open Full Studio ↓
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spin Controls Card -->
+        <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-lg">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-slate-800">
+              2. Spin Around the Golden Axle
+            </h2>
+            <span
+              id="ctrl-angle-pill"
+              class="rounded-full bg-amber-100 px-3 py-0.5 font-display text-sm font-bold text-amber-900"
+            >
+              0° / 360°
+            </span>
+          </div>
+
+          <!-- 0° to 360° Slider -->
+          <div class="mb-3">
+            <input
+              id="angle-slider"
+              type="range"
+              min="0"
+              max="360"
+              step="1"
+              value="0"
+              class="spin-slider"
+              aria-label="Rotation angle from 0 to 360 degrees"
+            />
+            <div class="mt-1 flex justify-between text-[11px] font-bold text-slate-400">
+              <span>0°</span>
+              <span>90°</span>
+              <span>180°</span>
+              <span>270°</span>
+              <span>360°</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons Row -->
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button
+              id="btn-step-90"
+              type="button"
+              class="btn-chunky rounded-2xl bg-sky-500 px-3 py-2.5 font-display text-sm font-bold text-white hover:bg-sky-600"
+            >
+              +90°
+            </button>
+            <button
+              id="btn-step-120"
+              type="button"
+              class="btn-chunky rounded-2xl bg-violet-500 px-3 py-2.5 font-display text-sm font-bold text-white hover:bg-violet-600"
+            >
+              +120°
+            </button>
+            <button
+              id="btn-auto-spin"
+              type="button"
+              class="btn-chunky col-span-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-2.5 font-display text-sm font-bold text-slate-950 hover:from-amber-300 hover:to-orange-400"
+            >
+              ▶ Auto-Spin 360°
+            </button>
+          </div>
+
+          <!-- Utility Toggles Row -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+                <input
+                  id="toggle-ghost"
+                  type="checkbox"
+                  checked
+                  class="h-4 w-4 rounded border-slate-300 accent-amber-500"
+                />
+                Ghost Outline
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+                <input
+                  id="toggle-dot"
+                  type="checkbox"
+                  checked
+                  class="h-4 w-4 rounded border-slate-300 accent-rose-500"
+                />
+                Start Dot Pin
+              </label>
+            </div>
+            <button
+              id="btn-reset"
+              type="button"
+              class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+            >
+              ↺ Reset 0°
+            </button>
+          </div>
+        </div>
+
+        <!-- Maths Secret Card -->
+        <div
+          id="maths-secret-card"
+          class="rounded-3xl border-2 border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-4 shadow-md"
+        >
+          <div class="mb-1 flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 font-display text-sm font-bold text-amber-900">
+              <span>🔑</span> Maths Secret
+            </span>
+            <span
+              id="secret-formula-pill"
+              class="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950"
+            >
+              360° ÷ 1 = 360°
+            </span>
+          </div>
+          <p id="secret-text" class="text-xs leading-relaxed text-slate-700 sm:text-sm">
+            Loading maths secret…
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section class="mt-7 rounded-3xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6">
+      <!-- Tab Navigation -->
+      <div class="mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-4">
+        <button
+          type="button"
+          data-tab="builder"
+          class="tab-btn active btn-chunky flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2.5 font-display text-sm font-bold text-slate-700 hover:bg-slate-200"
+        >
+          <span>🧱</span> 4×4 Custom 3D Tile Builder
+        </button>
+        <button
+          type="button"
+          data-tab="guide"
+          class="tab-btn btn-chunky flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2.5 font-display text-sm font-bold text-slate-700 hover:bg-slate-200"
+        >
+          <span>📘</span> Order 1–4 Visual Guide
+        </button>
+        <button
+          type="button"
+          data-tab="arcade"
+          class="tab-btn btn-chunky flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2.5 font-display text-sm font-bold text-slate-700 hover:bg-slate-200"
+        >
+          <span>🏆</span> "Beat the Order!" Arcade
+        </button>
+      </div>
+
+      <!-- TAB 1: 4x4 Custom 3D Tile Builder -->
+      <div id="tab-builder" class="tab-panel">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <!-- Interactive 4x4 Designer Grid -->
+          <div class="lg:col-span-6">
+            <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-display text-lg font-bold text-slate-900">
+                    Sculpt Your Own 3D Mosaic Tile
+                  </h3>
+                  <p class="text-xs text-slate-600">
+                    Click any square to raise or paint a 3D ceramic block. Colours count for exact matches!
+                  </p>
+                </div>
+              </div>
+
+              <!-- Colour Palette Bar -->
+              <div class="mb-4 flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wide text-slate-500">Brush:</span>
+                <div id="studio-palette" class="flex flex-wrap gap-2"></div>
+              </div>
+
+              <!-- Big 4x4 Interactive Grid -->
+              <div class="mx-auto max-w-[300px] rounded-3xl bg-slate-900 p-3.5 shadow-inner">
+                <div id="studio-grid-cells" class="grid grid-cols-4 gap-2">
+                  <!-- 16 tactile ceramic buttons -->
+                </div>
+              </div>
+
+              <!-- Preset Quick Patterns -->
+              <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  data-preset="pinwheel4"
+                  class="preset-btn rounded-xl bg-indigo-100 px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-200"
+                >
+                  Order 4 Pinwheel
+                </button>
+                <button
+                  type="button"
+                  data-preset="twin2"
+                  class="preset-btn rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-200"
+                >
+                  Order 2 Twin-Block
+                </button>
+                <button
+                  type="button"
+                  data-preset="lshape1"
+                  class="preset-btn rounded-xl bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-200"
+                >
+                  Order 1 L-Corner
+                </button>
+                <button
+                  type="button"
+                  data-preset="colourtrap"
+                  class="preset-btn rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-200"
+                >
+                  Colour Trap! (Order 2)
+                </button>
+                <button
+                  type="button"
+                  data-preset="clear"
+                  class="preset-btn rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-300"
+                >
+                  Clear All
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Symmetry Computer Readout -->
+          <div class="flex flex-col justify-between gap-4 lg:col-span-6">
+            <div class="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+                  Live Symmetry Analyser
+                </span>
+                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
+                  4×4 Square Grid
+                </span>
+              </div>
+
+              <div class="mt-3 flex items-center gap-4">
+                <div
+                  id="studio-order-badge"
+                  class="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg"
+                >
+                  <span class="text-[10px] font-bold uppercase tracking-wider opacity-85">Order</span>
+                  <span id="studio-order-number" class="font-display text-4xl font-bold leading-none">4</span>
+                </div>
+                <div>
+                  <h4 id="studio-order-headline" class="font-display text-lg font-bold text-slate-900">
+                    Quarter-Turn Symmetry!
+                  </h4>
+                  <p id="studio-order-desc" class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    Your 4×4 tile matches itself at 90°, 180°, 270°, and 360°.
+                  </p>
+                </div>
+              </div>
+
+              <!-- 4 Rotation Check Pips -->
+              <div class="mt-4 grid grid-cols-4 gap-2">
+                <div id="check-90" class="rounded-2xl border bg-white p-2.5 text-center shadow-sm">
+                  <div class="text-xs font-bold text-slate-500">90° Turn</div>
+                  <div class="mt-1 font-display text-lg font-bold">✓</div>
+                </div>
+                <div id="check-180" class="rounded-2xl border bg-white p-2.5 text-center shadow-sm">
+                  <div class="text-xs font-bold text-slate-500">180° Turn</div>
+                  <div class="mt-1 font-display text-lg font-bold">✓</div>
+                </div>
+                <div id="check-270" class="rounded-2xl border bg-white p-2.5 text-center shadow-sm">
+                  <div class="text-xs font-bold text-slate-500">270° Turn</div>
+                  <div class="mt-1 font-display text-lg font-bold">✓</div>
+                </div>
+                <div id="check-360" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-2.5 text-center shadow-sm">
+                  <div class="text-xs font-bold text-emerald-700">360° Full</div>
+                  <div class="mt-1 font-display text-lg font-bold text-emerald-600">✓</div>
+                </div>
+              </div>
+
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  id="studio-spin-3d-btn"
+                  type="button"
+                  class="btn-chunky flex-1 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-3 font-display text-sm font-bold text-slate-950 hover:from-amber-300 hover:to-orange-400"
+                >
+                  🚀 Spin My 3D Tile on the Pedestal!
+                </button>
+              </div>
+            </div>
+
+            <!-- Builder Mini-Missions -->
+            <div class="rounded-3xl border border-slate-200 bg-amber-50/70 p-4">
+              <div class="mb-2 flex items-center justify-between">
+                <span class="font-display text-sm font-bold text-amber-950">🎯 Builder Missions</span>
+                <span class="text-xs font-bold text-amber-700" id="mission-progress">0 / 3 Complete</span>
+              </div>
+              <div class="space-y-1.5 text-xs font-semibold text-slate-700">
+                <div id="mission-o1" class="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2">
+                  <span>⬜</span> Build a custom tile with <strong>Order 1</strong> (at least 3 blocks)
+                </div>
+                <div id="mission-o2" class="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2">
+                  <span>⬜</span> Build a custom tile with <strong>Order 2</strong> (at least 4 blocks)
+                </div>
+                <div id="mission-o4" class="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2">
+                  <span>⬜</span> Build a custom tile with <strong>Order 4</strong> using 2 different colours
+                </div>
+              </div>
+              <p class="mt-2.5 text-[11px] font-medium text-slate-500">
+                Fun fact: A square 4×4 grid can only ever make Orders 1, 2, or 4 — never Order 3! To get Order 3, you need 120° triangular symmetry.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Order 1–4 Visual Guide -->
+      <div id="tab-guide" class="tab-panel hidden">
+        <!-- Big Myth-Buster Banner -->
+        <div class="mb-5 rounded-3xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 via-amber-50 to-yellow-50 p-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-2xl font-bold text-white shadow-md">
+              🚫 0
+            </div>
+            <div>
+              <h3 class="font-display text-lg font-bold text-rose-900">
+                Myth-Buster: Why Does "Order 0" NEVER Exist?
+              </h3>
+              <p class="mt-1 text-sm leading-relaxed text-slate-700">
+                Every 2D shape in the universe matches its own outline at least <strong>once</strong> when you turn it a full <strong>360°</strong> back to where it started! So if a shape does not match halfway or at a quarter-turn, its rotational symmetry is <strong>Order 1</strong> — never Order 0.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Visual Order Cards -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- Order 1 Card -->
+          <div class="flex flex-col justify-between rounded-3xl border border-rose-200 bg-white p-4 shadow-sm">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-full bg-rose-100 px-3 py-1 font-display text-sm font-bold text-rose-800">Order 1</span>
+                <span class="text-xs font-bold text-slate-500">360° only</span>
+              </div>
+              <div class="mb-3 flex h-28 items-center justify-center rounded-2xl bg-rose-50/70">
+                <svg viewBox="-60 -60 120 120" class="h-24 w-24">
+                  <polygon points="0,-42 30,-8 0,46 -30,-8" fill="#f43f5e" stroke="#9f1239" stroke-width="3" />
+                  <circle cx="0" cy="-2" r="4" fill="#fbbf24" />
+                </svg>
+              </div>
+              <h4 class="font-display text-base font-bold text-slate-900">Full-Turn Only</h4>
+              <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                Fits onto its outline only once, right at <strong>360°</strong>. Examples: a kite, the letter <strong>F</strong>, or an arrow.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-jump-shape="kite"
+              class="jump-shape-btn mt-4 w-full rounded-xl bg-rose-100 py-2 text-xs font-bold text-rose-800 hover:bg-rose-200"
+            >
+              Spin Kite in 3D ↑
+            </button>
+          </div>
+
+          <!-- Order 2 Card -->
+          <div class="flex flex-col justify-between rounded-3xl border border-emerald-200 bg-white p-4 shadow-sm">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-full bg-emerald-100 px-3 py-1 font-display text-sm font-bold text-emerald-800">Order 2</span>
+                <span class="text-xs font-bold text-slate-500">180°, 360°</span>
+              </div>
+              <div class="mb-3 flex h-28 items-center justify-center rounded-2xl bg-emerald-50/70">
+                <svg viewBox="-60 -60 120 120" class="h-24 w-24">
+                  <polygon points="-42,-22 18,-22 42,22 -18,22" fill="#10b981" stroke="#065f46" stroke-width="3" />
+                  <circle cx="0" cy="0" r="4" fill="#fbbf24" />
+                </svg>
+              </div>
+              <h4 class="font-display text-base font-bold text-slate-900">Half-Turn Match</h4>
+              <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                Fits twice in a full turn: at <strong>180°</strong> and <strong>360°</strong>. Examples: a parallelogram, rectangle, or letter <strong>Z</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-jump-shape="parallelogram"
+              class="jump-shape-btn mt-4 w-full rounded-xl bg-emerald-100 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-200"
+            >
+              Spin Parallelogram in 3D ↑
+            </button>
+          </div>
+
+          <!-- Order 3 Card -->
+          <div class="flex flex-col justify-between rounded-3xl border border-violet-200 bg-white p-4 shadow-sm">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-full bg-violet-100 px-3 py-1 font-display text-sm font-bold text-violet-800">Order 3</span>
+                <span class="text-xs font-bold text-slate-500">120°, 240°, 360°</span>
+              </div>
+              <div class="mb-3 flex h-28 items-center justify-center rounded-2xl bg-violet-50/70">
+                <svg viewBox="-60 -60 120 120" class="h-24 w-24">
+                  <g fill="#8b5cf6" stroke="#4c1d95" stroke-width="2.5">
+                    <path d="M0,0 C12,-14 14,-34 0,-45 C-6,-34 -18,-22 -8,-6 Z" />
+                    <path d="M0,0 C12,-14 14,-34 0,-45 C-6,-34 -18,-22 -8,-6 Z" transform="rotate(120)" />
+                    <path d="M0,0 C12,-14 14,-34 0,-45 C-6,-34 -18,-22 -8,-6 Z" transform="rotate(240)" />
+                  </g>
+                  <circle cx="0" cy="0" r="5" fill="#fbbf24" />
+                </svg>
+              </div>
+              <h4 class="font-display text-base font-bold text-slate-900">One-Third Turns</h4>
+              <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                Fits three times: at <strong>120°</strong>, <strong>240°</strong>, and <strong>360°</strong>. Examples: an equilateral triangle or a 3-blade ceiling fan.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-jump-shape="pinwheel3"
+              class="jump-shape-btn mt-4 w-full rounded-xl bg-violet-100 py-2 text-xs font-bold text-violet-800 hover:bg-violet-200"
+            >
+              Spin 3-Petal Star in 3D ↑
+            </button>
+          </div>
+
+          <!-- Order 4 Card -->
+          <div class="flex flex-col justify-between rounded-3xl border border-blue-200 bg-white p-4 shadow-sm">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-full bg-blue-100 px-3 py-1 font-display text-sm font-bold text-blue-800">Order 4</span>
+                <span class="text-xs font-bold text-slate-500">90°, 180°, 270°, 360°</span>
+              </div>
+              <div class="mb-3 flex h-28 items-center justify-center rounded-2xl bg-blue-50/70">
+                <svg viewBox="-60 -60 120 120" class="h-24 w-24">
+                  <polygon
+                    points="0,-45 13,-13 45,0 13,13 0,45 -13,13 -45,0 -13,-13"
+                    fill="#2563eb"
+                    stroke="#1e3a8a"
+                    stroke-width="2.5"
+                  />
+                  <circle cx="0" cy="0" r="6" fill="#fbbf24" />
+                </svg>
+              </div>
+              <h4 class="font-display text-base font-bold text-slate-900">Quarter-Turn Match</h4>
+              <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                Fits four times: at <strong>90°</strong>, <strong>180°</strong>, <strong>270°</strong>, and <strong>360°</strong>. Examples: a square tile, windmill, or plus cross.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-jump-shape="heritage4"
+              class="jump-shape-btn mt-4 w-full rounded-xl bg-blue-100 py-2 text-xs font-bold text-blue-800 hover:bg-blue-200"
+            >
+              Spin Heritage Tile in 3D ↑
+            </button>
+          </div>
+        </div>
+
+        <!-- Reflective vs Rotational Quick Compare -->
+        <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700 sm:text-sm">
+          <strong class="font-display text-slate-900">🔍 Watch Out for the Mirror-Line Trap!</strong>
+          Mirror (reflective) symmetry and rotational symmetry are <em>different</em>. A <strong>kite</strong> has 1 mirror line yet only <strong>Order 1</strong> rotational symmetry, while a slanted <strong>parallelogram</strong> has 0 mirror lines yet <strong>Order 2</strong> rotational symmetry!
+        </div>
+      </div>
+
+      <!-- TAB 3: "Beat the Order!" Arcade Challenge -->
+      <div id="tab-arcade" class="tab-panel hidden">
+        <div class="mx-auto max-w-3xl">
+          <!-- Arcade HUD Strip -->
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-white">
+            <div class="flex items-center gap-3">
+              <span class="font-display text-base font-bold text-amber-300">🏆 Beat the Order!</span>
+              <span id="arcade-q-num" class="rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold">
+                Question 1 / 10
+              </span>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-bold">
+              <span class="rounded-xl bg-emerald-500/20 px-3 py-1 text-emerald-300">
+                Score: <span id="arcade-score">0</span>
+              </span>
+              <span class="rounded-xl bg-orange-500/20 px-3 py-1 text-orange-300">
+                🔥 Streak: <span id="arcade-streak">0</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="mb-5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              id="arcade-progress"
+              class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-amber-500 transition-all duration-300"
+              style="width: 10%"
+            ></div>
+          </div>
+
+          <!-- Active Question View -->
+          <div id="arcade-play-area" class="rounded-3xl border-2 border-slate-200 bg-slate-50 p-5 sm:p-6">
+            <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+              <!-- Live SVG Preview Stage (spins to prove answer!) -->
+              <div class="flex flex-col items-center md:col-span-5">
+                <div class="relative flex h-56 w-56 items-center justify-center rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-slate-900 to-indigo-950 shadow-inner">
+                  <svg id="arcade-svg" viewBox="-70 -70 140 140" class="h-48 w-48">
+                    <!-- Ghost Outline Layer -->
+                    <g id="arcade-svg-ghost" opacity="0.28"></g>
+                    <!-- Spinning Active Shape Layer -->
+                    <g id="arcade-svg-shape"></g>
+                    <!-- Golden Centre Axle Pin -->
+                    <circle cx="0" cy="0" r="4.5" fill="#fbbf24" stroke="#78350f" stroke-width="1.5" />
+                  </svg>
+                  <div
+                    id="arcade-spin-badge"
+                    class="pointer-events-none absolute bottom-2 right-2 hidden rounded-full bg-amber-400 px-2.5 py-0.5 font-display text-xs font-bold text-slate-950 shadow"
+                  >
+                    0°
+                  </div>
+                </div>
+                <p id="arcade-shape-label" class="mt-2.5 font-display text-base font-bold text-slate-800">
+                  Mystery Shape
+                </p>
+              </div>
+
+              <!-- Question & 4 Chunky Order Buttons -->
+              <div class="md:col-span-7">
+                <h3 class="font-display text-xl font-bold text-slate-900">
+                  What is the order of rotational symmetry?
+                </h3>
+                <p class="mt-1 text-xs text-slate-600 sm:text-sm">
+                  Imagine pinning the golden centre and spinning the shape a full 360°. How many times does it fit onto its outline?
+                </p>
+
+                <div id="arcade-options" class="mt-4 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    data-ans="1"
+                    class="arcade-opt-btn btn-chunky rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left transition hover:border-rose-400 hover:bg-rose-50"
+                  >
+                    <div class="font-display text-lg font-bold text-slate-900">Order 1</div>
+                    <div class="text-[11px] font-semibold text-slate-500">Fits at 360° only</div>
+                  </button>
+                  <button
+                    type="button"
+                    data-ans="2"
+                    class="arcade-opt-btn btn-chunky rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left transition hover:border-emerald-400 hover:bg-emerald-50"
+                  >
+                    <div class="font-display text-lg font-bold text-slate-900">Order 2</div>
+                    <div class="text-[11px] font-semibold text-slate-500">Fits at 180°, 360°</div>
+                  </button>
+                  <button
+                    type="button"
+                    data-ans="3"
+                    class="arcade-opt-btn btn-chunky rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left transition hover:border-violet-400 hover:bg-violet-50"
+                  >
+                    <div class="font-display text-lg font-bold text-slate-900">Order 3</div>
+                    <div class="text-[11px] font-semibold text-slate-500">Fits at 120°, 240°, 360°</div>
+                  </button>
+                  <button
+                    type="button"
+                    data-ans="4"
+                    class="arcade-opt-btn btn-chunky rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left transition hover:border-blue-400 hover:bg-blue-50"
+                  >
+                    <div class="font-display text-lg font-bold text-slate-900">Order 4</div>
+                    <div class="text-[11px] font-semibold text-slate-500">Fits at 90°, 180°, 270°, 360°</div>
+                  </button>
+                </div>
+
+                <!-- Instant Feedback Box -->
+                <div id="arcade-feedback" class="mt-4 hidden rounded-2xl border p-3.5 text-sm">
+                  <div id="arcade-feedback-title" class="font-display font-bold"></div>
+                  <p id="arcade-feedback-body" class="mt-0.5 text-xs leading-relaxed"></p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button
+                      id="arcade-replay-spin"
+                      type="button"
+                      class="rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-300"
+                    >
+                      ↺ Watch 360° Proof Again
+                    </button>
+                    <button
+                      id="arcade-next-btn"
+                      type="button"
+                      class="btn-chunky rounded-xl bg-indigo-600 px-4 py-1.5 font-display text-xs font-bold text-white hover:bg-indigo-700"
+                    >
+                      Next Shape →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arcade Finished Summary View -->
+          <div id="arcade-summary" class="hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-indigo-50 p-8 text-center">
+            <div class="text-5xl" id="summary-trophy">🏆</div>
+            <h3 class="mt-3 font-display text-2xl font-bold text-slate-900" id="summary-headline">
+              Symmetry Superstar!
+            </h3>
+            <p class="mt-1 text-sm font-medium text-slate-600" id="summary-sub">
+              You scored 10 out of 10 with a top streak of 10!
+            </p>
+            <div class="mt-5 flex justify-center gap-3">
+              <button
+                id="arcade-restart-btn"
+                type="button"
+                class="btn-chunky rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 font-display text-sm font-bold text-white hover:from-indigo-500 hover:to-violet-500"
+              >
+                🎲 Play New 10-Round Mix
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-6 pb-4 text-center text-xs font-medium text-slate-400">
+      Cambridge Primary Mathematics Stage 6 (6Gg.08) · Interactive 3D Rotational Symmetry Lab
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================================================================
+         1. WEB AUDIO API SYNTHESISER (OFFLINE SFX + MUTE TOGGLE)
+      ================================================================ */
+      const SoundFX = {
+        ctx: null,
+        muted: false,
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        playTone(freq, duration, type, gainPeak, delaySec) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + (delaySec || 0);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainPeak || 0.14, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        },
+        playMatchChime(stepIndex) {
+          const pentatonic = [523.25, 659.25, 783.99, 1046.5];
+          const base = pentatonic[Math.min(stepIndex || 0, pentatonic.length - 1)];
+          this.playTone(base, 0.42, 'triangle', 0.18, 0);
+          this.playTone(base * 1.5, 0.35, 'sine', 0.11, 0.05);
+          this.playTone(base * 2, 0.28, 'sine', 0.07, 0.1);
+        },
+        playClick() {
+          this.playTone(440, 0.06, 'sine', 0.08, 0);
+        },
+        playPaint(colourIdx) {
+          const freqs = [260, 440, 523.25, 587.33, 659.25];
+          this.playTone(freqs[colourIdx] || 480, 0.09, 'triangle', 0.11, 0);
+        },
+        playCorrect() {
+          this.playTone(523.25, 0.16, 'triangle', 0.15, 0);
+          this.playTone(659.25, 0.18, 'triangle', 0.15, 0.09);
+          this.playTone(783.99, 0.28, 'sine', 0.16, 0.18);
+        },
+        playWrong() {
+          this.playTone(230, 0.18, 'sawtooth', 0.08, 0);
+          this.playTone(185, 0.26, 'sawtooth', 0.08, 0.12);
+        },
+        playFanfare() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => this.playTone(n, 0.32, 'triangle', 0.15, idx * 0.1));
+        }
+      };
+
+      /* ================================================================
+         2. CUSTOM 4x4 TILE DATA & MATHEMATICAL SYMMETRY ENGINE
+      ================================================================ */
+      const TILE_PALETTE = [
+        { id: 0, name: 'Empty', hex: '#1e293b', css: '#334155', ring: '#475569' },
+        { id: 1, name: 'Teal', hex: '#06b6d4', css: '#06b6d4', ring: '#67e8f9' },
+        { id: 2, name: 'Gold', hex: '#f59e0b', css: '#f59e0b', ring: '#fde68a' },
+        { id: 3, name: 'Coral', hex: '#f43f5e', css: '#f43f5e', ring: '#fda4af' },
+        { id: 4, name: 'Violet', hex: '#8b5cf6', css: '#8b5cf6', ring: '#c4b5fd' }
+      ];
+
+      const CUSTOM_PRESETS = {
+        // Exact Order 4 rotational pinwheel (verified rot90 === grid)
+        pinwheel4: [
+          [1, 1, 0, 1],
+          [0, 2, 2, 1],
+          [1, 2, 2, 0],
+          [1, 0, 1, 1]
+        ],
+        // Exact Order 2 twin-block (rot180 === grid, rot90 !== grid)
+        twin2: [
+          [1, 1, 2, 0],
+          [0, 1, 2, 0],
+          [0, 2, 1, 0],
+          [0, 2, 1, 1]
+        ],
+        // Exact Order 1 L-corner
+        lshape1: [
+          [3, 3, 0, 0],
+          [3, 0, 0, 0],
+          [3, 0, 0, 0],
+          [3, 3, 3, 2]
+        ],
+        // Colour Trap! Shape outline looks Order 4, yet opposite colours make it Order 2!
+        colourtrap: [
+          [1, 0, 0, 3],
+          [0, 2, 2, 0],
+          [0, 2, 2, 0],
+          [3, 0, 0, 1]
+        ],
+        clear: [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0]
+        ]
+      };
+
+      function cloneGrid(g) {
+        return g.map((row) => row.slice());
+      }
+
+      function rotateGrid90CW(g) {
+        const out = [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0]
+        ];
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            out[r][c] = g[3 - c][r];
+          }
+        }
+        return out;
+      }
+
+      function gridsEqual(a, b) {
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            if (a[r][c] !== b[r][c]) return false;
+          }
+        }
+        return true;
+      }
+
+      function computeGridSymmetry(g) {
+        const r90 = rotateGrid90CW(g);
+        const r180 = rotateGrid90CW(r90);
+        const r270 = rotateGrid90CW(r180);
+        const m90 = gridsEqual(g, r90);
+        const m180 = gridsEqual(g, r180);
+        const m270 = gridsEqual(g, r270);
+
+        let order = 1;
+        let matchAngles = [360];
+        if (m90 && m180 && m270) {
+          order = 4;
+          matchAngles = [90, 180, 270, 360];
+        } else if (m180) {
+          order = 2;
+          matchAngles = [180, 360];
+        }
+
+        let filledCount = 0;
+        const usedColours = new Set();
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            if (g[r][c] !== 0) {
+              filledCount++;
+              usedColours.add(g[r][c]);
+            }
+          }
+        }
+        return {
+          order,
+          matchAngles,
+          m90,
+          m180,
+          m270,
+          filledCount,
+          colourCount: usedColours.size
+        };
+      }
+
+      /* ================================================================
+         3. SHAPE CATALOGUE (6 INTERACTIVE 3D SHAPES — ORDERS 1 TO 4)
+      ================================================================ */
+      const SHAPES = [
+        {
+          id: 'kite',
+          name: 'Kite Tile',
+          shortTag: 'Order 1',
+          iconSvg:
+            '<svg viewBox="-26 -26 52 52" class="h-8 w-8"><polygon points="0,-20 14,-4 0,22 -14,-4" fill="#f43f5e" stroke="#881337" stroke-width="2.2"/></svg>',
+          order: 1,
+          matchAngles: [360],
+          secret:
+            'A kite has 1 line of mirror symmetry down its centre, which tricks many learners into guessing "Order 0". Never! Spin it a full 360° and it clicks back onto its outline once — so it has Order 1 rotational symmetry.'
+        },
+        {
+          id: 'parallelogram',
+          name: 'Parallelogram',
+          shortTag: 'Order 2',
+          iconSvg:
+            '<svg viewBox="-26 -26 52 52" class="h-8 w-8"><polygon points="-19,-10 9,-10 19,10 -9,10" fill="#10b981" stroke="#064e3b" stroke-width="2.2"/></svg>',
+          order: 2,
+          matchAngles: [180, 360],
+          secret:
+            'This slanted twin-blade parallelogram has ZERO lines of mirror symmetry, yet it matches its ghost outline twice! It locks in at a half-turn (180°) and again at the full turn (360°) — Order 2!'
+        },
+        {
+          id: 'pinwheel3',
+          name: '3-Petal Star',
+          shortTag: 'Order 3',
+          iconSvg:
+            '<svg viewBox="-26 -26 52 52" class="h-8 w-8"><g fill="#8b5cf6" stroke="#4c1d95" stroke-width="1.8"><path d="M0,0 C6,-7 7,-16 0,-21 C-3,-16 -9,-10 -4,-3 Z"/><path d="M0,0 C6,-7 7,-16 0,-21 C-3,-16 -9,-10 -4,-3 Z" transform="rotate(120)"/><path d="M0,0 C6,-7 7,-16 0,-21 C-3,-16 -9,-10 -4,-3 Z" transform="rotate(240)"/></g></svg>',
+          order: 3,
+          matchAngles: [120, 240, 360],
+          secret:
+            'Divide a full circle by 3: 360° ÷ 3 = 120°. Every time you tap +120°, one petal takes the exact place of the next! It clicks in at 120°, 240°, and 360° — Order 3.'
+        },
+        {
+          id: 'heritage4',
+          name: 'Heritage Tile',
+          shortTag: 'Order 4',
+          iconSvg:
+            '<svg viewBox="-26 -26 52 52" class="h-8 w-8"><polygon points="0,-21 6,-6 21,0 6,6 0,21 -6,6 -21,0 -6,-6" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/></svg>',
+          order: 4,
+          matchAngles: [90, 180, 270, 360],
+          secret:
+            'Quarter-turn champion! Divide 360° by 4 to get 90°. Tap +90° and watch this 4-pointed square emblem click onto its ghost outline at 90°, 180°, 270°, and 360° — Order 4!'
+        },
+        {
+          id: 'lbracket',
+          name: 'L-Bracket',
+          shortTag: 'Order 1',
+          iconSvg:
+            '<svg viewBox="-26 -26 52 52" class="h-8 w-8"><polygon points="-13,-20 -2,-20 -2,6 16,6 16,17 -13,17" fill="#f97316" stroke="#7c2d12" stroke-width="2.2"/></svg>',
+          order: 1,
+          matchAngles: [360],
+          secret:
+            'This asymmetric L-bracket has zero mirror lines and never matches at 90°, 120°, 180°, or 270°. Because it still fits onto itself once at a full 360° turn, its rotational symmetry is Order 1.'
+        },
+        {
+          id: 'custom4x4',
+          name: '4×4 Designer',
+          shortTag: 'Custom',
+          iconSvg:
+            '<svg viewBox="0 0 36 36" class="h-8 w-8"><rect x="2" y="2" width="14" height="14" rx="2" fill="#06b6d4"/><rect x="20" y="2" width="14" height="14" rx="2" fill="#f59e0b"/><rect x="2" y="20" width="14" height="14" rx="2" fill="#f43f5e"/><rect x="20" y="20" width="14" height="14" rx="2" fill="#8b5cf6"/></svg>',
+          order: 4,
+          matchAngles: [90, 180, 270, 360],
+          secret:
+            'Your own custom 3D ceramic mosaic! Paint tiles to see how changing even one square or colour transforms the rotational symmetry between Order 1, Order 2, and Order 4.'
+        }
+      ];
+
+      /* ================================================================
+         4. APPLICATION STATE
+      ================================================================ */
+      const state = {
+        shapeId: 'kite',
+        angleDeg: 0,
+        prevAngleDeg: 0,
+        showGhost: true,
+        showStartDot: true,
+        foundMatches: new Set(),
+        lastBurstAngle: -1,
+        lastBurstTime: 0,
+        // Animation state
+        animMode: 'idle', // 'idle' | 'step' | 'auto'
+        stepTargetDeg: 0,
+        autoPauseUntil: 0,
+        autoLastPausedAt: -1,
+        // Custom 4x4 grid state
+        customGrid: cloneGrid(CUSTOM_PRESETS.pinwheel4),
+        selectedColour: 1,
+        missions: { o1: false, o2: false, o4: false }
+      };
+
+      function getCurrentShapeMeta() {
+        const meta = SHAPES.find((s) => s.id === state.shapeId) || SHAPES[0];
+        if (meta.id === 'custom4x4') {
+          const info = computeGridSymmetry(state.customGrid);
+          const angleStr = info.matchAngles.map((a) => a + '°').join(', ');
+          let dynSecret = '';
+          if (info.filledCount === 0) {
+            dynSecret =
+              'Your empty square 4×4 tray fits at every 90° quarter-turn (Order 4). Tap squares to raise colourful 3D ceramic blocks and invent your own symmetry!';
+          } else if (info.order === 4) {
+            dynSecret =
+              'Brilliant! Every 90° quarter-turn puts every block and colour onto an identical twin. Your custom tile has Order 4 rotational symmetry (' +
+              angleStr +
+              ').';
+          } else if (info.order === 2) {
+            dynSecret =
+              'Nice balance! Your custom tile does not match at 90°, yet a 180° half-turn lines up every block and colour perfectly — Order 2 (' +
+              angleStr +
+              ').';
+          } else {
+            dynSecret =
+              'Unique design! Your tile only lines up with its ghost outline at a full 360° turn, giving it Order 1 rotational symmetry. Try painting opposite corners the same colour to unlock Order 2 or Order 4!';
+          }
+          return {
+            ...meta,
+            order: info.order,
+            matchAngles: info.matchAngles,
+            secret: dynSecret
+          };
+        }
+        return meta;
+      }
+
+      /* ================================================================
+         5. THREE.JS r128 3D MUSEUM PEDESTAL ENGINE
+      ================================================================ */
+      const stageEl = document.getElementById('stage-container');
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let tileGroup = null;
+      let ghostGroup = null;
+      let startDotMesh = null;
+      let flashRingMesh = null;
+      let burstParticles = [];
+      let flashIntensity = 0;
+
+      // Spherical camera orbit state
+      const camState = {
+        theta: 0.42,
+        phi: 0.78,
+        radius: 7.4,
+        targetTheta: 0.42,
+        targetPhi: 0.78,
+        targetRadius: 7.4,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pointerId: null
+      };
+
+      const PEDESTAL_TOP_Y = 0.0;
+
+      function createCompassTexture() {
+        const size = 1024;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Deep slate-navy marble top
+        const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.5);
+        grad.addColorStop(0, '#1e294d');
+        grad.addColorStop(0.75, '#131c38');
+        grad.addColorStop(1, '#0c1226');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Subtle concentric rings
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.lineWidth = 3;
+        [150, 270, 395, 465].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Subtle crosshair spokes every 30°
+        for (let deg = 0; deg < 360; deg += 30) {
+          const rad = ((deg - 90) * Math.PI) / 180;
+          const isMajor = deg % 90 === 0;
+          const isThird = deg % 120 === 0;
+          ctx.strokeStyle = isMajor
+            ? 'rgba(251, 191, 36, 0.52)'
+            : isThird
+            ? 'rgba(167, 139, 250, 0.45)'
+            : 'rgba(148, 163, 184, 0.18)';
+          ctx.lineWidth = isMajor ? 4 : isThird ? 3 : 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(rad) * 405, cy + Math.sin(rad) * 405);
+          ctx.lineTo(cx + Math.cos(rad) * 455, cy + Math.sin(rad) * 455);
+          ctx.stroke();
+        }
+
+        // Degree Labels around rim
+        const labels = [
+          { deg: 0, text: '0° / 360°', colour: '#fbbf24', size: 34 },
+          { deg: 90, text: '90°', colour: '#38bdf8', size: 30 },
+          { deg: 120, text: '120°', colour: '#c4b5fd', size: 24 },
+          { deg: 180, text: '180°', colour: '#34d399', size: 30 },
+          { deg: 240, text: '240°', colour: '#c4b5fd', size: 24 },
+          { deg: 270, text: '270°', colour: '#38bdf8', size: 30 }
+        ];
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        labels.forEach((lbl) => {
+          const rad = ((lbl.deg - 90) * Math.PI) / 180;
+          const r = 432;
+          const lx = cx + Math.cos(rad) * r;
+          const ly = cy + Math.sin(rad) * r;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.font = '700 ' + lbl.size + 'px Fredoka, Inter, sans-serif';
+          ctx.fillStyle = '#090d1f';
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#090d1f';
+          ctx.strokeText(lbl.text, 0, 0);
+          ctx.fillStyle = lbl.colour;
+          ctx.fillText(lbl.text, 0, 0);
+          ctx.restore();
+        });
+
+        // Golden 0° Start Pointer Arrow at 12 o'clock
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 392);
+        ctx.lineTo(cx - 14, cy - 368);
+        ctx.lineTo(cx + 14, cy - 368);
+        ctx.closePath();
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function disposeGroup(group) {
+        if (!group) return;
+        while (group.children.length > 0) {
+          const obj = group.children[0];
+          group.remove(obj);
+          obj.traverse((child) => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+              if (Array.isArray(child.material)) {
+                child.material.forEach((m) => m.dispose());
+              } else {
+                child.material.dispose();
+              }
+            }
+          });
+        }
+      }
+
+      function makeExtrudedMesh(shape2d, depth, colourHex, options) {
+        const opts = options || {};
+        const geo = new THREE.ExtrudeGeometry(shape2d, {
+          depth: depth,
+          bevelEnabled: opts.bevel !== false,
+          bevelThickness: opts.bevelThickness !== undefined ? opts.bevelThickness : 0.06,
+          bevelSize: opts.bevelSize !== undefined ? opts.bevelSize : 0.05,
+          bevelSegments: 3,
+          curveSegments: 24
+        });
+        const mat = new THREE.MeshStandardMaterial({
+          color: colourHex,
+          roughness: opts.roughness !== undefined ? opts.roughness : 0.28,
+          metalness: opts.metalness !== undefined ? opts.metalness : 0.14,
+          emissive: opts.emissive || 0x000000,
+          emissiveIntensity: opts.emissiveIntensity || 0
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        if (opts.edgeColour !== null) {
+          const edges = new THREE.EdgesGeometry(geo, 24);
+          const lineMat = new THREE.LineBasicMaterial({
+            color: opts.edgeColour || 0xffffff,
+            transparent: true,
+            opacity: 0.35
+          });
+          const wire = new THREE.LineSegments(edges, lineMat);
+          mesh.add(wire);
+        }
+        return mesh;
+      }
+
+      function makeGhostFromShape(shape2d, colourHex) {
+        const geo = new THREE.ExtrudeGeometry(shape2d, {
+          depth: 0.07,
+          bevelEnabled: false,
+          curveSegments: 24
+        });
+        const mat = new THREE.MeshBasicMaterial({
+          color: colourHex || 0x38bdf8,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -Math.PI / 2;
+
+        const edges = new THREE.EdgesGeometry(geo, 20);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.9
+        });
+        mesh.add(new THREE.LineSegments(edges, lineMat));
+        return mesh;
+      }
+
+      function makeStartDot(x, y, z) {
+        const grp = new THREE.Group();
+        const pinGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 24);
+        const pinMat = new THREE.MeshStandardMaterial({
+          color: 0xff2d55,
+          emissive: 0xff1744,
+          emissiveIntensity: 0.45,
+          roughness: 0.2
+        });
+        const pin = new THREE.Mesh(pinGeo, pinMat);
+        grp.add(pin);
+
+        const ringGeo = new THREE.RingGeometry(0.15, 0.21, 24);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          side: THREE.DoubleSide
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.045;
+        grp.add(ring);
+
+        grp.position.set(x, y, z);
+        grp.visible = state.showStartDot;
+        return grp;
+      }
+
+      // Shape Builders (return { dotPos: [x, y, z] } and populate tileGroup & ghostGroup)
+      function buildKite3D() {
+        const outer = new THREE.Shape();
+        outer.moveTo(0, 1.55);
+        outer.lineTo(1.18, 0.35);
+        outer.lineTo(0, -1.85);
+        outer.lineTo(-1.18, 0.35);
+        outer.closePath();
+
+        const base = makeExtrudedMesh(outer, 0.32, 0xf43f5e, { edgeColour: 0xffcdd2 });
+        base.position.y = 0.14;
+        tileGroup.add(base);
+
+        // Raised faceted top inlay
+        const inner = new THREE.Shape();
+        inner.moveTo(0, 1.12);
+        inner.lineTo(0.76, 0.32);
+        inner.lineTo(0, -1.32);
+        inner.lineTo(-0.76, 0.32);
+        inner.closePath();
+        const inlay = makeExtrudedMesh(inner, 0.11, 0xfb7185, {
+          bevelThickness: 0.03,
+          bevelSize: 0.03,
+          edgeColour: 0xffe4e6
+        });
+        inlay.position.y = 0.46;
+        tileGroup.add(inlay);
+
+        // Ghost outline
+        const ghost = makeGhostFromShape(outer, 0xfb7185);
+        ghost.position.y = 0.03;
+        ghostGroup.add(ghost);
+
+        return [0, 0.62, -1.18];
+      }
+
+      function buildParallelogram3D() {
+        const outer = new THREE.Shape();
+        outer.moveTo(-1.75, 0.92);
+        outer.lineTo(0.85, 0.92);
+        outer.lineTo(1.75, -0.92);
+        outer.lineTo(-0.85, -0.92);
+        outer.closePath();
+
+        const base = makeExtrudedMesh(outer, 0.32, 0x10b981, { edgeColour: 0xa7f3d0 });
+        base.position.y = 0.14;
+        tileGroup.add(base);
+
+        // Twin 180°-symmetric aero blade ridges
+        const makeBlade = (sign) => {
+          const s = new THREE.Shape();
+          s.moveTo(sign * -1.18, sign * 0.62);
+          s.lineTo(sign * 0.45, sign * 0.62);
+          s.lineTo(sign * 0.72, sign * 0.18);
+          s.lineTo(sign * -0.92, sign * 0.18);
+          s.closePath();
+          const m = makeExtrudedMesh(s, 0.11, 0x34d399, {
+            bevelThickness: 0.03,
+            bevelSize: 0.03,
+            edgeColour: 0xd1fae5
+          });
+          m.position.y = 0.46;
+          return m;
+        };
+        tileGroup.add(makeBlade(1));
+        tileGroup.add(makeBlade(-1));
+
+        const ghost = makeGhostFromShape(outer, 0x34d399);
+        ghost.position.y = 0.03;
+        ghostGroup.add(ghost);
+
+        return [0.52, 0.56, -0.66];
+      }
+
+      function buildPinwheel3D() {
+        // Single sculpted curved petal — repeated at 0°, 120°, 240° for exact Order 3!
+        const makePetalShape = () => {
+          const s = new THREE.Shape();
+          s.moveTo(0, 0.25);
+          s.bezierCurveTo(0.55, 0.58, 0.62, 1.38, 0.05, 1.92);
+          s.bezierCurveTo(-0.24, 1.48, -0.78, 0.92, -0.34, 0.26);
+          s.closePath();
+          return s;
+        };
+
+        const petalShape = makePetalShape();
+        const ribShape = new THREE.Shape();
+        ribShape.moveTo(0.02, 0.48);
+        ribShape.bezierCurveTo(0.28, 0.8, 0.3, 1.25, 0.04, 1.56);
+        ribShape.bezierCurveTo(-0.14, 1.24, -0.34, 0.85, -0.14, 0.48);
+        ribShape.closePath();
+
+        for (let i = 0; i < 3; i++) {
+          const rotY = (-i * 120 * Math.PI) / 180;
+          const arm = new THREE.Group();
+          arm.rotation.y = rotY;
+
+          const pMesh = makeExtrudedMesh(petalShape, 0.3, 0x8b5cf6, { edgeColour: 0xddd6fe });
+          pMesh.position.y = 0.14;
+          arm.add(pMesh);
+
+          const rMesh = makeExtrudedMesh(ribShape, 0.1, 0xfbbf24, {
+            bevelThickness: 0.025,
+            bevelSize: 0.025,
+            edgeColour: 0xfef3c7
+          });
+          rMesh.position.y = 0.45;
+          arm.add(rMesh);
+
+          tileGroup.add(arm);
+
+          // Ghost petal
+          const gArm = new THREE.Group();
+          gArm.rotation.y = rotY;
+          const gMesh = makeGhostFromShape(petalShape, 0xa78bfa);
+          gMesh.position.y = 0.03;
+          gArm.add(gMesh);
+          ghostGroup.add(gArm);
+        }
+
+        // Exact equilateral triangular core (vertices at 90°, 210°, 330°)
+        const hub = new THREE.Shape();
+        for (let i = 0; i < 3; i++) {
+          const a = ((90 + i * 120) * Math.PI) / 180;
+          const px = Math.cos(a) * 0.62;
+          const py = Math.sin(a) * 0.62;
+          if (i === 0) hub.moveTo(px, py);
+          else hub.lineTo(px, py);
+        }
+        hub.closePath();
+        const hubMesh = makeExtrudedMesh(hub, 0.36, 0x6d28d9, { edgeColour: 0xfde68a });
+        hubMesh.position.y = 0.14;
+        tileGroup.add(hubMesh);
+
+        const gHub = makeGhostFromShape(hub, 0xa78bfa);
+        gHub.position.y = 0.03;
+        ghostGroup.add(gHub);
+
+        return [0.05, 0.6, -1.52];
+      }
+
+      function buildHeritage4D() {
+        // 8-vertex 4-pointed compass star (exact Order 4)
+        const star = new THREE.Shape();
+        const outerR = 1.92;
+        const innerR = 0.62;
+        for (let i = 0; i < 8; i++) {
+          const deg = i * 45 + 90;
+          const rad = (deg * Math.PI) / 180;
+          const r = i % 2 === 0 ? outerR : innerR;
+          const x = Math.cos(rad) * r;
+          const y = Math.sin(rad) * r;
+          if (i === 0) star.moveTo(x, y);
+          else star.lineTo(x, y);
+        }
+        star.closePath();
+
+        const base = makeExtrudedMesh(star, 0.32, 0x2563eb, { edgeColour: 0xbfdbfe });
+        base.position.y = 0.14;
+        tileGroup.add(base);
+
+        // Raised golden inner compass star (exact Order 4)
+        const goldStar = new THREE.Shape();
+        for (let i = 0; i < 8; i++) {
+          const deg = i * 45 + 90;
+          const rad = (deg * Math.PI) / 180;
+          const r = i % 2 === 0 ? 1.32 : 0.42;
+          const x = Math.cos(rad) * r;
+          const y = Math.sin(rad) * r;
+          if (i === 0) goldStar.moveTo(x, y);
+          else goldStar.lineTo(x, y);
+        }
+        goldStar.closePath();
+        const goldMesh = makeExtrudedMesh(goldStar, 0.11, 0xf59e0b, {
+          bevelThickness: 0.03,
+          bevelSize: 0.03,
+          edgeColour: 0xfef3c7
+        });
+        goldMesh.position.y = 0.46;
+        tileGroup.add(goldMesh);
+
+        // 4 matching corner diamond studs at 45°, 135°, 225°, 315°
+        for (let i = 0; i < 4; i++) {
+          const rad = ((i * 90 + 45) * Math.PI) / 180;
+          const studGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.14, 4);
+          const studMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            roughness: 0.25,
+            metalness: 0.2
+          });
+          const stud = new THREE.Mesh(studGeo, studMat);
+          stud.position.set(Math.cos(rad) * 0.96, 0.49, -Math.sin(rad) * 0.96);
+          tileGroup.add(stud);
+        }
+
+        const ghost = makeGhostFromShape(star, 0x60a5fa);
+        ghost.position.y = 0.03;
+        ghostGroup.add(ghost);
+
+        return [0, 0.62, -1.52];
+      }
+
+      function buildLBracket3D() {
+        const outer = new THREE.Shape();
+        outer.moveTo(-0.75, 1.65);
+        outer.lineTo(0.25, 1.65);
+        outer.lineTo(0.25, -0.35);
+        outer.lineTo(1.55, -0.35);
+        outer.lineTo(1.55, -1.25);
+        outer.lineTo(-0.75, -1.25);
+        outer.closePath();
+
+        const base = makeExtrudedMesh(outer, 0.34, 0xf97316, { edgeColour: 0xffedd5 });
+        base.position.y = 0.14;
+        tileGroup.add(base);
+
+        // Raised accent bar on vertical arm
+        const bar = new THREE.Shape();
+        bar.moveTo(-0.48, 1.38);
+        bar.lineTo(-0.02, 1.38);
+        bar.lineTo(-0.02, -0.96);
+        bar.lineTo(1.26, -0.96);
+        bar.lineTo(1.26, -0.62);
+        bar.lineTo(-0.48, -0.62);
+        bar.closePath();
+        const barMesh = makeExtrudedMesh(bar, 0.1, 0xfb923c, {
+          bevelThickness: 0.025,
+          bevelSize: 0.025,
+          edgeColour: 0xfef3c7
+        });
+        barMesh.position.y = 0.48;
+        tileGroup.add(barMesh);
+
+        const ghost = makeGhostFromShape(outer, 0xfb923c);
+        ghost.position.y = 0.03;
+        ghostGroup.add(ghost);
+
+        return [-0.25, 0.62, -1.25];
+      }
+
+      function buildCustom4x43D() {
+        const cellSize = 0.72;
+        const gap = 0.08;
+        const step = cellSize + gap;
+        const traySpan = step * 4 + 0.24;
+
+        // Sleek bevelled square base tray (rotates with the blocks)
+        const trayGeo = new THREE.BoxGeometry(traySpan, 0.16, traySpan);
+        const trayMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.45,
+          metalness: 0.25
+        });
+        const trayMesh = new THREE.Mesh(trayGeo, trayMat);
+        trayMesh.position.y = 0.2;
+        trayMesh.receiveShadow = true;
+        tileGroup.add(trayMesh);
+
+        const trayEdges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(trayGeo),
+          new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.55 })
+        );
+        trayMesh.add(trayEdges);
+
+        // Ghost tray outline underneath
+        const gTrayGeo = new THREE.BoxGeometry(traySpan + 0.04, 0.04, traySpan + 0.04);
+        const gTrayMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.15
+        });
+        const gTray = new THREE.Mesh(gTrayGeo, gTrayMat);
+        gTray.position.y = 0.04;
+        gTray.add(
+          new THREE.LineSegments(
+            new THREE.EdgesGeometry(gTrayGeo),
+            new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })
+          )
+        );
+        ghostGroup.add(gTray);
+
+        // Build 4x4 raised ceramic tiles & colour-matched ghost pads
+        const blockGeo = new THREE.BoxGeometry(cellSize, 0.34, cellSize);
+        const capGeo = new THREE.BoxGeometry(cellSize * 0.78, 0.08, cellSize * 0.78);
+        const slotGeo = new THREE.BoxGeometry(cellSize * 0.9, 0.03, cellSize * 0.9);
+        const ghostPadGeo = new THREE.BoxGeometry(cellSize * 0.94, 0.05, cellSize * 0.94);
+
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const x = (c - 1.5) * step;
+            const z = (r - 1.5) * step;
+            const val = state.customGrid[r][c];
+
+            if (val === 0) {
+              const slotMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                roughness: 0.7
+              });
+              const slot = new THREE.Mesh(slotGeo, slotMat);
+              slot.position.set(x, 0.29, z);
+              tileGroup.add(slot);
+            } else {
+              const pal = TILE_PALETTE[val] || TILE_PALETTE[1];
+              const colHex = new THREE.Color(pal.hex);
+              const blockMat = new THREE.MeshStandardMaterial({
+                color: colHex,
+                roughness: 0.25,
+                metalness: 0.12
+              });
+              const block = new THREE.Mesh(blockGeo, blockMat);
+              block.position.set(x, 0.45, z);
+              block.castShadow = true;
+              block.receiveShadow = true;
+              block.add(
+                new THREE.LineSegments(
+                  new THREE.EdgesGeometry(blockGeo),
+                  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })
+                )
+              );
+              tileGroup.add(block);
+
+              // Ceramic top bevel highlight
+              const capMat = new THREE.MeshStandardMaterial({
+                color: colHex.clone().lerp(new THREE.Color(0xffffff), 0.25),
+                roughness: 0.2
+              });
+              const cap = new THREE.Mesh(capGeo, capMat);
+              cap.position.set(x, 0.65, z);
+              tileGroup.add(cap);
+
+              // Colour-coded ghost pad underneath so kids see colour alignment too!
+              const gPadMat = new THREE.MeshBasicMaterial({
+                color: colHex,
+                transparent: true,
+                opacity: 0.42
+              });
+              const gPad = new THREE.Mesh(ghostPadGeo, gPadMat);
+              gPad.position.set(x, 0.06, z);
+              gPad.add(
+                new THREE.LineSegments(
+                  new THREE.EdgesGeometry(ghostPadGeo),
+                  new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.8 })
+                )
+              );
+              ghostGroup.add(gPad);
+            }
+          }
+        }
+
+        // Start Dot on North edge of tray
+        return [0, 0.34, -(traySpan / 2 - 0.14)];
+      }
+
+      function rebuildActive3DShape() {
+        if (!tileGroup || !ghostGroup) return;
+        disposeGroup(tileGroup);
+        disposeGroup(ghostGroup);
+
+        let dotPos = [0, 0.6, -1.2];
+        if (state.shapeId === 'kite') dotPos = buildKite3D();
+        else if (state.shapeId === 'parallelogram') dotPos = buildParallelogram3D();
+        else if (state.shapeId === 'pinwheel3') dotPos = buildPinwheel3D();
+        else if (state.shapeId === 'heritage4') dotPos = buildHeritage4D();
+        else if (state.shapeId === 'lbracket') dotPos = buildLBracket3D();
+        else if (state.shapeId === 'custom4x4') dotPos = buildCustom4x43D();
+
+        startDotMesh = makeStartDot(dotPos[0], dotPos[1], dotPos[2]);
+        tileGroup.add(startDotMesh);
+        ghostGroup.visible = state.showGhost;
+        tileGroup.rotation.y = (-state.angleDeg * Math.PI) / 180;
+      }
+
+      function triggerGoldenBurst() {
+        flashIntensity = 1.0;
+        if (!scene) return;
+
+        // Spawn 22 glowing golden sparkle particles around pedestal rim
+        const pGeo = new THREE.OctahedronGeometry(0.11, 0);
+        for (let i = 0; i < 22; i++) {
+          const angle = (i / 22) * Math.PI * 2 + Math.random() * 0.2;
+          const speed = 1.6 + Math.random() * 1.4;
+          const mat = new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? 0xfbbf24 : 0xfef08a,
+            transparent: true,
+            opacity: 1
+          });
+          const mesh = new THREE.Mesh(pGeo, mat);
+          mesh.position.set(Math.cos(angle) * 1.45, 0.45, Math.sin(angle) * 1.45);
+          scene.add(mesh);
+          burstParticles.push({
+            mesh,
+            vx: Math.cos(angle) * speed,
+            vy: 1.5 + Math.random() * 1.8,
+            vz: Math.sin(angle) * speed,
+            life: 1.0
+          });
+        }
+      }
+
+      function initThreeScene() {
+        try {
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          stageEl.appendChild(renderer.domElement);
+
+          scene = new THREE.Scene();
+
+          const w = stageEl.clientWidth || 640;
+          const h = stageEl.clientHeight || 520;
+          camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+          renderer.setSize(w, h);
+
+          // Museum Studio Lighting
+          const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 0.85);
+          scene.add(hemi);
+
+          const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+          keyLight.position.set(5, 9, 6);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 1024;
+          keyLight.shadow.mapSize.height = 1024;
+          scene.add(keyLight);
+
+          const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.65);
+          rimLight.position.set(-6, 5, -5);
+          scene.add(rimLight);
+
+          const axleGlow = new THREE.PointLight(0xfbbf24, 0.9, 7);
+          axleGlow.position.set(0, 1.6, 0);
+          scene.add(axleGlow);
+
+          // Glowing 3D Museum Pedestal
+          const pedestalGrp = new THREE.Group();
+
+          // Lower stepped plinth
+          const plinthGeo = new THREE.CylinderGeometry(2.95, 3.25, 0.42, 64);
+          const plinthMat = new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            roughness: 0.45,
+            metalness: 0.35
+          });
+          const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+          plinth.position.y = -0.58;
+          plinth.receiveShadow = true;
+          pedestalGrp.add(plinth);
+
+          // Golden glowing trim collar
+          const collarGeo = new THREE.TorusGeometry(2.82, 0.055, 16, 80);
+          const collarMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.45,
+            metalness: 0.75,
+            roughness: 0.2
+          });
+          const collar = new THREE.Mesh(collarGeo, collarMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.y = -0.35;
+          pedestalGrp.add(collar);
+
+          // Upper turntable cylinder
+          const discGeo = new THREE.CylinderGeometry(2.75, 2.82, 0.34, 64);
+          const discMat = new THREE.MeshStandardMaterial({
+            color: 0x1e294d,
+            roughness: 0.38,
+            metalness: 0.28
+          });
+          const disc = new THREE.Mesh(discGeo, discMat);
+          disc.position.y = -0.18;
+          disc.receiveShadow = true;
+          pedestalGrp.add(disc);
+
+          // Compass degree dial face on top of turntable
+          const dialGeo = new THREE.CircleGeometry(2.72, 64);
+          const dialMat = new THREE.MeshBasicMaterial({ map: createCompassTexture() });
+          const dial = new THREE.Mesh(dialGeo, dialMat);
+          dial.rotation.x = -Math.PI / 2;
+          dial.position.y = PEDESTAL_TOP_Y + 0.004;
+          pedestalGrp.add(dial);
+
+          // Subtle ambient museum floor halo
+          const haloGeo = new THREE.RingGeometry(3.25, 4.4, 64);
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: 0x6366f1,
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide
+          });
+          const halo = new THREE.Mesh(haloGeo, haloMat);
+          halo.rotation.x = -Math.PI / 2;
+          halo.position.y = -0.78;
+          pedestalGrp.add(halo);
+
+          scene.add(pedestalGrp);
+
+          // Central Golden Axle & Finial Jewel (Stationary Centre of Rotation!)
+          const axleGrp = new THREE.Group();
+          const rodGeo = new THREE.CylinderGeometry(0.09, 0.12, 1.22, 24);
+          const goldMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xb45309,
+            emissiveIntensity: 0.3,
+            metalness: 0.85,
+            roughness: 0.18
+          });
+          const rod = new THREE.Mesh(rodGeo, goldMat);
+          rod.position.y = 0.52;
+          axleGrp.add(rod);
+
+          const capGeo = new THREE.SphereGeometry(0.16, 24, 24);
+          const cap = new THREE.Mesh(capGeo, goldMat);
+          cap.position.y = 1.15;
+          axleGrp.add(cap);
+
+          const baseRingGeo = new THREE.TorusGeometry(0.2, 0.035, 12, 32);
+          const baseRing = new THREE.Mesh(baseRingGeo, goldMat);
+          baseRing.rotation.x = Math.PI / 2;
+          baseRing.position.y = 0.04;
+          axleGrp.add(baseRing);
+
+          scene.add(axleGrp);
+
+          // Match Golden Shockwave Ring
+          const flashGeo = new THREE.RingGeometry(1.75, 2.1, 64);
+          const flashMat = new THREE.MeshBasicMaterial({
+            color: 0xfde047,
+            transparent: true,
+            opacity: 0,
+            side: THREE.DoubleSide
+          });
+          flashRingMesh = new THREE.Mesh(flashGeo, flashMat);
+          flashRingMesh.rotation.x = -Math.PI / 2;
+          flashRingMesh.position.y = 0.08;
+          scene.add(flashRingMesh);
+
+          // Ghost Silhouette Group (Stationary) & Rotating Tile Group
+          ghostGroup = new THREE.Group();
+          scene.add(ghostGroup);
+
+          tileGroup = new THREE.Group();
+          scene.add(tileGroup);
+
+          rebuildActive3DShape();
+
+          // Drag-to-Orbit Pointer Controls with setPointerCapture
+          const dom = renderer.domElement;
+          dom.addEventListener('pointerdown', (e) => {
+            camState.dragging = true;
+            camState.lastX = e.clientX;
+            camState.lastY = e.clientY;
+            camState.pointerId = e.pointerId;
+            try {
+              dom.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          });
+
+          dom.addEventListener('pointermove', (e) => {
+            if (!camState.dragging) return;
+            const dx = e.clientX - camState.lastX;
+            const dy = e.clientY - camState.lastY;
+            camState.lastX = e.clientX;
+            camState.lastY = e.clientY;
+            camState.targetTheta -= dx * 0.008;
+            camState.targetPhi = Math.max(0.06, Math.min(1.38, camState.targetPhi - dy * 0.007));
+          });
+
+          const endDrag = (e) => {
+            if (!camState.dragging) return;
+            camState.dragging = false;
+            if (camState.pointerId !== null) {
+              try {
+                dom.releasePointerCapture(camState.pointerId);
+              } catch (_) {}
+              camState.pointerId = null;
+            }
+          };
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+
+          dom.addEventListener(
+            'wheel',
+            (e) => {
+              e.preventDefault();
+              camState.targetRadius = Math.max(4.6, Math.min(11.5, camState.targetRadius + e.deltaY * 0.004));
+            },
+            { passive: false }
+          );
+
+          // Responsive Resize
+          const handleResize = () => {
+            if (!renderer || !camera) return;
+            const width = stageEl.clientWidth || 640;
+            const height = stageEl.clientHeight || 520;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          };
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(handleResize);
+            ro.observe(stageEl);
+          }
+
+          // Main Render & Animation Loop
+          let lastTime = performance.now();
+          const animate = (now) => {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            // Smooth spherical camera interpolation
+            camState.theta += (camState.targetTheta - camState.theta) * 0.12;
+            camState.phi += (camState.targetPhi - camState.phi) * 0.12;
+            camState.radius += (camState.targetRadius - camState.radius) * 0.12;
+
+            const sinPhi = Math.sin(camState.phi);
+            camera.position.set(
+              camState.radius * sinPhi * Math.sin(camState.theta),
+              camState.radius * Math.cos(camState.phi),
+              camState.radius * sinPhi * Math.cos(camState.theta)
+            );
+            camera.lookAt(0, 0.18, 0);
+
+            // Handle Step / Auto-Spin Animations
+            if (state.animMode === 'step') {
+              const diff = state.stepTargetDeg - state.angleDeg;
+              if (Math.abs(diff) <= 1.2) {
+                setAngle(state.stepTargetDeg, true);
+                state.animMode = 'idle';
+              } else {
+                const speed = 220; // deg/sec
+                const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
+                setAngle(state.angleDeg + step, true);
+              }
+            } else if (state.animMode === 'auto') {
+              if (now >= state.autoPauseUntil) {
+                const nextAngle = Math.min(360, state.angleDeg + 88 * dt);
+                const meta = getCurrentShapeMeta();
+                let hitMatch = null;
+                for (let i = 0; i < meta.matchAngles.length; i++) {
+                  const ma = meta.matchAngles[i];
+                  if (state.angleDeg < ma && nextAngle >= ma && state.autoLastPausedAt !== ma) {
+                    hitMatch = ma;
+                    break;
+                  }
+                }
+                if (hitMatch !== null) {
+                  setAngle(hitMatch, true);
+                  state.autoLastPausedAt = hitMatch;
+                  state.autoPauseUntil = now + 520;
+                  if (hitMatch >= 360) {
+                    state.animMode = 'idle';
+                    updateAutoSpinButton();
+                  }
+                } else {
+                  setAngle(nextAngle, true);
+                  if (nextAngle >= 360) {
+                    state.animMode = 'idle';
+                    updateAutoSpinButton();
+                  }
+                }
+              }
+            }
+
+            // Animate Golden Flash Shockwave Ring
+            if (flashIntensity > 0) {
+              flashIntensity = Math.max(0, flashIntensity - dt * 1.9);
+              const scale = 1 + (1 - flashIntensity) * 0.55;
+              flashRingMesh.scale.set(scale, scale, 1);
+              flashRingMesh.material.opacity = flashIntensity * 0.9;
+            } else {
+              flashRingMesh.material.opacity = 0;
+            }
+
+            // Animate Golden Sparkle Particles
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+              const p = burstParticles[i];
+              p.life -= dt * 1.45;
+              if (p.life <= 0) {
+                scene.remove(p.mesh);
+                p.mesh.material.dispose();
+                burstParticles.splice(i, 1);
+              } else {
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.vy -= 4.2 * dt;
+                p.mesh.rotation.x += 5 * dt;
+                p.mesh.rotation.y += 6 * dt;
+                p.mesh.material.opacity = p.life;
+                const s = 0.5 + p.life * 0.7;
+                p.mesh.scale.set(s, s, s);
+              }
+            }
+
+            renderer.render(scene, camera);
+          };
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('Three.js init error:', err);
+          const fb = document.getElementById('webgl-fallback');
+          if (fb) {
+            fb.classList.remove('hidden');
+            fb.classList.add('flex');
+          }
+        }
+      }
+
+      /* ================================================================
+         6. CORE ROTATION & MATCH DETECTION LOGIC
+      ================================================================ */
+      const hudAngle = document.getElementById('hud-angle');
+      const hudMatchCount = document.getElementById('hud-match-count');
+      const hudMatchTotal = document.getElementById('hud-match-total');
+      const hudMatchesBox = document.getElementById('hud-matches-box');
+      const hudAnglePips = document.getElementById('hud-angle-pips');
+      const matchBanner = document.getElementById('match-banner');
+      const matchBannerText = document.getElementById('match-banner-text');
+      const angleSlider = document.getElementById('angle-slider');
+      const ctrlAnglePill = document.getElementById('ctrl-angle-pill');
+      const btnAutoSpin = document.getElementById('btn-auto-spin');
+
+      function setAngle(newDeg, checkMatches) {
+        const clamped = Math.max(0, Math.min(360, newDeg));
+        state.prevAngleDeg = state.angleDeg;
+        state.angleDeg = clamped;
+
+        if (tileGroup) {
+          tileGroup.rotation.y = (-clamped * Math.PI) / 180;
+        }
+
+        const rounded = Math.round(clamped);
+        hudAngle.textContent = rounded + '°';
+        ctrlAnglePill.textContent = rounded + '° / 360°';
+        angleSlider.value = String(rounded);
+
+        const meta = getCurrentShapeMeta();
+        let activeMatchAngle = null;
+
+        for (let i = 0; i < meta.matchAngles.length; i++) {
+          const ma = meta.matchAngles[i];
+          const isNear = Math.abs(clamped - ma) <= 2.4;
+          const crossedForward = state.prevAngleDeg < ma - 0.1 && clamped >= ma;
+          if (isNear || crossedForward) {
+            activeMatchAngle = ma;
+            break;
+          }
+        }
+
+        if (checkMatches && activeMatchAngle !== null) {
+          const now = performance.now();
+          const alreadyFound = state.foundMatches.has(activeMatchAngle);
+          state.foundMatches.add(activeMatchAngle);
+
+          if (
+            !alreadyFound ||
+            state.lastBurstAngle !== activeMatchAngle ||
+            now - state.lastBurstTime > 700
+          ) {
+            state.lastBurstAngle = activeMatchAngle;
+            state.lastBurstTime = now;
+            const idx = meta.matchAngles.indexOf(activeMatchAngle);
+            SoundFX.playMatchChime(idx >= 0 ? idx : 0);
+            triggerGoldenBurst();
+
+            hudMatchesBox.classList.remove('golden-pulse');
+            void hudMatchesBox.offsetWidth;
+            hudMatchesBox.classList.add('golden-pulse');
+          }
+        }
+
+        if (activeMatchAngle !== null) {
+          matchBannerText.textContent = 'EXACT MATCH AT ' + activeMatchAngle + '°!';
+          matchBanner.classList.remove('hidden');
+          matchBanner.classList.add('animate-match-pop');
+        } else {
+          matchBanner.classList.add('hidden');
+          matchBanner.classList.remove('animate-match-pop');
+        }
+
+        renderMatchHUD();
+      }
+
+      function renderMatchHUD() {
+        const meta = getCurrentShapeMeta();
+        hudMatchCount.textContent = String(state.foundMatches.size);
+        hudMatchTotal.textContent = '/ ' + meta.order;
+
+        hudAnglePips.innerHTML = '';
+        meta.matchAngles.forEach((ang) => {
+          const hit = state.foundMatches.has(ang);
+          const pip = document.createElement('span');
+          pip.className = hit
+            ? 'inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-extrabold text-slate-950 shadow-sm'
+            : 'inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-bold text-slate-400';
+          pip.textContent = (hit ? '★ ' : '○ ') + ang + '°';
+          hudAnglePips.appendChild(pip);
+        });
+      }
+
+      function updateAutoSpinButton() {
+        if (state.animMode === 'auto') {
+          btnAutoSpin.textContent = '⏸ Pause Spin';
+        } else {
+          btnAutoSpin.textContent = '▶ Auto-Spin 360°';
+        }
+      }
+
+      function selectShape(id, resetSpin) {
+        state.shapeId = id;
+        state.animMode = 'idle';
+        updateAutoSpinButton();
+        if (resetSpin !== false) {
+          state.foundMatches.clear();
+          state.lastBurstAngle = -1;
+          state.angleDeg = 0;
+          state.prevAngleDeg = 0;
+        }
+        rebuildActive3DShape();
+        syncUIForShape();
+        setAngle(state.angleDeg, false);
+      }
+
+      function syncUIForShape() {
+        const meta = getCurrentShapeMeta();
+        document.getElementById('stage-shape-title').textContent = meta.name;
+        document.getElementById('stage-order-badge').textContent = 'Order ' + meta.order;
+        document.getElementById('secret-text').textContent = meta.secret;
+        document.getElementById('secret-formula-pill').textContent =
+          '360° ÷ ' + meta.order + ' = ' + 360 / meta.order + '°';
+
+        // Highlight active shape card
+        document.querySelectorAll('.shape-card').forEach((card) => {
+          card.classList.toggle('active', card.dataset.shapeId === state.shapeId);
+        });
+
+        // Show/hide compact quick custom editor in right panel
+        const quickPanel = document.getElementById('quick-custom-panel');
+        if (state.shapeId === 'custom4x4') {
+          quickPanel.classList.remove('hidden');
+        } else {
+          quickPanel.classList.add('hidden');
+        }
+
+        renderMatchHUD();
+      }
+
+      /* ================================================================
+         7. BUILD SHAPE SELECTOR & CONTROL BINDINGS
+      ================================================================ */
+      function initShapeCards() {
+        const grid = document.getElementById('shape-selector-grid');
+        grid.innerHTML = '';
+        SHAPES.forEach((s) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.shapeId = s.id;
+          btn.className =
+            'shape-card flex flex-col items-center rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-2.5 text-center hover:border-amber-300 hover:bg-amber-50/40';
+          btn.innerHTML =
+            s.iconSvg +
+            '<span class="mt-1 font-display text-xs font-bold text-slate-800">' +
+            s.name +
+            '</span>' +
+            '<span class="text-[10px] font-bold text-slate-500">' +
+            s.shortTag +
+            '</span>';
+          btn.addEventListener('click', () => {
+            SoundFX.playClick();
+            selectShape(s.id, true);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      angleSlider.addEventListener('input', (e) => {
+        state.animMode = 'idle';
+        updateAutoSpinButton();
+        setAngle(Number(e.target.value), true);
+      });
+
+      function stepRotationBy(delta) {
+        SoundFX.playClick();
+        let target = Math.floor((state.angleDeg + 3) / delta) * delta + delta;
+        if (state.angleDeg >= 358) {
+          state.foundMatches.clear();
+          state.lastBurstAngle = -1;
+          setAngle(0, false);
+          target = delta;
+        }
+        target = Math.min(360, target);
+        state.stepTargetDeg = target;
+        state.animMode = 'step';
+        updateAutoSpinButton();
+      }
+
+      document.getElementById('btn-step-90').addEventListener('click', () => stepRotationBy(90));
+      document.getElementById('btn-step-120').addEventListener('click', () => stepRotationBy(120));
+
+      btnAutoSpin.addEventListener('click', () => {
+        SoundFX.playClick();
+        if (state.animMode === 'auto') {
+          state.animMode = 'idle';
+        } else {
+          if (state.angleDeg >= 358 || state.angleDeg === 0) {
+            state.foundMatches.clear();
+            state.lastBurstAngle = -1;
+            setAngle(0, false);
+          }
+          state.autoLastPausedAt = -1;
+          state.autoPauseUntil = 0;
+          state.animMode = 'auto';
+        }
+        updateAutoSpinButton();
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        SoundFX.playClick();
+        state.animMode = 'idle';
+        updateAutoSpinButton();
+        state.foundMatches.clear();
+        state.lastBurstAngle = -1;
+        setAngle(0, false);
+      });
+
+      document.getElementById('toggle-ghost').addEventListener('change', (e) => {
+        state.showGhost = e.target.checked;
+        if (ghostGroup) ghostGroup.visible = state.showGhost;
+        SoundFX.playClick();
+      });
+
+      document.getElementById('toggle-dot').addEventListener('change', (e) => {
+        state.showStartDot = e.target.checked;
+        if (startDotMesh) startDotMesh.visible = state.showStartDot;
+        SoundFX.playClick();
+      });
+
+      // Camera View Presets
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playClick();
+          const mode = btn.dataset.cam;
+          if (mode === 'top') {
+            camState.targetTheta = 0;
+            camState.targetPhi = 0.06;
+            camState.targetRadius = 7.2;
+          } else if (mode === 'side') {
+            camState.targetTheta = 0.25;
+            camState.targetPhi = 1.24;
+            camState.targetRadius = 7.1;
+          } else {
+            camState.targetTheta = 0.42;
+            camState.targetPhi = 0.78;
+            camState.targetRadius = 7.4;
+          }
+          document.querySelectorAll('.cam-btn').forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'cam-btn rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 transition'
+              : 'cam-btn rounded-lg px-2.5 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white';
+          });
+        });
+      });
+
+      // Mute toggle
+      document.getElementById('mute-btn').addEventListener('click', () => {
+        SoundFX.muted = !SoundFX.muted;
+        document.getElementById('mute-icon').textContent = SoundFX.muted ? '🔇' : '🔊';
+        document.getElementById('mute-label').textContent = SoundFX.muted ? 'Muted' : 'Sound On';
+        if (!SoundFX.muted) SoundFX.playClick();
+      });
+
+      /* ================================================================
+         8. TAB 1: CUSTOM 4x4 3D TILE BUILDER (SYNCED WITH QUICK EDITOR)
+      ================================================================ */
+      function renderPalettes() {
+        const containers = [
+          { el: document.getElementById('quick-palette'), small: true },
+          { el: document.getElementById('studio-palette'), small: false }
+        ];
+        containers.forEach(({ el, small }) => {
+          el.innerHTML = '';
+          TILE_PALETTE.forEach((p) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            const selected = state.selectedColour === p.id;
+            if (small) {
+              btn.className =
+                'h-6 w-6 rounded-full border-2 transition ' +
+                (selected ? 'scale-110 border-slate-900 ring-2 ring-amber-400' : 'border-white shadow-sm');
+              btn.style.backgroundColor = p.id === 0 ? '#cbd5e1' : p.css;
+              btn.title = p.name;
+              if (p.id === 0) btn.textContent = '×';
+              if (p.id === 0) btn.className += ' text-[10px] font-bold text-slate-700 leading-none';
+            } else {
+              btn.className =
+                'inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-bold transition ' +
+                (selected
+                  ? 'border-slate-900 bg-slate-900 text-white shadow'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400');
+              btn.innerHTML =
+                '<span class="inline-block h-3.5 w-3.5 rounded-full border border-black/15" style="background:' +
+                (p.id === 0 ? '#e2e8f0' : p.css) +
+                '"></span>' +
+                (p.id === 0 ? 'Eraser' : p.name);
+            }
+            btn.addEventListener('click', () => {
+              state.selectedColour = p.id;
+              SoundFX.playClick();
+              renderPalettes();
+            });
+            el.appendChild(btn);
+          });
+        });
+      }
+
+      function paintCustomCell(r, c) {
+        const curr = state.customGrid[r][c];
+        // Clicking an already-same-coloured cell clears it for fast sculpting!
+        const nextVal = curr === state.selectedColour ? 0 : state.selectedColour;
+        state.customGrid[r][c] = nextVal;
+        SoundFX.playPaint(nextVal);
+
+        if (state.shapeId !== 'custom4x4') {
+          state.shapeId = 'custom4x4';
+          state.foundMatches.clear();
+          state.angleDeg = 0;
+        } else {
+          state.foundMatches.clear();
+        }
+        rebuildActive3DShape();
+        syncUIForShape();
+        updateCustomBuilderUI();
+      }
+
+      function updateCustomBuilderUI() {
+        const info = computeGridSymmetry(state.customGrid);
+
+        // Render both 4x4 grids (Quick Panel + Studio Tab)
+        const grids = [
+          { el: document.getElementById('quick-grid-cells'), sizeCls: 'h-7 w-7 rounded-md' },
+          { el: document.getElementById('studio-grid-cells'), sizeCls: 'h-14 w-14 rounded-xl' }
+        ];
+        grids.forEach(({ el, sizeCls }) => {
+          el.innerHTML = '';
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              const val = state.customGrid[r][c];
+              const pal = TILE_PALETTE[val] || TILE_PALETTE[0];
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className =
+                'grid-cell-btn ' +
+                sizeCls +
+                ' border ' +
+                (val === 0
+                  ? 'border-slate-700 bg-slate-800/90 hover:bg-slate-700'
+                  : 'border-white/40 shadow-md');
+              if (val !== 0) {
+                btn.style.backgroundColor = pal.css;
+                btn.style.boxShadow = 'inset 0 3px 0 rgba(255,255,255,0.35), 0 3px 6px rgba(0,0,0,0.35)';
+              }
+              btn.setAttribute('aria-label', 'Row ' + (r + 1) + ' Column ' + (c + 1));
+              btn.addEventListener('click', () => paintCustomCell(r, c));
+              el.appendChild(btn);
+            }
+          }
+        });
+
+        // Update Live Analyser Readouts
+        document.getElementById('quick-custom-order').textContent = 'Order ' + info.order;
+        document.getElementById('studio-order-number').textContent = String(info.order);
+
+        const headlines = {
+          1: 'Order 1 — Full-Turn Only',
+          2: 'Order 2 — Half-Turn Symmetry!',
+          4: 'Order 4 — Quarter-Turn Symmetry!'
+        };
+        const descs = {
+          1: 'Only fits onto its ghost outline at 360°. Try matching opposite corners to raise the order!',
+          2: 'Matches its outline and colours perfectly at 180° and 360°!',
+          4: 'Matches its outline and colours at 90°, 180°, 270°, and 360°!'
+        };
+        document.getElementById('studio-order-headline').textContent = headlines[info.order];
+        document.getElementById('studio-order-desc').textContent =
+          info.filledCount === 0
+            ? 'Empty 4×4 square tray — Order 4! Tap squares to sculpt your tile.'
+            : descs[info.order];
+
+        const setCheckBox = (id, label, passed) => {
+          const el = document.getElementById(id);
+          el.className = passed
+            ? 'rounded-2xl border border-emerald-300 bg-emerald-50 p-2.5 text-center shadow-sm'
+            : 'rounded-2xl border border-slate-200 bg-white p-2.5 text-center shadow-sm opacity-75';
+          el.innerHTML =
+            '<div class="text-xs font-bold ' +
+            (passed ? 'text-emerald-700' : 'text-slate-500') +
+            '">' +
+            label +
+            '</div><div class="mt-1 font-display text-lg font-bold ' +
+            (passed ? 'text-emerald-600' : 'text-rose-400') +
+            '">' +
+            (passed ? '✓' : '✗') +
+            '</div>';
+        };
+        setCheckBox('check-90', '90° Turn', info.m90);
+        setCheckBox('check-180', '180° Turn', info.m180);
+        setCheckBox('check-270', '270° Turn', info.m270);
+
+        // Check Builder Missions
+        if (info.order === 1 && info.filledCount >= 3) state.missions.o1 = true;
+        if (info.order === 2 && info.filledCount >= 4) state.missions.o2 = true;
+        if (info.order === 4 && info.filledCount >= 4 && info.colourCount >= 2) state.missions.o4 = true;
+
+        const updateMissionEl = (id, done, textHtml) => {
+          const el = document.getElementById(id);
+          el.className = done
+            ? 'flex items-center gap-2 rounded-xl bg-emerald-100/90 px-3 py-2 text-emerald-900'
+            : 'flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2';
+          el.innerHTML = '<span>' + (done ? '✅' : '⬜') + '</span> ' + textHtml;
+        };
+        updateMissionEl('mission-o1', state.missions.o1, 'Build a custom tile with <strong>Order 1</strong> (at least 3 blocks)');
+        updateMissionEl('mission-o2', state.missions.o2, 'Build a custom tile with <strong>Order 2</strong> (at least 4 blocks)');
+        updateMissionEl('mission-o4', state.missions.o4, 'Build a custom tile with <strong>Order 4</strong> using 2 different colours');
+        const doneCount = [state.missions.o1, state.missions.o2, state.missions.o4].filter(Boolean).length;
+        document.getElementById('mission-progress').textContent = doneCount + ' / 3 Complete';
+      }
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.preset;
+          if (CUSTOM_PRESETS[key]) {
+            state.customGrid = cloneGrid(CUSTOM_PRESETS[key]);
+            SoundFX.playClick();
+            selectShape('custom4x4', true);
+            updateCustomBuilderUI();
+          }
+        });
+      });
+
+      document.getElementById('studio-spin-3d-btn').addEventListener('click', () => {
+        SoundFX.playClick();
+        selectShape('custom4x4', true);
+        state.autoLastPausedAt = -1;
+        state.autoPauseUntil = 0;
+        state.animMode = 'auto';
+        updateAutoSpinButton();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      /* ================================================================
+         9. LOWER TAB SWITCHING & GUIDE JUMP BUTTONS
+      ================================================================ */
+      function activateTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === tabName);
+        });
+        document.querySelectorAll('.tab-panel').forEach((p) => {
+          p.classList.toggle('hidden', p.id !== 'tab-' + tabName);
+        });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playClick();
+          activateTab(btn.dataset.tab);
+        });
+      });
+
+      document.getElementById('jump-builder-tab-btn').addEventListener('click', () => {
+        SoundFX.playClick();
+        activateTab('builder');
+        document.getElementById('tab-builder').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.querySelectorAll('.jump-shape-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playClick();
+          selectShape(btn.dataset.jumpShape, true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      /* ================================================================
+         10. TAB 3: "BEAT THE ORDER!" ARCADE CHALLENGE (10 RANDOM ROUNDS)
+      ================================================================ */
+      function svgGridMarkup(grid, isGhost) {
+        const cell = 18;
+        const gap = 3;
+        const step = cell + gap;
+        let out =
+          '<rect x="-44" y="-44" width="88" height="88" rx="8" fill="' +
+          (isGhost ? 'none' : '#1e293b') +
+          '" stroke="' +
+          (isGhost ? '#fbbf24' : '#64748b') +
+          '" stroke-width="2" ' +
+          (isGhost ? 'stroke-dasharray="4 3"' : '') +
+          ' />';
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const v = grid[r][c];
+            if (v === 0) continue;
+            const x = (c - 1.5) * step - cell / 2;
+            const y = (r - 1.5) * step - cell / 2;
+            const col = TILE_PALETTE[v].css;
+            out +=
+              '<rect x="' +
+              x.toFixed(1) +
+              '" y="' +
+              y.toFixed(1) +
+              '" width="' +
+              cell +
+              '" height="' +
+              cell +
+              '" rx="3.5" fill="' +
+              (isGhost ? col : col) +
+              '" stroke="' +
+              (isGhost ? '#fbbf24' : '#ffffff') +
+              '" stroke-opacity="' +
+              (isGhost ? '0.9' : '0.45') +
+              '" stroke-width="1.5" />';
+          }
+        }
+        return out;
+      }
+
+      const ARCADE_POOL = [
+        // Order 1 (4 shapes)
+        {
+          name: 'Geometric Kite',
+          order: 1,
+          hint: 'A kite has 1 mirror line, yet only fits onto its outline at 360° — Order 1!',
+          svg: (g) =>
+            '<polygon points="0,-48 32,-10 0,52 -32,-10" fill="' +
+            (g ? 'none' : '#f43f5e') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#ffe4e6') +
+            '" stroke-width="3" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: 'Block Letter F',
+          order: 1,
+          hint: 'Letter F never matches upside down or sideways — it only matches at a full 360° turn (Order 1).',
+          svg: (g) =>
+            '<polygon points="-24,-44 30,-44 30,-28 -6,-28 -6,-8 22,-8 22,8 -6,8 -6,44 -24,44" fill="' +
+            (g ? 'none' : '#f97316') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#ffedd5') +
+            '" stroke-width="2.5" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: 'Direction Arrow',
+          order: 1,
+          hint: 'An arrow points in only one direction! It fits onto its outline once at 360° — Order 1.',
+          svg: (g) =>
+            '<polygon points="-46,-14 6,-14 6,-34 48,0 6,34 6,14 -46,14" fill="' +
+            (g ? 'none' : '#38bdf8') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#e0f2fe') +
+            '" stroke-width="2.5" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: '4×4 L-Corner Mosaic',
+          order: 1,
+          hint: 'This uneven 4×4 tile only lines up at 360° — Order 1!',
+          svg: (g) => svgGridMarkup(CUSTOM_PRESETS.lshape1, g)
+        },
+
+        // Order 2 (4 shapes)
+        {
+          name: 'Slanted Parallelogram',
+          order: 2,
+          hint: 'A parallelogram clicks onto its outline at a 180° half-turn and again at 360° — Order 2!',
+          svg: (g) =>
+            '<polygon points="-48,-24 22,-24 48,24 -22,24" fill="' +
+            (g ? 'none' : '#10b981') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#d1fae5') +
+            '" stroke-width="3" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: 'Bold Letter Z',
+          order: 2,
+          hint: 'Turn a Z upside down (180°) and it still reads Z! That gives Order 2 (180° and 360°).',
+          svg: (g) =>
+            '<polygon points="-32,-38 32,-38 32,-22 -8,22 32,22 32,38 -32,38 -32,22 8,-22 -32,-22" fill="' +
+            (g ? 'none' : '#ec4899') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#fce7f3') +
+            '" stroke-width="2.5" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: 'Tall Diamond Rhombus',
+          order: 2,
+          hint: 'Because it is taller than it is wide, a 90° turn does not fit — only 180° and 360° fit (Order 2)!',
+          svg: (g) =>
+            '<polygon points="0,-50 26,0 0,50 -26,0" fill="' +
+            (g ? 'none' : '#14b8a6') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#ccfbf1') +
+            '" stroke-width="3" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: '4×4 Twin-Bar Mosaic',
+          order: 2,
+          hint: 'The matching opposite bars lock together at 180° and 360° — Order 2!',
+          svg: (g) => svgGridMarkup(CUSTOM_PRESETS.twin2, g)
+        },
+
+        // Order 3 (4 shapes)
+        {
+          name: 'Equilateral Triangle',
+          order: 3,
+          hint: 'All 3 sides and angles are equal! It fits onto its outline at 120°, 240°, and 360° — Order 3.',
+          svg: (g) =>
+            '<polygon points="0,-46 39.8,23 -39.8,23" fill="' +
+            (g ? 'none' : '#a855f7') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#f3e8ff') +
+            '" stroke-width="3" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: '3-Blade Wind Turbine',
+          order: 3,
+          hint: 'Three identical blades spaced 120° apart match at 120°, 240°, and 360° — Order 3!',
+          svg: (g) => {
+            const blade =
+              '<path d="M0,-6 C12,-14 14,-38 0,-50 C-7,-38 -17,-24 -7,-6 Z" fill="' +
+              (g ? 'none' : '#8b5cf6') +
+              '" stroke="' +
+              (g ? '#fbbf24' : '#ede9fe') +
+              '" stroke-width="2.2" ' +
+              (g ? 'stroke-dasharray="4 3"' : '') +
+              ' />';
+            return blade + '<g transform="rotate(120)">' + blade + '</g><g transform="rotate(240)">' + blade + '</g>';
+          }
+        },
+        {
+          name: '3-Petal Trefoil Clover',
+          order: 3,
+          hint: 'Three equal petals around the centre fit three times in a full turn (120°, 240°, 360°) — Order 3!',
+          svg: (g) => {
+            const petal =
+              '<ellipse cx="0" cy="-26" rx="15" ry="22" fill="' +
+              (g ? 'none' : '#22c55e') +
+              '" stroke="' +
+              (g ? '#fbbf24' : '#dcfce7') +
+              '" stroke-width="2.5" ' +
+              (g ? 'stroke-dasharray="4 3"' : '') +
+              ' />';
+            return petal + '<g transform="rotate(120)">' + petal + '</g><g transform="rotate(240)">' + petal + '</g>';
+          }
+        },
+        {
+          name: '3-Pointed Triskelion Star',
+          order: 3,
+          hint: 'Count the identical star arms: 3 arms mean 360° ÷ 3 = 120° turns — Order 3!',
+          svg: (g) => {
+            const arm =
+              '<polygon points="0,0 13,-12 0,-50 -13,-12" fill="' +
+              (g ? 'none' : '#eab308') +
+              '" stroke="' +
+              (g ? '#fbbf24' : '#fef9c3') +
+              '" stroke-width="2.2" ' +
+              (g ? 'stroke-dasharray="4 3"' : '') +
+              ' />';
+            return arm + '<g transform="rotate(120)">' + arm + '</g><g transform="rotate(240)">' + arm + '</g>';
+          }
+        },
+
+        // Order 4 (4 shapes)
+        {
+          name: 'Swiss Plus-Cross',
+          order: 4,
+          hint: 'Four equal arms at right angles! It matches at 90°, 180°, 270°, and 360° — Order 4.',
+          svg: (g) =>
+            '<polygon points="-14,-46 14,-46 14,-14 46,-14 46,14 14,14 14,46 -14,46 -14,14 -46,14 -46,-14 -14,-14" fill="' +
+            (g ? 'none' : '#ef4444') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#fee2e2') +
+            '" stroke-width="2.5" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: '4-Blade Windmill',
+          order: 4,
+          hint: 'Each 90° quarter-turn moves every sail onto the next sail — Order 4!',
+          svg: (g) => {
+            const sail =
+              '<polygon points="0,0 0,-46 24,-34 10,0" fill="' +
+              (g ? 'none' : '#3b82f6') +
+              '" stroke="' +
+              (g ? '#fbbf24' : '#dbeafe') +
+              '" stroke-width="2.2" ' +
+              (g ? 'stroke-dasharray="4 3"' : '') +
+              ' />';
+            return (
+              sail +
+              '<g transform="rotate(90)">' +
+              sail +
+              '</g><g transform="rotate(180)">' +
+              sail +
+              '</g><g transform="rotate(270)">' +
+              sail +
+              '</g>'
+            );
+          }
+        },
+        {
+          name: '4-Pointed Compass Star',
+          order: 4,
+          hint: 'Four identical compass points match at 90°, 180°, 270°, and 360° — Order 4!',
+          svg: (g) =>
+            '<polygon points="0,-50 14,-14 50,0 14,14 0,50 -14,14 -50,0 -14,-14" fill="' +
+            (g ? 'none' : '#6366f1') +
+            '" stroke="' +
+            (g ? '#fbbf24' : '#e0e7ff') +
+            '" stroke-width="2.5" ' +
+            (g ? 'stroke-dasharray="5 3"' : '') +
+            ' />'
+        },
+        {
+          name: '4×4 Pinwheel Mosaic',
+          order: 4,
+          hint: 'Every 90° quarter-turn lines up every Teal and Gold block identically — Order 4!',
+          svg: (g) => svgGridMarkup(CUSTOM_PRESETS.pinwheel4, g)
+        }
+      ];
+
+      const arcade = {
+        questions: [],
+        index: 0,
+        score: 0,
+        streak: 0,
+        bestStreak: 0,
+        answered: false,
+        spinRaf: null
+      };
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function startNewArcade() {
+        // Guarantee at least 2 of each order (1, 2, 3, 4) + 2 extra random = 10 questions
+        const picked = [];
+        const leftovers = [];
+        [1, 2, 3, 4].forEach((ord) => {
+          const group = shuffle(ARCADE_POOL.filter((q) => q.order === ord));
+          picked.push(group[0], group[1]);
+          leftovers.push(...group.slice(2));
+        });
+        const extra = shuffle(leftovers).slice(0, 2);
+        arcade.questions = shuffle(picked.concat(extra));
+        arcade.index = 0;
+        arcade.score = 0;
+        arcade.streak = 0;
+        arcade.bestStreak = 0;
+        arcade.answered = false;
+
+        document.getElementById('arcade-play-area').classList.remove('hidden');
+        document.getElementById('arcade-summary').classList.add('hidden');
+        renderArcadeQuestion();
+      }
+
+      function stopArcadeSpin() {
+        if (arcade.spinRaf) {
+          cancelAnimationFrame(arcade.spinRaf);
+          arcade.spinRaf = null;
+        }
+      }
+
+      function runArcadeProofSpin(order) {
+        stopArcadeSpin();
+        const shapeLayer = document.getElementById('arcade-svg-shape');
+        const spinBadge = document.getElementById('arcade-spin-badge');
+        spinBadge.classList.remove('hidden');
+
+        const stepAngle = 360 / order;
+        const targets = [];
+        for (let a = stepAngle; a <= 360; a += stepAngle) targets.push(Math.round(a));
+
+        let deg = 0;
+        let pauseUntil = 0;
+        let lastPaused = -1;
+        let lastT = performance.now();
+
+        const tick = (now) => {
+          const dt = Math.min(0.05, (now - lastT) / 1000);
+          lastT = now;
+
+          if (now >= pauseUntil) {
+            const next = Math.min(360, deg + 165 * dt);
+            let hit = null;
+            for (let i = 0; i < targets.length; i++) {
+              if (deg < targets[i] && next >= targets[i] && lastPaused !== targets[i]) {
+                hit = targets[i];
+                break;
+              }
+            }
+            if (hit !== null) {
+              deg = hit;
+              lastPaused = hit;
+              pauseUntil = now + 420;
+              spinBadge.textContent = '★ ' + hit + '° MATCH!';
+              spinBadge.className =
+                'pointer-events-none absolute bottom-2 right-2 rounded-full bg-emerald-400 px-2.5 py-0.5 font-display text-xs font-bold text-slate-950 shadow';
+            } else {
+              deg = next;
+              spinBadge.textContent = Math.round(deg) + '°';
+              spinBadge.className =
+                'pointer-events-none absolute bottom-2 right-2 rounded-full bg-amber-400 px-2.5 py-0.5 font-display text-xs font-bold text-slate-950 shadow';
+            }
+          }
+
+          shapeLayer.setAttribute('transform', 'rotate(' + deg.toFixed(1) + ')');
+          if (deg < 360 || now < pauseUntil) {
+            arcade.spinRaf = requestAnimationFrame(tick);
+          } else {
+            arcade.spinRaf = null;
+          }
+        };
+        arcade.spinRaf = requestAnimationFrame(tick);
+      }
+
+      function renderArcadeQuestion() {
+        stopArcadeSpin();
+        const q = arcade.questions[arcade.index];
+        arcade.answered = false;
+
+        document.getElementById('arcade-q-num').textContent =
+          'Question ' + (arcade.index + 1) + ' / ' + arcade.questions.length;
+        document.getElementById('arcade-score').textContent = String(arcade.score);
+        document.getElementById('arcade-streak').textContent = String(arcade.streak);
+        document.getElementById('arcade-progress').style.width =
+          ((arcade.index + 1) / arcade.questions.length) * 100 + '%';
+
+        document.getElementById('arcade-shape-label').textContent = q.name;
+        document.getElementById('arcade-svg-ghost').innerHTML = q.svg(true);
+        const shapeLayer = document.getElementById('arcade-svg-shape');
+        shapeLayer.innerHTML = q.svg(false);
+        shapeLayer.setAttribute('transform', 'rotate(0)');
+        document.getElementById('arcade-spin-badge').classList.add('hidden');
+
+        document.getElementById('arcade-feedback').classList.add('hidden');
+        document.querySelectorAll('.arcade-opt-btn').forEach((btn) => {
+          btn.disabled = false;
+          btn.className =
+            'arcade-opt-btn btn-chunky rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50';
+        });
+      }
+
+      function handleArcadeAnswer(chosenOrder) {
+        if (arcade.answered) return;
+        arcade.answered = true;
+        const q = arcade.questions[arcade.index];
+        const correct = chosenOrder === q.order;
+
+        if (correct) {
+          arcade.score++;
+          arcade.streak++;
+          if (arcade.streak > arcade.bestStreak) arcade.bestStreak = arcade.streak;
+          SoundFX.playCorrect();
+        } else {
+          arcade.streak = 0;
+          SoundFX.playWrong();
+        }
+
+        document.getElementById('arcade-score').textContent = String(arcade.score);
+        document.getElementById('arcade-streak').textContent = String(arcade.streak);
+
+        document.querySelectorAll('.arcade-opt-btn').forEach((btn) => {
+          btn.disabled = true;
+          const val = Number(btn.dataset.ans);
+          if (val === q.order) {
+            btn.className =
+              'arcade-opt-btn rounded-2xl border-2 border-emerald-500 bg-emerald-50 px-4 py-3.5 text-left ring-2 ring-emerald-200';
+          } else if (val === chosenOrder && !correct) {
+            btn.className =
+              'arcade-opt-btn rounded-2xl border-2 border-rose-400 bg-rose-50 px-4 py-3.5 text-left opacity-85';
+          } else {
+            btn.className =
+              'arcade-opt-btn rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-left opacity-50';
+          }
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.remove('hidden');
+        fb.className = correct
+          ? 'mt-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-3.5 text-sm text-emerald-950'
+          : 'mt-4 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-950';
+
+        document.getElementById('arcade-feedback-title').textContent = correct
+          ? '🎉 Spot on! Order ' + q.order + '!'
+          : '💡 Not quite — this shape is Order ' + q.order + '!';
+        document.getElementById('arcade-feedback-body').textContent = q.hint;
+
+        document.getElementById('arcade-next-btn').textContent =
+          arcade.index === arcade.questions.length - 1 ? 'See My Trophy 🏆' : 'Next Shape →';
+
+        // Automatically spin the SVG 360° to prove the answer visually!
+        runArcadeProofSpin(q.order);
+      }
+
+      document.querySelectorAll('.arcade-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => handleArcadeAnswer(Number(btn.dataset.ans)));
+      });
+
+      document.getElementById('arcade-replay-spin').addEventListener('click', () => {
+        const q = arcade.questions[arcade.index];
+        if (q) {
+          SoundFX.playClick();
+          runArcadeProofSpin(q.order);
+        }
+      });
+
+      document.getElementById('arcade-next-btn').addEventListener('click', () => {
+        SoundFX.playClick();
+        if (arcade.index < arcade.questions.length - 1) {
+          arcade.index++;
+          renderArcadeQuestion();
+        } else {
+          stopArcadeSpin();
+          document.getElementById('arcade-play-area').classList.add('hidden');
+          document.getElementById('arcade-summary').classList.remove('hidden');
+
+          const sc = arcade.score;
+          const trophy = sc >= 9 ? '🏆' : sc >= 7 ? '🥇' : sc >= 5 ? '🥈' : '🌟';
+          const headline =
+            sc === 10
+              ? 'Perfect 10/10 Symmetry Master!'
+              : sc >= 8
+              ? 'Brilliant Rotational Symmetry Skills!'
+              : sc >= 5
+              ? 'Great Progress, Maths Explorer!'
+              : 'Good Warm-Up — Spin Again!';
+
+          document.getElementById('summary-trophy').textContent = trophy;
+          document.getElementById('summary-headline').textContent = headline;
+          document.getElementById('summary-sub').textContent =
+            'You scored ' + sc + ' out of 10 with a best streak of ' + arcade.bestStreak + '!';
+          SoundFX.playFanfare();
+        }
+      });
+
+      document.getElementById('arcade-restart-btn').addEventListener('click', () => {
+        SoundFX.playClick();
+        startNewArcade();
+      });
+
+      /* ================================================================
+         11. BOOTSTRAP APPLICATION
+      ================================================================ */
+      initShapeCards();
+      renderPalettes();
+      updateCustomBuilderUI();
+      initThreeScene();
+      selectShape('kite', true);
+      startNewArcade();
+    })();
+  </script>
+</body>
+</html>

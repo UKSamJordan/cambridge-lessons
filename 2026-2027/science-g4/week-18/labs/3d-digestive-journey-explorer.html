@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Digestive Journey Explorer — Cambridge Stage 5 Science</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 50%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .stage-bg {
+      background: radial-gradient(circle at 50% 42%, #1e293b 0%, #0f172a 68%, #020617 100%);
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.18s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.985);
+    }
+    .organ-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.18s ease, opacity 0.2s ease;
+      pointer-events: auto;
+      z-index: 15;
+    }
+    .organ-pin:hover {
+      transform: translate(-50%, -54%) scale(1.08);
+      z-index: 25;
+    }
+    .pulse-ring {
+      animation: pulseRing 1.7s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65); }
+      70% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+    }
+    input[type="range"] {
+      accent-color: #0d9488;
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-200 selection:text-teal-950">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-teal-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-400 to-teal-500 flex items-center justify-center text-2xl shadow-md">
+          🍎
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-display font-bold text-slate-900 tracking-tight">
+              3D Digestive Journey Explorer
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 border border-teal-200">
+              Cambridge Stage 5 • 5Bs.04
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Interactive 3D Anatomy Lab &amp; Vertebrate Comparer — Unit 4.1 Digestive System
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="toggleLabelsBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-sky-100 text-sky-800 border border-sky-200 hover:bg-sky-200 flex items-center gap-1.5" title="Toggle 3D organ labels">
+          <span>🏷️</span><span id="labelsBtnText">Labels: ON</span>
+        </button>
+        <button id="muteBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200 flex items-center gap-1.5" title="Toggle sound effects">
+          <span id="muteIcon">🔊</span><span id="muteText">SFX ON</span>
+        </button>
+        <button id="jumpQuizBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 shadow-sm flex items-center gap-1.5">
+          <span>🧬</span><span>Quiz: <strong id="headerQuizScore">0/6</strong></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- Main 12-Column Lab Layout -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <!-- LEFT 7 COLUMNS: Interactive 3D Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div id="stageWrapper" class="relative w-full h-[470px] sm:h-[540px] lg:h-[620px] rounded-3xl overflow-hidden shadow-xl border-2 border-slate-800/80 stage-bg select-none">
+          <!-- Three.js Canvas Mount -->
+          <div id="threeContainer" class="w-full h-full touch-none cursor-grab active:cursor-grabbing"></div>
+
+          <!-- 3D Projected Organ Labels Layer -->
+          <div id="labelsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+          <!-- Top-Left HUD: Active Vertebrate & Active Organ -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-20">
+            <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+              <div id="hudVertebrateBadge" class="glass-hud px-3 py-1.5 rounded-2xl border border-white/15 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg">
+                <span id="hudVertIcon">🧑</span>
+                <span id="hudVertName">Human</span>
+                <span id="hudVertTag" class="px-2 py-0.5 rounded-full text-[11px] bg-teal-500/30 text-teal-200 border border-teal-400/30">Omnivore</span>
+              </div>
+              <div id="hudOrganBadge" class="glass-hud px-3 py-1.5 rounded-2xl border border-amber-400/40 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg">
+                <span id="hudOrganDot" class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>
+                <span id="hudOrganName">Ready at Mouth</span>
+              </div>
+            </div>
+
+            <!-- Top-Right HUD: Camera View Controls -->
+            <div class="glass-hud p-1 rounded-2xl border border-white/15 flex items-center gap-1 pointer-events-auto shadow-lg">
+              <button data-cam="orbit" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold bg-teal-500 text-white transition">3D View</button>
+              <button data-cam="front" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">Front</button>
+              <button data-cam="side" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">Side</button>
+              <button id="resetCamBtn" class="px-2 py-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 transition" title="Reset camera">↺</button>
+            </div>
+          </div>
+
+          <!-- Bottom HUD: Food State + Live Narrator -->
+          <div class="absolute bottom-3 left-3 right-3 space-y-2 pointer-events-none z-20">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="glass-hud px-3 py-1.5 rounded-xl border border-white/15 text-xs text-slate-100 flex items-center gap-2 shadow">
+                <span class="text-slate-400 font-medium">Food State:</span>
+                <span id="foodStateBadge" class="font-bold text-amber-300">🍎 Whole Apple Bite</span>
+              </div>
+              <div class="glass-hud px-3 py-1.5 rounded-xl border border-white/15 text-[11px] text-slate-300 hidden sm:flex items-center gap-1.5">
+                <span>🖱️ Drag to orbit</span>
+                <span>•</span>
+                <span>🔍 Scroll to zoom</span>
+                <span>•</span>
+                <span>👆 Click any organ</span>
+              </div>
+            </div>
+
+            <!-- Live Narrator Box -->
+            <div class="glass-hud px-4 py-3 rounded-2xl border border-white/20 text-white shadow-xl pointer-events-auto">
+              <div class="flex items-start gap-3">
+                <div id="narratorEmoji" class="text-2xl leading-none mt-0.5">🍎</div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="narratorTitle" class="font-display font-bold text-sm sm:text-base text-amber-300">
+                      Press "Swallow Food Bolus!" to start the journey
+                    </span>
+                    <span id="narratorStepTag" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-sky-200 shrink-0">
+                      Stage 1 / 6
+                    </span>
+                  </div>
+                  <p id="narratorText" class="text-xs sm:text-sm text-slate-200 mt-0.5 leading-snug">
+                    Drag around the 3D torso to inspect all 6 digestive organs, switch between Human, Dog and Bird, or launch a glowing apple bite through the digestive tract!
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglError" class="hidden absolute inset-0 bg-slate-900/95 text-white flex flex-col items-center justify-center p-6 text-center z-40">
+            <div class="text-4xl mb-2">⚠️</div>
+            <h3 class="font-display text-xl font-bold mb-1">3D WebGL Renderer Unavailable</h3>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still explore all 6 organ cards, the Human vs Dog vs Bird table, and the Organ Detective Quiz below!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: Tactile Controls & Science Secret -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <!-- Control Card -->
+        <div class="bg-white/95 rounded-3xl p-4 sm:p-5 shadow-lg border border-teal-100 space-y-4">
+          <!-- Primary Launch Buttons -->
+          <div class="flex flex-wrap gap-2.5">
+            <button id="launchBtn" class="tactile-btn pulse-ring flex-1 min-w-[200px] py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-display font-bold text-base sm:text-lg shadow-md flex items-center justify-center gap-2">
+              <span>🍎</span>
+              <span id="launchBtnText">Swallow Food Bolus!</span>
+            </button>
+            <button id="pauseBtn" class="tactile-btn px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm border border-slate-200 disabled:opacity-45" disabled>
+              ⏸️ Pause
+            </button>
+            <button id="resetJourneyBtn" class="tactile-btn px-3.5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-200" title="Reset food bolus to mouth">
+              ↺
+            </button>
+          </div>
+
+          <!-- Journey Progress Bar -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <span>Journey Progress</span>
+              <span id="progressPct" class="text-teal-700 font-bold">0%</span>
+            </div>
+            <div class="relative h-3.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+              <div id="progressFill" class="h-full w-0 rounded-full bg-gradient-to-r from-rose-400 via-amber-400 to-teal-500 transition-[width] duration-75"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-500 font-medium px-0.5">
+              <span>Mouth</span>
+              <span>Oesophagus</span>
+              <span>Stomach</span>
+              <span>Small Int.</span>
+              <span>Large Int.</span>
+              <span>Anus</span>
+            </div>
+          </div>
+
+          <!-- Step-by-Step Organ Jump Buttons -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Jump to Any Organ</span>
+              <span class="text-[11px] text-slate-400">Click to inspect in 3D</span>
+            </div>
+            <div id="organJumpGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Vertebrate Comparer Switch -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Vertebrate Comparer Switch</span>
+              <span class="text-[11px] text-teal-600 font-semibold">Updates 3D Anatomy!</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2" id="vertebrateSwitcher">
+              <button data-vert="human" class="vert-btn tactile-btn p-2.5 rounded-2xl border-2 border-teal-500 bg-teal-50 text-left shadow-sm">
+                <div class="text-xl leading-none mb-1">🧑</div>
+                <div class="font-display font-bold text-sm text-slate-900">Human</div>
+                <div class="text-[11px] text-slate-600 leading-tight">Omnivore tract</div>
+              </button>
+              <button data-vert="dog" class="vert-btn tactile-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-300 text-left">
+                <div class="text-xl leading-none mb-1">🐕</div>
+                <div class="font-display font-bold text-sm text-slate-900">Dog</div>
+                <div class="text-[11px] text-slate-600 leading-tight">Shorter meat tract</div>
+              </button>
+              <button data-vert="bird" class="vert-btn tactile-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-sky-300 text-left">
+                <div class="text-xl leading-none mb-1">🐦</div>
+                <div class="font-display font-bold text-sm text-slate-900">Bird</div>
+                <div class="text-[11px] text-slate-600 leading-tight">Beak, crop &amp; gizzard</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Speed Slider -->
+          <div class="bg-slate-50 rounded-2xl px-3.5 py-2.5 border border-slate-200/80 flex items-center gap-3">
+            <span class="text-xs font-bold text-slate-600 whitespace-nowrap">⚡ Speed:</span>
+            <input id="speedSlider" type="range" min="0.5" max="2.5" step="0.25" value="1" class="flex-1 cursor-pointer" />
+            <span id="speedReadout" class="text-xs font-bold text-teal-700 bg-teal-100 px-2 py-0.5 rounded-lg min-w-[46px] text-center">1.0×</span>
+          </div>
+        </div>
+
+        <!-- Science Secret Card -->
+        <div id="scienceSecretCard" class="flex-1 bg-gradient-to-br from-amber-50 via-white to-teal-50 rounded-3xl p-4 sm:p-5 shadow-lg border-2 border-amber-200/80 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-amber-400/25 flex items-center justify-center text-lg">💡</span>
+                <h2 class="font-display font-bold text-base sm:text-lg text-slate-900">Science Secret</h2>
+              </div>
+              <span id="secretOrganBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
+                1. Mouth
+              </span>
+            </div>
+            <p id="secretMainText" class="text-sm text-slate-700 leading-relaxed">
+              Digestion begins the second you take a bite! Your sharp teeth tear and grind food into tiny pieces, while <strong>saliva</strong> wets the food into a soft ball called a <strong>bolus</strong> so it slides smoothly down your throat.
+            </p>
+          </div>
+          <div class="bg-white/90 rounded-2xl p-3 border border-teal-200/70">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-teal-800 mb-1">
+              <span id="secretVertIcon">🧑</span>
+              <span id="secretVertTitle">Human Adaptation</span>
+            </div>
+            <p id="secretVertText" class="text-xs text-slate-600 leading-relaxed">
+              Humans are omnivores, so we have flat molars for grinding plants and sharp canines for tearing meat, plus a long ~6 metre small intestine to absorb plenty of nutrients!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section id="explorerTabsSection" class="bg-white/95 rounded-3xl shadow-lg border border-teal-100 overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/80 px-3 pt-3 gap-2">
+        <button data-tab="organs" class="tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base bg-white text-teal-800 border-t-2 border-x-2 border-teal-500 -mb-px flex items-center gap-2">
+          <span>🫀</span><span>All 6 Organs &amp; Functions</span>
+        </button>
+        <button data-tab="compare" class="tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2">
+          <span>🐾</span><span>Human vs Dog vs Bird</span>
+        </button>
+        <button data-tab="quiz" class="tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2">
+          <span>🧬</span><span>Organ Detective Quiz</span>
+          <span id="tabQuizBadge" class="px-2 py-0.5 rounded-full text-xs bg-violet-100 text-violet-700 font-bold">6 Qs</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: All 6 Organs Cards -->
+      <div id="tab-organs" class="tab-panel p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="font-display text-xl font-bold text-slate-900">The 6 Key Parts of the Human Digestive System</h2>
+            <p class="text-sm text-slate-600">Click any organ card to spotlight it inside the 3D model above and watch how it works!</p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">
+            Cambridge Stage 5 Essential Vocabulary
+          </span>
+        </div>
+        <div id="organCardsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- TAB 2: Vertebrate Comparison Table -->
+      <div id="tab-compare" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold text-slate-900">Vertebrate Digestion Comparison</h2>
+            <p class="text-sm text-slate-600">All vertebrates break down food to absorb nutrients, but their digestive organs match their diets!</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button data-focus-vert="human" class="focus-vert-btn tactile-btn px-3 py-1.5 rounded-xl bg-teal-100 text-teal-800 text-xs font-bold hover:bg-teal-200">🧑 View Human in 3D</button>
+            <button data-focus-vert="dog" class="focus-vert-btn tactile-btn px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold hover:bg-amber-200">🐕 View Dog in 3D</button>
+            <button data-focus-vert="bird" class="focus-vert-btn tactile-btn px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900 text-xs font-bold hover:bg-sky-200">🐦 View Bird in 3D</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 font-display">
+                <th class="p-3.5 border-b border-slate-200 w-36">Feature</th>
+                <th class="p-3.5 border-b border-slate-200 bg-teal-50/70">🧑 Human</th>
+                <th class="p-3.5 border-b border-slate-200 bg-amber-50/70">🐕 Dog</th>
+                <th class="p-3.5 border-b border-slate-200 bg-sky-50/70">🐦 Bird</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td class="p-3.5 font-bold text-slate-900 bg-slate-50/60">Typical Diet</td>
+                <td class="p-3.5"><strong>Omnivore</strong> — eats both plants and animals.</td>
+                <td class="p-3.5"><strong>Carnivore / Meat-rich</strong> — eats mainly meat and protein.</td>
+                <td class="p-3.5"><strong>Seeds, insects &amp; berries</strong> — needs lightweight digestion for flight.</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-slate-900 bg-slate-50/60">Mouth &amp; Teeth</td>
+                <td class="p-3.5">Mixed teeth (incisors, canines &amp; flat molars) chew food thoroughly with saliva.</td>
+                <td class="p-3.5">Sharp pointed canines and slicing molars tear meat; swallows bigger chunks quickly.</td>
+                <td class="p-3.5"><strong>No teeth!</strong> Uses a lightweight <strong>beak</strong> to peck and swallow food whole.</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-slate-900 bg-slate-50/60">Special Parts</td>
+                <td class="p-3.5">Classic 6-organ tract with a very long, tightly coiled small intestine.</td>
+                <td class="p-3.5">Extra-strong stomach acid to dissolve tough meat and tiny bone fragments safely.</td>
+                <td class="p-3.5"><strong>Crop</strong> (stores &amp; softens food) and muscular <strong>Gizzard</strong> (grinds seeds using swallowed grit!).</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-slate-900 bg-slate-50/60">Digestive Tract Length</td>
+                <td class="p-3.5"><strong>Long</strong> (~7 to 9 metres total) — plants and fibre take longer to break down.</td>
+                <td class="p-3.5"><strong>Shorter</strong> relative to body size — meat is quicker to digest than tough plant fibre.</td>
+                <td class="p-3.5"><strong>Compact &amp; fast</strong> — keeps the bird light in the air while releasing quick energy for flying!</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-slate-900 bg-slate-50/60">What Is the Same?</td>
+                <td colspan="3" class="p-3.5 bg-emerald-50/60 text-emerald-950 font-medium">
+                  🌟 All three vertebrates have a <strong>mouth, oesophagus, stomach, small intestine, large intestine and exit</strong> — and all absorb nutrients into the blood and pass out solid waste!
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: Organ Detective Quiz -->
+      <div id="tab-quiz" class="tab-panel hidden p-5 sm:p-6">
+        <div class="max-w-3xl mx-auto">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🧬</span><span>Organ Detective Quiz</span>
+              </h2>
+              <p class="text-sm text-slate-600">Solve 6 digestive mysteries to earn your Cambridge Anatomy Detective badge!</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3 py-1.5 rounded-xl bg-violet-100 text-violet-900 font-bold text-sm">
+                Score: <span id="quizScoreText">0</span> / 6
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-sm">
+                🔥 Streak: <span id="quizStreakText">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quiz Progress Dots -->
+          <div id="quizDots" class="flex items-center gap-2 mb-5"></div>
+
+          <!-- Active Question Card -->
+          <div id="quizQuestionBox" class="bg-gradient-to-br from-slate-50 to-violet-50/50 rounded-3xl p-5 sm:p-6 border-2 border-violet-100 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <span id="quizNumberTag" class="px-3 py-1 rounded-full text-xs font-bold bg-violet-600 text-white">Case 1 of 6</span>
+              <span id="quizHintTag" class="text-xs font-semibold text-slate-500">Pick the best scientific answer</span>
+            </div>
+            <h3 id="quizPrompt" class="font-display text-lg sm:text-xl font-bold text-slate-900 leading-snug"></h3>
+            <div id="quizOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <div id="quizFeedback" class="hidden rounded-2xl p-4 text-sm font-medium border"></div>
+            <div class="flex justify-end">
+              <button id="quizNextBtn" class="hidden tactile-btn px-5 py-2.5 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold text-sm shadow">
+                Next Mystery →
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiz Completion Card -->
+          <div id="quizCompleteBox" class="hidden bg-gradient-to-br from-emerald-50 via-white to-amber-50 rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 text-center space-y-4 shadow-sm">
+            <div id="quizMedal" class="text-6xl">🏆</div>
+            <h3 id="quizResultTitle" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Digestive Master Detective!</h3>
+            <p id="quizResultSummary" class="text-slate-700 max-w-lg mx-auto"></p>
+            <div class="flex justify-center gap-3 pt-2">
+              <button id="quizRestartBtn" class="tactile-btn px-6 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold shadow">
+                🔄 Play Quiz Again
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-500">
+    Cambridge Primary Science Stage 5 (5Bs.04) • Interactive 3D Digestive Journey Visualiser • Built with Three.js &amp; Web Audio
+  </footer>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CURRICULUM DATA (STRICT BRITISH ENGLISH)
+    // =========================================================================
+    const ORGANS = [
+      {
+        id: 'mouth',
+        index: 0,
+        number: 1,
+        name: 'Mouth',
+        shortName: 'Mouth',
+        emoji: '👄',
+        colourHex: '#fb7185',
+        colourClass: 'bg-rose-500',
+        lightBg: 'bg-rose-50 border-rose-200',
+        badgeClass: 'bg-rose-100 text-rose-800',
+        tStart: 0.0,
+        tEnd: 0.13,
+        tFocus: 0.05,
+        foodState: '🍎 Chewing into a Bolus',
+        keyTerms: ['Teeth', 'Saliva', 'Bolus'],
+        narratorTitle: 'Stage 1: Mouth — Chewing & Saliva!',
+        narratorText: 'Teeth chop and grind the apple into tiny bits while salivary glands add watery saliva, turning food into a soft, slippery ball called a bolus.',
+        cardSummary: 'Teeth break food into smaller pieces by chewing. Saliva wets the food and starts breaking down starch so it is easy to swallow.',
+        funFact: 'Your mouth makes about 1 to 1.5 litres of saliva every single day!',
+        scienceSecret: 'Digestion begins the second you take a bite! Your teeth break food into tiny pieces, and watery saliva softens it into a smooth ball called a bolus so it glides safely down your throat.'
+      },
+      {
+        id: 'oesophagus',
+        index: 1,
+        number: 2,
+        name: 'Oesophagus',
+        shortName: 'Oesophagus',
+        emoji: '🫧',
+        colourHex: '#f472b6',
+        colourClass: 'bg-pink-500',
+        lightBg: 'bg-pink-50 border-pink-200',
+        badgeClass: 'bg-pink-100 text-pink-800',
+        tStart: 0.13,
+        tEnd: 0.28,
+        tFocus: 0.20,
+        foodState: '🫧 Sliding Bolus (Peristalsis)',
+        keyTerms: ['Muscular Tube', 'Peristalsis', 'Swallowing'],
+        narratorTitle: 'Stage 2: Oesophagus — Muscular Squeeze!',
+        narratorText: 'Wave-like muscle squeezes called peristalsis push the food bolus steadily down the oesophagus towards the stomach—even if you were upside down!',
+        cardSummary: 'A stretchy muscular tube connecting the mouth to the stomach. Rhythmic muscle waves squeeze the food bolus downwards.',
+        funFact: 'An adult human oesophagus is about 25 centimetres long and takes roughly 7 seconds to deliver food!',
+        scienceSecret: 'Gravity is not what moves food down your oesophagus! Rings of smooth muscle contract behind the food bolus in a travelling wave called peristalsis, pushing it right into your stomach.'
+      },
+      {
+        id: 'stomach',
+        index: 2,
+        number: 3,
+        name: 'Stomach',
+        shortName: 'Stomach',
+        emoji: '🧪',
+        colourHex: '#ec4899',
+        colourClass: 'bg-fuchsia-500',
+        lightBg: 'bg-fuchsia-50 border-fuchsia-200',
+        badgeClass: 'bg-fuchsia-100 text-fuchsia-800',
+        tStart: 0.28,
+        tEnd: 0.45,
+        tFocus: 0.36,
+        foodState: '🧪 Churning Acidic Soup (Chyme)',
+        keyTerms: ['Churning', 'Digestive Juices', 'Stomach Acid'],
+        narratorTitle: 'Stage 3: Stomach — Acid Bath & Churning!',
+        narratorText: 'The J-shaped muscular stomach churns the food and mixes it with green digestive juices and acid to kill germs and turn food into a thick liquid soup!',
+        cardSummary: 'A stretchy J-shaped muscular bag that churns food with strong acid and digestive juices, breaking proteins down into a soupy liquid.',
+        funFact: 'A clever layer of sticky mucus coats the inside of your stomach so its own acid never harms it!',
+        scienceSecret: 'Your stomach acts like a warm muscular mixer! It squeezes and churns for 2 to 4 hours, bathing food in acid that kills harmful bacteria and turns solid chunks into creamy liquid.'
+      },
+      {
+        id: 'smallIntestine',
+        index: 3,
+        number: 4,
+        name: 'Small Intestine',
+        shortName: 'Small Intestine',
+        emoji: '✨',
+        colourHex: '#f59e0b',
+        colourClass: 'bg-amber-500',
+        lightBg: 'bg-amber-50 border-amber-200',
+        badgeClass: 'bg-amber-100 text-amber-900',
+        tStart: 0.45,
+        tEnd: 0.75,
+        tFocus: 0.60,
+        foodState: '✨ Nutrients Bursting into Blood!',
+        keyTerms: ['Nutrient Absorption', 'Bloodstream', 'Coiled Tube'],
+        narratorTitle: 'Stage 4: Small Intestine — Nutrient Super-Absorption!',
+        narratorText: 'Watch the golden sparkles! Tiny digested nutrients pass straight through the walls of this long, coiled tube into the bloodstream to power your whole body!',
+        cardSummary: 'A very long, narrow, coiled tube where digestion finishes and almost all useful nutrients pass through the walls into the blood.',
+        funFact: 'Even though it is called "small" (because it is narrow), a human small intestine is around 6 metres long—longer than a family car!',
+        scienceSecret: 'This is the superstar of nutrient absorption! Millions of microscopic finger-like bumps line the small intestine, letting dissolved vitamins, sugars and proteins pass directly into your blood.'
+      },
+      {
+        id: 'largeIntestine',
+        index: 4,
+        number: 5,
+        name: 'Large Intestine',
+        shortName: 'Large Intestine',
+        emoji: '💧',
+        colourHex: '#14b8a6',
+        colourClass: 'bg-teal-500',
+        lightBg: 'bg-teal-50 border-teal-200',
+        badgeClass: 'bg-teal-100 text-teal-800',
+        tStart: 0.75,
+        tEnd: 0.94,
+        tFocus: 0.84,
+        foodState: '💧 Absorbing Water into Body',
+        keyTerms: ['Water Absorption', 'Undigested Fibre', 'Solid Waste'],
+        narratorTitle: 'Stage 5: Large Intestine — Water Rescue!',
+        narratorText: 'Look at the sparkling blue droplets! The wide large intestine absorbs leftover water back into the body, leaving behind firmer solid waste.',
+        cardSummary: 'A wider tube framing the small intestine. It absorbs remaining water and minerals back into the body so waste becomes solid.',
+        funFact: 'Billions of friendly gut bacteria live inside your large intestine and even help make helpful vitamins!',
+        scienceSecret: 'Your body hates wasting water! As leftover undigested plant fibre moves along the wide large intestine, water droplets are soaked back into the bloodstream, turning sloppy leftovers into solid waste.'
+      },
+      {
+        id: 'anus',
+        index: 5,
+        number: 6,
+        name: 'Anus',
+        shortName: 'Anus',
+        emoji: '🚪',
+        colourHex: '#8b5cf6',
+        colourClass: 'bg-violet-500',
+        lightBg: 'bg-violet-50 border-violet-200',
+        badgeClass: 'bg-violet-100 text-violet-800',
+        tStart: 0.94,
+        tEnd: 1.00,
+        tFocus: 0.97,
+        foodState: '✅ Waste Exits Safely!',
+        keyTerms: ['Exit Opening', 'Solid Waste', 'Egestion'],
+        narratorTitle: 'Stage 6: Anus — Journey Complete!',
+        narratorText: 'Any leftover undigested waste that the body cannot use leaves safely through the anus—a ring of muscle at the end of the digestive tract.',
+        cardSummary: 'The muscular opening at the very end of the digestive system where undigested solid waste leaves the body.',
+        funFact: 'From first bite to final exit, a real meal usually takes between 24 and 48 hours to travel the whole tract!',
+        scienceSecret: 'Not everything we eat can be absorbed into our blood—especially tough plant fibre. The anus is the controlled muscular exit that clears out leftover solid waste to keep the body healthy.'
+      }
+    ];
+
+    const VERTEBRATES = {
+      human: {
+        id: 'human',
+        name: 'Human',
+        icon: '🧑',
+        tag: 'Omnivore',
+        speedFactor: 1.0,
+        adaptTitle: 'Human Adaptation (Omnivore)',
+        adaptByOrgan: {
+          mouth: 'Humans have flat molars for grinding plants and sharper front teeth for biting, plus plenty of saliva to chew food thoroughly.',
+          oesophagus: 'A smooth 25 centimetre muscular tube runs straight down through the chest into the J-shaped stomach.',
+          stomach: 'The human stomach holds about 1 to 1.5 litres of food and churns mixed meals of plants and meat for several hours.',
+          smallIntestine: 'Humans have a very long ~6 metre small intestine to absorb maximum nutrients from both plant and animal foods!',
+          largeIntestine: 'Our 1.5 metre large intestine recycles water carefully and hosts friendly bacteria that break down plant fibre.',
+          anus: 'Solid waste is stored briefly in the rectum before leaving cleanly through the anus.'
+        }
+      },
+      dog: {
+        id: 'dog',
+        name: 'Dog',
+        icon: '🐕',
+        tag: 'Shorter Meat Tract',
+        speedFactor: 1.25,
+        adaptTitle: 'Dog Adaptation (Shorter Meat-Eater Tract)',
+        adaptByOrgan: {
+          mouth: 'Dogs have long pointed canine teeth for gripping and tearing meat, and they swallow chunks much faster with less chewing!',
+          oesophagus: 'A stretchy, wide oesophagus lets dogs gulp down larger pieces of meat smoothly.',
+          stomach: 'Dogs have a large stomach with extra-strong acid to dissolve tough meat proteins and tiny bone fragments safely!',
+          smallIntestine: 'Notice the compact coils in 3D! Because meat digests much faster than tough plant fibre, a dog has a noticeably shorter digestive tract than a human.',
+          largeIntestine: 'A dog’s shorter large intestine absorbs water rapidly, meaning food passes through a dog much faster than through a human.',
+          anus: 'Undigested leftovers exit at the end of a shorter, faster carnivore journey!'
+        }
+      },
+      bird: {
+        id: 'bird',
+        name: 'Bird',
+        icon: '🐦',
+        tag: 'Beak + Crop + Gizzard',
+        speedFactor: 1.35,
+        adaptTitle: 'Bird Adaptation (Lightweight Flight Digestion)',
+        adaptByOrgan: {
+          mouth: 'Birds have NO heavy teeth! Instead, a lightweight beak pecks and swallows seeds, berries or insects whole.',
+          oesophagus: 'Look at the glowing orange pouch in 3D! Many birds have a special CROP off the oesophagus that stores and softens swallowed seeds.',
+          stomach: 'Right after the stomach sits the muscular GIZZARD (purple-red in 3D)! Birds swallow tiny pebbles called grit so the gizzard can grind hard seeds like millstones!',
+          smallIntestine: 'A compact, super-efficient small intestine rapidly absorbs energy-rich nutrients to power wing muscles for flight.',
+          largeIntestine: 'Birds absorb water quickly so they do not carry extra heavy water weight while flying through the sky!',
+          anus: 'Birds keep their bodies streamlined and light by passing waste out quickly through a single exit opening.'
+        }
+      }
+    };
+
+    const QUIZ_QUESTIONS = [
+      {
+        prompt: 'Where are almost all digested nutrients absorbed from food into the bloodstream?',
+        options: ['Mouth', 'Oesophagus', 'Small Intestine', 'Anus'],
+        correct: 2,
+        explanation: 'Correct! The long, coiled small intestine absorbs dissolved nutrients through its walls directly into the blood so every cell gets energy.'
+      },
+      {
+        prompt: 'Which muscular tube uses wave-like squeezes (peristalsis) to push swallowed food down to the stomach?',
+        options: ['Oesophagus', 'Large Intestine', 'Salivary Gland', 'Gizzard'],
+        correct: 0,
+        explanation: 'Spot on! The oesophagus squeezes the food bolus downwards using wave-like muscle contractions called peristalsis.'
+      },
+      {
+        prompt: 'What is the main job of the large intestine near the end of the digestive journey?',
+        options: [
+          'Chewing food with sharp teeth',
+          'Absorbing leftover water back into the body',
+          'Making strong stomach acid',
+          'Grinding hard seeds with pebbles'
+        ],
+        correct: 1,
+        explanation: 'Brilliant! The wide large intestine rescues remaining water back into the body, turning leftover material into firmer solid waste.'
+      },
+      {
+        prompt: 'Birds have no teeth! Which two special digestive organs help many birds store and grind hard seeds?',
+        options: [
+          'Molars and canines',
+          'Crop and gizzard',
+          'Two large intestines',
+          'Extra-long oesophagus and fangs'
+        ],
+        correct: 1,
+        explanation: 'Yes! A bird stores and softens food in its crop, then grinds tough seeds inside its muscular gizzard using swallowed grit!'
+      },
+      {
+        prompt: 'Why does a dog have a shorter digestive tract than a human of similar proportions?',
+        options: [
+          'Dogs do not need nutrients from food',
+          'Meat digests more quickly than tough plant fibre',
+          'Dogs absorb food through their fur',
+          'Dogs do not have a stomach'
+        ],
+        correct: 1,
+        explanation: 'Great detective work! Meat breaks down faster in strong stomach acid than tough plant fibre, so carnivores like dogs have shorter intestines.'
+      },
+      {
+        prompt: 'Inside the J-shaped stomach, what happens to the chewed food bolus?',
+        options: [
+          'It turns back into whole pieces of apple',
+          'It is churned with acid and digestive juices into a soupy liquid',
+          'Water is frozen into ice cubes',
+          'It leaves the body immediately'
+        ],
+        correct: 1,
+        explanation: 'Well done! The muscular stomach churns food and mixes it with digestive juices and acid to kill germs and turn it into a creamy liquid.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTHESIZER (OFFLINE SFX WITH MUTE TOGGLE)
+    // =========================================================================
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.12, slideTo = null, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        isMuted: () => muted,
+        toggleMute: () => {
+          muted = !muted;
+          return muted;
+        },
+        click: () => playTone(520, 0.08, 'triangle', 0.09, 640),
+        swallow: () => {
+          playTone(320, 0.12, 'triangle', 0.12, 220, 0);
+          playTone(260, 0.14, 'sine', 0.12, 420, 0.08);
+        },
+        organEnter: (organId) => {
+          if (organId === 'mouth') {
+            playTone(380, 0.09, 'square', 0.05, 290, 0);
+            playTone(420, 0.09, 'square', 0.05, 310, 0.11);
+          } else if (organId === 'oesophagus') {
+            playTone(460, 0.25, 'sine', 0.09, 240);
+          } else if (organId === 'stomach') {
+            playTone(170, 0.14, 'sine', 0.1, 240, 0);
+            playTone(210, 0.16, 'sine', 0.1, 310, 0.1);
+            playTone(190, 0.18, 'triangle', 0.09, 280, 0.2);
+          } else if (organId === 'smallIntestine') {
+            playTone(660, 0.14, 'sine', 0.09, 880, 0);
+            playTone(880, 0.15, 'sine', 0.09, 1100, 0.09);
+            playTone(1046, 0.22, 'triangle', 0.08, 1320, 0.18);
+          } else if (organId === 'largeIntestine') {
+            playTone(540, 0.12, 'sine', 0.09, 760, 0);
+            playTone(680, 0.15, 'sine', 0.08, 480, 0.1);
+          } else if (organId === 'anus') {
+            playTone(523, 0.12, 'triangle', 0.11, 523, 0);
+            playTone(659, 0.12, 'triangle', 0.11, 659, 0.1);
+            playTone(784, 0.22, 'triangle', 0.12, 1046, 0.2);
+          }
+        },
+        switchAnimal: () => {
+          playTone(440, 0.1, 'triangle', 0.1, 587, 0);
+          playTone(587, 0.14, 'triangle', 0.1, 740, 0.08);
+        },
+        correct: () => {
+          playTone(523, 0.12, 'triangle', 0.12, 523, 0);
+          playTone(659, 0.12, 'triangle', 0.12, 659, 0.1);
+          playTone(784, 0.25, 'triangle', 0.13, 1046, 0.2);
+        },
+        wrong: () => {
+          playTone(260, 0.16, 'sawtooth', 0.07, 210, 0);
+          playTone(210, 0.22, 'sawtooth', 0.07, 165, 0.14);
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT
+    // =========================================================================
+    const state = {
+      vertebrate: 'human',
+      activeOrganIndex: 0,
+      journeyT: 0.02,
+      isPlaying: false,
+      isPaused: false,
+      journeyCompleted: false,
+      speed: 1.0,
+      showLabels: true,
+      cameraMode: 'orbit',
+      // Quiz state
+      quizIndex: 0,
+      quizScore: 0,
+      quizStreak: 0,
+      quizAnswered: false
+    };
+
+    // =========================================================================
+    // 4. THREE.JS 3D SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('threeContainer');
+    const labelsLayer = document.getElementById('labelsLayer');
+    let scene, camera, renderer, clock;
+    let anatomyRoot, torsoGroup, humanHeadGroup, dogHeadGroup, birdHeadGroup;
+    let organGroups = {};
+    let organHitMeshes = [];
+    let peristalsisRings = [];
+    let stomachBubbles = [];
+    let nutrientSparkles = [];
+    let waterDroplets = [];
+    let mouthUpperJaw, mouthLowerJaw, salivaryGlands = [], birdBeakUpper, birdBeakLower;
+    let birdCropMesh, birdGizzardGroup, gizzardGrit = [];
+    let smallIntestineMesh, largeIntestineGroup, stomachOuterMesh, stomachAcidMesh;
+    let anusRingMesh;
+    let bolusGroup, bolusCore, bolusGlow, appleStem, appleLeaf;
+    let activeCurve = null;
+    let organSplineRanges = [];
+    let organPinAnchors = {};
+    let pinElements = {};
+
+    // Orbit camera state
+    const orbit = {
+      theta: 0.28,
+      phi: 1.46,
+      radius: 10.6,
+      targetTheta: 0.28,
+      targetPhi: 1.46,
+      targetRadius: 10.6,
+      targetY: 0.05,
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      downX: 0,
+      downY: 0
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    // Build vertebrate-aware 3D spline points for the exact digestive path
+    function buildSplinePoints(vert) {
+      const isDog = vert === 'dog';
+      const isBird = vert === 'bird';
+
+      // Mouth -> Pharynx
+      const pts = [
+        new THREE.Vector3(0.0, 3.45, isBird ? 1.15 : 0.85),
+        new THREE.Vector3(0.0, 3.40, 0.35),
+        new THREE.Vector3(0.0, 3.22, 0.04),
+        // Oesophagus (Bird curves briefly into crop)
+        new THREE.Vector3(isBird ? 0.28 : 0.02, 2.55, isBird ? 0.18 : 0.04),
+        new THREE.Vector3(isBird ? 0.38 : 0.05, 2.05, isBird ? 0.22 : 0.05),
+        new THREE.Vector3(0.10, 1.48, 0.08),
+        // Stomach (J-shape to viewer right / anatomical left)
+        new THREE.Vector3(0.55, 1.15, 0.16),
+        new THREE.Vector3(0.82, 0.72, 0.22),
+        new THREE.Vector3(0.58, 0.36, 0.24),
+        new THREE.Vector3(isBird ? 0.32 : 0.16, 0.22, isBird ? 0.26 : 0.18)
+      ];
+
+      // Small Intestine Coils (Dog & Bird noticeably shorter & more compact!)
+      if (isDog) {
+        pts.push(
+          new THREE.Vector3(-0.35, -0.08, 0.15),
+          new THREE.Vector3(0.45, -0.42, 0.25),
+          new THREE.Vector3(-0.48, -0.82, 0.12),
+          new THREE.Vector3(0.42, -1.22, 0.24),
+          new THREE.Vector3(-0.42, -1.58, 0.10),
+          new THREE.Vector3(-0.92, -1.80, 0.06)
+        );
+      } else if (isBird) {
+        pts.push(
+          new THREE.Vector3(-0.28, -0.16, 0.18),
+          new THREE.Vector3(0.36, -0.52, 0.24),
+          new THREE.Vector3(-0.38, -0.92, 0.14),
+          new THREE.Vector3(0.32, -1.30, 0.22),
+          new THREE.Vector3(-0.36, -1.62, 0.12),
+          new THREE.Vector3(-0.82, -1.85, 0.08)
+        );
+      } else {
+        // Human: full long coiled small intestine
+        pts.push(
+          new THREE.Vector3(-0.45, -0.05, 0.14),
+          new THREE.Vector3(0.62, -0.32, 0.26),
+          new THREE.Vector3(-0.68, -0.62, 0.10),
+          new THREE.Vector3(0.66, -0.94, 0.28),
+          new THREE.Vector3(-0.68, -1.26, 0.12),
+          new THREE.Vector3(0.60, -1.58, 0.26),
+          new THREE.Vector3(-0.55, -1.90, 0.12),
+          new THREE.Vector3(0.35, -2.08, 0.20),
+          new THREE.Vector3(-1.05, -2.10, 0.05)
+        );
+      }
+
+      // Large Intestine Arch (Ascending -> Transverse -> Descending -> Rectum)
+      const liScale = isDog ? 0.86 : isBird ? 0.80 : 1.0;
+      const xW = 1.18 * liScale;
+      const yBot = isDog ? -1.95 : isBird ? -1.92 : -2.18;
+      const yTop = isDog ? -0.18 : isBird ? -0.22 : -0.10;
+
+      pts.push(
+        new THREE.Vector3(-xW, yBot + 0.35, 0.06),
+        new THREE.Vector3(-xW, (yBot + yTop) * 0.5, 0.10),
+        new THREE.Vector3(-xW + 0.12, yTop, 0.20),
+        new THREE.Vector3(0.0, yTop + 0.08, 0.28),
+        new THREE.Vector3(xW - 0.12, yTop - 0.02, 0.20),
+        new THREE.Vector3(xW, (yBot + yTop) * 0.5, 0.08),
+        new THREE.Vector3(xW - 0.10, yBot + 0.15, 0.06),
+        new THREE.Vector3(0.55 * liScale, yBot - 0.32, 0.04),
+        new THREE.Vector3(0.0, yBot - 0.52, 0.04),
+        // Anus exit
+        new THREE.Vector3(0.0, -3.10, 0.04),
+        new THREE.Vector3(0.0, -3.52, 0.04)
+      );
+
+      return pts;
+    }
+
+    function createSmallIntestineCurve(vert) {
+      const all = buildSplinePoints(vert);
+      // Extract the stomach-exit through small intestine coil segment
+      const startIdx = 9;
+      const endIdx = vert === 'human' ? 18 : 15;
+      return new THREE.CatmullRomCurve3(all.slice(startIdx, endIdx + 1));
+    }
+
+    function createLargeIntestineCurve(vert) {
+      const all = buildSplinePoints(vert);
+      const startIdx = vert === 'human' ? 18 : 15;
+      const endIdx = all.length - 2;
+      return new THREE.CatmullRomCurve3(all.slice(startIdx, endIdx + 1));
+    }
+
+    function createOesophagusCurve(vert) {
+      const all = buildSplinePoints(vert);
+      return new THREE.CatmullRomCurve3(all.slice(2, 6));
+    }
+
+    function tagOrganHit(mesh, organId) {
+      mesh.userData.organId = organId;
+      organHitMeshes.push(mesh);
+      return mesh;
+    }
+
+    function initThree() {
+      try {
+        scene = new THREE.Scene();
+        clock = new THREE.Clock();
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 520;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
+        scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(5, 8, 7);
+        scene.add(dirLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+        rimLight.position.set(-6, 3, -5);
+        scene.add(rimLight);
+
+        const warmFill = new THREE.PointLight(0xfbbf24, 0.45, 16);
+        warmFill.position.set(0, -1, 4.5);
+        scene.add(warmFill);
+
+        // Soft glowing lab pedestal disc under torso
+        const floorGeo = new THREE.CylinderGeometry(2.8, 3.0, 0.16, 48);
+        const floorMat = new THREE.MeshPhongMaterial({
+          color: 0x1e293b,
+          emissive: 0x0f172a,
+          shininess: 60,
+          transparent: true,
+          opacity: 0.85
+        });
+        const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.position.y = -3.95;
+        scene.add(floorMesh);
+
+        const ringGeo = new THREE.RingGeometry(2.55, 2.75, 64);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x2dd4bf,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.45
+        });
+        const floorRing = new THREE.Mesh(ringGeo, ringMat);
+        floorRing.rotation.x = -Math.PI / 2;
+        floorRing.position.y = -3.86;
+        scene.add(floorRing);
+
+        anatomyRoot = new THREE.Group();
+        scene.add(anatomyRoot);
+
+        buildTorsoSilhouettes();
+        buildOrgans('human');
+        buildFoodBolus();
+        buildParticleSystems();
+        create3DPinLabels();
+        setupPointerControls();
+
+        window.addEventListener('resize', handleResize);
+        updateCameraPosition(true);
+        animate();
+      } catch (err) {
+        console.error('Three.js init error:', err);
+        document.getElementById('webglError').classList.remove('hidden');
+      }
+    }
+
+    function buildTorsoSilhouettes() {
+      torsoGroup = new THREE.Group();
+      anatomyRoot.add(torsoGroup);
+
+      const glassMat = new THREE.MeshPhongMaterial({
+        color: 0xbae6fd,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.14,
+        shininess: 90,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false
+      });
+
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.13,
+        wireframe: true
+      });
+
+      // Main translucent torso shell
+      const torsoGeo = new THREE.CylinderGeometry(1.75, 1.48, 4.9, 32, 8);
+      const torsoMesh = new THREE.Mesh(torsoGeo, glassMat);
+      torsoMesh.scale.set(1.05, 1.0, 0.72);
+      torsoMesh.position.set(0, -0.45, 0.05);
+      torsoGroup.add(torsoMesh);
+
+      // Shoulders cap
+      const shoulderGeo = new THREE.SphereGeometry(1.85, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      const shoulderMesh = new THREE.Mesh(shoulderGeo, glassMat);
+      shoulderMesh.scale.set(1.08, 0.42, 0.72);
+      shoulderMesh.position.set(0, 1.98, 0.05);
+      torsoGroup.add(shoulderMesh);
+
+      // Pelvis cap
+      const pelvisGeo = new THREE.SphereGeometry(1.52, 28, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+      const pelvisMesh = new THREE.Mesh(pelvisGeo, glassMat);
+      pelvisMesh.scale.set(1.05, 0.58, 0.72);
+      pelvisMesh.position.set(0, -2.85, 0.05);
+      torsoGroup.add(pelvisMesh);
+
+      // Neck
+      const neckGeo = new THREE.CylinderGeometry(0.48, 0.56, 0.85, 24);
+      const neckMesh = new THREE.Mesh(neckGeo, glassMat);
+      neckMesh.position.set(0, 2.75, 0.05);
+      torsoGroup.add(neckMesh);
+
+      // Subtle futuristic rib rings
+      for (let i = 0; i < 3; i++) {
+        const ribGeo = new THREE.TorusGeometry(1.68 - i * 0.06, 0.018, 8, 48);
+        const rib = new THREE.Mesh(ribGeo, wireMat);
+        rib.rotation.x = Math.PI / 2;
+        rib.scale.set(1.06, 0.72, 1);
+        rib.position.set(0, 1.35 - i * 0.52, 0.05);
+        torsoGroup.add(rib);
+      }
+
+      // HUMAN HEAD SILHOUETTE
+      humanHeadGroup = new THREE.Group();
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.92, 28, 24), glassMat);
+      headSphere.scale.set(0.95, 1.08, 1.0);
+      headSphere.position.set(0, 3.75, 0.12);
+      humanHeadGroup.add(headSphere);
+      torsoGroup.add(humanHeadGroup);
+
+      // DOG HEAD SILHOUETTE (snout + cute floppy ears)
+      dogHeadGroup = new THREE.Group();
+      const dogCranium = new THREE.Mesh(new THREE.SphereGeometry(0.84, 24, 20), glassMat);
+      dogCranium.position.set(0, 3.78, 0.02);
+      dogHeadGroup.add(dogCranium);
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.95, 20), glassMat);
+      snout.rotation.x = Math.PI / 2;
+      snout.position.set(0, 3.52, 0.72);
+      dogHeadGroup.add(snout);
+      const dogNose = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 16, 16),
+        new THREE.MeshPhongMaterial({ color: 0x334155, shininess: 80 })
+      );
+      dogNose.position.set(0, 3.62, 1.18);
+      dogHeadGroup.add(dogNose);
+      [-0.78, 0.78].forEach((xSide) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), glassMat);
+        ear.scale.set(0.45, 1.35, 0.7);
+        ear.position.set(xSide, 3.65, -0.05);
+        ear.rotation.z = xSide > 0 ? -0.25 : 0.25;
+        dogHeadGroup.add(ear);
+      });
+      dogHeadGroup.visible = false;
+      torsoGroup.add(dogHeadGroup);
+
+      // BIRD HEAD & WING SILHOUETTE
+      birdHeadGroup = new THREE.Group();
+      const birdHead = new THREE.Mesh(new THREE.SphereGeometry(0.76, 24, 20), glassMat);
+      birdHead.position.set(0, 3.72, 0.08);
+      birdHeadGroup.add(birdHead);
+      // Cute translucent wing outlines on torso sides
+      [-1.95, 1.95].forEach((xSide) => {
+        const wing = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 16), glassMat);
+        wing.scale.set(0.35, 1.75, 0.75);
+        wing.position.set(xSide, 0.25, -0.1);
+        wing.rotation.z = xSide > 0 ? -0.18 : 0.18;
+        birdHeadGroup.add(wing);
+      });
+      birdHeadGroup.visible = false;
+      torsoGroup.add(birdHeadGroup);
+    }
+
+    function clearOrgans() {
+      Object.values(organGroups).forEach((grp) => {
+        if (grp && grp.parent) grp.parent.remove(grp);
+      });
+      organGroups = {};
+      organHitMeshes = [];
+      peristalsisRings = [];
+      stomachBubbles = [];
+      salivaryGlands = [];
+      gizzardGrit = [];
+      mouthUpperJaw = null;
+      mouthLowerJaw = null;
+      birdBeakUpper = null;
+      birdBeakLower = null;
+      birdCropMesh = null;
+      birdGizzardGroup = null;
+    }
+
+    function computeOrganSplineRanges(pts, vert) {
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) {
+        cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+      }
+      const total = cum[cum.length - 1] || 1;
+      const frac = (idx) => cum[Math.min(idx, cum.length - 1)] / total;
+
+      const siEndIdx = vert === 'human' ? 18 : 15;
+      const liEndIdx = pts.length - 3;
+      const lastIdx = pts.length - 1;
+
+      organSplineRanges = [
+        [0.0, frac(2)],           // Mouth
+        [frac(2), frac(5)],       // Oesophagus
+        [frac(5), frac(9)],       // Stomach
+        [frac(9), frac(siEndIdx)], // Small Intestine
+        [frac(siEndIdx), frac(liEndIdx)], // Large Intestine
+        [frac(liEndIdx), frac(lastIdx)]   // Anus
+      ];
+    }
+
+    function mapJourneyTtoSplineU(t) {
+      const tClamped = Math.max(0.0, Math.min(1.0, t));
+      const idx = getOrganIndexFromT(tClamped);
+      const org = ORGANS[idx];
+      const range = organSplineRanges[idx] || [0, 1];
+      const localAlpha = (tClamped - org.tStart) / Math.max(0.0001, org.tEnd - org.tStart);
+      return range[0] + Math.max(0, Math.min(1, localAlpha)) * (range[1] - range[0]);
+    }
+
+    function buildOrgans(vert) {
+      clearOrgans();
+      const isDog = vert === 'dog';
+      const isBird = vert === 'bird';
+      const splinePts = buildSplinePoints(vert);
+      activeCurve = new THREE.CatmullRomCurve3(splinePts);
+      computeOrganSplineRanges(splinePts, vert);
+
+      // ---- 1. MOUTH GROUP ----
+      const mouthGroup = new THREE.Group();
+      anatomyRoot.add(mouthGroup);
+      organGroups.mouth = mouthGroup;
+
+      if (isBird) {
+        // Golden yellow 3D bird beak (no teeth!)
+        const beakMat = new THREE.MeshPhongMaterial({
+          color: 0xfbbf24,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.25,
+          shininess: 90
+        });
+        birdBeakUpper = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 16), beakMat);
+        birdBeakUpper.rotation.x = Math.PI / 2 - 0.12;
+        birdBeakUpper.position.set(0, 3.55, 0.92);
+        tagOrganHit(birdBeakUpper, 'mouth');
+        mouthGroup.add(birdBeakUpper);
+
+        birdBeakLower = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 16), beakMat);
+        birdBeakLower.rotation.x = Math.PI / 2 + 0.16;
+        birdBeakLower.position.set(0, 3.36, 0.86);
+        tagOrganHit(birdBeakLower, 'mouth');
+        mouthGroup.add(birdBeakLower);
+      } else {
+        // Oral cavity + chewing teeth + tongue + salivary glands
+        const cavityMat = new THREE.MeshPhongMaterial({
+          color: 0xfb7185,
+          emissive: 0x9f1239,
+          emissiveIntensity: 0.22,
+          shininess: 50,
+          transparent: true,
+          opacity: 0.82
+        });
+        const cavity = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 18), cavityMat);
+        cavity.scale.set(1.12, 0.76, 1.15);
+        cavity.position.set(0, 3.44, 0.42);
+        tagOrganHit(cavity, 'mouth');
+        mouthGroup.add(cavity);
+
+        const toothMat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x334155, emissiveIntensity: 0.1, shininess: 100 });
+        mouthUpperJaw = new THREE.Group();
+        mouthLowerJaw = new THREE.Group();
+        mouthUpperJaw.position.set(0, 3.56, 0.62);
+        mouthLowerJaw.position.set(0, 3.32, 0.62);
+
+        const toothCount = 5;
+        for (let i = 0; i < toothCount; i++) {
+          const angle = ((i - 2) / 2) * 0.68;
+          const tx = Math.sin(angle) * 0.34;
+          const tz = Math.cos(angle) * 0.22;
+          const isCanine = isDog && (i === 1 || i === 3);
+          const geoU = isCanine ? new THREE.ConeGeometry(0.055, 0.18, 10) : new THREE.BoxGeometry(0.085, 0.095, 0.07);
+          const tU = new THREE.Mesh(geoU, toothMat);
+          if (isCanine) tU.rotation.x = Math.PI;
+          tU.position.set(tx, isCanine ? -0.04 : 0, tz);
+          tagOrganHit(tU, 'mouth');
+          mouthUpperJaw.add(tU);
+
+          const tL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.085, 0.065), toothMat);
+          tL.position.set(tx, 0, tz);
+          tagOrganHit(tL, 'mouth');
+          mouthLowerJaw.add(tL);
+        }
+        mouthGroup.add(mouthUpperJaw, mouthLowerJaw);
+
+        // Pink tongue
+        const tongue = new THREE.Mesh(
+          new THREE.SphereGeometry(0.25, 16, 12),
+          new THREE.MeshPhongMaterial({ color: 0xf43f5e, shininess: 60 })
+        );
+        tongue.scale.set(1.05, 0.38, 1.3);
+        tongue.position.set(0, 3.34, 0.56);
+        mouthGroup.add(tongue);
+      }
+
+      // Salivary glands (glowing sky-cyan spheres)
+      const glandMat = new THREE.MeshPhongMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.45,
+        shininess: 90
+      });
+      [-0.56, 0.56].forEach((gx) => {
+        const gland = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), glandMat.clone());
+        gland.position.set(gx, 3.44, 0.28);
+        tagOrganHit(gland, 'mouth');
+        mouthGroup.add(gland);
+        salivaryGlands.push(gland);
+      });
+
+      organPinAnchors.mouth = new THREE.Vector3(0, 3.55, 0.78);
+
+      // ---- 2. OESOPHAGUS GROUP ----
+      const oesoGroup = new THREE.Group();
+      anatomyRoot.add(oesoGroup);
+      organGroups.oesophagus = oesoGroup;
+
+      const oesoCurve = createOesophagusCurve(vert);
+      const oesoMat = new THREE.MeshPhongMaterial({
+        color: 0xf472b6,
+        emissive: 0xbe185d,
+        emissiveIntensity: 0.18,
+        shininess: 65,
+        transparent: true,
+        opacity: 0.76
+      });
+      const oesoTube = new THREE.Mesh(new THREE.TubeGeometry(oesoCurve, 32, 0.19, 16, false), oesoMat);
+      tagOrganHit(oesoTube, 'oesophagus');
+      oesoGroup.add(oesoTube);
+
+      // Animated peristalsis muscle rings
+      const ringMat = new THREE.MeshPhongMaterial({
+        color: 0xfda4af,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.35,
+        shininess: 80
+      });
+      for (let i = 0; i < 6; i++) {
+        const u = 0.1 + (i / 5) * 0.8;
+        const p = oesoCurve.getPoint(u);
+        const tangent = oesoCurve.getTangent(u);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.036, 10, 24), ringMat.clone());
+        ring.position.copy(p);
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+        ring.userData.baseU = u;
+        oesoGroup.add(ring);
+        peristalsisRings.push(ring);
+      }
+
+      // Bird special: CROP pouch bulging off oesophagus!
+      if (isBird) {
+        const cropMat = new THREE.MeshPhongMaterial({
+          color: 0xfb923c,
+          emissive: 0xc2410c,
+          emissiveIntensity: 0.35,
+          shininess: 75,
+          transparent: true,
+          opacity: 0.88
+        });
+        birdCropMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 20), cropMat);
+        birdCropMesh.scale.set(1.05, 1.15, 0.95);
+        birdCropMesh.position.set(0.50, 2.18, 0.28);
+        tagOrganHit(birdCropMesh, 'oesophagus');
+        oesoGroup.add(birdCropMesh);
+      }
+
+      organPinAnchors.oesophagus = isBird ? new THREE.Vector3(0.55, 2.22, 0.45) : new THREE.Vector3(0.18, 2.35, 0.25);
+
+      // ---- 3. STOMACH GROUP ----
+      const stomachGroup = new THREE.Group();
+      anatomyRoot.add(stomachGroup);
+      organGroups.stomach = stomachGroup;
+
+      const stomachCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.10, 1.44, 0.08),
+        new THREE.Vector3(0.58, 1.16, 0.16),
+        new THREE.Vector3(0.84, 0.68, 0.22),
+        new THREE.Vector3(0.52, 0.34, 0.22),
+        new THREE.Vector3(0.12, 0.24, 0.18)
+      ]);
+      const stomachShellMat = new THREE.MeshPhongMaterial({
+        color: 0xec4899,
+        emissive: 0x9d174d,
+        emissiveIntensity: 0.22,
+        shininess: 85,
+        transparent: true,
+        opacity: 0.68
+      });
+      stomachOuterMesh = new THREE.Mesh(new THREE.TubeGeometry(stomachCurve, 32, 0.44, 20, false), stomachShellMat);
+      tagOrganHit(stomachOuterMesh, 'stomach');
+      stomachGroup.add(stomachOuterMesh);
+
+      // Round fundus cap for friendly J-sac look
+      const fundus = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 20), stomachShellMat);
+      fundus.position.set(0.66, 1.05, 0.18);
+      tagOrganHit(fundus, 'stomach');
+      stomachGroup.add(fundus);
+
+      // Glowing green acid pool inside the stomach
+      const acidMat = new THREE.MeshPhongMaterial({
+        color: 0x4ade80,
+        emissive: 0x22c55e,
+        emissiveIntensity: 0.72,
+        shininess: 100,
+        transparent: true,
+        opacity: 0.85
+      });
+      stomachAcidMesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 16), acidMat);
+      stomachAcidMesh.scale.set(1.25, 0.78, 0.92);
+      stomachAcidMesh.position.set(0.62, 0.64, 0.22);
+      stomachGroup.add(stomachAcidMesh);
+
+      // Animated rising digestive juice bubbles
+      const bubbleMat = new THREE.MeshPhongMaterial({
+        color: 0xbbf7d0,
+        emissive: 0x4ade80,
+        emissiveIntensity: 0.85,
+        transparent: true,
+        opacity: 0.88
+      });
+      for (let i = 0; i < 10; i++) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.045 + (i % 3) * 0.015, 10, 10), bubbleMat);
+        b.userData = {
+          phase: (i / 10) * Math.PI * 2,
+          baseX: 0.42 + (i % 4) * 0.14,
+          baseZ: 0.14 + ((i * 7) % 3) * 0.08
+        };
+        stomachGroup.add(b);
+        stomachBubbles.push(b);
+      }
+
+      // Bird special: Muscular GIZZARD right below stomach!
+      if (isBird) {
+        birdGizzardGroup = new THREE.Group();
+        birdGizzardGroup.position.set(0.32, 0.18, 0.34);
+        const gizMat = new THREE.MeshPhongMaterial({
+          color: 0xa855f7,
+          emissive: 0x6b21a8,
+          emissiveIntensity: 0.42,
+          shininess: 80
+        });
+        const gizBody = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 18), gizMat);
+        gizBody.scale.set(1.15, 0.88, 0.92);
+        tagOrganHit(gizBody, 'stomach');
+        birdGizzardGroup.add(gizBody);
+
+        // Grinding muscle band & tiny grit pebbles
+        const band = new THREE.Mesh(
+          new THREE.TorusGeometry(0.33, 0.045, 10, 24),
+          new THREE.MeshPhongMaterial({ color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.35 })
+        );
+        band.rotation.y = Math.PI / 4;
+        birdGizzardGroup.add(band);
+
+        const gritMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 40 });
+        for (let g = 0; g < 6; g++) {
+          const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.055), gritMat);
+          pebble.position.set(
+            Math.cos(g * 1.1) * 0.22,
+            Math.sin(g * 1.3) * 0.14,
+            0.26
+          );
+          birdGizzardGroup.add(pebble);
+          gizzardGrit.push(pebble);
+        }
+        stomachGroup.add(birdGizzardGroup);
+      }
+
+      organPinAnchors.stomach = new THREE.Vector3(0.88, 0.78, 0.36);
+
+      // ---- 4. SMALL INTESTINE GROUP ----
+      const smallGroup = new THREE.Group();
+      anatomyRoot.add(smallGroup);
+      organGroups.smallIntestine = smallGroup;
+
+      const siCurve = createSmallIntestineCurve(vert);
+      const siMat = new THREE.MeshPhongMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.24,
+        shininess: 75
+      });
+      smallIntestineMesh = new THREE.Mesh(new THREE.TubeGeometry(siCurve, 130, 0.155, 14, false), siMat);
+      tagOrganHit(smallIntestineMesh, 'smallIntestine');
+      smallGroup.add(smallIntestineMesh);
+
+      // Subtle glowing crimson bloodstream ribbons wrapping near small intestine
+      const bloodMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.42
+      });
+      [-0.86, 0.86].forEach((bx) => {
+        const bCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(bx, -0.25, -0.14),
+          new THREE.Vector3(bx * 0.92, -0.95, 0.02),
+          new THREE.Vector3(bx * 0.85, -1.75, -0.12)
+        ]);
+        const vessel = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 20, 0.032, 8, false), bloodMat);
+        smallGroup.add(vessel);
+      });
+
+      organPinAnchors.smallIntestine = new THREE.Vector3(0.0, -1.05, 0.36);
+
+      // ---- 5. LARGE INTESTINE GROUP ----
+      largeIntestineGroup = new THREE.Group();
+      anatomyRoot.add(largeIntestineGroup);
+      organGroups.largeIntestine = largeIntestineGroup;
+
+      const liCurve = createLargeIntestineCurve(vert);
+      const liMat = new THREE.MeshPhongMaterial({
+        color: 0x14b8a6,
+        emissive: 0x0f766e,
+        emissiveIntensity: 0.22,
+        shininess: 65,
+        transparent: true,
+        opacity: 0.88
+      });
+      const liCore = new THREE.Mesh(new THREE.TubeGeometry(liCurve, 64, 0.22, 14, false), liMat);
+      tagOrganHit(liCore, 'largeIntestine');
+      largeIntestineGroup.add(liCore);
+
+      // Rounded haustra pouches along the large intestine so kids clearly distinguish it!
+      const pouchCount = 24;
+      for (let i = 0; i <= pouchCount; i++) {
+        const u = i / pouchCount;
+        const pt = liCurve.getPoint(u);
+        const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.255, 14, 12), liMat);
+        pouch.position.copy(pt);
+        tagOrganHit(pouch, 'largeIntestine');
+        largeIntestineGroup.add(pouch);
+      }
+
+      organPinAnchors.largeIntestine = new THREE.Vector3(-1.25 * (isDog ? 0.86 : isBird ? 0.80 : 1.0), -0.75, 0.25);
+
+      // ---- 6. ANUS GROUP ----
+      const anusGroup = new THREE.Group();
+      anatomyRoot.add(anusGroup);
+      organGroups.anus = anusGroup;
+
+      const anusMat = new THREE.MeshPhongMaterial({
+        color: 0x8b5cf6,
+        emissive: 0x5b21b6,
+        emissiveIntensity: 0.38,
+        shininess: 85
+      });
+      const exitTube = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.65, 18), anusMat);
+      exitTube.position.set(0, -3.12, 0.04);
+      tagOrganHit(exitTube, 'anus');
+      anusGroup.add(exitTube);
+
+      anusRingMesh = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.075, 12, 24), anusMat);
+      anusRingMesh.rotation.x = Math.PI / 2;
+      anusRingMesh.position.set(0, -3.45, 0.04);
+      tagOrganHit(anusRingMesh, 'anus');
+      anusGroup.add(anusRingMesh);
+
+      organPinAnchors.anus = new THREE.Vector3(0.0, -3.45, 0.28);
+
+      // Toggle silhouette heads
+      humanHeadGroup.visible = vert === 'human';
+      dogHeadGroup.visible = isDog;
+      birdHeadGroup.visible = isBird;
+
+      updateOrganHighlights();
+    }
+
+    function buildFoodBolus() {
+      bolusGroup = new THREE.Group();
+      anatomyRoot.add(bolusGroup);
+
+      // Core food sphere (morphs colour & scale across journey!)
+      bolusCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 24, 20),
+        new THREE.MeshPhongMaterial({
+          color: 0xef4444,
+          emissive: 0xdc2626,
+          emissiveIntensity: 0.55,
+          shininess: 100
+        })
+      );
+      bolusGroup.add(bolusCore);
+
+      // Outer radiant halo
+      bolusGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 18, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false
+        })
+      );
+      bolusGroup.add(bolusGlow);
+
+      // Cute tiny apple stem & green leaf (visible at start in the Mouth!)
+      appleStem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.03, 0.16, 8),
+        new THREE.MeshPhongMaterial({ color: 0x78350f })
+      );
+      appleStem.position.set(0, 0.26, 0);
+      bolusGroup.add(appleStem);
+
+      appleLeaf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 10, 8),
+        new THREE.MeshPhongMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.3 })
+      );
+      appleLeaf.scale.set(1.4, 0.45, 0.8);
+      appleLeaf.position.set(0.09, 0.30, 0);
+      appleLeaf.rotation.z = 0.4;
+      bolusGroup.add(appleLeaf);
+
+      const pointLight = new THREE.PointLight(0xfef08a, 0.9, 3.2);
+      bolusGroup.add(pointLight);
+    }
+
+    function buildParticleSystems() {
+      // Golden Nutrient Sparkles bursting out at Small Intestine
+      const nutGeo = new THREE.OctahedronGeometry(0.065, 0);
+      for (let i = 0; i < 34; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 ? 0xfef08a : i % 3 === 1 ? 0xfbbf24 : 0x38bdf8,
+          transparent: true,
+          opacity: 0
+        });
+        const p = new THREE.Mesh(nutGeo, mat);
+        const ang = (i / 34) * Math.PI * 2;
+        p.userData = {
+          dir: new THREE.Vector3(Math.cos(ang), (Math.random() - 0.5) * 0.7, Math.sin(ang)).normalize(),
+          phase: Math.random()
+        };
+        anatomyRoot.add(p);
+        nutrientSparkles.push(p);
+      }
+
+      // Blue Water Droplets absorbing out at Large Intestine
+      const dropGeo = new THREE.SphereGeometry(0.062, 12, 10);
+      for (let i = 0; i < 28; i++) {
+        const mat = new THREE.MeshPhongMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.75,
+          transparent: true,
+          opacity: 0
+        });
+        const d = new THREE.Mesh(dropGeo, mat);
+        const ang = (i / 28) * Math.PI * 2;
+        d.scale.set(0.85, 1.25, 0.85);
+        d.userData = {
+          dir: new THREE.Vector3(Math.cos(ang), (Math.random() - 0.4) * 0.5, Math.sin(ang)).normalize(),
+          phase: Math.random()
+        };
+        anatomyRoot.add(d);
+        waterDroplets.push(d);
+      }
+    }
+
+    function create3DPinLabels() {
+      labelsLayer.innerHTML = '';
+      pinElements = {};
+      ORGANS.forEach((org) => {
+        const btn = document.createElement('button');
+        btn.className = 'organ-pin px-2.5 py-1 rounded-full text-[11px] font-bold shadow-md border flex items-center gap-1.5 cursor-pointer bg-slate-900/80 text-white border-white/25 hover:border-amber-300';
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${org.colourHex}"></span><span class="pin-text">${org.number}. ${org.shortName}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          jumpToOrgan(org.index);
+        });
+        labelsLayer.appendChild(btn);
+        pinElements[org.id] = btn;
+      });
+    }
+
+    function update3DPinLabels() {
+      if (!state.showLabels || !camera || !renderer) {
+        labelsLayer.style.display = 'none';
+        return;
+      }
+      labelsLayer.style.display = 'block';
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const activeOrg = ORGANS[state.activeOrganIndex];
+
+      ORGANS.forEach((org) => {
+        const el = pinElements[org.id];
+        const anchor = organPinAnchors[org.id];
+        if (!el || !anchor) return;
+
+        // Custom bird label suffixes
+        const labelSpan = el.querySelector('.pin-text');
+        if (state.vertebrate === 'bird' && org.id === 'mouth') {
+          labelSpan.textContent = '1. Beak (Mouth)';
+        } else if (state.vertebrate === 'bird' && org.id === 'oesophagus') {
+          labelSpan.textContent = '2. Oesophagus + Crop';
+        } else if (state.vertebrate === 'bird' && org.id === 'stomach') {
+          labelSpan.textContent = '3. Stomach + Gizzard';
+        } else {
+          labelSpan.textContent = `${org.number}. ${org.shortName}`;
+        }
+
+        const v = anchor.clone().project(camera);
+        if (v.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        const x = (v.x * 0.5 + 0.5) * w;
+        const y = (-v.y * 0.5 + 0.5) * h;
+
+        el.style.left = `${Math.max(48, Math.min(w - 48, x))}px`;
+        el.style.top = `${Math.max(54, Math.min(h - 96, y))}px`;
+
+        const isActive = activeOrg.id === org.id;
+        el.style.opacity = isActive ? '1' : '0.84';
+        el.style.borderColor = isActive ? '#fbbf24' : 'rgba(255,255,255,0.25)';
+        el.style.background = isActive ? 'rgba(15, 23, 42, 0.96)' : 'rgba(15, 23, 42, 0.72)';
+        el.style.boxShadow = isActive ? '0 0 14px rgba(251, 191, 36, 0.55)' : '';
+      });
+    }
+
+    function updateOrganHighlights() {
+      const activeId = ORGANS[state.activeOrganIndex].id;
+      Object.entries(organGroups).forEach(([id, group]) => {
+        const isActive = id === activeId;
+        group.traverse((obj) => {
+          if (obj.isMesh && obj.material && 'emissiveIntensity' in obj.material) {
+            if (obj.userData.baseEmissive === undefined) {
+              obj.userData.baseEmissive = obj.material.emissiveIntensity;
+            }
+            obj.material.emissiveIntensity = isActive
+              ? Math.min(0.95, obj.userData.baseEmissive + 0.35)
+              : obj.userData.baseEmissive;
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. CAMERA ORBIT & POINTER RAYCASTING
+    // =========================================================================
+    function updateCameraPosition(instant = false) {
+      if (!camera) return;
+      const lerp = instant ? 1 : 0.12;
+      orbit.theta += (orbit.targetTheta - orbit.theta) * lerp;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * lerp;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * lerp;
+
+      const x = orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+      const y = orbit.targetY + orbit.radius * Math.cos(orbit.phi);
+      const z = orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+
+      camera.position.set(x, y, z);
+      camera.lookAt(0, orbit.targetY, 0);
+    }
+
+    function setCameraView(mode) {
+      state.cameraMode = mode;
+      if (mode === 'front') {
+        orbit.targetTheta = 0.0;
+        orbit.targetPhi = 1.54;
+        orbit.targetRadius = 10.4;
+      } else if (mode === 'side') {
+        orbit.targetTheta = Math.PI * 0.48;
+        orbit.targetPhi = 1.52;
+        orbit.targetRadius = 10.6;
+      } else {
+        orbit.targetTheta = 0.34;
+        orbit.targetPhi = 1.44;
+        orbit.targetRadius = 10.6;
+      }
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        const active = btn.dataset.cam === mode;
+        btn.className = active
+          ? 'cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold bg-teal-500 text-white transition'
+          : 'cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition';
+      });
+      SoundFX.click();
+    }
+
+    function setupPointerControls() {
+      const dom = renderer.domElement;
+
+      dom.addEventListener('pointerdown', (e) => {
+        orbit.dragging = true;
+        orbit.pointerId = e.pointerId;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        orbit.downX = e.clientX;
+        orbit.downY = e.clientY;
+        try { dom.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      dom.addEventListener('pointermove', (e) => {
+        if (!orbit.dragging || e.pointerId !== orbit.pointerId) return;
+        const dx = e.clientX - orbit.lastX;
+        const dy = e.clientY - orbit.lastY;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+
+        orbit.targetTheta -= dx * 0.0085;
+        orbit.targetPhi = Math.max(0.45, Math.min(2.55, orbit.targetPhi - dy * 0.0075));
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        if (e.pointerId === orbit.pointerId) {
+          orbit.dragging = false;
+          try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          // Detect click (minimal drag) -> Raycast 3D organ selection!
+          const dist = Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY);
+          if (dist < 6) {
+            const rect = dom.getBoundingClientRect();
+            pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(organHitMeshes, false);
+            if (hits.length > 0 && hits[0].object.userData.organId) {
+              const foundIdx = ORGANS.findIndex((o) => o.id === hits[0].object.userData.organId);
+              if (foundIdx !== -1) jumpToOrgan(foundIdx);
+            }
+          }
+        }
+      });
+
+      dom.addEventListener('pointercancel', () => {
+        orbit.dragging = false;
+      });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.targetRadius = Math.max(6.2, Math.min(15.5, orbit.targetRadius + e.deltaY * 0.006));
+      }, { passive: false });
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    // =========================================================================
+    // 6. ANIMATION LOOP (BOLUS SPLINE, PERISTALSIS, CHURNING & PARTICLES)
+    // =========================================================================
+    function getOrganIndexFromT(t) {
+      for (let i = 0; i < ORGANS.length; i++) {
+        if (t >= ORGANS[i].tStart && t <= ORGANS[i].tEnd) return i;
+      }
+      return ORGANS.length - 1;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Advance journey along spline when playing
+      if (state.isPlaying && !state.isPaused) {
+        const vertSpeed = VERTEBRATES[state.vertebrate].speedFactor;
+        const baseRate = 0.052; // ~19 seconds for full guided tour at 1.0x
+        state.journeyT += dt * baseRate * state.speed * vertSpeed;
+
+        if (state.journeyT >= 1.0) {
+          state.journeyT = 1.0;
+          state.isPlaying = false;
+          state.journeyCompleted = true;
+          updateUIForJourneyEnd();
+        }
+
+        const newIdx = getOrganIndexFromT(state.journeyT);
+        if (newIdx !== state.activeOrganIndex) {
+          state.activeOrganIndex = newIdx;
+          SoundFX.organEnter(ORGANS[newIdx].id);
+          updateOrganHighlights();
+          syncAllOrganUI();
+        }
+        updateProgressUI();
+      }
+
+      // Position & transform Food Bolus along the exact 3D spline
+      if (activeCurve && bolusGroup) {
+        const tClamped = Math.max(0.0, Math.min(1.0, state.journeyT));
+        const splineU = mapJourneyTtoSplineU(tClamped);
+        const pos = activeCurve.getPointAt(Math.max(0.0, Math.min(1.0, splineU)));
+        bolusGroup.position.copy(pos);
+
+        // Morph food bolus appearance by stage
+        const activeId = ORGANS[state.activeOrganIndex].id;
+        const pulse = 1 + Math.sin(elapsed * 7) * 0.08;
+
+        appleStem.visible = tClamped < 0.08;
+        appleLeaf.visible = tClamped < 0.08;
+
+        if (activeId === 'mouth') {
+          bolusCore.material.color.setHex(0xef4444);
+          bolusCore.material.emissive.setHex(0xdc2626);
+          bolusGroup.scale.setScalar(1.05 * pulse);
+        } else if (activeId === 'oesophagus') {
+          bolusCore.material.color.setHex(0xfb923c);
+          bolusCore.material.emissive.setHex(0xea580c);
+          bolusGroup.scale.set(0.84, 1.18, 0.84);
+        } else if (activeId === 'stomach') {
+          bolusCore.material.color.setHex(0x84cc16);
+          bolusCore.material.emissive.setHex(0x4d7c0f);
+          bolusGroup.scale.set(1.12 * pulse, 0.92, 1.08);
+        } else if (activeId === 'smallIntestine') {
+          bolusCore.material.color.setHex(0xfbbf24);
+          bolusCore.material.emissive.setHex(0xd97706);
+          const shrink = 0.92 - ((tClamped - 0.45) / 0.30) * 0.25;
+          bolusGroup.scale.setScalar(Math.max(0.66, shrink) * pulse);
+        } else if (activeId === 'largeIntestine') {
+          bolusCore.material.color.setHex(0xb45309);
+          bolusCore.material.emissive.setHex(0x78350f);
+          bolusGroup.scale.setScalar(0.76 * pulse);
+        } else {
+          bolusCore.material.color.setHex(0x92400e);
+          bolusCore.material.emissive.setHex(0x451a03);
+          bolusGroup.scale.setScalar(0.68);
+        }
+        bolusGlow.scale.setScalar(1.0 + Math.sin(elapsed * 5) * 0.14);
+      }
+
+      // Organ-specific lively animations!
+      const activeId = ORGANS[state.activeOrganIndex].id;
+
+      // 1. Mouth chewing & salivary glow
+      const chewAmp = activeId === 'mouth' ? 0.065 : 0.012;
+      const chewWave = Math.sin(elapsed * (activeId === 'mouth' ? 11 : 2.5));
+      if (mouthUpperJaw && mouthLowerJaw) {
+        mouthUpperJaw.position.y = 3.56 + chewWave * chewAmp;
+        mouthLowerJaw.position.y = 3.32 - chewWave * chewAmp;
+      }
+      if (birdBeakUpper && birdBeakLower) {
+        birdBeakUpper.rotation.x = Math.PI / 2 - 0.12 - Math.abs(chewWave) * (activeId === 'mouth' ? 0.18 : 0.03);
+        birdBeakLower.rotation.x = Math.PI / 2 + 0.16 + Math.abs(chewWave) * (activeId === 'mouth' ? 0.18 : 0.03);
+      }
+      salivaryGlands.forEach((g, idx) => {
+        const s = activeId === 'mouth' ? 1.15 + Math.sin(elapsed * 9 + idx) * 0.22 : 1.0;
+        g.scale.setScalar(s);
+      });
+
+      // 2. Oesophagus peristalsis ring wave + Bird crop pulse
+      peristalsisRings.forEach((ring, i) => {
+        const wavePos = (elapsed * 1.4) % 1.0;
+        const dist = Math.abs(ring.userData.baseU - wavePos);
+        const boost = activeId === 'oesophagus' ? Math.max(0, 1 - dist * 4.5) * 0.42 : Math.max(0, 1 - dist * 4.5) * 0.12;
+        ring.scale.setScalar(1 + boost);
+      });
+      if (birdCropMesh) {
+        const cPulse = activeId === 'oesophagus' ? 1 + Math.sin(elapsed * 8) * 0.14 : 1 + Math.sin(elapsed * 2) * 0.03;
+        birdCropMesh.scale.set(1.05 * cPulse, 1.15 * cPulse, 0.95 * cPulse);
+      }
+
+      // 3. Stomach churning & rising green acid bubbles + Bird gizzard grind
+      if (organGroups.stomach) {
+        const churn = activeId === 'stomach' ? 0.065 : 0.015;
+        const sX = 1 + Math.sin(elapsed * 7.5) * churn;
+        const sY = 1 + Math.cos(elapsed * 7.5) * churn;
+        if (stomachOuterMesh) stomachOuterMesh.scale.set(sX, sY, 1);
+        if (stomachAcidMesh) stomachAcidMesh.scale.set(1.25 * sX, 0.78 * sY, 0.92);
+      }
+      stomachBubbles.forEach((b) => {
+        const speed = activeId === 'stomach' ? 1.8 : 0.6;
+        const cycle = ((elapsed * speed + b.userData.phase) % 1.0);
+        b.position.set(
+          b.userData.baseX + Math.sin(elapsed * 4 + b.userData.phase) * 0.06,
+          0.42 + cycle * 0.62,
+          b.userData.baseZ
+        );
+        b.scale.setScalar(Math.sin(cycle * Math.PI) * (activeId === 'stomach' ? 1.35 : 0.8));
+      });
+      if (birdGizzardGroup) {
+        const gSpeed = activeId === 'stomach' ? 12 : 2.5;
+        birdGizzardGroup.rotation.z = Math.sin(elapsed * gSpeed) * (activeId === 'stomach' ? 0.24 : 0.05);
+        gizzardGrit.forEach((p, idx) => {
+          p.rotation.x += dt * (activeId === 'stomach' ? 6 : 1);
+          p.rotation.y += dt * (activeId === 'stomach' ? 5 : 1);
+        });
+      }
+
+      // 4. Small Intestine Golden Nutrient Sparkles bursting into blood!
+      const showNutrients = activeId === 'smallIntestine';
+      const bolusPos = bolusGroup ? bolusGroup.position : new THREE.Vector3(0, -1, 0.2);
+      nutrientSparkles.forEach((p) => {
+        if (showNutrients) {
+          const cycle = (elapsed * 1.45 + p.userData.phase) % 1.0;
+          p.position.copy(bolusPos).addScaledVector(p.userData.dir, 0.18 + cycle * 1.35);
+          p.material.opacity = Math.sin(cycle * Math.PI) * 0.95;
+          p.rotation.x += dt * 4;
+          p.rotation.y += dt * 5;
+          p.scale.setScalar(0.75 + Math.sin(cycle * Math.PI) * 0.7);
+        } else {
+          p.material.opacity = Math.max(0, p.material.opacity - dt * 3);
+        }
+      });
+
+      // 5. Large Intestine Blue Water Droplets absorbing outwards!
+      const showWater = activeId === 'largeIntestine';
+      waterDroplets.forEach((d) => {
+        if (showWater) {
+          const cycle = (elapsed * 1.25 + d.userData.phase) % 1.0;
+          d.position.copy(bolusPos).addScaledVector(d.userData.dir, 0.22 + cycle * 1.05);
+          d.material.opacity = Math.sin(cycle * Math.PI) * 0.92;
+          d.scale.set(0.8, 1.25, 0.8).multiplyScalar(0.7 + Math.sin(cycle * Math.PI) * 0.55);
+        } else {
+          d.material.opacity = Math.max(0, d.material.opacity - dt * 3);
+        }
+      });
+
+      // 6. Anus gentle exit pulse
+      if (anusRingMesh) {
+        const aPulse = activeId === 'anus' ? 1 + Math.sin(elapsed * 8) * 0.16 : 1.0;
+        anusRingMesh.scale.setScalar(aPulse);
+      }
+
+      // Gentle ambient sway when not dragging
+      if (!orbit.dragging && state.cameraMode === 'orbit') {
+        orbit.targetTheta += dt * 0.055;
+      }
+
+      updateCameraPosition(false);
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+      update3DPinLabels();
+    }
+
+    // =========================================================================
+    // 7. UI BUILDERS & SYNCHRONISATION
+    // =========================================================================
+    function buildOrganJumpButtons() {
+      const grid = document.getElementById('organJumpGrid');
+      grid.innerHTML = '';
+      ORGANS.forEach((org) => {
+        const btn = document.createElement('button');
+        btn.dataset.organIdx = org.index;
+        btn.className = 'organ-jump-btn tactile-btn p-2 rounded-2xl border-2 text-left flex items-center gap-2 bg-white border-slate-200 hover:border-teal-400';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-xl flex items-center justify-center text-sm shrink-0 text-white font-bold shadow-sm" style="background:${org.colourHex}">${org.number}</span>
+          <span class="font-display font-bold text-xs sm:text-[13px] text-slate-800 leading-tight truncate">${org.shortName}</span>
+        `;
+        btn.addEventListener('click', () => jumpToOrgan(org.index));
+        grid.appendChild(btn);
+      });
+    }
+
+    function buildOrganReferenceCards() {
+      const wrap = document.getElementById('organCardsContainer');
+      wrap.innerHTML = '';
+      ORGANS.forEach((org) => {
+        const card = document.createElement('div');
+        card.className = `rounded-3xl p-4 border-2 ${org.lightBg} flex flex-col justify-between gap-3 transition hover:shadow-md cursor-pointer`;
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg text-white font-bold shadow-sm" style="background:${org.colourHex}">${org.emoji}</span>
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Stage ${org.number}</div>
+                  <h3 class="font-display font-bold text-lg text-slate-900 leading-none">${org.name}</h3>
+                </div>
+              </div>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">${org.cardSummary}</p>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${org.keyTerms.map((term) => `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${org.badgeClass}">${term}</span>`).join('')}
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-200/70 space-y-2">
+            <p class="text-xs text-slate-600"><strong>Did you know?</strong> ${org.funFact}</p>
+            <button class="tactile-btn w-full py-2 rounded-xl bg-white hover:bg-slate-900 hover:text-white text-slate-800 text-xs font-bold border border-slate-200 shadow-sm transition">
+              Spotlight ${org.name} in 3D ↑
+            </button>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          jumpToOrgan(org.index);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        wrap.appendChild(card);
+      });
+    }
+
+    function syncAllOrganUI() {
+      const org = ORGANS[state.activeOrganIndex];
+      const vert = VERTEBRATES[state.vertebrate];
+
+      // HUD badges
+      document.getElementById('hudOrganDot').style.background = org.colourHex;
+      document.getElementById('hudOrganName').textContent = `${org.number}. ${org.name}`;
+      document.getElementById('foodStateBadge').textContent = org.foodState;
+      document.getElementById('narratorEmoji').textContent = org.emoji;
+      document.getElementById('narratorTitle').textContent = org.narratorTitle;
+      document.getElementById('narratorStepTag').textContent = `Stage ${org.number} / 6`;
+
+      // Dynamic narrator text adapts slightly for Bird crop/gizzard or Dog short tract!
+      let liveNarrator = org.narratorText;
+      if (state.vertebrate === 'bird' && org.id === 'mouth') {
+        liveNarrator = 'No teeth here! The bird uses its lightweight beak to scoop and swallow seeds whole down towards its crop.';
+      } else if (state.vertebrate === 'bird' && org.id === 'oesophagus') {
+        liveNarrator = 'Watch the glowing orange Crop pouch! The bird temporarily stores and softens swallowed seeds here before digestion.';
+      } else if (state.vertebrate === 'bird' && org.id === 'stomach') {
+        liveNarrator = 'Food passes from the stomach straight into the muscular Gizzard (purple-red), where swallowed grit grinds hard seeds into paste!';
+      } else if (state.vertebrate === 'dog' && org.id === 'smallIntestine') {
+        liveNarrator = 'Golden nutrients burst into the dog’s bloodstream! Notice how the coils are shorter because meat digests quickly.';
+      }
+      document.getElementById('narratorText').textContent = liveNarrator;
+
+      // Science Secret card
+      const badge = document.getElementById('secretOrganBadge');
+      badge.textContent = `${org.number}. ${org.name}`;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${org.badgeClass}`;
+      document.getElementById('secretMainText').textContent = org.scienceSecret;
+      document.getElementById('secretVertIcon').textContent = vert.icon;
+      document.getElementById('secretVertTitle').textContent = vert.adaptTitle;
+      document.getElementById('secretVertText').textContent = vert.adaptByOrgan[org.id];
+
+      // Highlight active Organ Jump button
+      document.querySelectorAll('.organ-jump-btn').forEach((btn) => {
+        const idx = Number(btn.dataset.organIdx);
+        if (idx === state.activeOrganIndex) {
+          btn.className = 'organ-jump-btn tactile-btn p-2 rounded-2xl border-2 text-left flex items-center gap-2 bg-amber-50 border-amber-400 shadow-sm ring-2 ring-amber-200';
+        } else {
+          btn.className = 'organ-jump-btn tactile-btn p-2 rounded-2xl border-2 text-left flex items-center gap-2 bg-white border-slate-200 hover:border-teal-400';
+        }
+      });
+
+      updateProgressUI();
+    }
+
+    function updateProgressUI() {
+      const pct = Math.round(state.journeyT * 100);
+      document.getElementById('progressPct').textContent = `${pct}%`;
+      document.getElementById('progressFill').style.width = `${pct}%`;
+    }
+
+    function updateUIForJourneyEnd() {
+      SoundFX.organEnter('anus');
+      const launchText = document.getElementById('launchBtnText');
+      launchText.textContent = 'Swallow Another Apple!';
+      document.getElementById('launchBtn').classList.add('pulse-ring');
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = '⏸️ Pause';
+
+      document.getElementById('narratorEmoji').textContent = '🎉';
+      document.getElementById('narratorTitle').textContent = 'Digestion Journey Complete!';
+      document.getElementById('narratorText').textContent = 'Amazing! Nutrients powered the body via the blood, water was rescued in the large intestine, and leftover solid waste exited safely. Try switching to Dog or Bird next!';
+    }
+
+    function launchJourney() {
+      SoundFX.swallow();
+      state.journeyT = 0.0;
+      state.activeOrganIndex = 0;
+      state.isPlaying = true;
+      state.isPaused = false;
+      state.journeyCompleted = false;
+
+      document.getElementById('launchBtn').classList.remove('pulse-ring');
+      document.getElementById('launchBtnText').textContent = 'Restart Swallow';
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.disabled = false;
+      pauseBtn.textContent = '⏸️ Pause';
+
+      updateOrganHighlights();
+      syncAllOrganUI();
+    }
+
+    function togglePause() {
+      if (!state.isPlaying) return;
+      state.isPaused = !state.isPaused;
+      document.getElementById('pauseBtn').textContent = state.isPaused ? '▶️ Resume' : '⏸️ Pause';
+      SoundFX.click();
+    }
+
+    function resetJourney() {
+      SoundFX.click();
+      state.isPlaying = false;
+      state.isPaused = false;
+      state.journeyCompleted = false;
+      state.journeyT = 0.02;
+      state.activeOrganIndex = 0;
+
+      document.getElementById('launchBtn').classList.add('pulse-ring');
+      document.getElementById('launchBtnText').textContent = 'Swallow Food Bolus!';
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = '⏸️ Pause';
+
+      updateOrganHighlights();
+      syncAllOrganUI();
+    }
+
+    function jumpToOrgan(idx) {
+      const org = ORGANS[idx];
+      if (!org) return;
+      state.activeOrganIndex = idx;
+      state.journeyT = org.tFocus;
+      state.isPlaying = false;
+      state.isPaused = false;
+
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = '⏸️ Pause';
+      document.getElementById('launchBtnText').textContent = 'Swallow Food Bolus!';
+
+      SoundFX.organEnter(org.id);
+      updateOrganHighlights();
+      syncAllOrganUI();
+    }
+
+    function switchVertebrate(vertId) {
+      if (!VERTEBRATES[vertId]) return;
+      state.vertebrate = vertId;
+      const v = VERTEBRATES[vertId];
+
+      // Rebuild vertebrate-adapted 3D organs & spline
+      if (scene) {
+        buildOrgans(vertId);
+      }
+
+      // Update HUD badge
+      document.getElementById('hudVertIcon').textContent = v.icon;
+      document.getElementById('hudVertName').textContent = v.name;
+      document.getElementById('hudVertTag').textContent = v.tag;
+
+      // Update switcher button styles
+      document.querySelectorAll('.vert-btn').forEach((btn) => {
+        const active = btn.dataset.vert === vertId;
+        if (active) {
+          const ring = vertId === 'human'
+            ? 'border-teal-500 bg-teal-50'
+            : vertId === 'dog'
+              ? 'border-amber-500 bg-amber-50'
+              : 'border-sky-500 bg-sky-50';
+          btn.className = `vert-btn tactile-btn p-2.5 rounded-2xl border-2 ${ring} text-left shadow-sm`;
+        } else {
+          btn.className = 'vert-btn tactile-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left';
+        }
+      });
+
+      SoundFX.switchAnimal();
+      syncAllOrganUI();
+    }
+
+    // =========================================================================
+    // 8. TAB NAVIGATION & ORGAN DETECTIVE QUIZ
+    // =========================================================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabId}`);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = active
+          ? 'tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base bg-white text-teal-800 border-t-2 border-x-2 border-teal-500 -mb-px flex items-center gap-2'
+          : 'tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2';
+      });
+      SoundFX.click();
+    }
+
+    function renderQuiz() {
+      const dotsWrap = document.getElementById('quizDots');
+      dotsWrap.innerHTML = '';
+      for (let i = 0; i < QUIZ_QUESTIONS.length; i++) {
+        const dot = document.createElement('div');
+        let cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (i < state.quizIndex) cls += 'bg-emerald-500';
+        else if (i === state.quizIndex) cls += 'bg-violet-600';
+        else cls += 'bg-slate-200';
+        dot.className = cls;
+        dotsWrap.appendChild(dot);
+      }
+
+      document.getElementById('quizScoreText').textContent = String(state.quizScore);
+      document.getElementById('quizStreakText').textContent = String(state.quizStreak);
+      document.getElementById('headerQuizScore').textContent = `${state.quizScore}/6`;
+
+      const qBox = document.getElementById('quizQuestionBox');
+      const cBox = document.getElementById('quizCompleteBox');
+
+      if (state.quizIndex >= QUIZ_QUESTIONS.length) {
+        qBox.classList.add('hidden');
+        cBox.classList.remove('hidden');
+        const score = state.quizScore;
+        document.getElementById('quizMedal').textContent = score === 6 ? '🏆' : score >= 4 ? '🌟' : '🔬';
+        document.getElementById('quizResultTitle').textContent =
+          score === 6
+            ? 'Perfect 6/6 — Digestive Master Scientist!'
+            : score >= 4
+              ? `Great Job! You Scored ${score} out of 6!`
+              : `Good Try! You Scored ${score} out of 6!`;
+        document.getElementById('quizResultSummary').textContent =
+          score === 6
+            ? 'You know every single digestive organ and how humans, dogs and birds digest their meals. Truly brilliant Cambridge science!'
+            : 'Explore the 3D digestive journey and comparison table above, then play again to aim for a full 6 out of 6 score!';
+        return;
+      }
+
+      qBox.classList.remove('hidden');
+      cBox.classList.add('hidden');
+
+      const q = QUIZ_QUESTIONS[state.quizIndex];
+      state.quizAnswered = false;
+      document.getElementById('quizNumberTag').textContent = `Case ${state.quizIndex + 1} of ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quizPrompt').textContent = q.prompt;
+
+      const fb = document.getElementById('quizFeedback');
+      fb.classList.add('hidden');
+      document.getElementById('quizNextBtn').classList.add('hidden');
+
+      const optWrap = document.getElementById('quizOptions');
+      optWrap.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt tactile-btn p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-violet-400 hover:bg-violet-50/50 text-left flex items-center gap-3 font-semibold text-slate-800 text-sm shadow-sm';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 font-display font-bold flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span>${optText}</span>
+        `;
+        btn.addEventListener('click', () => handleQuizAnswer(idx, btn));
+        optWrap.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(chosenIdx, clickedBtn) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+
+      const q = QUIZ_QUESTIONS[state.quizIndex];
+      const isRight = chosenIdx === q.correct;
+
+      const allBtns = document.querySelectorAll('.quiz-opt');
+      allBtns.forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === q.correct) {
+          b.className = 'quiz-opt p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-950 text-left flex items-center gap-3 font-bold text-sm shadow-sm';
+        } else if (idx === chosenIdx && !isRight) {
+          b.className = 'quiz-opt p-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 text-rose-900 text-left flex items-center gap-3 font-semibold text-sm opacity-90';
+        } else {
+          b.className = 'quiz-opt p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-400 text-left flex items-center gap-3 font-medium text-sm';
+        }
+      });
+
+      const fb = document.getElementById('quizFeedback');
+      fb.classList.remove('hidden');
+      if (isRight) {
+        state.quizScore += 1;
+        state.quizStreak += 1;
+        SoundFX.correct();
+        fb.className = 'rounded-2xl p-4 text-sm font-medium border border-emerald-300 bg-emerald-50 text-emerald-950';
+        fb.innerHTML = `<strong>✅ Spot on!</strong> ${q.explanation}`;
+      } else {
+        state.quizStreak = 0;
+        SoundFX.wrong();
+        fb.className = 'rounded-2xl p-4 text-sm font-medium border border-amber-300 bg-amber-50 text-amber-950';
+        fb.innerHTML = `<strong>💡 Not quite!</strong> The right answer is <strong>${q.options[q.correct]}</strong>. ${q.explanation}`;
+      }
+
+      document.getElementById('quizScoreText').textContent = String(state.quizScore);
+      document.getElementById('quizStreakText').textContent = String(state.quizStreak);
+      document.getElementById('headerQuizScore').textContent = `${state.quizScore}/6`;
+
+      const nextBtn = document.getElementById('quizNextBtn');
+      nextBtn.textContent = state.quizIndex === QUIZ_QUESTIONS.length - 1 ? 'See Final Badge 🏆' : 'Next Mystery →';
+      nextBtn.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 9. WIRE UP EVENTS & BOOT
+    // =========================================================================
+    function bindEvents() {
+      document.getElementById('launchBtn').addEventListener('click', launchJourney);
+      document.getElementById('pauseBtn').addEventListener('click', togglePause);
+      document.getElementById('resetJourneyBtn').addEventListener('click', resetJourney);
+
+      document.getElementById('speedSlider').addEventListener('input', (e) => {
+        state.speed = parseFloat(e.target.value);
+        document.getElementById('speedReadout').textContent = `${state.speed.toFixed(1)}×`;
+      });
+
+      document.querySelectorAll('.vert-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchVertebrate(btn.dataset.vert));
+      });
+
+      document.querySelectorAll('.focus-vert-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchVertebrate(btn.dataset.focusVert);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setCameraView(btn.dataset.cam));
+      });
+
+      document.getElementById('resetCamBtn').addEventListener('click', () => setCameraView('orbit'));
+
+      document.getElementById('toggleLabelsBtn').addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        document.getElementById('labelsBtnText').textContent = state.showLabels ? 'Labels: ON' : 'Labels: OFF';
+        SoundFX.click();
+      });
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        const isMuted = SoundFX.toggleMute();
+        document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊';
+        document.getElementById('muteText').textContent = isMuted ? 'Muted' : 'SFX ON';
+      });
+
+      document.getElementById('jumpQuizBtn').addEventListener('click', () => {
+        switchTab('quiz');
+        document.getElementById('explorerTabsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('quizNextBtn').addEventListener('click', () => {
+        SoundFX.click();
+        state.quizIndex += 1;
+        renderQuiz();
+      });
+
+      document.getElementById('quizRestartBtn').addEventListener('click', () => {
+        SoundFX.click();
+        state.quizIndex = 0;
+        state.quizScore = 0;
+        state.quizStreak = 0;
+        renderQuiz();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      buildOrganJumpButtons();
+      buildOrganReferenceCards();
+      bindEvents();
+      initThree();
+      syncAllOrganUI();
+      renderQuiz();
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2512 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Sound Wave Studio — Cambridge Stage 5 Science Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0f7ff 0%, #eef2ff 45%, #ecfeff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    #stage-container {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage-container:active {
+      cursor: grabbing;
+    }
+    /* Custom chunky range sliders */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 9999px;
+      outline: none;
+      transition: background 0.15s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid currentColor;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid currentColor;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    .tactile-btn {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.06); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.9; }
+    }
+    .animate-soft-pulse {
+      animation: pulseRing 2.2s infinite ease-in-out;
+    }
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-indigo-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center text-white text-2xl shadow-md shadow-indigo-200">
+          🔊
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-none">
+              3D Sound Wave Studio
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+              Cambridge Stage 5 · Unit 2 Review
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+            Vibrations · Solid, Liquid, Gas &amp; Vacuum · Volume (dB), Muffling &amp; Pitch (Hz)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="btn-live-tone-top" type="button"
+          class="tactile-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 border-b-4 border-b-emerald-300">
+          <span id="live-tone-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="live-tone-label">Live Tone: Off</span>
+        </button>
+
+        <button id="btn-mute" type="button"
+          class="tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 border-b-4 border-b-slate-300"
+          aria-pressed="false" title="Mute or unmute all studio sounds">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-text">Audio On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+    <!-- 12-Column Interactive Studio Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT: 3D Acoustic Wave Tunnel Stage (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div class="relative rounded-3xl overflow-hidden bg-slate-950 border-2 border-indigo-200/80 shadow-xl shadow-indigo-900/10">
+
+          <!-- Top HUD Overlay inside 3D Viewport -->
+          <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <!-- Live Sensor Pills -->
+            <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+              <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-cyan-400/30 text-white shadow-sm">
+                <div class="text-[10px] uppercase tracking-wider text-cyan-300 font-bold">Received Volume</div>
+                <div class="font-display text-lg font-bold leading-tight flex items-baseline gap-1">
+                  <span id="hud-received-db">75</span>
+                  <span class="text-xs text-cyan-200">dB</span>
+                  <span id="hud-db-badge" class="ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-sans font-semibold">Clear</span>
+                </div>
+              </div>
+
+              <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-fuchsia-400/30 text-white shadow-sm">
+                <div class="text-[10px] uppercase tracking-wider text-fuchsia-300 font-bold">Pitch</div>
+                <div class="font-display text-lg font-bold leading-tight flex items-baseline gap-1">
+                  <span id="hud-pitch-hz">440</span>
+                  <span class="text-xs text-fuchsia-200">Hz</span>
+                </div>
+              </div>
+
+              <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-amber-400/30 text-white shadow-sm">
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Wave Speed</div>
+                <div class="font-display text-lg font-bold leading-tight flex items-baseline gap-1">
+                  <span id="hud-speed">343</span>
+                  <span class="text-xs text-amber-200">m/s</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Camera View Switcher -->
+            <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900/80 backdrop-blur-md border border-white/15 pointer-events-auto">
+              <button type="button" data-cam="3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500 text-white shadow-sm">3D View</button>
+              <button type="button" data-cam="side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Side</button>
+              <button type="button" data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Top</button>
+            </div>
+          </div>
+
+          <!-- 3D WebGL Canvas Mount -->
+          <div id="stage-container" class="relative w-full h-[430px] sm:h-[490px] lg:h-[530px]">
+            <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-900">
+              <div class="text-4xl mb-2">🔊</div>
+              <h3 class="font-display text-xl font-bold">3D View Unavailable</h3>
+              <p class="text-sm text-slate-300 mt-1 max-w-md">Your browser could not start WebGL. You can still use the controls, audio tone, wave comparator, and Sound Engineer Rescue missions below!</p>
+            </div>
+          </div>
+
+          <!-- Floating Pulse / Vacuum Status Toast -->
+          <div id="stage-toast" class="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-14 z-10 opacity-0 transition-opacity duration-300 px-4 py-2 rounded-full bg-slate-900/90 border border-cyan-400/40 text-cyan-100 text-xs sm:text-sm font-semibold shadow-lg whitespace-nowrap">
+            🔊 Sound pulse travelling through Gas (Air)!
+          </div>
+
+          <!-- Bottom Legend Strip inside 3D Viewport -->
+          <div class="absolute bottom-2.5 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none text-[11px] font-semibold text-slate-300">
+            <div class="flex items-center gap-3 bg-slate-900/75 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">
+              <span>📢 Left: Vibrating Speaker</span>
+              <span class="text-slate-500">·</span>
+              <span>🛡️ Centre: Muffling Slot</span>
+              <span class="text-slate-500">·</span>
+              <span>👂 Right: Ear &amp; dB Sensor</span>
+            </div>
+            <div class="bg-slate-900/75 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10 text-cyan-200">
+              🖱️ Drag to orbit · Scroll to zoom
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Presets & Wave Ribbon Toggle Strip -->
+        <div class="bg-white/90 backdrop-blur-sm rounded-2xl p-3 border border-indigo-100 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Try a Preset:</span>
+            <button type="button" data-preset="whisper" class="preset-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200">🤫 Quiet Whisper</button>
+            <button type="button" data-preset="foghorn" class="preset-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">🚢 Deep Foghorn</button>
+            <button type="button" data-preset="whistle" class="preset-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200">🎵 High Whistle</button>
+            <button type="button" data-preset="space" class="preset-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white border border-slate-700">🌌 Space Test</button>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none px-2 py-1 rounded-lg hover:bg-slate-100">
+            <input id="toggle-wave-ribbon" type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded" />
+            <span>Show 3D Wave Trace</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- RIGHT: Hands-On Control Panel (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Control Deck Card -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-indigo-100 shadow-lg shadow-indigo-900/5 space-y-4">
+
+          <!-- 1. Medium Selector -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-display text-base font-bold text-slate-800 flex items-center gap-1.5">
+                <span>1️⃣</span> Choose the Medium (Material)
+              </h2>
+              <span id="medium-pill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">
+                Gas (Air)
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-medium="solid"
+                class="medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-indigo-50">
+                <div class="font-display text-sm font-bold text-slate-800">🧱 Solid (Steel)</div>
+                <div class="text-[11px] text-slate-500 leading-tight mt-0.5">Tight particles · Fastest (~5,000 m/s)</div>
+              </button>
+
+              <button type="button" data-medium="liquid"
+                class="medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-cyan-50">
+                <div class="font-display text-sm font-bold text-slate-800">💧 Liquid (Water)</div>
+                <div class="text-[11px] text-slate-500 leading-tight mt-0.5">Close particles · Medium (~1,500 m/s)</div>
+              </button>
+
+              <button type="button" data-medium="gas"
+                class="medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-sky-400 bg-sky-50 ring-2 ring-sky-200">
+                <div class="font-display text-sm font-bold text-sky-900">💨 Gas (Air)</div>
+                <div class="text-[11px] text-sky-700 leading-tight mt-0.5">Spread out · Slower (~343 m/s)</div>
+              </button>
+
+              <button type="button" data-medium="vacuum"
+                class="medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100">
+                <div class="font-display text-sm font-bold text-slate-800">🌌 Space Vacuum</div>
+                <div class="text-[11px] text-slate-500 leading-tight mt-0.5">ZERO particles · 0 dB silence!</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Volume (Amplitude) Slider -->
+          <div class="bg-gradient-to-r from-indigo-50/70 to-cyan-50/60 p-3.5 rounded-2xl border border-indigo-100">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="slider-volume" class="font-display text-sm font-bold text-slate-800">
+                2️⃣ Volume / Vibration Size (Amplitude)
+              </label>
+              <span class="font-display text-base font-bold text-indigo-700 bg-white px-2.5 py-0.5 rounded-lg border border-indigo-200 shadow-sm">
+                <span id="val-volume">75</span> dB
+              </span>
+            </div>
+            <input id="slider-volume" type="range" min="30" max="105" step="1" value="75"
+              class="lab-slider w-full text-indigo-600 bg-indigo-200" />
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mt-1.5">
+              <span>30 dB Whisper</span>
+              <span id="label-volume-desc" class="text-indigo-700 font-bold">🗣️ Busy Classroom</span>
+              <span>105 dB Jet</span>
+            </div>
+          </div>
+
+          <!-- 3. Pitch (Frequency) Slider -->
+          <div class="bg-gradient-to-r from-fuchsia-50/70 to-amber-50/60 p-3.5 rounded-2xl border border-fuchsia-100">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="slider-pitch" class="font-display text-sm font-bold text-slate-800">
+                3️⃣ Pitch / Vibration Speed (Frequency)
+              </label>
+              <span class="font-display text-base font-bold text-fuchsia-700 bg-white px-2.5 py-0.5 rounded-lg border border-fuchsia-200 shadow-sm">
+                <span id="val-pitch">440</span> Hz
+              </span>
+            </div>
+            <input id="slider-pitch" type="range" min="180" max="880" step="5" value="440"
+              class="lab-slider w-full text-fuchsia-600 bg-fuchsia-200" />
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mt-1.5">
+              <span>180 Hz Deep Rumble</span>
+              <span id="label-pitch-desc" class="text-fuchsia-700 font-bold">🎹 Musical Middle A</span>
+              <span>880 Hz High Whistle</span>
+            </div>
+          </div>
+
+          <!-- 4. Acoustic Muffling Shield -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-display text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
+                <span>4️⃣</span> Acoustic Muffling Shield
+              </h2>
+              <span id="shield-cut-pill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                0 dB reduction
+              </span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button type="button" data-shield="none"
+                class="shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-emerald-400 bg-emerald-50 text-center">
+                <div class="text-base">⭕</div>
+                <div class="text-xs font-bold text-emerald-900 leading-tight">None</div>
+                <div class="text-[10px] font-semibold text-emerald-700">0 dB</div>
+              </button>
+
+              <button type="button" data-shield="foil"
+                class="shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100 text-center">
+                <div class="text-base">🪙</div>
+                <div class="text-xs font-bold text-slate-800 leading-tight">Thin Foil</div>
+                <div class="text-[10px] font-semibold text-slate-500">−6 dB</div>
+              </button>
+
+              <button type="button" data-shield="cotton"
+                class="shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100 text-center">
+                <div class="text-base">☁️</div>
+                <div class="text-xs font-bold text-slate-800 leading-tight">Cotton Cushion</div>
+                <div class="text-[10px] font-semibold text-slate-500">−20 dB</div>
+              </button>
+
+              <button type="button" data-shield="foam"
+                class="shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100 text-center">
+                <div class="text-base">🧱</div>
+                <div class="text-xs font-bold text-slate-800 leading-tight">Acoustic Foam</div>
+                <div class="text-[10px] font-semibold text-slate-500">−40 dB</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Big Fire Sound Pulse Action Button -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1">
+            <button id="btn-fire-pulse" type="button"
+              class="sm:col-span-8 tactile-btn w-full py-3.5 px-4 rounded-2xl font-display text-lg font-bold text-white bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 border-b-4 border-indigo-800 shadow-lg shadow-indigo-300/60 flex items-center justify-center gap-2">
+              <span>🔊</span>
+              <span>Fire Sound Pulse!</span>
+            </button>
+            <button id="btn-live-tone-panel" type="button"
+              class="sm:col-span-4 tactile-btn w-full py-3.5 px-3 rounded-2xl font-display text-sm font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border-2 border-emerald-300 border-b-4 border-b-emerald-400 flex items-center justify-center gap-1.5">
+              <span>🎵</span>
+              <span id="live-tone-panel-text">Tone: Off</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Instant Dynamic "Science Secret" Card -->
+        <div id="science-secret-card" class="rounded-3xl p-4 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-200 shadow-sm">
+          <div class="flex items-start gap-3">
+            <div id="secret-emoji" class="w-11 h-11 shrink-0 rounded-2xl bg-amber-400/20 border border-amber-300 flex items-center justify-center text-2xl">
+              🔬
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Science Secret</span>
+                <span id="secret-code" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900">5Ps.01</span>
+              </div>
+              <h3 id="secret-title" class="font-display text-base font-bold text-slate-900 mt-0.5">
+                Sound Travels by Bumping Particles!
+              </h3>
+              <p id="secret-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed mt-1">
+                When the speaker vibrates, it pushes nearby air particles forward. Those particles bump their neighbours in a chain reaction all the way to your ear!
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section class="bg-white rounded-3xl border-2 border-indigo-100 shadow-lg shadow-indigo-900/5 overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap border-b border-indigo-100 bg-slate-50/80 p-2 gap-2" role="tablist">
+        <button type="button" role="tab" data-tab="comparator" aria-selected="true"
+          class="tab-btn flex-1 min-w-[180px] py-3 px-4 rounded-2xl font-display text-sm sm:text-base font-bold bg-indigo-600 text-white shadow-md shadow-indigo-200 flex items-center justify-center gap-2">
+          <span>📊</span>
+          <span>Volume vs Pitch Comparator</span>
+        </button>
+
+        <button type="button" role="tab" data-tab="travel" aria-selected="false"
+          class="tab-btn flex-1 min-w-[180px] py-3 px-4 rounded-2xl font-display text-sm sm:text-base font-bold bg-white text-slate-600 hover:bg-indigo-50 border border-slate-200 flex items-center justify-center gap-2">
+          <span>🚀</span>
+          <span>Solid, Liquid, Gas &amp; Vacuum</span>
+        </button>
+
+        <button type="button" role="tab" data-tab="arcade" aria-selected="false"
+          class="tab-btn flex-1 min-w-[180px] py-3 px-4 rounded-2xl font-display text-sm sm:text-base font-bold bg-white text-slate-600 hover:bg-amber-50 border border-slate-200 flex items-center justify-center gap-2">
+          <span>🎧</span>
+          <span>Sound Engineer Rescue</span>
+          <span id="arcade-tab-score" class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-sans font-extrabold">0/6</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: Volume vs Pitch Visual Comparator -->
+      <div id="tab-comparator" class="tab-panel p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <!-- Live Oscilloscope Comparator -->
+          <div class="lg:col-span-7 bg-slate-900 rounded-2xl p-4 border border-slate-700 text-white shadow-inner">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-display text-lg font-bold text-cyan-300">Live Sound Wave Scope</h3>
+                <p class="text-xs text-slate-400">Watch how <strong class="text-indigo-300">Amplitude (Volume)</strong> changes height and <strong class="text-fuchsia-300">Frequency (Pitch)</strong> changes wave spacing!</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">
+                  Received: <span id="comp-db">75</span> dB
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/30">
+                  Pitch: <span id="comp-hz">440</span> Hz
+                </span>
+              </div>
+            </div>
+
+            <svg id="comparator-svg" viewBox="0 0 600 170" class="w-full h-40 rounded-xl bg-slate-950 border border-slate-800">
+              <!-- Grid Lines -->
+              <line x1="0" y1="85" x2="600" y2="85" stroke="#334155" stroke-dasharray="5 5" stroke-width="1.5" />
+              <line x1="0" y1="35" x2="600" y2="35" stroke="#1e293b" stroke-width="1" />
+              <line x1="0" y1="135" x2="600" y2="135" stroke="#1e293b" stroke-width="1" />
+              <!-- Source wave (faint dashed reference if muffled) -->
+              <path id="svg-source-wave" d="" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4" opacity="0.55" />
+              <!-- Received wave -->
+              <path id="svg-received-wave" d="" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+              <!-- Amplitude callout arrow -->
+              <g id="svg-amp-marker">
+                <line id="amp-arrow-line" x1="42" y1="85" x2="42" y2="35" stroke="#a5b4fc" stroke-width="2.5" />
+                <text x="50" y="64" fill="#c7d2fe" font-size="11" font-weight="700" font-family="Inter, sans-serif">Wave Height = Volume</text>
+              </g>
+            </svg>
+
+            <!-- 4 Quick Wave Combo Buttons -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+              <button type="button" data-combo="loud-low" class="combo-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
+                <div class="text-xs font-bold text-amber-300">📢 Loud &amp; Low</div>
+                <div class="text-[11px] text-slate-400">Tall, wide waves (Foghorn)</div>
+              </button>
+              <button type="button" data-combo="loud-high" class="combo-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
+                <div class="text-xs font-bold text-rose-300">🚨 Loud &amp; High</div>
+                <div class="text-[11px] text-slate-400">Tall, squashed waves (Siren)</div>
+              </button>
+              <button type="button" data-combo="quiet-low" class="combo-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
+                <div class="text-xs font-bold text-sky-300">🐱 Quiet &amp; Low</div>
+                <div class="text-[11px] text-slate-400">Short, wide waves (Cat purr)</div>
+              </button>
+              <button type="button" data-combo="quiet-high" class="combo-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
+                <div class="text-xs font-bold text-fuchsia-300">🐭 Quiet &amp; High</div>
+                <div class="text-[11px] text-slate-400">Short, squashed waves (Squeak)</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Side-by-side Comparison Cards -->
+          <div class="lg:col-span-5 space-y-3">
+            <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
+              <div class="flex items-center justify-between">
+                <h4 class="font-display text-lg font-bold text-indigo-900">📏 Volume (Amplitude)</h4>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-200 text-indigo-900">Measured in dB</span>
+              </div>
+              <p class="text-sm text-slate-700 mt-1.5 leading-relaxed">
+                <strong>How loud or quiet</strong> a sound is. Bigger vibrations carry more energy and make <strong>taller waves</strong>. Soundproofing materials like cotton and acoustic foam <strong>muffle</strong> (absorb) energy to lower the volume!
+              </p>
+              <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <span class="px-2 py-0.5 rounded-md bg-white text-emerald-700 border border-emerald-200">30 dB Whisper</span>
+                <span class="px-2 py-0.5 rounded-md bg-white text-sky-700 border border-sky-200">60 dB Talking</span>
+                <span class="px-2 py-0.5 rounded-md bg-white text-amber-700 border border-amber-200">90 dB Alarm</span>
+                <span class="px-2 py-0.5 rounded-md bg-white text-rose-700 border border-rose-200">105 dB Jet</span>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200">
+              <div class="flex items-center justify-between">
+                <h4 class="font-display text-lg font-bold text-fuchsia-900">🎵 Pitch (Frequency)</h4>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-fuchsia-200 text-fuchsia-900">Measured in Hz</span>
+              </div>
+              <p class="text-sm text-slate-700 mt-1.5 leading-relaxed">
+                <strong>How high or low</strong> a sound is. <strong>Fast vibrations</strong> make a <strong>high pitch</strong> (like a bird chirp or tight guitar string). <strong>Slow vibrations</strong> make a <strong>low pitch</strong> (like a big bass drum or thunder).
+              </p>
+              <div class="mt-2.5 text-xs font-semibold text-fuchsia-800 bg-white/80 px-3 py-1.5 rounded-xl border border-fuchsia-200">
+                💡 Don&rsquo;t mix them up! A tiny mouse squeak is <strong>high pitch</strong>, even though it has a <strong>quiet volume</strong>!
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Solid / Liquid / Gas / Vacuum Travel Guide -->
+      <div id="tab-travel" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Solid -->
+          <div class="p-4 rounded-2xl bg-indigo-50/80 border-2 border-indigo-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-3xl">🧱</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-600 text-white">FASTEST</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-indigo-950 mt-2">Solid (e.g. Steel, Wood)</h3>
+              <p class="text-xs font-bold text-indigo-700 mt-0.5">~5,000 metres per second</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                Particles are <strong>packed tightly together</strong> in neat rows. Vibrations pass almost instantly from neighbour to neighbour!
+              </p>
+            </div>
+            <div class="mt-3 pt-3 border-t border-indigo-200 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-600">🎧 Tap a desk with your ear on it!</span>
+              <button type="button" data-jump-medium="solid" class="jump-medium-btn px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shrink-0">Test in 3D</button>
+            </div>
+          </div>
+
+          <!-- Liquid -->
+          <div class="p-4 rounded-2xl bg-cyan-50/80 border-2 border-cyan-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-3xl">💧</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-cyan-600 text-white">MEDIUM</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-cyan-950 mt-2">Liquid (e.g. Water)</h3>
+              <p class="text-xs font-bold text-cyan-700 mt-0.5">~1,500 metres per second</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                Particles are still <strong>close together</strong> and can slide past one another. Sound travels over 4× faster in water than in air!
+              </p>
+            </div>
+            <div class="mt-3 pt-3 border-t border-cyan-200 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-600">🐋 Whales sing across whole oceans!</span>
+              <button type="button" data-jump-medium="liquid" class="jump-medium-btn px-2.5 py-1 rounded-lg bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-700 shrink-0">Test in 3D</button>
+            </div>
+          </div>
+
+          <!-- Gas -->
+          <div class="p-4 rounded-2xl bg-sky-50/80 border-2 border-sky-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-3xl">💨</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-600 text-white">SLOWER</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-sky-950 mt-2">Gas (e.g. Air)</h3>
+              <p class="text-xs font-bold text-sky-700 mt-0.5">~343 metres per second</p>
+              <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                Particles are <strong>spread far apart</strong>. Each particle has to move further before bumping into the next one, so the wave travels more slowly.
+              </p>
+            </div>
+            <div class="mt-3 pt-3 border-t border-sky-200 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-600">⛈️ Lightning flashes before thunder arrives!</span>
+              <button type="button" data-jump-medium="gas" class="jump-medium-btn px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 shrink-0">Test in 3D</button>
+            </div>
+          </div>
+
+          <!-- Vacuum -->
+          <div class="p-4 rounded-2xl bg-slate-900 border-2 border-slate-700 text-white flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-3xl">🌌</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500 text-white">0 m/s</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-white mt-2">Space Vacuum</h3>
+              <p class="text-xs font-bold text-rose-300 mt-0.5">0 metres per second · 0 dB</p>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                A vacuum has <strong>zero particles</strong>! Even if a bell or speaker vibrates strongly, nothing can carry those vibrations across empty space.
+              </p>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-700 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-400">🧑‍🚀 Astronauts use radio waves, not sound!</span>
+              <button type="button" data-jump-medium="vacuum" class="jump-medium-btn px-2.5 py-1 rounded-lg bg-rose-500 text-white text-xs font-bold hover:bg-rose-600 shrink-0">Test in 3D</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cambridge Fair Test Box -->
+        <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shrink-0 shadow-sm">
+            ⚖️
+          </div>
+          <div>
+            <h4 class="font-display text-base font-bold text-emerald-950">Cambridge Fair Test Lab Tip</h4>
+            <p class="text-sm text-emerald-900 mt-0.5 leading-relaxed">
+              When comparing muffling materials (Foil vs Cotton Cushion vs Acoustic Foam), keep your test a <strong>fair test</strong>: only change <strong>one variable</strong> (the muffling shield), and keep the <strong>Source Volume</strong>, <strong>Pitch</strong>, and <strong>Medium</strong> exactly the same! Measure the <strong>Received Volume (dB)</strong> at the sensor each time.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Sound Engineer Rescue Arcade Game -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <!-- Mission Progress Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white p-4 rounded-2xl shadow-md">
+          <div>
+            <div class="text-xs uppercase tracking-wider font-bold text-cyan-200">Interactive STEM Arcade</div>
+            <h3 class="font-display text-xl sm:text-2xl font-bold">🎧 Sound Engineer Rescue</h3>
+            <p class="text-xs sm:text-sm text-indigo-100 mt-0.5">
+              Adjust the 3D Studio controls above to solve each mission, then press <strong>Test &amp; Verify Mission!</strong>
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="bg-white/15 backdrop-blur-sm px-4 py-2 rounded-xl border border-white/25 text-center">
+              <div class="text-[10px] uppercase tracking-wider font-bold text-cyan-200">Engineer Score</div>
+              <div class="font-display text-2xl font-bold leading-none"><span id="game-score">0</span> <span class="text-sm font-normal text-indigo-100">/ 600</span></div>
+            </div>
+            <button id="btn-reset-game" type="button"
+              class="tactile-btn px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold border border-white/30">
+              ↻ Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Mission Selector Pills -->
+        <div id="mission-pills" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Active Mission Card -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-7 bg-slate-50 rounded-2xl p-5 border-2 border-indigo-200 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="mission-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-800">
+                  Mission 1 of 6
+                </span>
+                <span id="mission-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                  ⏳ Awaiting Sound Test
+                </span>
+              </div>
+              <h4 id="mission-title" class="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-2">
+                🚢 Harbour Foghorn Rescue
+              </h4>
+              <p id="mission-story" class="text-sm sm:text-base text-slate-700 mt-1.5 leading-relaxed">
+                A ferry is lost in thick fog! Design a loud, deep foghorn travelling through air so the captain hears it clearly from far away.
+              </p>
+
+              <!-- Target Requirements Box -->
+              <div class="mt-4 bg-white rounded-xl p-3.5 border border-indigo-100 space-y-1.5">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Mission Checklist:</div>
+                <ul id="mission-goals" class="space-y-1.5 text-sm text-slate-700">
+                  <!-- Filled by JS -->
+                </ul>
+              </div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button id="btn-verify-mission" type="button"
+                class="tactile-btn flex-1 min-w-[200px] py-3 px-5 rounded-2xl font-display text-base sm:text-lg font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-b-4 border-emerald-700 shadow-md">
+                ✅ Test &amp; Verify Mission!
+              </button>
+              <button id="btn-next-mission" type="button"
+                class="tactile-btn py-3 px-4 rounded-2xl font-display text-sm font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 border-b-4 border-indigo-300">
+                Next Mission →
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Studio Telemetry & Feedback Card -->
+          <div class="lg:col-span-5 flex flex-col gap-3">
+            <!-- Current Studio Readings -->
+            <div class="bg-white rounded-2xl p-4 border-2 border-slate-200">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Your Current 3D Studio Readings</div>
+              <div class="grid grid-cols-2 gap-2 text-sm">
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500 font-semibold">Medium</div>
+                  <div id="tel-medium" class="font-display font-bold text-slate-900">Gas (Air)</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500 font-semibold">Muffling Shield</div>
+                  <div id="tel-shield" class="font-display font-bold text-slate-900">None</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
+                  <div class="text-[11px] text-indigo-600 font-semibold">Source → Received</div>
+                  <div class="font-display font-bold text-indigo-900">
+                    <span id="tel-source-db">75</span> → <span id="tel-received-db">75</span> dB
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-fuchsia-50 border border-fuchsia-200">
+                  <div class="text-[11px] text-fuchsia-600 font-semibold">Pitch &amp; Speed</div>
+                  <div class="font-display font-bold text-fuchsia-900">
+                    <span id="tel-pitch">440</span> Hz · <span id="tel-speed">343</span> m/s
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Feedback Box -->
+            <div id="mission-feedback" class="flex-1 rounded-2xl p-4 bg-amber-50 border-2 border-amber-200 flex flex-col justify-center">
+              <div class="flex items-start gap-3">
+                <div id="feedback-icon" class="text-2xl">💡</div>
+                <div>
+                  <h5 id="feedback-heading" class="font-display text-base font-bold text-amber-950">Ready to Engineer!</h5>
+                  <p id="feedback-text" class="text-sm text-amber-900 mt-1 leading-relaxed">
+                    Use the controls above to tune the 3D Sound Wave Tunnel, then click <strong>Test &amp; Verify Mission!</strong>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Victory Banner (shown when all 6 missions solved) -->
+        <div id="victory-banner" class="hidden rounded-2xl p-5 bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-300 border-2 border-amber-500 text-slate-900 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="text-4xl">🏆</div>
+              <div>
+                <h4 class="font-display text-xl sm:text-2xl font-bold">Master Sound Engineer Unlocked!</h4>
+                <p class="text-sm font-semibold text-slate-800">
+                  Brilliant work! You solved all 6 acoustic rescue missions and mastered vibrations, media, volume, muffling, and pitch!
+                </p>
+              </div>
+            </div>
+            <button id="btn-play-again" type="button" class="tactile-btn px-4 py-2.5 rounded-xl bg-slate-900 text-white font-display font-bold text-sm hover:bg-slate-800">
+              Play Missions Again ↻
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      3D Sound Wave Studio · Cambridge Primary Stage 5 Science (5Ps.01, 5Ps.02, 5Ps.03) · Interactive Acoustic Sandbox
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. SCIENTIFIC DATA & STATE
+      // ============================================================
+      const MEDIA = {
+        solid: {
+          id: 'solid',
+          name: 'Solid (Steel)',
+          shortName: 'Solid',
+          speed: 5000,
+          visualSpeed: 12.0,
+          bgHex: 0x0f172a,
+          tintHex: 0x6366f1,
+          baseColor: [0.38, 0.56, 0.98],
+          peakColor: [0.99, 0.94, 0.54],
+          cols: 22,
+          rows: 3,
+          depth: 3,
+          radius: 0.165,
+          jitter: 0.0,
+          pillClass: 'bg-indigo-100 text-indigo-800'
+        },
+        liquid: {
+          id: 'liquid',
+          name: 'Liquid (Water)',
+          shortName: 'Liquid',
+          speed: 1500,
+          visualSpeed: 6.8,
+          bgHex: 0x072030,
+          tintHex: 0x06b6d4,
+          baseColor: [0.13, 0.78, 0.88],
+          peakColor: [0.85, 1.0, 1.0],
+          cols: 15,
+          rows: 3,
+          depth: 3,
+          radius: 0.16,
+          jitter: 0.24,
+          pillClass: 'bg-cyan-100 text-cyan-800'
+        },
+        gas: {
+          id: 'gas',
+          name: 'Gas (Air)',
+          shortName: 'Gas',
+          speed: 343,
+          visualSpeed: 3.6,
+          bgHex: 0x0d1526,
+          tintHex: 0x38bdf8,
+          baseColor: [0.45, 0.78, 0.99],
+          peakColor: [1.0, 0.82, 0.35],
+          cols: 10,
+          rows: 3,
+          depth: 2,
+          radius: 0.145,
+          jitter: 0.45,
+          pillClass: 'bg-sky-100 text-sky-800'
+        },
+        vacuum: {
+          id: 'vacuum',
+          name: 'Space Vacuum',
+          shortName: 'Vacuum',
+          speed: 0,
+          visualSpeed: 0,
+          bgHex: 0x030712,
+          tintHex: 0x475569,
+          baseColor: [0.5, 0.5, 0.5],
+          peakColor: [1.0, 1.0, 1.0],
+          cols: 0,
+          rows: 0,
+          depth: 0,
+          radius: 0.14,
+          jitter: 0,
+          pillClass: 'bg-slate-800 text-white'
+        }
+      };
+
+      const SHIELDS = {
+        none: { id: 'none', name: 'None', cut: 0, transmission: 1.0 },
+        foil: { id: 'foil', name: 'Thin Foil', cut: 6, transmission: 0.78 },
+        cotton: { id: 'cotton', name: 'Cotton Cushion', cut: 20, transmission: 0.42 },
+        foam: { id: 'foam', name: 'Acoustic Foam', cut: 40, transmission: 0.14 }
+      };
+
+      const state = {
+        medium: 'gas',
+        sourceDb: 75,
+        pitchHz: 440,
+        shield: 'none',
+        muted: false,
+        liveToneOn: false,
+        showWaveRibbon: true,
+        pulseActive: false,
+        pulseX: -6.2,
+        pulseStrength: 0,
+        activeTab: 'comparator',
+        currentMissionIdx: 0,
+        solvedMissions: new Set(),
+        score: 0
+      };
+
+      function getReceivedDb() {
+        if (state.medium === 'vacuum') return 0;
+        const cut = SHIELDS[state.shield].cut;
+        return Math.max(0, state.sourceDb - cut);
+      }
+
+      function getVolumeLabel(db) {
+        if (db === 0) return '🔇 Total Silence';
+        if (db <= 40) return '🤫 Quiet Whisper';
+        if (db <= 55) return '📚 Calm Library';
+        if (db <= 70) return '💬 Normal Speech';
+        if (db <= 85) return '🗣️ Busy Classroom';
+        if (db <= 96) return '🚨 Loud Alarm';
+        return '✈️ Roaring Jet!';
+      }
+
+      function getPitchLabel(hz) {
+        if (hz <= 240) return '🚢 Deep Foghorn';
+        if (hz <= 340) return '🥁 Low Bass Drum';
+        if (hz <= 480) return '🎹 Middle Musical Note';
+        if (hz <= 640) return '🎺 Bright Trumpet';
+        if (hz <= 760) return '🪈 Clear Flute';
+        return '🐦 High Bird Whistle';
+      }
+
+      // ============================================================
+      // 2. OFFLINE WEB AUDIO API ENGINE
+      // ============================================================
+      const SoundEngine = {
+        ctx: null,
+        liveOsc: null,
+        liveSubOsc: null,
+        liveGain: null,
+        liveFilter: null,
+
+        ensureCtx() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(function () {});
+          }
+          return this.ctx;
+        },
+
+        dbToGain(db) {
+          if (db <= 0) return 0;
+          // Map 20..105 dB cleanly to safe audible gain 0.008..0.24
+          const norm = Math.max(0, Math.min(1, (db - 15) / 90));
+          return 0.008 + Math.pow(norm, 1.85) * 0.23;
+        },
+
+        updateLiveTone() {
+          if (!state.liveToneOn || state.muted) {
+            this.stopLiveToneNodes();
+            return;
+          }
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const recvDb = getReceivedDb();
+          const targetGain = state.medium === 'vacuum' ? 0 : this.dbToGain(recvDb);
+
+          if (!this.liveOsc) {
+            this.liveOsc = ctx.createOscillator();
+            this.liveSubOsc = ctx.createOscillator();
+            this.liveFilter = ctx.createBiquadFilter();
+            this.liveGain = ctx.createGain();
+
+            this.liveOsc.type = 'triangle';
+            this.liveSubOsc.type = 'sine';
+            this.liveFilter.type = 'lowpass';
+            this.liveFilter.frequency.setValueAtTime(1600, now);
+
+            const subMix = ctx.createGain();
+            subMix.gain.setValueAtTime(0.4, now);
+
+            this.liveGain.gain.setValueAtTime(0.0001, now);
+
+            this.liveOsc.connect(this.liveFilter);
+            this.liveSubOsc.connect(subMix);
+            subMix.connect(this.liveFilter);
+            this.liveFilter.connect(this.liveGain);
+            this.liveGain.connect(ctx.destination);
+
+            this.liveOsc.start(now);
+            this.liveSubOsc.start(now);
+          }
+
+          // Slightly duller filter when muffled through cotton/foam
+          const cutoff = state.shield === 'foam' ? 680 : state.shield === 'cotton' ? 1050 : 2200;
+          this.liveFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+          this.liveOsc.frequency.setTargetAtTime(state.pitchHz, now, 0.04);
+          this.liveSubOsc.frequency.setTargetAtTime(state.pitchHz * 0.5, now, 0.04);
+          this.liveGain.gain.setTargetAtTime(targetGain, now, 0.05);
+        },
+
+        stopLiveToneNodes() {
+          if (this.liveOsc && this.ctx) {
+            try {
+              const now = this.ctx.currentTime;
+              this.liveGain.gain.setTargetAtTime(0.0001, now, 0.03);
+              const oldOsc = this.liveOsc;
+              const oldSub = this.liveSubOsc;
+              setTimeout(function () {
+                try { oldOsc.stop(); oldSub.stop(); } catch (e) {}
+              }, 120);
+            } catch (e) {}
+          }
+          this.liveOsc = null;
+          this.liveSubOsc = null;
+          this.liveGain = null;
+          this.liveFilter = null;
+        },
+
+        playSoundPulse() {
+          if (state.muted) return;
+          if (state.medium === 'vacuum') return; // Pure silence in space!
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const recvDb = getReceivedDb();
+          const peakGain = this.dbToGain(recvDb);
+          if (peakGain <= 0.001) return;
+
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(state.pitchHz, now);
+          osc2.frequency.setValueAtTime(state.pitchHz * 0.5, now);
+
+          filter.type = 'lowpass';
+          const cutoff = state.shield === 'foam' ? 650 : state.shield === 'cotton' ? 1050 : 2400;
+          filter.frequency.setValueAtTime(cutoff, now);
+
+          const subGain = ctx.createGain();
+          subGain.gain.setValueAtTime(0.35, now);
+
+          // Delay sound arrival slightly based on medium speed for authentic feel!
+          const arrivalDelay = state.medium === 'solid' ? 0.04 : state.medium === 'liquid' ? 0.14 : 0.28;
+          const duration = 0.72;
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.setValueAtTime(0.0001, now + arrivalDelay);
+          gain.gain.linearRampToValueAtTime(peakGain, now + arrivalDelay + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + arrivalDelay + duration);
+
+          osc1.connect(filter);
+          osc2.connect(subGain);
+          subGain.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc1.start(now + arrivalDelay);
+          osc2.start(now + arrivalDelay);
+          osc1.stop(now + arrivalDelay + duration + 0.05);
+          osc2.stop(now + arrivalDelay + duration + 0.05);
+        },
+
+        playUiPop(freq) {
+          if (state.muted) return;
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq || 520, now);
+          osc.frequency.exponentialRampToValueAtTime((freq || 520) * 1.25, now + 0.07);
+          g.gain.setValueAtTime(0.07, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        },
+
+        playMissionSuccess() {
+          if (state.muted) return;
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach(function (f, i) {
+            const now = ctx.currentTime + i * 0.09;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.11, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          });
+        },
+
+        playMissionRetry() {
+          if (state.muted) return;
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const notes = [310, 240];
+          notes.forEach(function (f, i) {
+            const now = ctx.currentTime + i * 0.12;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.09, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          });
+        }
+      };
+
+      // ============================================================
+      // 3. THREE.JS r128 3D ACOUSTIC WAVE TUNNEL
+      // ============================================================
+      let scene, camera, renderer;
+      let speakerConeGroup, speakerRingMat, receiverDiaphragm, receiverRingMat;
+      let tunnelGlassMat, centreSlotRingMat, ambientLight, pointLightLeft, pointLightRight;
+      let starField, floorGrid;
+      let shieldGroups = {};
+      let vuBars = [];
+      let pulseRings = [];
+      let waveRibbonMesh, waveRibbonPoints = [];
+      let particleMesh = null;
+      let particleBasePositions = [];
+      let particlePhases = [];
+      let particleCount = 0;
+
+      // Orbit Camera Controller State
+      const camCtrl = {
+        theta: 0.16,
+        phi: 1.32,
+        radius: 17.5,
+        targetTheta: 0.16,
+        targetPhi: 1.32,
+        targetRadius: 17.5,
+        isDragging: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      const dummyObj = new THREE.Object3D();
+      const tmpColor = new THREE.Color();
+      let wavePhase = 0;
+      let clock = null;
+      let webglReady = false;
+
+      function initThreeScene() {
+        const container = document.getElementById('stage-container');
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(MEDIA[state.medium].bgHex);
+
+          const w = container.clientWidth || 700;
+          const h = container.clientHeight || 480;
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 140);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.outputEncoding = THREE.sRGBEncoding;
+          container.appendChild(renderer.domElement);
+
+          // Lights
+          ambientLight = new THREE.AmbientLight(0xdbeafe, 0.72);
+          scene.add(ambientLight);
+
+          const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+          dirLight.position.set(6, 12, 10);
+          scene.add(dirLight);
+
+          pointLightLeft = new THREE.PointLight(0x6366f1, 1.5, 16);
+          pointLightLeft.position.set(-6.5, 2.2, 2.5);
+          scene.add(pointLightLeft);
+
+          pointLightRight = new THREE.PointLight(0x10b981, 1.3, 16);
+          pointLightRight.position.set(6.5, 2.2, 2.5);
+          scene.add(pointLightRight);
+
+          buildStarField();
+          buildLabPlatform();
+          buildAcousticTunnel();
+          buildSpeakerUnit();
+          buildReceiverUnit();
+          buildMufflingShields();
+          buildPulseRings();
+          buildWaveRibbon();
+          rebuildMediumParticles(state.medium);
+
+          // Orbit Pointer Controls (with setPointerCapture)
+          const dom = renderer.domElement;
+          dom.addEventListener('pointerdown', function (e) {
+            camCtrl.isDragging = true;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+            try { dom.setPointerCapture(e.pointerId); } catch (err) {}
+          });
+
+          dom.addEventListener('pointermove', function (e) {
+            if (!camCtrl.isDragging) return;
+            const dx = e.clientX - camCtrl.lastX;
+            const dy = e.clientY - camCtrl.lastY;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+            camCtrl.targetTheta -= dx * 0.0075;
+            camCtrl.targetPhi = Math.max(0.28, Math.min(Math.PI * 0.48, camCtrl.targetPhi - dy * 0.0065));
+          });
+
+          const endDrag = function (e) {
+            camCtrl.isDragging = false;
+            try { dom.releasePointerCapture(e.pointerId); } catch (err) {}
+          };
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+
+          dom.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            camCtrl.targetRadius = Math.max(10.5, Math.min(26, camCtrl.targetRadius + e.deltaY * 0.012));
+          }, { passive: false });
+
+          // Responsive resize handling
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(handleResize);
+            ro.observe(container);
+          }
+
+          clock = new THREE.Clock();
+          webglReady = true;
+          animate();
+        } catch (err) {
+          console.error('WebGL initialisation error:', err);
+          const fb = document.getElementById('webgl-fallback');
+          if (fb) fb.classList.remove('hidden');
+        }
+      }
+
+      function handleResize() {
+        if (!renderer || !camera) return;
+        const container = document.getElementById('stage-container');
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+      }
+
+      function buildStarField() {
+        const starCount = 460;
+        const positions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          const r = 24 + Math.random() * 35;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.cos(phi);
+          positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: 0xe2e8f0,
+          size: 0.22,
+          transparent: true,
+          opacity: 0.2
+        });
+        starField = new THREE.Points(geo, mat);
+        scene.add(starField);
+      }
+
+      function buildLabPlatform() {
+        const group = new THREE.Group();
+        const grid = new THREE.GridHelper(28, 28, 0x334155, 0x1e293b);
+        grid.position.y = -2.85;
+        group.add(grid);
+
+        // Sleek base rail connecting speaker pedestal & receiver pedestal
+        const railGeo = new THREE.BoxGeometry(16.6, 0.25, 2.2);
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+        const rail = new THREE.Mesh(railGeo, railMat);
+        rail.position.y = -2.72;
+        group.add(rail);
+
+        floorGrid = group;
+        scene.add(group);
+      }
+
+      function buildAcousticTunnel() {
+        // Translucent outer wave chamber
+        const cylGeo = new THREE.CylinderGeometry(2.18, 2.18, 12.2, 36, 1, true);
+        cylGeo.rotateZ(Math.PI / 2);
+        tunnelGlassMat = new THREE.MeshPhongMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.09,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          shininess: 90
+        });
+        const cyl = new THREE.Mesh(cylGeo, tunnelGlassMat);
+        scene.add(cyl);
+
+        // Structural neon rings along tunnel
+        const ringPositions = [-5.8, -3.9, -1.95, 0, 1.95, 3.9, 5.8];
+        ringPositions.forEach(function (xPos) {
+          const isCentre = xPos === 0;
+          const ringGeo = new THREE.TorusGeometry(isCentre ? 2.28 : 2.22, isCentre ? 0.095 : 0.055, 14, 48);
+          ringGeo.rotateY(Math.PI / 2);
+          const mat = new THREE.MeshStandardMaterial({
+            color: isCentre ? 0x10b981 : 0x38bdf8,
+            emissive: isCentre ? 0x059669 : 0x0284c7,
+            emissiveIntensity: isCentre ? 0.55 : 0.35,
+            metalness: 0.6,
+            roughness: 0.25
+          });
+          if (isCentre) centreSlotRingMat = mat;
+          const ring = new THREE.Mesh(ringGeo, mat);
+          ring.position.x = xPos;
+          scene.add(ring);
+
+          // Support strut down to base rail
+          if (Math.abs(xPos) === 5.8 || isCentre) {
+            const strutGeo = new THREE.CylinderGeometry(0.11, 0.16, 0.72, 12);
+            const strutMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 });
+            const strut = new THREE.Mesh(strutGeo, strutMat);
+            strut.position.set(xPos, -2.4, 0);
+            scene.add(strut);
+          }
+        });
+      }
+
+      function buildSpeakerUnit() {
+        const speakerGroup = new THREE.Group();
+        speakerGroup.position.set(-7.15, 0, 0);
+
+        // Cabinet body
+        const boxGeo = new THREE.BoxGeometry(2.1, 4.1, 3.4);
+        const boxMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.45 });
+        const cabinet = new THREE.Mesh(boxGeo, boxMat);
+        cabinet.position.x = -0.35;
+        speakerGroup.add(cabinet);
+
+        // Pedestal
+        const ped = new THREE.Mesh(
+          new THREE.BoxGeometry(2.3, 0.65, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.4 })
+        );
+        ped.position.set(-0.35, -2.35, 0);
+        speakerGroup.add(ped);
+
+        // Glowing outer woofer trim ring
+        const trimGeo = new THREE.TorusGeometry(1.52, 0.13, 16, 40);
+        trimGeo.rotateY(Math.PI / 2);
+        speakerRingMat = new THREE.MeshStandardMaterial({
+          color: 0x818cf8,
+          emissive: 0x4f46e5,
+          emissiveIntensity: 0.7,
+          metalness: 0.4,
+          roughness: 0.2
+        });
+        const trim = new THREE.Mesh(trimGeo, speakerRingMat);
+        trim.position.x = 0.72;
+        speakerGroup.add(trim);
+
+        // Vibrating speaker cone group
+        speakerConeGroup = new THREE.Group();
+        speakerConeGroup.position.x = 0.75;
+
+        const coneGeo = new THREE.CylinderGeometry(1.42, 0.48, 0.68, 32, 1, true);
+        coneGeo.rotateZ(-Math.PI / 2);
+        const coneMat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          metalness: 0.35,
+          roughness: 0.55,
+          side: THREE.DoubleSide
+        });
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.x = -0.18;
+        speakerConeGroup.add(cone);
+
+        // Shiny dust cap dome
+        const capGeo = new THREE.SphereGeometry(0.49, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+        capGeo.rotateZ(-Math.PI / 2);
+        const capMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.45,
+          metalness: 0.7,
+          roughness: 0.2
+        });
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.x = -0.22;
+        speakerConeGroup.add(cap);
+
+        speakerGroup.add(speakerConeGroup);
+        scene.add(speakerGroup);
+      }
+
+      function buildReceiverUnit() {
+        const recGroup = new THREE.Group();
+        recGroup.position.set(7.15, 0, 0);
+
+        // Receiver console box
+        const consoleMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 4.1, 3.4),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 })
+        );
+        consoleMesh.position.x = 0.45;
+        recGroup.add(consoleMesh);
+
+        // Pedestal
+        const ped = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 0.65, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.4 })
+        );
+        ped.position.set(0.45, -2.35, 0);
+        recGroup.add(ped);
+
+        // Acoustic collector dish / stylised ear cone facing left
+        const dishGeo = new THREE.CylinderGeometry(1.45, 0.58, 0.72, 32, 1, true);
+        dishGeo.rotateZ(Math.PI / 2);
+        const dishMat = new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          metalness: 0.55,
+          roughness: 0.3,
+          side: THREE.DoubleSide
+        });
+        const dish = new THREE.Mesh(dishGeo, dishMat);
+        dish.position.x = -0.68;
+        recGroup.add(dish);
+
+        // Glowing receiver outer ring
+        const rRingGeo = new THREE.TorusGeometry(1.48, 0.11, 16, 40);
+        rRingGeo.rotateY(Math.PI / 2);
+        receiverRingMat = new THREE.MeshStandardMaterial({
+          color: 0x34d399,
+          emissive: 0x10b981,
+          emissiveIntensity: 0.65,
+          metalness: 0.4,
+          roughness: 0.25
+        });
+        const rRing = new THREE.Mesh(rRingGeo, receiverRingMat);
+        rRing.position.x = -0.96;
+        recGroup.add(rRing);
+
+        // Vibrating eardrum / diaphragm disc
+        const diaGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.14, 24);
+        diaGeo.rotateZ(Math.PI / 2);
+        const diaMat = new THREE.MeshStandardMaterial({
+          color: 0x6ee7b7,
+          emissive: 0x10b981,
+          emissiveIntensity: 0.5,
+          metalness: 0.3,
+          roughness: 0.2
+        });
+        receiverDiaphragm = new THREE.Mesh(diaGeo, diaMat);
+        receiverDiaphragm.position.x = -0.45;
+        recGroup.add(receiverDiaphragm);
+
+        // 3D Live Decibel VU Meter Tower mounted atop & beside receiver
+        const towerGroup = new THREE.Group();
+        towerGroup.position.set(0.45, -1.35, 1.85);
+        vuBars = [];
+        for (let i = 0; i < 10; i++) {
+          const barColor = i < 4 ? 0x10b981 : i < 7 ? 0xf59e0b : 0xf43f5e;
+          const barMat = new THREE.MeshStandardMaterial({
+            color: barColor,
+            emissive: barColor,
+            emissiveIntensity: 0.08,
+            roughness: 0.3,
+            metalness: 0.2
+          });
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.28), barMat);
+          bar.position.y = i * 0.32;
+          towerGroup.add(bar);
+          vuBars.push({ mesh: bar, mat: barMat, index: i });
+        }
+        recGroup.add(towerGroup);
+
+        scene.add(recGroup);
+      }
+
+      function buildMufflingShields() {
+        // 1. Thin Foil Shield
+        const foilGroup = new THREE.Group();
+        const foilSheet = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.02, 2.02, 0.08, 36),
+          new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.92,
+            roughness: 0.18,
+            transparent: true,
+            opacity: 0.86
+          })
+        );
+        foilSheet.rotation.z = Math.PI / 2;
+        foilGroup.add(foilSheet);
+        foilGroup.position.set(0, 5.5, 0);
+        foilGroup.visible = false;
+        scene.add(foilGroup);
+        shieldGroups.foil = foilGroup;
+
+        // 2. Cotton Cushion Shield (plump soft quilted spheres in a cosy cream disc)
+        const cottonGroup = new THREE.Group();
+        const cottonCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.98, 1.98, 0.55, 32),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.92, metalness: 0.02 })
+        );
+        cottonCore.rotation.z = Math.PI / 2;
+        cottonGroup.add(cottonCore);
+
+        const puffMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.95, metalness: 0.0 });
+        const puffGeo = new THREE.SphereGeometry(0.48, 16, 14);
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          const puffL = new THREE.Mesh(puffGeo, puffMat);
+          puffL.position.set(-0.26, Math.cos(ang) * 1.15, Math.sin(ang) * 1.15);
+          cottonGroup.add(puffL);
+
+          const puffR = new THREE.Mesh(puffGeo, puffMat);
+          puffR.position.set(0.26, Math.cos(ang) * 1.15, Math.sin(ang) * 1.15);
+          cottonGroup.add(puffR);
+        }
+        const centrePuff = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 14), puffMat);
+        cottonGroup.add(centrePuff);
+        cottonGroup.position.set(0, 5.5, 0);
+        cottonGroup.visible = false;
+        scene.add(cottonGroup);
+        shieldGroups.cotton = cottonGroup;
+
+        // 3. Acoustic Foam Shield (studio charcoal-violet panel with 3D sound-absorbing pyramids!)
+        const foamGroup = new THREE.Group();
+        const foamMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.88, metalness: 0.08 });
+        const foamBacking = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.45, 36), foamMat);
+        foamBacking.rotation.z = Math.PI / 2;
+        foamGroup.add(foamBacking);
+
+        const pyrGeo = new THREE.ConeGeometry(0.28, 0.42, 4);
+        pyrGeo.rotateZ(Math.PI / 2); // Point left towards speaker
+        const pyrMat = new THREE.MeshStandardMaterial({ color: 0x4338ca, roughness: 0.85, metalness: 0.1 });
+        for (let iy = -3; iy <= 3; iy++) {
+          for (let iz = -3; iz <= 3; iz++) {
+            const py = iy * 0.46;
+            const pz = iz * 0.46;
+            if (py * py + pz * pz < 1.72 * 1.72) {
+              const pyr = new THREE.Mesh(pyrGeo, pyrMat);
+              pyr.position.set(-0.4, py, pz);
+              foamGroup.add(pyr);
+            }
+          }
+        }
+        foamGroup.position.set(0, 5.5, 0);
+        foamGroup.visible = false;
+        scene.add(foamGroup);
+        shieldGroups.foam = foamGroup;
+      }
+
+      function buildPulseRings() {
+        pulseRings = [];
+        const ringGeo = new THREE.TorusGeometry(1.75, 0.055, 12, 40);
+        ringGeo.rotateY(Math.PI / 2);
+        for (let i = 0; i < 4; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0
+          });
+          const ring = new THREE.Mesh(ringGeo, mat);
+          ring.visible = false;
+          scene.add(ring);
+          pulseRings.push({ mesh: ring, mat: mat, active: false, x: -6.0 });
+        }
+      }
+
+      function triggerVisualPulseRing() {
+        state.pulseActive = true;
+        state.pulseX = -5.8;
+        state.pulseStrength = 1.0;
+
+        if (state.medium === 'vacuum') return;
+        for (let i = 0; i < pulseRings.length; i++) {
+          if (!pulseRings[i].active) {
+            pulseRings[i].active = true;
+            pulseRings[i].x = -5.8;
+            pulseRings[i].mesh.visible = true;
+            pulseRings[i].mesh.scale.set(1, 1, 1);
+            break;
+          }
+        }
+      }
+
+      function buildWaveRibbon() {
+        const segs = 80;
+        waveRibbonPoints = [];
+        for (let i = 0; i <= segs; i++) {
+          const x = -5.6 + (i / segs) * 11.2;
+          waveRibbonPoints.push(new THREE.Vector3(x, 2.75, 0));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(waveRibbonPoints);
+        const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
+        waveRibbonMesh = new THREE.Line(geo, mat);
+        scene.add(waveRibbonMesh);
+      }
+
+      function rebuildMediumParticles(mediumKey) {
+        if (particleMesh) {
+          scene.remove(particleMesh);
+          particleMesh.geometry.dispose();
+          particleMesh.material.dispose();
+          particleMesh = null;
+        }
+        particleBasePositions = [];
+        particlePhases = [];
+        particleCount = 0;
+
+        const m = MEDIA[mediumKey];
+        if (!m || m.cols === 0) return;
+
+        const xStart = -5.3;
+        const xEnd = 5.3;
+        const spanX = xEnd - xStart;
+
+        for (let ix = 0; ix < m.cols; ix++) {
+          const baseX = xStart + (ix / Math.max(1, m.cols - 1)) * spanX;
+          for (let iy = 0; iy < m.rows; iy++) {
+            for (let iz = 0; iz < m.depth; iz++) {
+              const normY = m.rows > 1 ? (iy / (m.rows - 1)) * 2 - 1 : 0;
+              const normZ = m.depth > 1 ? (iz / (m.depth - 1)) * 2 - 1 : 0;
+              const spread = mediumKey === 'solid' ? 0.92 : mediumKey === 'liquid' ? 1.1 : 1.25;
+              const y = normY * spread + (Math.random() - 0.5) * m.jitter;
+              const z = normZ * spread + (Math.random() - 0.5) * m.jitter;
+              const x = baseX + (Math.random() - 0.5) * (m.jitter * 0.45);
+              particleBasePositions.push({ x: x, y: y, z: z });
+              particlePhases.push(Math.random() * Math.PI * 2);
+            }
+          }
+        }
+
+        particleCount = particleBasePositions.length;
+        const geo = new THREE.SphereGeometry(m.radius, 16, 12);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.25,
+          metalness: 0.15,
+          emissive: 0x0f172a,
+          emissiveIntensity: 0.35
+        });
+
+        particleMesh = new THREE.InstancedMesh(geo, mat, particleCount);
+        for (let i = 0; i < particleCount; i++) {
+          const bp = particleBasePositions[i];
+          dummyObj.position.set(bp.x, bp.y, bp.z);
+          dummyObj.scale.set(1, 1, 1);
+          dummyObj.updateMatrix();
+          particleMesh.setMatrixAt(i, dummyObj.matrix);
+          tmpColor.setRGB(m.baseColor[0], m.baseColor[1], m.baseColor[2]);
+          particleMesh.setColorAt(i, tmpColor);
+        }
+        particleMesh.instanceMatrix.needsUpdate = true;
+        if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
+        scene.add(particleMesh);
+      }
+
+      // ============================================================
+      // 4. ANIMATION LOOP
+      // ============================================================
+      function animate() {
+        if (!webglReady) return;
+        requestAnimationFrame(animate);
+
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        const m = MEDIA[state.medium];
+        const shieldObj = SHIELDS[state.shield];
+
+        // Smooth camera orbit interpolation
+        camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * 0.1;
+        camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * 0.1;
+        camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * 0.1;
+
+        camera.position.x = camCtrl.radius * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+        camera.position.y = camCtrl.radius * Math.cos(camCtrl.phi);
+        camera.position.z = camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+        camera.lookAt(0, 0.05, 0);
+
+        // Background & Starfield transitions
+        const targetBg = new THREE.Color(m.bgHex);
+        scene.background.lerp(targetBg, 0.08);
+        if (starField) {
+          starField.rotation.y += dt * 0.012;
+          const targetStarOpacity = state.medium === 'vacuum' ? 0.92 : 0.16;
+          starField.material.opacity += (targetStarOpacity - starField.material.opacity) * 0.08;
+        }
+        if (tunnelGlassMat) {
+          tunnelGlassMat.color.lerp(new THREE.Color(m.tintHex), 0.08);
+          const targetGlassOp = state.medium === 'vacuum' ? 0.05 : state.medium === 'liquid' ? 0.14 : 0.09;
+          tunnelGlassMat.opacity += (targetGlassOp - tunnelGlassMat.opacity) * 0.08;
+        }
+
+        // Visual frequency & amplitude scaling
+        const freqFactor = (state.pitchHz - 180) / (880 - 180); // 0..1
+        const ampFactor = (state.sourceDb - 30) / (105 - 30);   // 0..1
+        const angularSpeed = 4.5 + freqFactor * 14.5; // Readable slow-to-fast vibration!
+        wavePhase += dt * angularSpeed;
+
+        // Speaker cone ALWAYS vibrates (even in Space Vacuum — great teaching moment!)
+        const pulseBoost = state.pulseActive ? 1.35 : 1.0;
+        const speakerAmp = (0.04 + ampFactor * 0.24) * pulseBoost;
+        const speakerDisp = Math.sin(wavePhase) * speakerAmp;
+        if (speakerConeGroup) {
+          speakerConeGroup.position.x = 0.75 + speakerDisp;
+        }
+        if (speakerRingMat) {
+          speakerRingMat.emissiveIntensity = 0.45 + Math.abs(Math.sin(wavePhase)) * (0.4 + ampFactor * 0.8);
+        }
+
+        // Travelling Pulse Packet
+        if (state.pulseActive) {
+          if (state.medium === 'vacuum') {
+            state.pulseStrength -= dt * 2.5;
+            if (state.pulseStrength <= 0) state.pulseActive = false;
+          } else {
+            state.pulseX += dt * (m.visualSpeed * 1.45);
+            if (state.pulseX > 7.5) {
+              state.pulseActive = false;
+              state.pulseStrength = 0;
+            }
+          }
+        }
+
+        // Update travelling pulse rings
+        for (let r = 0; r < pulseRings.length; r++) {
+          const pr = pulseRings[r];
+          if (!pr.active) continue;
+          if (state.medium === 'vacuum') {
+            pr.active = false;
+            pr.mesh.visible = false;
+            continue;
+          }
+          pr.x += dt * (m.visualSpeed * 1.45);
+          pr.mesh.position.x = pr.x;
+          const postBarrier = pr.x > 0 ? shieldObj.transmission : 1.0;
+          const sc = 0.65 + postBarrier * (0.28 + ampFactor * 0.2);
+          pr.mesh.scale.set(1, sc, sc);
+          pr.mat.opacity = Math.max(0, postBarrier * (1 - Math.max(0, (pr.x - 4.2) / 2.2)) * 0.8);
+          if (pr.x > 6.4) {
+            pr.active = false;
+            pr.mesh.visible = false;
+          }
+        }
+
+        // Animate Muffling Shields sliding smoothly in/out of centre slot
+        ['foil', 'cotton', 'foam'].forEach(function (key) {
+          const grp = shieldGroups[key];
+          if (!grp) return;
+          const isSelected = state.shield === key;
+          const targetY = isSelected ? 0 : 5.2;
+          if (isSelected) grp.visible = true;
+          grp.position.y += (targetY - grp.position.y) * 0.14;
+          if (!isSelected && grp.position.y > 4.7) grp.visible = false;
+        });
+
+        if (centreSlotRingMat) {
+          const targetSlotHex = state.shield === 'none' ? 0x38bdf8 : 0xf59e0b;
+          centreSlotRingMat.color.lerp(new THREE.Color(targetSlotHex), 0.1);
+          centreSlotRingMat.emissive.lerp(new THREE.Color(targetSlotHex), 0.1);
+        }
+
+        // Animate Medium Particles (Longitudinal Compression Wave!)
+        if (particleMesh && particleCount > 0 && state.medium !== 'vacuum') {
+          const waveNumber = (0.45 + freqFactor * 1.35) * (state.medium === 'solid' ? 0.68 : state.medium === 'liquid' ? 0.92 : 1.2);
+          const baseDispAmp = 0.08 + ampFactor * 0.34;
+          const trans = shieldObj.transmission;
+
+          for (let i = 0; i < particleCount; i++) {
+            const bp = particleBasePositions[i];
+            const pastShield = bp.x > 0.05 ? trans : 1.0;
+
+            // Optional extra burst as a fired sound pulse sweeps past
+            let packetMul = 1.0;
+            if (state.pulseActive) {
+              const dist = Math.abs(bp.x - state.pulseX);
+              if (dist < 2.2) {
+                packetMul = 1.0 + (1 - dist / 2.2) * 0.75;
+              }
+            }
+
+            const localPhase = waveNumber * (bp.x + 5.5) - wavePhase;
+            const dx = Math.sin(localPhase) * baseDispAmp * pastShield * packetMul;
+
+            // Gentle fluid/gas thermal drift perpendicular to wave
+            const driftMag = state.medium === 'gas' ? 0.08 : state.medium === 'liquid' ? 0.035 : 0.0;
+            const dy = driftMag * Math.sin(elapsed * 2.2 + particlePhases[i]);
+            const dz = driftMag * Math.cos(elapsed * 1.9 + particlePhases[i]);
+
+            dummyObj.position.set(bp.x + dx, bp.y + dy, bp.z + dz);
+
+            // Compression glow: particles bunch up where cos(localPhase) is high
+            const compression = (Math.cos(localPhase) * 0.5 + 0.5) * pastShield * (0.35 + ampFactor * 0.65);
+            const boostGlow = Math.min(1, compression * packetMul);
+            const scalePop = 0.94 + boostGlow * 0.28;
+            dummyObj.scale.set(scalePop, scalePop, scalePop);
+            dummyObj.updateMatrix();
+            particleMesh.setMatrixAt(i, dummyObj.matrix);
+
+            const r = m.baseColor[0] + (m.peakColor[0] - m.baseColor[0]) * boostGlow;
+            const g = m.baseColor[1] + (m.peakColor[1] - m.baseColor[1]) * boostGlow;
+            const b = m.baseColor[2] + (m.peakColor[2] - m.baseColor[2]) * boostGlow;
+            tmpColor.setRGB(r, g, b);
+            particleMesh.setColorAt(i, tmpColor);
+          }
+
+          particleMesh.instanceMatrix.needsUpdate = true;
+          if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
+        }
+
+        // Animate 3D Wave Ribbon above the tunnel
+        if (waveRibbonMesh) {
+          waveRibbonMesh.visible = state.showWaveRibbon;
+          if (state.showWaveRibbon) {
+            const posAttr = waveRibbonMesh.geometry.attributes.position;
+            const waveNumber = (0.45 + freqFactor * 1.35) * (state.medium === 'solid' ? 0.68 : state.medium === 'liquid' ? 0.92 : 1.2);
+            const maxH = 0.18 + ampFactor * 0.72;
+            for (let i = 0; i < posAttr.count; i++) {
+              const x = posAttr.getX(i);
+              if (state.medium === 'vacuum') {
+                posAttr.setY(i, 2.75);
+              } else {
+                const factor = x > 0 ? shieldObj.transmission : 1.0;
+                const y = 2.75 + Math.sin(waveNumber * (x + 5.5) - wavePhase) * maxH * factor;
+                posAttr.setY(i, y);
+              }
+            }
+            posAttr.needsUpdate = true;
+            waveRibbonMesh.material.color.setHex(state.medium === 'vacuum' ? 0x64748b : 0x38bdf8);
+          }
+        }
+
+        // Animate Receiver Diaphragm & 3D Decibel VU Meter Tower
+        const recvDb = getReceivedDb();
+        const recvFactor = state.medium === 'vacuum' ? 0 : Math.min(1, recvDb / 105);
+        if (receiverDiaphragm) {
+          const recDisp = state.medium === 'vacuum' ? 0 : Math.sin(wavePhase - 2.2) * (0.02 + recvFactor * 0.22);
+          receiverDiaphragm.position.x = -0.45 + recDisp;
+        }
+        if (receiverRingMat) {
+          receiverRingMat.emissiveIntensity = state.medium === 'vacuum' ? 0.08 : 0.35 + recvFactor * 0.9;
+        }
+
+        const activeBars = state.medium === 'vacuum' ? 0 : Math.round((recvDb / 105) * 10);
+        const vuWobble = state.medium === 'vacuum' ? 0 : (Math.sin(wavePhase * 1.3) > 0.3 ? 1 : 0);
+        for (let b = 0; b < vuBars.length; b++) {
+          const lit = b < Math.min(10, Math.max(0, activeBars + (activeBars > 0 && b === activeBars ? vuWobble : 0)));
+          vuBars[b].mat.emissiveIntensity = lit ? 1.15 : 0.05;
+          vuBars[b].mesh.scale.x = lit ? 1.08 : 0.92;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // ============================================================
+      // 5. UI SYNCHRONISATION, SVG COMPARATOR & SCIENCE SECRETS
+      // ============================================================
+      let toastTimer = null;
+      function showStageToast(msg) {
+        const el = document.getElementById('stage-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.style.opacity = '0';
+        }, 2300);
+      }
+
+      function updateScienceSecret() {
+        const titleEl = document.getElementById('secret-title');
+        const bodyEl = document.getElementById('secret-body');
+        const emojiEl = document.getElementById('secret-emoji');
+        const codeEl = document.getElementById('secret-code');
+        const recvDb = getReceivedDb();
+
+        if (state.medium === 'vacuum') {
+          emojiEl.textContent = '🌌';
+          codeEl.textContent = '5Ps.01';
+          titleEl.textContent = 'Why Is Outer Space Completely Silent?';
+          bodyEl.textContent = 'Look closely at the speaker on the left — it is STILL vibrating! Yet the receiver reads 0 dB because a space vacuum has zero particles to pass the vibrations along.';
+        } else if (state.shield === 'foam' || state.shield === 'cotton') {
+          emojiEl.textContent = '🛡️';
+          codeEl.textContent = '5Ps.02';
+          titleEl.textContent = 'Soft Materials Muffle Sound Energy!';
+          bodyEl.textContent = 'Your ' + SHIELDS[state.shield].name + ' absorbs sound vibrations, cutting the volume by ' + SHIELDS[state.shield].cut + ' dB (from ' + state.sourceDb + ' dB down to ' + recvDb + ' dB). Notice the waves shrink on the right side!';
+        } else if (state.medium === 'solid') {
+          emojiEl.textContent = '🧱';
+          codeEl.textContent = '5Ps.01';
+          titleEl.textContent = 'Sound Races Fastest Through Solids!';
+          bodyEl.textContent = 'Solid particles are packed tightly in neat rows, so vibrations bump immediately from one particle to the next at roughly 5,000 metres per second!';
+        } else if (state.medium === 'liquid') {
+          emojiEl.textContent = '💧';
+          codeEl.textContent = '5Ps.01';
+          titleEl.textContent = 'Underwater Waves Travel Super Far!';
+          bodyEl.textContent = 'Water particles are much closer together than air particles, so sound travels over 4 times faster in water (~1,500 metres per second) — perfect for whale songs!';
+        } else if (state.pitchHz >= 720) {
+          emojiEl.textContent = '🐦';
+          codeEl.textContent = '5Ps.03';
+          titleEl.textContent = 'Fast Vibrations Make a High Pitch!';
+          bodyEl.textContent = 'At ' + state.pitchHz + ' Hz, the speaker vibrates very rapidly every second. Look at the waves bunched closely together — faster vibrations always mean a higher pitch!';
+        } else if (state.pitchHz <= 250) {
+          emojiEl.textContent = '🚢';
+          codeEl.textContent = '5Ps.03';
+          titleEl.textContent = 'Slow Vibrations Make a Low Pitch!';
+          bodyEl.textContent = 'At ' + state.pitchHz + ' Hz, the speaker vibrates more slowly, creating wide, spaced-out waves and a deep rumbling note like a harbour foghorn.';
+        } else if (state.sourceDb >= 92) {
+          emojiEl.textContent = '📢';
+          codeEl.textContent = '5Ps.02';
+          titleEl.textContent = 'Huge Vibrations = High Volume (dB)!';
+          bodyEl.textContent = 'At ' + state.sourceDb + ' dB, the speaker cone pushes particles back and forth with huge amplitude. Sounds above 85 dB can damage ears without ear defenders!';
+        } else {
+          emojiEl.textContent = '🔬';
+          codeEl.textContent = '5Ps.01';
+          titleEl.textContent = 'Sound Travels by Bumping Particles!';
+          bodyEl.textContent = 'Every sound starts with a vibration. Watch the particles bunch together (compressions) and spread apart as energy travels from the speaker to the ear sensor!';
+        }
+      }
+
+      function updateComparatorSvg() {
+        const recvDb = getReceivedDb();
+        document.getElementById('comp-db').textContent = recvDb;
+        document.getElementById('comp-hz').textContent = state.pitchHz;
+
+        const sourcePath = document.getElementById('svg-source-wave');
+        const recvPath = document.getElementById('svg-received-wave');
+        const ampLine = document.getElementById('amp-arrow-line');
+
+        const cycles = 2.0 + ((state.pitchHz - 180) / (880 - 180)) * 7.5;
+        const srcAmpPx = 12 + ((state.sourceDb - 30) / (105 - 30)) * 56;
+        const recvAmpPx = state.medium === 'vacuum' ? 0 : (recvDb / Math.max(1, state.sourceDb)) * srcAmpPx;
+
+        let dSrc = '';
+        let dRecv = '';
+        const steps = 120;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = t * 600;
+          const angle = t * cycles * Math.PI * 2;
+          const yS = 85 - Math.sin(angle) * srcAmpPx;
+          const yR = 85 - Math.sin(angle) * recvAmpPx;
+          dSrc += (i === 0 ? 'M ' : ' L ') + x.toFixed(1) + ' ' + yS.toFixed(1);
+          dRecv += (i === 0 ? 'M ' : ' L ') + x.toFixed(1) + ' ' + yR.toFixed(1);
+        }
+
+        sourcePath.setAttribute('d', state.shield !== 'none' || state.medium === 'vacuum' ? dSrc : '');
+        recvPath.setAttribute('d', dRecv);
+        recvPath.setAttribute('stroke', state.medium === 'vacuum' ? '#64748b' : recvDb >= 85 ? '#fb7185' : '#38bdf8');
+        ampLine.setAttribute('y2', (85 - Math.max(4, recvAmpPx)).toFixed(1));
+      }
+
+      function syncAllUI() {
+        const m = MEDIA[state.medium];
+        const s = SHIELDS[state.shield];
+        const recvDb = getReceivedDb();
+
+        // HUD badges
+        document.getElementById('hud-received-db').textContent = recvDb;
+        document.getElementById('hud-pitch-hz').textContent = state.pitchHz;
+        document.getElementById('hud-speed').textContent = m.speed.toLocaleString('en-GB');
+
+        const dbBadge = document.getElementById('hud-db-badge');
+        if (state.medium === 'vacuum') {
+          dbBadge.textContent = 'No Medium!';
+          dbBadge.className = 'ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/30 text-rose-200 font-sans font-semibold';
+        } else if (recvDb >= 85) {
+          dbBadge.textContent = 'Very Loud!';
+          dbBadge.className = 'ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/30 text-rose-200 font-sans font-semibold';
+        } else if (state.shield !== 'none') {
+          dbBadge.textContent = 'Muffled';
+          dbBadge.className = 'ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/30 text-amber-200 font-sans font-semibold';
+        } else {
+          dbBadge.textContent = 'Clear';
+          dbBadge.className = 'ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/25 text-emerald-200 font-sans font-semibold';
+        }
+
+        // Sliders & labels
+        document.getElementById('slider-volume').value = state.sourceDb;
+        document.getElementById('val-volume').textContent = state.sourceDb;
+        document.getElementById('label-volume-desc').textContent = getVolumeLabel(state.sourceDb);
+
+        document.getElementById('slider-pitch').value = state.pitchHz;
+        document.getElementById('val-pitch').textContent = state.pitchHz;
+        document.getElementById('label-pitch-desc').textContent = getPitchLabel(state.pitchHz);
+
+        // Medium pill & button active states
+        const medPill = document.getElementById('medium-pill');
+        medPill.textContent = m.name;
+        medPill.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full ' + m.pillClass;
+
+        document.querySelectorAll('.medium-btn').forEach(function (btn) {
+          const active = btn.dataset.medium === state.medium;
+          if (active) {
+            btn.className = 'medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200';
+          } else {
+            btn.className = 'medium-btn tactile-btn text-left p-2.5 rounded-2xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100';
+          }
+        });
+
+        // Shield pill & button states
+        const shieldPill = document.getElementById('shield-cut-pill');
+        shieldPill.textContent = s.cut === 0 ? '0 dB reduction' : '−' + s.cut + ' dB reduction';
+        shieldPill.className = s.cut === 0
+          ? 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600'
+          : 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+
+        document.querySelectorAll('.shield-btn').forEach(function (btn) {
+          const active = btn.dataset.shield === state.shield;
+          if (active) {
+            btn.className = 'shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200 text-center';
+          } else {
+            btn.className = 'shield-btn tactile-btn py-2 px-2 rounded-xl border-2 border-b-4 border-slate-200 bg-slate-50 hover:bg-slate-100 text-center';
+          }
+        });
+
+        // Arcade live telemetry
+        document.getElementById('tel-medium').textContent = m.name;
+        document.getElementById('tel-shield').textContent = s.name;
+        document.getElementById('tel-source-db').textContent = state.sourceDb;
+        document.getElementById('tel-received-db').textContent = recvDb;
+        document.getElementById('tel-pitch').textContent = state.pitchHz;
+        document.getElementById('tel-speed').textContent = m.speed.toLocaleString('en-GB');
+
+        // Live Tone buttons
+        const dot = document.getElementById('live-tone-dot');
+        const topLabel = document.getElementById('live-tone-label');
+        const panelLabel = document.getElementById('live-tone-panel-text');
+        if (state.liveToneOn) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping';
+          topLabel.textContent = 'Live Tone: On';
+          panelLabel.textContent = 'Tone: On';
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+          topLabel.textContent = 'Live Tone: Off';
+          panelLabel.textContent = 'Tone: Off';
+        }
+
+        updateScienceSecret();
+        updateComparatorSvg();
+        SoundEngine.updateLiveTone();
+      }
+
+      // ============================================================
+      // 6. SOUND ENGINEER RESCUE ARCADE (6 MISSIONS)
+      // ============================================================
+      const MISSIONS = [
+        {
+          id: 1,
+          short: 'Foghorn',
+          icon: '🚢',
+          title: '🚢 Harbour Foghorn Rescue',
+          story: 'A ferry is lost in thick fog! Create a loud, deep foghorn travelling through air so the captain hears it clearly from far away.',
+          goals: [
+            'Medium: Gas (Air)',
+            'Received Volume: 90 dB or louder (≥ 90 dB)',
+            'Pitch: Low rumble (260 Hz or lower)',
+            'Muffling Shield: None'
+          ],
+          check: function () {
+            const r = getReceivedDb();
+            if (state.medium !== 'gas') return { ok: false, hint: 'Foghorns travel through air! Switch the Medium to Gas (Air).' };
+            if (state.shield !== 'none') return { ok: false, hint: 'Remove the Muffling Shield so the foghorn is not blocked!' };
+            if (r < 90) return { ok: false, hint: 'Turn the Volume slider up so the Received Volume is at least 90 dB (currently ' + r + ' dB).' };
+            if (state.pitchHz > 260) return { ok: false, hint: 'Lower the Pitch slider to 260 Hz or below for a deep foghorn (currently ' + state.pitchHz + ' Hz).' };
+            return { ok: true, praise: 'Boooooom! Your loud, slow-vibrating low-pitched foghorn guided the ferry safely into harbour!' };
+          }
+        },
+        {
+          id: 2,
+          short: 'Library Alarm',
+          icon: '📚',
+          title: '📚 Quiet the Library Alarm',
+          story: 'A loud alarm test (at least 90 dB) is booming through air next door to the library! Keep the alarm booming, and add the right muffling shield to bring the received sound below 55 dB.',
+          goals: [
+            'Medium: Gas (Air)',
+            'Source Volume: 90 dB or louder (≥ 90 dB)',
+            'Received Volume: 55 dB or quieter (≤ 55 dB)',
+            'Use a Muffling Shield to absorb the sound!'
+          ],
+          check: function () {
+            const r = getReceivedDb();
+            if (state.medium !== 'gas') return { ok: false, hint: 'Keep the Medium on Gas (Air) to model sound in the library.' };
+            if (state.sourceDb < 90) return { ok: false, hint: 'The alarm source must stay loud! Set Source Volume to at least 90 dB.' };
+            if (r > 55) return { ok: false, hint: 'Still too loud at ' + r + ' dB! Try a stronger muffling shield like Acoustic Foam (−40 dB) to bring it to 55 dB or lower.' };
+            return { ok: true, praise: 'Peaceful reading restored! Acoustic Foam absorbed 40 dB of vibration energy, proving soft, porous materials are brilliant sound mufflers!' };
+          }
+        },
+        {
+          id: 3,
+          short: 'Space Myth',
+          icon: '🌌',
+          title: '🌌 Space Explosion Myth Buster',
+          story: 'A sci-fi film shows a massive 100 dB explosion echoing in outer space! Prove scientifically why astronauts hear 0 dB silence even when a loud vibration happens.',
+          goals: [
+            'Source Volume: 95 dB or louder (≥ 95 dB)',
+            'Medium: Choose the one with ZERO particles',
+            'Received Volume: Exactly 0 dB!'
+          ],
+          check: function () {
+            const r = getReceivedDb();
+            if (state.sourceDb < 95) return { ok: false, hint: 'Crank the Source Volume up to at least 95 dB to represent the huge explosion!' };
+            if (state.medium !== 'vacuum') return { ok: false, hint: 'Sound is still reaching the sensor (' + r + ' dB)! Switch the Medium to Space Vacuum.' };
+            return { ok: true, praise: 'Myth busted! Even at ' + state.sourceDb + ' dB, a Space Vacuum has zero particles to vibrate, so the receiver reads 0 dB total silence!' };
+          }
+        },
+        {
+          id: 4,
+          short: 'Whale Song',
+          icon: '🐋',
+          title: '🐋 Underwater Whale Sonar',
+          story: 'Blue whales send deep, powerful songs across the ocean to find their pod. Send a strong, low-pitched wave through water with nothing blocking it.',
+          goals: [
+            'Medium: Liquid (Water)',
+            'Received Volume: 75 dB or louder (≥ 75 dB)',
+            'Pitch: Low song (300 Hz or lower)',
+            'Muffling Shield: None'
+          ],
+          check: function () {
+            const r = getReceivedDb();
+            if (state.medium !== 'liquid') return { ok: false, hint: 'Whales live in the ocean! Switch the Medium to Liquid (Water).' };
+            if (state.shield !== 'none') return { ok: false, hint: 'Set Muffling Shield to None so the whale song travels freely.' };
+            if (r < 75) return { ok: false, hint: 'Make the whale song louder — at least 75 dB received!' };
+            if (state.pitchHz > 300) return { ok: false, hint: 'Blue whale songs are deep! Slide Pitch down to 300 Hz or lower.' };
+            return { ok: true, praise: 'Whale pod reunited! Sound travels at ~1,500 metres per second in water — over 4 times faster than in air!' };
+          }
+        },
+        {
+          id: 5,
+          short: 'Fastest Signal',
+          icon: '⚡',
+          title: '⚡ Fastest Emergency Knock',
+          story: 'Engineers need to send a high-pitched alert signal down the tunnel at the FASTEST possible speed (over 4,000 metres per second) with no barrier blocking it.',
+          goals: [
+            'Wave Speed: Fastest medium (≥ 4,000 m/s)',
+            'Pitch: High alert (650 Hz or higher)',
+            'Muffling Shield: None'
+          ],
+          check: function () {
+            const spd = MEDIA[state.medium].speed;
+            if (spd < 4000) return { ok: false, hint: 'Too slow at ' + spd + ' m/s! Which state of matter has particles packed tightest so sound travels fastest?' };
+            if (state.shield !== 'none') return { ok: false, hint: 'Remove the Muffling Shield so the alert is crystal clear.' };
+            if (state.pitchHz < 650) return { ok: false, hint: 'Slide Pitch up to 650 Hz or higher for a sharp high-pitched alert!' };
+            return { ok: true, praise: 'Lightning fast! Tightly packed particles in Solid Steel carry sound at ~5,000 metres per second!' };
+          }
+        },
+        {
+          id: 6,
+          short: 'Mouse Squeak',
+          icon: '🐭',
+          title: '🐭 Secret High-Pitched Whisper',
+          story: 'Can a sound be VERY HIGH-PITCHED yet VERY QUIET at the same time? Prove it by sending a gentle mouse squeak through air!',
+          goals: [
+            'Medium: Gas (Air)',
+            'Received Volume: 45 dB or quieter (≤ 45 dB, but > 0 dB)',
+            'Pitch: Very high squeak (750 Hz or higher)'
+          ],
+          check: function () {
+            const r = getReceivedDb();
+            if (state.medium !== 'gas') return { ok: false, hint: 'Set the Medium to Gas (Air) for the mouse squeak.' };
+            if (r === 0 || r > 45) return { ok: false, hint: 'Adjust Volume (or use muffling) so Received Volume is between 1 dB and 45 dB (currently ' + r + ' dB).' };
+            if (state.pitchHz < 750) return { ok: false, hint: 'Mouse squeaks vibrate super fast! Raise Pitch to 750 Hz or higher.' };
+            return { ok: true, praise: 'Squeak-tastic! You proved that pitch (vibration speed) and volume (vibration size) are completely separate properties!' };
+          }
+        }
+      ];
+
+      function renderMissionPills() {
+        const container = document.getElementById('mission-pills');
+        container.innerHTML = '';
+        MISSIONS.forEach(function (m, idx) {
+          const solved = state.solvedMissions.has(m.id);
+          const current = idx === state.currentMissionIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tactile-btn p-2.5 rounded-xl border-2 text-left transition-all ' + (
+            current
+              ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200'
+              : solved
+                ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
+                : 'border-slate-200 bg-white hover:bg-slate-50'
+          );
+          btn.innerHTML =
+            '<div class="flex items-center justify-between">' +
+              '<span class="text-lg">' + m.icon + '</span>' +
+              '<span class="text-xs font-extrabold ' + (solved ? 'text-emerald-600' : 'text-slate-400') + '">' + (solved ? '✓ 100' : '#' + m.id) + '</span>' +
+            '</div>' +
+            '<div class="font-display text-xs font-bold text-slate-800 mt-1 truncate">' + m.short + '</div>';
+          btn.addEventListener('click', function () {
+            state.currentMissionIdx = idx;
+            SoundEngine.playUiPop(540);
+            renderActiveMission();
+            renderMissionPills();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderActiveMission() {
+        const m = MISSIONS[state.currentMissionIdx];
+        const solved = state.solvedMissions.has(m.id);
+
+        document.getElementById('mission-badge').textContent = 'Mission ' + m.id + ' of ' + MISSIONS.length;
+        document.getElementById('mission-title').textContent = m.title;
+        document.getElementById('mission-story').textContent = m.story;
+
+        const statusPill = document.getElementById('mission-status-pill');
+        if (solved) {
+          statusPill.textContent = '✅ Mission Completed (+100 pts)';
+          statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        } else {
+          statusPill.textContent = '⏳ Awaiting Sound Test';
+          statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        }
+
+        const list = document.getElementById('mission-goals');
+        list.innerHTML = '';
+        m.goals.forEach(function (g) {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2';
+          li.innerHTML = '<span class="text-indigo-500 font-bold">▸</span><span>' + g + '</span>';
+          list.appendChild(li);
+        });
+
+        const fb = document.getElementById('mission-feedback');
+        fb.className = 'flex-1 rounded-2xl p-4 bg-amber-50 border-2 border-amber-200 flex flex-col justify-center';
+        document.getElementById('feedback-icon').textContent = solved ? '🌟' : '💡';
+        document.getElementById('feedback-heading').textContent = solved ? 'Mission Already Solved!' : 'Ready to Engineer!';
+        document.getElementById('feedback-text').innerHTML = solved
+          ? 'You already aced this mission! You can test it again or jump to the next mission.'
+          : 'Configure the 3D Sound Wave Studio above to match the checklist, then click <strong>Test &amp; Verify Mission!</strong>';
+
+        document.getElementById('game-score').textContent = state.score;
+        document.getElementById('arcade-tab-score').textContent = state.solvedMissions.size + '/' + MISSIONS.length;
+
+        const banner = document.getElementById('victory-banner');
+        if (state.solvedMissions.size === MISSIONS.length) {
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function launchConfetti() {
+        const colours = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'];
+        for (let i = 0; i < 36; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.backgroundColor = colours[i % colours.length];
+          piece.style.left = (25 + Math.random() * 50) + 'vw';
+          piece.style.top = (25 + Math.random() * 20) + 'vh';
+          document.body.appendChild(piece);
+
+          const vx = (Math.random() - 0.5) * 420;
+          const vy = -160 - Math.random() * 260;
+          const rot = Math.random() * 720;
+
+          piece.animate([
+            { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+            { transform: 'translate(' + vx + 'px, ' + (vy + 520) + 'px) rotate(' + rot + 'deg)', opacity: 0 }
+          ], {
+            duration: 900 + Math.random() * 550,
+            easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)'
+          }).onfinish = function () {
+            piece.remove();
+          };
+        }
+      }
+
+      // ============================================================
+      // 7. EVENT LISTENERS & INTERACTIONS
+      // ============================================================
+      function setMedium(medKey, playFeedback) {
+        if (!MEDIA[medKey]) return;
+        state.medium = medKey;
+        if (webglReady) rebuildMediumParticles(medKey);
+        syncAllUI();
+        if (playFeedback) {
+          if (medKey === 'vacuum') {
+            showStageToast('🌌 Space Vacuum: ZERO particles — 0 dB total silence!');
+          } else {
+            SoundEngine.playUiPop(medKey === 'solid' ? 680 : medKey === 'liquid' ? 540 : 440);
+            showStageToast('Switched medium to ' + MEDIA[medKey].name + ' (~' + MEDIA[medKey].speed.toLocaleString('en-GB') + ' m/s)');
+          }
+        }
+      }
+
+      function setShield(shieldKey, playFeedback) {
+        if (!SHIELDS[shieldKey]) return;
+        state.shield = shieldKey;
+        syncAllUI();
+        if (playFeedback) {
+          SoundEngine.playUiPop(shieldKey === 'none' ? 560 : 380);
+          const s = SHIELDS[shieldKey];
+          showStageToast(s.cut === 0 ? '⭕ Muffling shield removed' : '🛡️ Inserted ' + s.name + ' (−' + s.cut + ' dB)');
+        }
+      }
+
+      function firePulseAction() {
+        triggerVisualPulseRing();
+        SoundEngine.playSoundPulse();
+        if (state.medium === 'vacuum') {
+          showStageToast('🔇 Speaker vibrated, but ZERO particles carried the wave (0 dB)!');
+        } else {
+          const recvDb = getReceivedDb();
+          showStageToast('🔊 Wave pulse sent through ' + MEDIA[state.medium].shortName + ' → ' + recvDb + ' dB at sensor!');
+        }
+      }
+
+      function bindEvents() {
+        // Medium buttons
+        document.querySelectorAll('.medium-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            setMedium(btn.dataset.medium, true);
+          });
+        });
+
+        // Jump-to-3D medium buttons in Tab 2
+        document.querySelectorAll('.jump-medium-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            setMedium(btn.dataset.jumpMedium, true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(firePulseAction, 350);
+          });
+        });
+
+        // Shield buttons
+        document.querySelectorAll('.shield-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            setShield(btn.dataset.shield, true);
+          });
+        });
+
+        // Volume & Pitch Sliders
+        document.getElementById('slider-volume').addEventListener('input', function (e) {
+          state.sourceDb = parseInt(e.target.value, 10);
+          syncAllUI();
+        });
+
+        document.getElementById('slider-pitch').addEventListener('input', function (e) {
+          state.pitchHz = parseInt(e.target.value, 10);
+          syncAllUI();
+        });
+
+        // Fire Sound Pulse button
+        document.getElementById('btn-fire-pulse').addEventListener('click', firePulseAction);
+
+        // Live Tone toggles (header & panel)
+        const toggleLiveTone = function () {
+          state.liveToneOn = !state.liveToneOn;
+          if (state.liveToneOn && state.muted) {
+            state.muted = false;
+            updateMuteUI();
+          }
+          syncAllUI();
+          if (state.liveToneOn) {
+            showStageToast(state.medium === 'vacuum' ? '🌌 Live Tone on — silent in Space Vacuum!' : '🎵 Live Tone on — drag Volume or Pitch to hear it change!');
+          }
+        };
+        document.getElementById('btn-live-tone-top').addEventListener('click', toggleLiveTone);
+        document.getElementById('btn-live-tone-panel').addEventListener('click', toggleLiveTone);
+
+        // Global Mute button
+        const updateMuteUI = function () {
+          const btn = document.getElementById('btn-mute');
+          btn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+          document.getElementById('mute-icon').textContent = state.muted ? '🔇' : '🔊';
+          document.getElementById('mute-text').textContent = state.muted ? 'Muted' : 'Audio On';
+          if (state.muted) {
+            SoundEngine.stopLiveToneNodes();
+          } else {
+            SoundEngine.updateLiveTone();
+          }
+        };
+
+        document.getElementById('btn-mute').addEventListener('click', function () {
+          state.muted = !state.muted;
+          updateMuteUI();
+        });
+
+        // Wave ribbon toggle
+        document.getElementById('toggle-wave-ribbon').addEventListener('change', function (e) {
+          state.showWaveRibbon = e.target.checked;
+        });
+
+        // Camera View Switcher
+        document.querySelectorAll('.cam-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const view = btn.dataset.cam;
+            if (view === '3d') {
+              camCtrl.targetTheta = 0.16;
+              camCtrl.targetPhi = 1.32;
+              camCtrl.targetRadius = 17.5;
+            } else if (view === 'side') {
+              camCtrl.targetTheta = 0.0;
+              camCtrl.targetPhi = Math.PI * 0.49;
+              camCtrl.targetRadius = 16.8;
+            } else if (view === 'top') {
+              camCtrl.targetTheta = 0.0;
+              camCtrl.targetPhi = 0.30;
+              camCtrl.targetRadius = 18.5;
+            }
+            document.querySelectorAll('.cam-btn').forEach(function (b) {
+              b.className = b === btn
+                ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500 text-white shadow-sm'
+                : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white';
+            });
+            SoundEngine.playUiPop(600);
+          });
+        });
+
+        // Quick Studio Presets
+        const PRESETS = {
+          whisper: { medium: 'gas', sourceDb: 36, pitchHz: 460, shield: 'none' },
+          foghorn: { medium: 'gas', sourceDb: 96, pitchHz: 205, shield: 'none' },
+          whistle: { medium: 'gas', sourceDb: 82, pitchHz: 840, shield: 'none' },
+          space:   { medium: 'vacuum', sourceDb: 100, pitchHz: 320, shield: 'none' }
+        };
+        document.querySelectorAll('.preset-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const p = PRESETS[btn.dataset.preset];
+            if (!p) return;
+            state.sourceDb = p.sourceDb;
+            state.pitchHz = p.pitchHz;
+            state.shield = p.shield;
+            setMedium(p.medium, false);
+            firePulseAction();
+          });
+        });
+
+        // Comparator 4 Combo Buttons
+        const COMBOS = {
+          'loud-low':   { sourceDb: 95, pitchHz: 210, medium: 'gas', shield: 'none' },
+          'loud-high':  { sourceDb: 95, pitchHz: 820, medium: 'gas', shield: 'none' },
+          'quiet-low':  { sourceDb: 40, pitchHz: 220, medium: 'gas', shield: 'none' },
+          'quiet-high': { sourceDb: 40, pitchHz: 820, medium: 'gas', shield: 'none' }
+        };
+        document.querySelectorAll('.combo-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const c = COMBOS[btn.dataset.combo];
+            if (!c) return;
+            state.sourceDb = c.sourceDb;
+            state.pitchHz = c.pitchHz;
+            state.shield = c.shield;
+            setMedium(c.medium, false);
+            firePulseAction();
+          });
+        });
+
+        // Lower Explorer Tabs
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const tab = btn.dataset.tab;
+            state.activeTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(function (b) {
+              const isAct = b === btn;
+              b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+              b.className = isAct
+                ? 'tab-btn flex-1 min-w-[180px] py-3 px-4 rounded-2xl font-display text-sm sm:text-base font-bold bg-indigo-600 text-white shadow-md shadow-indigo-200 flex items-center justify-center gap-2'
+                : 'tab-btn flex-1 min-w-[180px] py-3 px-4 rounded-2xl font-display text-sm sm:text-base font-bold bg-white text-slate-600 hover:bg-indigo-50 border border-slate-200 flex items-center justify-center gap-2';
+            });
+            document.querySelectorAll('.tab-panel').forEach(function (p) {
+              p.classList.add('hidden');
+            });
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            SoundEngine.playUiPop(500);
+          });
+        });
+
+        // Arcade Verify Mission Button
+        document.getElementById('btn-verify-mission').addEventListener('click', function () {
+          const m = MISSIONS[state.currentMissionIdx];
+          const res = m.check();
+          const fb = document.getElementById('mission-feedback');
+
+          // Always fire a pulse so student sees their test in 3D!
+          triggerVisualPulseRing();
+
+          if (res.ok) {
+            const isFirstClear = !state.solvedMissions.has(m.id);
+            if (isFirstClear) {
+              state.solvedMissions.add(m.id);
+              state.score += 100;
+            }
+            SoundEngine.playMissionSuccess();
+            launchConfetti();
+
+            fb.className = 'flex-1 rounded-2xl p-4 bg-emerald-50 border-2 border-emerald-400 flex flex-col justify-center';
+            document.getElementById('feedback-icon').textContent = '🎉';
+            document.getElementById('feedback-heading').textContent = isFirstClear ? 'Mission Complete! +100 Points!' : 'Still Spot On!';
+            document.getElementById('feedback-text').textContent = res.praise;
+
+            renderMissionPills();
+            document.getElementById('game-score').textContent = state.score;
+            document.getElementById('arcade-tab-score').textContent = state.solvedMissions.size + '/' + MISSIONS.length;
+            const statusPill = document.getElementById('mission-status-pill');
+            statusPill.textContent = '✅ Mission Completed (+100 pts)';
+            statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+
+            if (state.solvedMissions.size === MISSIONS.length) {
+              document.getElementById('victory-banner').classList.remove('hidden');
+            }
+          } else {
+            SoundEngine.playMissionRetry();
+            fb.className = 'flex-1 rounded-2xl p-4 bg-rose-50 border-2 border-rose-300 flex flex-col justify-center';
+            document.getElementById('feedback-icon').textContent = '🔧';
+            document.getElementById('feedback-heading').textContent = 'Almost There — Adjust Your Studio!';
+            document.getElementById('feedback-text').textContent = res.hint;
+          }
+        });
+
+        // Next Mission button
+        document.getElementById('btn-next-mission').addEventListener('click', function () {
+          state.currentMissionIdx = (state.currentMissionIdx + 1) % MISSIONS.length;
+          SoundEngine.playUiPop(580);
+          renderActiveMission();
+          renderMissionPills();
+        });
+
+        // Reset Game buttons
+        const resetArcade = function () {
+          state.solvedMissions.clear();
+          state.score = 0;
+          state.currentMissionIdx = 0;
+          SoundEngine.playUiPop(460);
+          renderMissionPills();
+          renderActiveMission();
+        };
+        document.getElementById('btn-reset-game').addEventListener('click', resetArcade);
+        document.getElementById('btn-play-again').addEventListener('click', resetArcade);
+      }
+
+      // ============================================================
+      // 8. BOOTSTRAP
+      // ============================================================
+      document.addEventListener('DOMContentLoaded', function () {
+        initThreeScene();
+        bindEvents();
+        renderMissionPills();
+        renderActiveMission();
+        syncAllUI();
+      });
+    })();
+  </script>
+</body>
+</html>

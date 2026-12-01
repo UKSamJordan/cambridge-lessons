@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clay Boat 3D Science Lab — Sink, Slow &amp; Float!</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Kid-friendly display font + crisp readable body font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(160deg, #eff6ff 0%, #f8fafc 45%, #ecfeff 100%);
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+    #tank-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #tank-canvas:active {
+      cursor: grabbing;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ================= HEADER ================= -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-sky-200/80 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-2xl shadow-md shadow-sky-200 shrink-0">
+          ⛵
+        </div>
+        <div class="truncate">
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">Clay Boat 3D Science Lab</h1>
+          <p class="text-xs text-slate-500 font-medium hidden sm:block">Same 100g Clay • Why Does One Sink, One Slow Down, and One Float?</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden md:flex items-center gap-1.5 bg-orange-50 border border-orange-200 text-orange-800 px-3 py-1.5 rounded-full text-xs font-bold">
+          <span>⚖️</span>
+          <span>Same Clay Every Time: 100g</span>
+        </div>
+        <button id="sound-btn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition" title="Toggle Sound Effects">
+          <span id="sound-icon">🔊</span> <span class="hidden sm:inline">Sound</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- TOP SECTION: 3D AQUARIUM + EXPERIMENT CONTROLS -->
+    <section class="grid lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- 3D WATER TANK STAGE (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div id="tank-wrapper" class="relative w-full h-[380px] sm:h-[450px] lg:h-full lg:min-h-[490px] rounded-3xl overflow-hidden border-2 border-sky-200 bg-gradient-to-b from-sky-100 via-sky-50 to-cyan-100 shadow-lg">
+          <canvas id="tank-canvas"></canvas>
+
+          <!-- Status & Fall Timer Overlay (Top Left) -->
+          <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1.5">
+            <div id="status-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/90 backdrop-blur-sm border border-sky-200 text-slate-800 text-xs font-extrabold shadow-sm">
+              <span>🔴</span>
+              <span id="status-text">Clay Ball — Ready to Drop!</span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900/75 backdrop-blur-sm text-white text-xs font-bold self-start">
+              <span>⏱️ Fall Timer:</span>
+              <span id="timer-val" class="font-mono text-amber-300">0.00s</span>
+            </div>
+          </div>
+
+          <!-- Water Displacement & Live Average Density Badges (Top Right) -->
+          <div class="absolute top-3 right-3 pointer-events-none flex flex-col items-end gap-1.5">
+            <div class="px-3 py-1.5 rounded-2xl bg-sky-900/80 backdrop-blur-sm text-white text-xs font-bold shadow-sm">
+              🌊 Water Displaced: <span id="water-displaced-val" class="text-cyan-300 font-mono">0 mL</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-2xl bg-slate-900/80 backdrop-blur-sm text-white text-xs font-bold shadow-sm">
+              ⚖️ Avg Density: <span id="density-val" class="text-rose-300 font-mono">1.82 g/mL</span> <span class="text-[10px] opacity-80">(Water = 1.00)</span>
+            </div>
+          </div>
+
+          <!-- Force Arrow Legend Overlay (Bottom Left) -->
+          <div class="absolute bottom-3 left-3 pointer-events-none bg-white/85 backdrop-blur-sm border border-slate-200/80 rounded-2xl px-3 py-2 text-[11px] font-bold text-slate-700 flex flex-wrap gap-x-3 gap-y-1 shadow-xs">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Gravity</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Upthrust</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Water Drag</span>
+          </div>
+
+          <!-- Camera & Arrow Controls (Bottom Right) -->
+          <div class="absolute bottom-3 right-3 flex items-center gap-1.5">
+            <button id="toggle-arrows-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-200 text-slate-800 text-xs font-bold shadow-xs transition">
+              ↕️ Arrows: ON
+            </button>
+            <button id="toggle-view-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-200 text-slate-800 text-xs font-bold shadow-xs transition">
+              🎥 Side View
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 font-medium text-center mt-1.5">💡 Tip: Drag anywhere on the 3D tank to spin the camera around!</p>
+      </div>
+
+      <!-- RIGHT CONTROL PANEL (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Step 1: Mould the 100g Clay -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200/80 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-bold text-base sm:text-lg text-slate-900">1. Mould Your 100g Clay</h2>
+            <span class="text-[11px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800">Mass = 100g</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <button data-shape="ball" type="button" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition active:scale-95">
+              <span class="text-2xl mb-1">🔴</span>
+              <span class="text-xs font-extrabold">Clay Ball</span>
+              <span class="text-[10px] opacity-75">Compact</span>
+            </button>
+            <button data-shape="pancake" type="button" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition active:scale-95">
+              <span class="text-2xl mb-1">🥞</span>
+              <span class="text-xs font-extrabold">Pancake</span>
+              <span class="text-[10px] opacity-75">Wide &amp; Flat</span>
+            </button>
+            <button data-shape="boat" type="button" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition active:scale-95">
+              <span class="text-2xl mb-1">⛵</span>
+              <span class="text-xs font-extrabold">Clay Boat</span>
+              <span class="text-[10px] opacity-75">Hollow Hull</span>
+            </button>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2">
+            <button id="drop-btn" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-display font-bold text-base shadow-md shadow-sky-200 transition active:scale-[0.98]">
+              💧 Drop Into Water!
+            </button>
+            <button id="reset-btn" type="button" class="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition active:scale-95">
+              🔄 Reset
+            </button>
+          </div>
+
+          <!-- Bonus Marble Cargo Experiment (Visible when Boat is Floating or Sunk) -->
+          <div id="cargo-box" class="hidden mt-4 pt-3.5 border-t border-slate-100 animate-pop">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-extrabold text-indigo-900">🌟 Bonus Cargo Test! (+15g each)</span>
+              <span class="text-xs font-bold text-slate-500">Marbles: <strong id="marble-count" class="text-indigo-700">0</strong>/6</span>
+            </div>
+            <div class="flex gap-2">
+              <button id="add-marble-btn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold transition active:scale-95">
+                🔮 Drop a Marble Into Boat!
+              </button>
+              <button id="clear-marbles-btn" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                Empty
+              </button>
+            </div>
+            <p id="cargo-hint" class="text-[11px] text-slate-500 mt-1.5">Watch the boat sit deeper &amp; the Avg Density climb toward 1.00 g/mL!</p>
+          </div>
+        </div>
+
+        <!-- Step 2: Live Forces & Aha! Explanation -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200/80 p-4 sm:p-5 shadow-sm flex-1 flex flex-col justify-between gap-4">
+          <div>
+            <h2 class="font-display font-bold text-base text-slate-900 mb-3">2. What Are the Forces Doing?</h2>
+            <div class="space-y-2.5 text-xs">
+              <div>
+                <div class="flex justify-between font-bold mb-1">
+                  <span class="text-rose-700">⬇️ Gravity (Pulls Down)</span>
+                  <span id="val-gravity" class="font-mono text-rose-700">100g</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="bar-gravity" class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width: 65%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between font-bold mb-1">
+                  <span class="text-emerald-700">⬆️ Upthrust (Water Pushes Up)</span>
+                  <span id="val-upthrust" class="font-mono text-emerald-700">55g</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="bar-upthrust" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 36%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between font-bold mb-1">
+                  <span class="text-amber-700">✋ Water Resistance (Slowing Drag)</span>
+                  <span id="val-drag" class="font-mono text-amber-700">Low</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="bar-drag" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 20%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kid-Friendly Aha! Box -->
+          <div id="aha-box" class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800 mb-1">💡 Science Secret</div>
+            <p id="aha-text" class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BOTTOM SECTION: DENSITY LAB, SCIENCE GUIDE, TABLE & QUIZ ================= -->
+    <section class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-md p-5 sm:p-6">
+      <!-- Explorer Tabs -->
+      <div class="flex flex-wrap gap-2 mb-5 pb-3 border-b border-slate-100">
+        <button data-tab="density" type="button" class="info-tab px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition">🧪 Density &amp; Air Lab</button>
+        <button data-tab="science" type="button" class="info-tab px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition">🔍 Why Does This Happen?</button>
+        <button data-tab="compare" type="button" class="info-tab px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition">📊 Compare All 3 Shapes</button>
+        <button data-tab="quiz" type="button" class="info-tab px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition">🧠 Fun Science Quiz!</button>
+      </div>
+
+      <!-- TAB 0: INTERACTIVE DENSITY & AIR POCKET LAB -->
+      <div id="tab-density" class="tab-panel space-y-5">
+        <div class="grid lg:grid-cols-12 gap-5 items-stretch">
+          <!-- Left Controls & Kid-Friendly Formula (6 cols) -->
+          <div class="lg:col-span-6 bg-indigo-50/60 border-2 border-indigo-200/80 rounded-3xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3 class="font-display font-bold text-lg text-indigo-950">🧪 Scoop Out Air &amp; Watch Density Drop!</h3>
+                <span id="dlab-verdict-pill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">⛵ FLOATS! (&lt; 1.00)</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed mb-4">
+                <strong>Density</strong> is how tightly packed mass is inside a space. Solid clay is <strong>1.82 g/mL</strong> (heavier than water’s <strong>1.00 g/mL</strong>). When you shape it hollow, you trap <strong>air</strong> (big space, almost 0g mass!), so the <strong>clay + air together</strong> have a lower average density than water—and it floats!
+              </p>
+
+              <!-- Quick Shape Presets -->
+              <div class="flex flex-wrap gap-1.5 mb-4">
+                <button type="button" data-air="0" class="dlab-preset px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">🔴 Ball (0 mL air)</button>
+                <button type="button" data-air="0" class="dlab-preset px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">🥞 Pancake (0 mL air)</button>
+                <button type="button" data-air="35" class="dlab-preset px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">🥣 Tiny Bowl (35 mL)</button>
+                <button type="button" data-air="125" class="dlab-preset px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">⛵ Clay Boat (125 mL)</button>
+              </div>
+
+              <!-- Interactive Air Pocket Slider -->
+              <div class="bg-white rounded-2xl p-4 border border-indigo-100 shadow-xs">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-2">
+                  <span class="text-sky-700">💨 Trapped Air Pocket Inside Clay:</span>
+                  <span id="dlab-air-val" class="font-mono text-base text-indigo-700">125 mL</span>
+                </div>
+                <input id="dlab-air-slider" type="range" min="0" max="150" step="5" value="125" class="w-full accent-indigo-600 cursor-pointer" />
+                <div class="flex justify-between text-[11px] font-semibold text-slate-400 mt-1">
+                  <span>0 mL (Solid Clay)</span>
+                  <span class="text-amber-600 font-bold">45 mL (Floating Point!)</span>
+                  <span>150 mL (Huge Hull)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Kid-Friendly Fraction Formula -->
+            <div class="bg-white rounded-2xl p-4 border border-indigo-200 flex flex-wrap items-center justify-center gap-3 text-center">
+              <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Avg Density =</div>
+              <div class="flex flex-col items-center">
+                <div class="px-3 pb-1 border-b-2 border-slate-800 text-xs sm:text-sm font-extrabold text-orange-700">
+                  Total Mass: <span id="dlab-mass-val">100g</span> <span class="text-[11px] font-normal text-slate-500">(clay + ~0g air)</span>
+                </div>
+                <div class="px-3 pt-1 text-xs sm:text-sm font-extrabold text-sky-700">
+                  Total Space: <span id="dlab-vol-val">180 mL</span> <span class="text-[11px] font-normal text-slate-500">(55 clay + <span id="dlab-air-inline">125</span> air)</span>
+                </div>
+              </div>
+              <div class="text-lg font-extrabold text-slate-400">=</div>
+              <div id="dlab-result-box" class="px-3.5 py-2 rounded-2xl bg-emerald-100 text-emerald-900 font-mono font-extrabold text-lg">
+                0.56 g/mL
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Visual Comparison & Threshold Meter (6 cols) -->
+          <div class="lg:col-span-6 bg-slate-50 border-2 border-slate-200/80 rounded-3xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <h4 class="font-display font-bold text-base text-slate-900 mb-3">👀 Compare Water vs. Your Clay + Air!</h4>
+              <div class="grid grid-cols-2 gap-3">
+                <!-- Water Reference Box -->
+                <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-3.5 text-center flex flex-col justify-between">
+                  <div class="text-xs font-extrabold text-sky-900 mb-2">💧 Water (1.00 g/mL)</div>
+                  <div id="dlab-water-dots" class="h-28 bg-sky-200/60 rounded-xl border border-sky-300 p-2 grid grid-cols-5 gap-1.5 place-items-center"></div>
+                  <div class="text-[11px] font-bold text-sky-800 mt-2">100g packed in 100 mL</div>
+                </div>
+
+                <!-- Clay + Air Dynamic Box -->
+                <div id="dlab-clay-card" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 text-center flex flex-col justify-between transition-colors">
+                  <div class="text-xs font-extrabold text-slate-900 mb-2">⛵ Clay + Air (<span id="dlab-card-dens">0.56 g/mL</span>)</div>
+                  <div class="h-28 bg-white rounded-xl border border-slate-200 p-2 flex items-center justify-center relative overflow-hidden">
+                    <div id="dlab-visual-outer" class="transition-all duration-300 rounded-2xl bg-orange-500 flex items-center justify-center shadow-inner relative" style="width: 92px; height: 92px;">
+                      <div id="dlab-visual-air" class="transition-all duration-300 rounded-xl bg-sky-100/95 border-2 border-dashed border-sky-400 flex flex-col items-center justify-center text-[10px] font-extrabold text-sky-700" style="width: 68px; height: 68px;">
+                        <span>💨 125mL</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="dlab-card-caption" class="text-[11px] font-bold text-emerald-800 mt-2">100g spread across 180 mL → Less dense than water!</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Sink / Float Density Meter -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200">
+              <div class="flex justify-between text-xs font-bold mb-1.5">
+                <span class="text-emerald-700">⛵ FLOATS (&lt; 1.00 g/mL)</span>
+                <span class="text-rose-700">🔴 SINKS (&gt; 1.00 g/mL)</span>
+              </div>
+              <div class="relative w-full h-5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-500 overflow-visible">
+                <!-- 1.00 g/mL Water Threshold Line -->
+                <div class="absolute top-[-4px] bottom-[-4px] w-1 bg-slate-900 rounded-full z-10" style="left: 50%;" title="Water Density: 1.00 g/mL"></div>
+                <!-- Dynamic Density Marker -->
+                <div id="dlab-meter-marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-white border-4 border-indigo-600 shadow-md transition-all duration-200 z-20" style="left: 28%;"></div>
+              </div>
+              <div class="flex justify-between text-[11px] font-mono font-bold text-slate-500 mt-2">
+                <span>0.00</span>
+                <span class="text-slate-900 font-extrabold">▲ Water (1.00 g/mL)</span>
+                <span>2.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: WHY DOES THIS HAPPEN? -->
+      <div id="tab-science" class="tab-panel hidden grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-rose-50/70 border border-rose-200 rounded-2xl p-4">
+          <div class="text-2xl mb-2">⬇️</div>
+          <h3 class="font-display font-bold text-base text-rose-900 mb-1">1. Gravity (Weight)</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Earth pulls every clay shape down with the <strong>exact same force (100g)</strong> because we didn't add or remove any clay—we only changed its shape!
+          </p>
+        </div>
+
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4">
+          <div class="text-2xl mb-2">⬆️</div>
+          <h3 class="font-display font-bold text-base text-emerald-900 mb-1">2. Upthrust (Buoyancy)</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            When an object enters water, it pushes water out of the way (<strong>displacement</strong>). The water pushes back up with a force equal to the weight of the displaced water!
+          </p>
+        </div>
+
+        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
+          <div class="text-2xl mb-2">✋</div>
+          <h3 class="font-display font-bold text-base text-amber-900 mb-1">3. Water Resistance</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Why does the <strong>pancake sink slower</strong> than the ball? Its wide, flat belly has to shove lots of water molecules out of its path—just like a parachute in air!
+          </p>
+        </div>
+
+        <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4">
+          <div class="text-2xl mb-2">💨</div>
+          <h3 class="font-display font-bold text-base text-sky-900 mb-1">4. Trapped Air = Lower Density</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            The hollow boat traps a big pocket of <strong>air</strong> inside. Now the <em>clay + air</em> take up way more space, dropping average density below 1.00 g/mL so it floats!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE ALL 3 SHAPES -->
+      <div id="tab-compare" class="tab-panel hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700">
+              <th class="p-3 rounded-tl-2xl font-bold">Shape</th>
+              <th class="p-3 font-bold">Clay Mass</th>
+              <th class="p-3 font-bold">Traps Air?</th>
+              <th class="p-3 font-bold">Avg. Density (Water = 1.00)</th>
+              <th class="p-3 font-bold">Water Displaced</th>
+              <th class="p-3 font-bold">Water Resistance</th>
+              <th class="p-3 rounded-tr-2xl font-bold">Result</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr class="hover:bg-rose-50/40">
+              <td class="p-3 font-bold text-slate-900">🔴 Clay Ball</td>
+              <td class="p-3 font-semibold">100g</td>
+              <td class="p-3 text-rose-600 font-bold">No</td>
+              <td class="p-3 font-mono font-bold text-rose-700">1.82 g/mL (&gt; 1.00)</td>
+              <td class="p-3">Small (55 mL)</td>
+              <td class="p-3">Low (streamlined)</td>
+              <td class="p-3"><span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-xs">Sinks Fast</span></td>
+            </tr>
+            <tr class="hover:bg-amber-50/40">
+              <td class="p-3 font-bold text-slate-900">🥞 Clay Pancake</td>
+              <td class="p-3 font-semibold">100g</td>
+              <td class="p-3 text-rose-600 font-bold">No</td>
+              <td class="p-3 font-mono font-bold text-rose-700">1.82 g/mL (&gt; 1.00)</td>
+              <td class="p-3">Small (55 mL)</td>
+              <td class="p-3 font-bold text-amber-700">High (wide &amp; flat!)</td>
+              <td class="p-3"><span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">Sinks Slower</span></td>
+            </tr>
+            <tr class="hover:bg-emerald-50/40">
+              <td class="p-3 font-bold text-slate-900">⛵ Clay Boat</td>
+              <td class="p-3 font-semibold">100g</td>
+              <td class="p-3 text-emerald-600 font-bold">Yes! Big air pocket</td>
+              <td class="p-3 font-mono font-bold text-emerald-700">0.56 g/mL (&lt; 1.00)</td>
+              <td class="p-3 font-bold text-sky-700">Large (100 mL+)</td>
+              <td class="p-3">Balanced at surface</td>
+              <td class="p-3"><span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">FLOATS!</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: FUN SCIENCE QUIZ -->
+      <div id="tab-quiz" class="tab-panel hidden space-y-4">
+        <div id="quiz-container" class="grid md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="py-4 text-center text-xs text-slate-400">
+    Clay Boat 3D Science Lab • Exploring Buoyancy, Density &amp; Water Resistance
+  </footer>
+
+  <!-- ================= JAVASCRIPT: 3D PHYSICS + DENSITY LAB + QUIZ ================= -->
+  <script>
+    const SFX = (() => {
+      let ctx = null;
+      let enabled = true;
+      function getCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        return ctx;
+      }
+      function tone(freq, dur = 0.12, type = 'sine', vol = 0.08, delay = 0) {
+        if (!enabled) return;
+        try {
+          const ac = getCtx();
+          if (!ac) return;
+          if (ac.state === 'suspended') ac.resume();
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ac.currentTime + delay);
+          g.gain.setValueAtTime(vol, ac.currentTime + delay);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + delay + dur);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(ac.currentTime + delay);
+          osc.stop(ac.currentTime + delay + dur);
+        } catch (e) {}
+      }
+      return {
+        toggle: () => { enabled = !enabled; return enabled; },
+        squish: () => { tone(260, 0.09, 'triangle', 0.07); tone(340, 0.09, 'triangle', 0.06, 0.06); },
+        splash: () => { tone(190, 0.16, 'sine', 0.1); tone(130, 0.22, 'triangle', 0.07, 0.05); },
+        plop: () => { tone(420, 0.07, 'sine', 0.08); tone(290, 0.1, 'sine', 0.07, 0.05); },
+        floatYay: () => { tone(523, 0.1, 'triangle', 0.08); tone(659, 0.1, 'triangle', 0.08, 0.09); tone(784, 0.16, 'triangle', 0.09, 0.18); },
+        thud: () => { tone(110, 0.18, 'sine', 0.1); },
+        correct: () => { tone(587, 0.1, 'triangle', 0.08); tone(880, 0.15, 'triangle', 0.09, 0.09); },
+        wrong: () => { tone(220, 0.18, 'sawtooth', 0.05); }
+      };
+    })();
+
+    const SHAPE_INFO = {
+      ball: {
+        name: 'Clay Ball',
+        icon: '🔴',
+        gravityLabel: '100g (Down)',
+        gravityPct: 68,
+        upthrustLabel: '55g (Too Small)',
+        upthrustPct: 37,
+        dragLabel: 'Low (Streamlined)',
+        dragPct: 18,
+        displacedMax: 55,
+        aha: 'Solid clay has a density of 1.82 g/mL (denser than water’s 1.00 g/mL). Gravity (100g) easily beats Upthrust (55g), and its round shape slips through water fast!'
+      },
+      pancake: {
+        name: 'Clay Pancake',
+        icon: '🥞',
+        gravityLabel: '100g (Down)',
+        gravityPct: 68,
+        upthrustLabel: '55g (Still Too Small)',
+        upthrustPct: 37,
+        dragLabel: 'HIGH! (Wide & Flat)',
+        dragPct: 90,
+        displacedMax: 55,
+        aha: 'Still solid clay with NO trapped air (still 1.82 g/mL), so it STILL sinks! However, its wide flat bottom creates huge Water Resistance (Drag), making it flutter down ~3× slower!'
+      },
+      boat: {
+        name: 'Clay Boat',
+        icon: '⛵',
+        gravityLabel: '100g (Down)',
+        gravityPct: 68,
+        upthrustLabel: '100g (Matches Gravity!)',
+        upthrustPct: 68,
+        dragLabel: 'Balanced at Surface',
+        dragPct: 45,
+        displacedMax: 100,
+        aha: 'The hollow boat traps a big pocket of AIR inside! Together, clay + air have an average density of just 0.56 g/mL (< 1.00). It pushes aside 100 mL of water so Upthrust balances Gravity and it FLOATS!'
+      }
+    };
+
+    const sim = {
+      shape: 'ball',
+      phase: 'ready',
+      y: 2.85,
+      vy: 0,
+      timeInWater: 0,
+      baseWaterY: 0.75,
+      currentWaterY: 0.75,
+      targetWaterY: 0.75,
+      marbles: 0,
+      showArrows: true,
+      sideView: false,
+      splashTriggered: false
+    };
+
+    const FLOOR_Y = -1.75;
+
+    let scene, camera, renderer;
+    let clayGroup, waterMesh, waterSurfaceMesh, waterLevelRing;
+    let arrowGravity, arrowUpthrust, arrowDrag;
+    let marbleMeshes = [];
+    let splashParticles = [];
+    let bubbleParticles = [];
+    let orbit = { theta: 0.55, phi: 1.18, radius: 8.6, dragging: false, lastX: 0, lastY: 0 };
+
+    function initThree() {
+      const canvas = document.getElementById('tank-canvas');
+      const wrapper = document.getElementById('tank-wrapper');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeef8ff);
+
+      camera = new THREE.PerspectiveCamera(42, wrapper.clientWidth / wrapper.clientHeight, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(wrapper.clientWidth, wrapper.clientHeight, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x94d2ff, 0.85);
+      scene.add(hemi);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(5, 9, 6);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.35);
+      fillLight.position.set(-5, 2, -4);
+      scene.add(fillLight);
+
+      buildAquariumTank();
+      buildForceArrows();
+      buildClayMesh('ball');
+
+      canvas.addEventListener('pointerdown', (e) => {
+        orbit.dragging = true;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!orbit.dragging) return;
+        const dx = e.clientX - orbit.lastX;
+        const dy = e.clientY - orbit.lastY;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        orbit.theta -= dx * 0.008;
+        orbit.phi = Math.max(0.45, Math.min(1.52, orbit.phi - dy * 0.007));
+        updateCameraPosition();
+      });
+      canvas.addEventListener('pointerup', () => { orbit.dragging = false; });
+      canvas.addEventListener('pointercancel', () => { orbit.dragging = false; });
+
+      window.addEventListener('resize', handleResize);
+    }
+
+    function handleResize() {
+      const wrapper = document.getElementById('tank-wrapper');
+      if (!wrapper || !renderer || !camera) return;
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+      camera.position.y = orbit.radius * Math.cos(orbit.phi) + 0.35;
+      camera.position.z = orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+      camera.lookAt(0, 0.1, 0);
+    }
+
+    function buildAquariumTank() {
+      const tankW = 4.6, tankH = 4.4, tankD = 3.2;
+
+      const baseGeo = new THREE.BoxGeometry(tankW + 0.25, 0.28, tankD + 0.25);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = -2.25;
+      baseMesh.receiveShadow = true;
+      scene.add(baseMesh);
+
+      const floorGeo = new THREE.BoxGeometry(tankW - 0.1, 0.18, tankD - 0.1);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.y = -2.02;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      const pebbleColors = [0x94a3b8, 0xcbd5e1, 0xfdba74, 0x64748b];
+      for (let i = 0; i < 14; i++) {
+        const pGeo = new THREE.DodecahedronGeometry(0.1 + Math.random() * 0.08, 0);
+        const pMat = new THREE.MeshStandardMaterial({ color: pebbleColors[i % pebbleColors.length], roughness: 0.85 });
+        const p = new THREE.Mesh(pGeo, pMat);
+        const angle = (i / 14) * Math.PI * 2;
+        const dist = 1.15 + Math.random() * 0.7;
+        p.position.set(Math.cos(angle) * dist * 1.1, -1.9, Math.sin(angle) * dist * 0.75);
+        p.scale.set(1.2, 0.6, 1);
+        scene.add(p);
+      }
+
+      const boxGeo = new THREE.BoxGeometry(tankW, tankH, tankD);
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+      const wireframe = new THREE.LineSegments(edges, lineMat);
+      wireframe.position.y = 0.08;
+      scene.add(wireframe);
+
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.1,
+        roughness: 0.1,
+        depthWrite: false
+      });
+      const glassBox = new THREE.Mesh(boxGeo, glassMat);
+      glassBox.position.y = 0.08;
+      scene.add(glassBox);
+
+      const waterH = 2.68;
+      const waterGeo = new THREE.BoxGeometry(tankW - 0.12, waterH, tankD - 0.12);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.15,
+        depthWrite: false
+      });
+      waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = -1.93 + waterH / 2;
+      scene.add(waterMesh);
+
+      const surfGeo = new THREE.PlaneGeometry(tankW - 0.12, tankD - 0.12, 16, 12);
+      const surfMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      waterSurfaceMesh = new THREE.Mesh(surfGeo, surfMat);
+      waterSurfaceMesh.rotation.x = -Math.PI / 2;
+      waterSurfaceMesh.position.y = sim.baseWaterY;
+      scene.add(waterSurfaceMesh);
+
+      const tickMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+      for (let i = 0; i < 4; i++) {
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.03), tickMat);
+        tick.position.set(tankW / 2 - 0.15, sim.baseWaterY + i * 0.14, tankD / 2 + 0.01);
+        scene.add(tick);
+      }
+
+      const ringGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(tankW - 0.08, 0.02, tankD - 0.08));
+      waterLevelRing = new THREE.LineSegments(ringGeo, new THREE.LineBasicMaterial({ color: 0x0284c7 }));
+      waterLevelRing.position.y = sim.baseWaterY;
+      scene.add(waterLevelRing);
+    }
+
+    function buildForceArrows() {
+      arrowGravity = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 0), 1.3, 0xf43f5e, 0.32, 0.22);
+      arrowUpthrust = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 0.8, 0x10b981, 0.32, 0.22);
+      arrowDrag = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 0.9, 0xf59e0b, 0.28, 0.2);
+
+      scene.add(arrowGravity);
+      scene.add(arrowUpthrust);
+      scene.add(arrowDrag);
+    }
+
+    function buildClayMesh(shapeType) {
+      if (clayGroup) scene.remove(clayGroup);
+      clearMarbles3D();
+
+      clayGroup = new THREE.Group();
+      const clayMat = new THREE.MeshStandardMaterial({
+        color: 0xea580c,
+        roughness: 0.72,
+        metalness: 0.05
+      });
+
+      if (shapeType === 'ball') {
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.56, 32, 24), clayMat);
+        sphere.castShadow = true;
+        clayGroup.add(sphere);
+      } else if (shapeType === 'pancake') {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.14, 40), clayMat);
+        disc.castShadow = true;
+        clayGroup.add(disc);
+      } else if (shapeType === 'boat') {
+        const pts = [
+          new THREE.Vector2(0.0, -0.36),
+          new THREE.Vector2(0.75, -0.36),
+          new THREE.Vector2(1.18, -0.14),
+          new THREE.Vector2(1.32, 0.42),
+          new THREE.Vector2(1.16, 0.44),
+          new THREE.Vector2(1.02, -0.05),
+          new THREE.Vector2(0.66, -0.22),
+          new THREE.Vector2(0.0, -0.22)
+        ];
+        const hullGeo = new THREE.LatheGeometry(pts, 36);
+        const hull = new THREE.Mesh(hullGeo, clayMat);
+        hull.scale.set(1.22, 1.0, 0.82);
+        hull.castShadow = true;
+        clayGroup.add(hull);
+
+        const airGeo = new THREE.CylinderGeometry(1.06, 0.65, 0.48, 28);
+        const airMat = new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          transparent: true,
+          opacity: 0.38,
+          roughness: 0.1,
+          depthWrite: false
+        });
+        const airPocket = new THREE.Mesh(airGeo, airMat);
+        airPocket.scale.set(1.18, 1.0, 0.78);
+        airPocket.position.y = 0.08;
+        clayGroup.add(airPocket);
+      }
+
+      clayGroup.position.set(0, sim.y, 0);
+      scene.add(clayGroup);
+    }
+
+    function spawnSplash(yPos, count = 14) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < count; i++) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.055 + Math.random() * 0.04, 8, 8), mat.clone());
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 0.03 + Math.random() * 0.055;
+        drop.position.set(Math.cos(ang) * 0.3, yPos, Math.sin(ang) * 0.3);
+        drop.userData = {
+          vx: Math.cos(ang) * spd,
+          vy: 0.09 + Math.random() * 0.09,
+          vz: Math.sin(ang) * spd,
+          life: 1.0
+        };
+        scene.add(drop);
+        splashParticles.push(drop);
+      }
+    }
+
+    function spawnBubble(x, y, z) {
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.04 + Math.random() * 0.04, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 })
+      );
+      b.position.set(x + (Math.random() - 0.5) * 0.8, y, z + (Math.random() - 0.5) * 0.6);
+      b.userData = { vy: 0.025 + Math.random() * 0.02 };
+      scene.add(b);
+      bubbleParticles.push(b);
+    }
+
+    function clearMarbles3D() {
+      marbleMeshes.forEach(m => clayGroup && clayGroup.remove(m));
+      marbleMeshes = [];
+      sim.marbles = 0;
+      updateCargoUI();
+    }
+
+    function addMarbleToBoat() {
+      if (sim.shape !== 'boat' || (sim.phase !== 'floating' && sim.phase !== 'sunkBoat')) return;
+      if (sim.marbles >= 6) return;
+
+      const colors = [0x6366f1, 0xec4899, 0x10b981, 0xf59e0b, 0x8b5cf6, 0x06b6d4];
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 20, 16),
+        new THREE.MeshStandardMaterial({ color: colors[sim.marbles % colors.length], roughness: 0.15, metalness: 0.25 })
+      );
+      const offsets = [
+        [-0.4, -0.02, 0.1], [0.4, -0.02, -0.1], [0, -0.02, 0.22],
+        [-0.25, -0.02, -0.22], [0.28, -0.02, 0.2], [0, 0.18, 0]
+      ];
+      const pos = offsets[sim.marbles];
+      m.position.set(pos[0], pos[1], pos[2]);
+      clayGroup.add(m);
+      marbleMeshes.push(m);
+      sim.marbles++;
+      SFX.plop();
+
+      const totalMass = 100 + sim.marbles * 15;
+      document.getElementById('val-gravity').textContent = `${totalMass}g (Down)`;
+      document.getElementById('bar-gravity').style.width = `${Math.min(100, (totalMass / 195) * 100)}%`;
+
+      if (sim.marbles >= 6) {
+        sim.phase = 'sunkBoat';
+        sim.vy = -0.015;
+        SFX.splash();
+        spawnSplash(sim.currentWaterY, 16);
+        setStatus('💥', 'Too Heavy! Avg Density = 1.06 g/mL → Boat Sank!');
+        document.getElementById('aha-text').textContent = 'Whoa! 6 marbles (+90g) made the boat + cargo weigh 190g in 180 mL of space (Avg Density = 1.06 g/mL > 1.00). Water rushed in and sank it!';
+      } else {
+        const avgD = (totalMass / 180).toFixed(2);
+        document.getElementById('val-upthrust').textContent = `${totalMass}g (Matches!)`;
+        document.getElementById('bar-upthrust').style.width = `${Math.min(100, (totalMass / 195) * 100)}%`;
+        setStatus('⛵', `Floating Deeper! (${sim.marbles} marble${sim.marbles > 1 ? 's' : ''}, Density = ${avgD})`);
+      }
+
+      updateCargoUI();
+    }
+
+    function setStatus(icon, text) {
+      const pill = document.getElementById('status-pill');
+      pill.innerHTML = `<span>${icon}</span><span id="status-text">${text}</span>`;
+    }
+
+    function updateCargoUI() {
+      const box = document.getElementById('cargo-box');
+      const showCargo = sim.shape === 'boat' && (sim.phase === 'floating' || sim.phase === 'sunkBoat');
+      box.classList.toggle('hidden', !showCargo);
+      document.getElementById('marble-count').textContent = sim.marbles;
+      const addBtn = document.getElementById('add-marble-btn');
+      addBtn.disabled = sim.marbles >= 6;
+      addBtn.classList.toggle('opacity-50', sim.marbles >= 6);
+      updateLiveDensityBadge();
+    }
+
+    function updateLiveDensityBadge() {
+      const valEl = document.getElementById('density-val');
+      if (!valEl) return;
+      if (sim.shape === 'boat') {
+        const totalMass = 100 + sim.marbles * 15;
+        const avgDensity = totalMass / 180;
+        valEl.textContent = `${avgDensity.toFixed(2)} g/mL`;
+        valEl.className = avgDensity < 1.0 ? 'text-emerald-300 font-mono' : 'text-rose-300 font-mono';
+      } else {
+        valEl.textContent = '1.82 g/mL';
+        valEl.className = 'text-rose-300 font-mono';
+      }
+    }
+
+    function selectShape(shapeType) {
+      sim.shape = shapeType;
+      sim.phase = 'ready';
+      sim.y = 2.85;
+      sim.vy = 0;
+      sim.timeInWater = 0;
+      sim.targetWaterY = sim.baseWaterY;
+      sim.splashTriggered = false;
+
+      buildClayMesh(shapeType);
+      SFX.squish();
+
+      document.querySelectorAll('.shape-btn').forEach(btn => {
+        const active = btn.dataset.shape === shapeType;
+        btn.className = `shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition active:scale-95 ${
+          active
+            ? 'bg-orange-50 border-orange-500 text-orange-950 shadow-sm'
+            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+        }`;
+      });
+
+      const info = SHAPE_INFO[shapeType];
+      setStatus(info.icon, `${info.name} — Ready to Drop!`);
+      document.getElementById('timer-val').textContent = '0.00s';
+      document.getElementById('water-displaced-val').textContent = '0 mL';
+      document.getElementById('val-gravity').textContent = info.gravityLabel;
+      document.getElementById('bar-gravity').style.width = `${info.gravityPct}%`;
+      document.getElementById('val-upthrust').textContent = info.upthrustLabel;
+      document.getElementById('bar-upthrust').style.width = `${info.upthrustPct}%`;
+      document.getElementById('val-drag').textContent = info.dragLabel;
+      document.getElementById('bar-drag').style.width = `${info.dragPct}%`;
+      document.getElementById('aha-text').textContent = info.aha;
+      updateCargoUI();
+      updateLiveDensityBadge();
+    }
+
+    function dropClay() {
+      if (sim.phase !== 'ready') {
+        selectShape(sim.shape);
+      }
+      sim.phase = 'fallingAir';
+      sim.vy = 0;
+      sim.timeInWater = 0;
+      sim.splashTriggered = false;
+      setStatus('⬇️', `Dropping ${SHAPE_INFO[sim.shape].name}...`);
+    }
+
+    function initDensityLab() {
+      const slider = document.getElementById('dlab-air-slider');
+      const waterDots = document.getElementById('dlab-water-dots');
+      if (!slider || !waterDots) return;
+
+      waterDots.innerHTML = Array.from({ length: 10 }, () =>
+        `<span class="w-3.5 h-3.5 rounded-full bg-sky-500 shadow-xs"></span>`
+      ).join('');
+
+      function updateDensityLab(airML) {
+        const clayMass = 100;
+        const clayVol = 55;
+        const totalVol = clayVol + airML;
+        const density = clayMass / totalVol;
+        const floats = density < 1.0;
+        const neutral = Math.abs(density - 1.0) < 0.015;
+
+        document.getElementById('dlab-air-val').textContent = `${airML} mL`;
+        document.getElementById('dlab-air-inline').textContent = airML;
+        document.getElementById('dlab-vol-val').textContent = `${totalVol} mL`;
+        document.getElementById('dlab-card-dens').textContent = `${density.toFixed(2)} g/mL`;
+
+        const resBox = document.getElementById('dlab-result-box');
+        resBox.textContent = `${density.toFixed(2)} g/mL`;
+
+        const pill = document.getElementById('dlab-verdict-pill');
+        const clayCard = document.getElementById('dlab-clay-card');
+        const caption = document.getElementById('dlab-card-caption');
+
+        if (floats) {
+          pill.textContent = '⛵ FLOATS! (< 1.00)';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+          resBox.className = 'px-3.5 py-2 rounded-2xl bg-emerald-100 text-emerald-900 font-mono font-extrabold text-lg';
+          clayCard.className = 'bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 text-center flex flex-col justify-between transition-colors';
+          caption.className = 'text-[11px] font-bold text-emerald-800 mt-2';
+          caption.textContent = `100g spread across ${totalVol} mL → Less dense than water!`;
+        } else if (neutral) {
+          pill.textContent = '⚖️ RIGHT AT 1.00!';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800';
+          resBox.className = 'px-3.5 py-2 rounded-2xl bg-amber-100 text-amber-900 font-mono font-extrabold text-lg';
+          clayCard.className = 'bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-center flex flex-col justify-between transition-colors';
+          caption.className = 'text-[11px] font-bold text-amber-800 mt-2';
+          caption.textContent = 'Matches water’s density — add a bit more air to float!';
+        } else {
+          pill.textContent = '🔴 SINKS! (> 1.00)';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800';
+          resBox.className = 'px-3.5 py-2 rounded-2xl bg-rose-100 text-rose-900 font-mono font-extrabold text-lg';
+          clayCard.className = 'bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 text-center flex flex-col justify-between transition-colors';
+          caption.className = 'text-[11px] font-bold text-rose-800 mt-2';
+          caption.textContent = `Too tightly packed (${totalVol} mL) → Denser than water!`;
+        }
+
+        const outerSize = Math.round(52 + (airML / 150) * 48);
+        const airSize = airML === 0 ? 0 : Math.round(16 + (airML / 150) * 62);
+        const outerEl = document.getElementById('dlab-visual-outer');
+        const airEl = document.getElementById('dlab-visual-air');
+        outerEl.style.width = `${outerSize}px`;
+        outerEl.style.height = `${outerSize}px`;
+        outerEl.style.borderRadius = airML === 0 ? '9999px' : '18px';
+        airEl.style.width = `${airSize}px`;
+        airEl.style.height = `${airSize}px`;
+        airEl.style.opacity = airML === 0 ? '0' : '1';
+        airEl.innerHTML = airML >= 25 ? `<span>💨 ${airML}mL</span>` : '';
+
+        const pct = Math.max(4, Math.min(96, (density / 2.0) * 100));
+        document.getElementById('dlab-meter-marker').style.left = `${pct}%`;
+      }
+
+      slider.addEventListener('input', (e) => {
+        updateDensityLab(Number(e.target.value));
+      });
+
+      document.querySelectorAll('.dlab-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SFX.squish();
+          const air = Number(btn.dataset.air);
+          slider.value = air;
+          updateDensityLab(air);
+        });
+      });
+
+      updateDensityLab(125);
+    }
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const tSec = now * 0.001;
+
+      if (!clayGroup) return;
+
+      if (sim.phase === 'ready') {
+        clayGroup.position.set(0, 2.85 + Math.sin(tSec * 2.5) * 0.06, 0);
+        clayGroup.rotation.set(0, tSec * 0.4, 0);
+      } else if (sim.phase === 'fallingAir') {
+        sim.vy -= 9.5 * dt;
+        sim.y += sim.vy * dt;
+        clayGroup.position.y = sim.y;
+
+        if (sim.y <= sim.currentWaterY + 0.15) {
+          if (!sim.splashTriggered) {
+            sim.splashTriggered = true;
+            SFX.splash();
+            spawnSplash(sim.currentWaterY, sim.shape === 'ball' ? 14 : 20);
+          }
+          if (sim.shape === 'boat') {
+            sim.phase = 'floating';
+            sim.vy *= 0.25;
+            setTimeout(() => {
+              if (sim.phase === 'floating') {
+                SFX.floatYay();
+                setStatus('⛵', 'IT FLOATS! Clay + Air Density = 0.56 g/mL!');
+                updateCargoUI();
+              }
+            }, 350);
+          } else {
+            sim.phase = 'sinking';
+            sim.vy = sim.shape === 'ball' ? -2.2 : -0.68;
+            setStatus(SHAPE_INFO[sim.shape].icon, sim.shape === 'ball' ? 'Sinking FAST...' : 'Sinking SLOWLY (High Water Drag!)');
+          }
+        }
+      } else if (sim.phase === 'sinking') {
+        sim.timeInWater += dt;
+        document.getElementById('timer-val').textContent = `${sim.timeInWater.toFixed(2)}s`;
+
+        if (sim.shape === 'ball') {
+          sim.vy = Math.max(-2.7, sim.vy - 1.8 * dt);
+          sim.y += sim.vy * dt;
+          clayGroup.position.set(0, sim.y, 0);
+          if (Math.random() < 0.25) spawnBubble(0, sim.y + 0.2, 0);
+        } else {
+          sim.vy = Math.max(-0.78, sim.vy - 0.2 * dt);
+          sim.y += sim.vy * dt;
+          const sway = Math.sin(sim.timeInWater * 4.2) * 0.35;
+          clayGroup.position.set(sway, sim.y, 0);
+          clayGroup.rotation.z = Math.cos(sim.timeInWater * 4.2) * 0.22;
+          if (Math.random() < 0.2) spawnBubble(sway, sim.y + 0.08, 0);
+        }
+
+        const restY = sim.shape === 'ball' ? FLOOR_Y + 0.38 : FLOOR_Y + 0.02;
+        if (sim.y <= restY) {
+          sim.y = restY;
+          sim.phase = 'sunk';
+          clayGroup.position.y = restY;
+          clayGroup.rotation.z = 0;
+          SFX.thud();
+          setStatus(
+            SHAPE_INFO[sim.shape].icon,
+            sim.shape === 'ball'
+              ? `Sank FAST in ${sim.timeInWater.toFixed(2)}s!`
+              : `Sank SLOWER in ${sim.timeInWater.toFixed(2)}s!`
+          );
+        }
+      } else if (sim.phase === 'floating') {
+        const draftOffset = 0.08 + sim.marbles * 0.065;
+        const targetY = sim.currentWaterY - draftOffset + Math.sin(tSec * 2.6) * 0.035;
+        const springForce = (targetY - sim.y) * 14;
+        sim.vy = (sim.vy + springForce * dt) * 0.88;
+        sim.y += sim.vy * dt;
+        clayGroup.position.set(0, sim.y, 0);
+        clayGroup.rotation.z = Math.sin(tSec * 1.9) * 0.04;
+        clayGroup.rotation.x = Math.cos(tSec * 1.5) * 0.03;
+      } else if (sim.phase === 'sunkBoat') {
+        sim.vy = Math.max(-1.6, sim.vy - 1.5 * dt);
+        sim.y += sim.vy * dt;
+        clayGroup.position.y = Math.max(FLOOR_Y + 0.25, sim.y);
+        clayGroup.rotation.z = Math.min(0.45, clayGroup.rotation.z + 0.3 * dt);
+        if (sim.y > FLOOR_Y + 0.3 && Math.random() < 0.35) spawnBubble(0, sim.y + 0.3, 0);
+      }
+
+      let displacedML = 0;
+      if (sim.phase === 'sinking' || sim.phase === 'sunk') {
+        displacedML = 55;
+      } else if (sim.phase === 'floating') {
+        displacedML = 100 + sim.marbles * 15;
+      } else if (sim.phase === 'sunkBoat') {
+        displacedML = 55 + sim.marbles * 8;
+      }
+      document.getElementById('water-displaced-val').textContent = `${displacedML} mL`;
+
+      sim.targetWaterY = sim.baseWaterY + (displacedML / 100) * 0.22;
+      sim.currentWaterY += (sim.targetWaterY - sim.currentWaterY) * 0.08;
+
+      const waterH = sim.currentWaterY - (-1.93);
+      waterMesh.scale.y = waterH / 2.68;
+      waterMesh.position.y = -1.93 + waterH / 2;
+      waterSurfaceMesh.position.y = sim.currentWaterY;
+      waterLevelRing.position.y = sim.currentWaterY;
+
+      const posAttr = waterSurfaceMesh.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        posAttr.setZ(i, Math.sin(vx * 1.8 + tSec * 2.5) * 0.025 + Math.cos(vy * 2.1 + tSec * 2.0) * 0.02);
+      }
+      posAttr.needsUpdate = true;
+
+      const inWater = sim.phase !== 'ready' && sim.phase !== 'fallingAir';
+      arrowGravity.visible = sim.showArrows;
+      arrowUpthrust.visible = sim.showArrows && inWater;
+      arrowDrag.visible = sim.showArrows && sim.phase === 'sinking';
+
+      const cx = clayGroup.position.x;
+      const cy = clayGroup.position.y;
+      arrowGravity.position.set(cx - 0.12, cy, 0);
+      const gravLen = sim.shape === 'boat' ? 1.05 + sim.marbles * 0.12 : 1.05;
+      arrowGravity.setLength(gravLen, 0.28, 0.2);
+
+      arrowUpthrust.position.set(cx + 0.18, cy, 0);
+      const upLen = sim.phase === 'floating' ? gravLen : 0.58;
+      arrowUpthrust.setLength(upLen, 0.26, 0.18);
+
+      arrowDrag.position.set(cx + 0.55, cy, 0);
+      arrowDrag.setLength(sim.shape === 'pancake' ? 1.15 : 0.35, 0.24, 0.16);
+
+      for (let i = splashParticles.length - 1; i >= 0; i--) {
+        const p = splashParticles[i];
+        p.userData.vy -= 0.008;
+        p.position.x += p.userData.vx;
+        p.position.y += p.userData.vy;
+        p.position.z += p.userData.vz;
+        p.userData.life -= 0.03;
+        p.material.opacity = Math.max(0, p.userData.life);
+        if (p.userData.life <= 0) {
+          scene.remove(p);
+          splashParticles.splice(i, 1);
+        }
+      }
+
+      for (let i = bubbleParticles.length - 1; i >= 0; i--) {
+        const b = bubbleParticles[i];
+        b.position.y += b.userData.vy;
+        b.position.x += Math.sin(tSec * 6 + i) * 0.005;
+        if (b.position.y >= sim.currentWaterY) {
+          scene.remove(b);
+          bubbleParticles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    const QUIZ_DATA = [
+      {
+        q: '1. Why does the clay boat float when it is made of the EXACT same 100g of clay as the ball?',
+        opts: [
+          'The clay becomes lighter when you flatten it',
+          'The hollow boat traps air, lowering the average density of clay + air below water',
+          'Boats do not have gravity pulling on them'
+        ],
+        ans: 1,
+        exp: 'Spot on! Trapping air inside the hollow boat spreads the 100g mass over a huge volume, dropping average density from 1.82 g/mL to 0.56 g/mL!'
+      },
+      {
+        q: '2. Why does the flat clay pancake sink SLOWER than the round clay ball?',
+        opts: [
+          'Its wide, flat shape creates much more Water Resistance (Drag)',
+          'The pancake weighs less than 100g',
+          'The pancake traps a giant bubble of air inside it'
+        ],
+        ans: 0,
+        exp: 'Correct! Just like a parachute in air, the pancake’s wide flat bottom has to push lots of water out of the way, slowing it down.'
+      },
+      {
+        q: '3. What is the magic density rule for floating in fresh water (1.00 g/mL)?',
+        opts: [
+          'Objects float if their average density is GREATER than 1.00 g/mL',
+          'Objects float if their average density is LESS than 1.00 g/mL',
+          'Only plastic objects can float'
+        ],
+        ans: 1,
+        exp: 'Yes! Anything with an average density less than 1.00 g/mL floats—even giant steel ships full of air!'
+      },
+      {
+        q: '4. What happens to the water level in the tank when the clay boat floats vs. when the clay ball sinks?',
+        opts: [
+          'The water level rises HIGHER when the boat floats (more water displaced)',
+          'The water level drops lower when the boat floats',
+          'The water level never changes'
+        ],
+        ans: 0,
+        exp: 'Awesome! A floating 100g boat displaces 100 mL of water, whereas the sunken solid clay ball only displaces 55 mL.'
+      }
+    ];
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = '';
+      QUIZ_DATA.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div>
+            <div class="font-display font-bold text-sm sm:text-base text-slate-900 mb-3">${item.q}</div>
+            <div class="space-y-2">
+              ${item.opts.map((o, oi) => `
+                <button type="button" data-oi="${oi}" class="q-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-xs sm:text-sm font-semibold text-slate-700 transition">
+                  ${o}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="q-fb hidden text-xs font-bold rounded-xl p-3"></div>
+        `;
+        const fb = card.querySelector('.q-fb');
+        card.querySelectorAll('.q-opt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const chosen = Number(btn.dataset.oi);
+            fb.classList.remove('hidden');
+            if (chosen === item.ans) {
+              SFX.correct();
+              btn.className = 'q-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-emerald-100 border-2 border-emerald-500 text-xs sm:text-sm font-bold text-emerald-900';
+              fb.className = 'q-fb text-xs font-bold rounded-xl p-3 bg-emerald-100 text-emerald-900';
+              fb.textContent = `🎉 ${item.exp}`;
+            } else {
+              SFX.wrong();
+              btn.className = 'q-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-xs sm:text-sm font-semibold text-rose-700';
+              fb.className = 'q-fb text-xs font-bold rounded-xl p-3 bg-rose-100 text-rose-800';
+              fb.textContent = 'Not quite! Give another answer a try — you got this!';
+            }
+          });
+        });
+        container.appendChild(card);
+      });
+    }
+
+    function switchInfoTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const activePanel = document.getElementById(`tab-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+
+      document.querySelectorAll('.info-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = `info-tab px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition ${
+          active
+            ? 'bg-indigo-600 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }`;
+      });
+    }
+
+    window.onload = function () {
+      try {
+        initThree();
+        initDensityLab();
+        renderQuiz();
+        selectShape('ball');
+        switchInfoTab('density');
+
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+          btn.addEventListener('click', () => selectShape(btn.dataset.shape));
+        });
+
+        document.getElementById('drop-btn').addEventListener('click', dropClay);
+        document.getElementById('reset-btn').addEventListener('click', () => selectShape(sim.shape));
+
+        document.getElementById('add-marble-btn').addEventListener('click', addMarbleToBoat);
+        document.getElementById('clear-marbles-btn').addEventListener('click', () => {
+          if (sim.shape === 'boat') selectShape('boat');
+        });
+
+        document.getElementById('toggle-arrows-btn').addEventListener('click', (e) => {
+          sim.showArrows = !sim.showArrows;
+          e.target.textContent = sim.showArrows ? '↕️ Arrows: ON' : '↕️ Arrows: OFF';
+        });
+
+        document.getElementById('toggle-view-btn').addEventListener('click', (e) => {
+          sim.sideView = !sim.sideView;
+          if (sim.sideView) {
+            orbit.theta = 0;
+            orbit.phi = 1.48;
+            e.target.textContent = '🎥 3D View';
+          } else {
+            orbit.theta = 0.55;
+            orbit.phi = 1.18;
+            e.target.textContent = '🎥 Side View';
+          }
+          updateCameraPosition();
+        });
+
+        document.getElementById('sound-btn').addEventListener('click', () => {
+          const on = SFX.toggle();
+          document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+        });
+
+        document.querySelectorAll('.info-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchInfoTab(btn.dataset.tab));
+        });
+
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      } catch (err) {
+        console.error('3D Lab Init Error:', err);
+      }
+    };
+  </script>
+</body>
+</html>

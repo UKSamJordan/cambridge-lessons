@@ -1,0 +1,2669 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Area Architect Sandbox — Stage 6 Maths Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(145deg, #eef6ff 0%, #f5f3ff 52%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.985);
+    }
+    input[type="range"].architect-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #bae6fd 0%, #c7d2fe 100%);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].architect-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.45);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].architect-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].architect-slider::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.45);
+      cursor: grab;
+    }
+    #stage-container {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .challenge-pulse {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-200 selection:text-indigo-900">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-5">
+
+    <!-- Top Studio Header -->
+    <header class="bg-white/90 backdrop-blur rounded-3xl shadow-md border border-indigo-100 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 via-sky-500 to-teal-400 flex items-center justify-center text-2xl shadow-md text-white">
+          📐
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3D Area Architect Sandbox</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">Stage 6 Maths · 6Gg.03</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">Slice 3D rectangles into right-angled triangles &amp; design compound parks on a 12 × 10 cm² grid!</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="btn-jump-arcade" class="tactile-btn challenge-pulse px-3.5 py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-display font-semibold text-sm shadow-sm flex items-center gap-1.5">
+          <span>🏆</span>
+          <span>Target Arcade</span>
+          <span id="header-score-pill" class="ml-1 px-2 py-0.5 rounded-full bg-white/80 text-amber-900 text-xs font-bold">0 pts</span>
+        </button>
+        <button id="btn-mute" class="tactile-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center gap-1.5 border border-slate-200" title="Toggle sound effects">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Active Arcade Mission Banner (Visible when playing a challenge) -->
+    <section id="active-mission-bar" class="hidden bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 rounded-3xl px-4 sm:px-6 py-3.5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-400 text-amber-950 font-display font-bold text-lg flex items-center justify-center shrink-0 shadow-sm" id="banner-mission-num">#1</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Active Architect Mission</span>
+              <span id="banner-streak" class="px-2 py-0.5 rounded-full bg-orange-200/80 text-orange-900 text-xs font-bold">🔥 Streak: 0</span>
+            </div>
+            <p id="banner-mission-text" class="text-sm sm:text-base font-bold text-slate-900 mt-0.5">Build a right-angled triangle with Area = 12 cm² and Base = 6 cm.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-banner-check" class="tactile-btn px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-display font-semibold text-sm shadow-sm">✅ Check Blueprint!</button>
+          <button id="btn-banner-close" class="tactile-btn px-3 py-2 rounded-2xl bg-white hover:bg-amber-100 text-slate-600 font-semibold text-xs border border-amber-200">Hide</button>
+        </div>
+      </div>
+      <div id="banner-feedback" class="hidden mt-2.5 px-3.5 py-2 rounded-xl text-sm font-semibold"></div>
+    </section>
+
+    <!-- Main 12-Column Interactive 3D Workspace -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left 7 Columns: 3D WebGL Architectural Stage -->
+      <section class="lg:col-span-7 bg-slate-900 rounded-3xl shadow-xl border-2 border-slate-800 overflow-hidden relative flex flex-col">
+        <!-- Stage Top Bar -->
+        <div class="px-4 py-2.5 bg-slate-950/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="stage-mode-badge" class="font-display text-sm text-sky-200 font-semibold">✂️ 3D Rectangle-to-Triangle Slicer</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button data-cam="iso" class="cam-btn tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-500 text-white">3D View</button>
+            <button data-cam="top" class="cam-btn tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Top-Down</button>
+            <button data-cam="side" class="cam-btn tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Low Angle</button>
+          </div>
+        </div>
+
+        <!-- Three.js Canvas Mount -->
+        <div id="stage-container" class="relative w-full h-[380px] sm:h-[460px] lg:h-[520px] bg-gradient-to-b from-[#0b1528] via-[#10203b] to-[#0f172a]">
+          <!-- Live Floating Top-Left HUD -->
+          <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-2 pointer-events-none max-w-[85%]">
+            <div class="glass-hud rounded-2xl px-3 py-1.5 text-white shadow">
+              <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold" id="hud-primary-label">Rectangle Area</div>
+              <div class="font-display text-lg font-bold leading-tight" id="hud-primary-value">24 cm²</div>
+            </div>
+            <div class="glass-hud rounded-2xl px-3 py-1.5 text-white shadow">
+              <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold" id="hud-secondary-label">Right-Angled Triangle</div>
+              <div class="font-display text-lg font-bold leading-tight text-amber-300" id="hud-secondary-value">12 cm²</div>
+            </div>
+          </div>
+
+          <!-- Floating Paint Hint Pill (Shown in Custom Paint mode) -->
+          <div id="paint-hint-pill" class="hidden absolute top-3 right-3 z-10 glass-hud rounded-2xl px-3 py-1.5 text-xs text-emerald-200 font-semibold pointer-events-none">
+            🖱️ Click tiles to paint · Drag to orbit
+          </div>
+
+          <!-- Floating Bottom Hint -->
+          <div class="absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+            <div class="glass-hud rounded-xl px-2.5 py-1 text-[11px] text-slate-300 font-medium">
+              ✋ Drag to orbit · Scroll to zoom · Grid = 12 × 10 cm²
+            </div>
+            <div id="hud-status-chip" class="glass-hud rounded-xl px-2.5 py-1 text-[11px] font-bold text-sky-300">
+              Whole Rectangle
+            </div>
+          </div>
+
+          <!-- WebGL Fallback -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 flex items-center justify-center p-6 text-center text-white bg-slate-900">
+            <div class="max-w-sm space-y-2">
+              <div class="text-4xl">🖥️</div>
+              <h3 class="font-display text-xl font-bold">3D View Needs WebGL</h3>
+              <p class="text-sm text-slate-300">Your browser could not start WebGL. Please enable hardware acceleration or try Chrome, Edge, or Safari.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right 5 Columns: Hands-On Architect Control Panel -->
+      <aside class="lg:col-span-5 space-y-4">
+
+        <!-- Mode Switcher Card -->
+        <div class="bg-white rounded-3xl shadow-md border border-indigo-100 p-3">
+          <div class="grid grid-cols-2 gap-2">
+            <button id="mode-slicer-btn" class="tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md">
+              <span>✂️</span>
+              <span>Slicer Lab</span>
+            </button>
+            <button id="mode-park-btn" class="tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200">
+              <span>🏗️</span>
+              <span>Park Architect</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PANEL A: 3D Rectangle-to-Triangle Slicer Controls -->
+        <div id="controls-slicer" class="bg-white rounded-3xl shadow-md border border-indigo-100 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-lg font-bold text-slate-800">Rectangle Dimensions</h2>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">1 square = 1 cm²</span>
+          </div>
+
+          <!-- Base Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-sm">
+              <label for="slider-base" class="font-bold text-slate-700">📏 Base (b)</label>
+              <span id="val-base" class="font-display font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-xl border border-indigo-200">6 cm</span>
+            </div>
+            <input id="slider-base" type="range" min="2" max="10" step="1" value="6" class="architect-slider w-full" />
+            <div class="flex justify-between text-[11px] font-semibold text-slate-400 px-1">
+              <span>2 cm</span><span>6 cm</span><span>10 cm</span>
+            </div>
+          </div>
+
+          <!-- Height Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-sm">
+              <label for="slider-height" class="font-bold text-slate-700">📐 Perpendicular Height (h)</label>
+              <span id="val-height" class="font-display font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-xl border border-teal-200">4 cm</span>
+            </div>
+            <input id="slider-height" type="range" min="2" max="8" step="1" value="4" class="architect-slider w-full" />
+            <div class="flex justify-between text-[11px] font-semibold text-slate-400 px-1">
+              <span>2 cm</span><span>5 cm</span><span>8 cm</span>
+            </div>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500 mr-1">Quick Sizes:</span>
+            <button data-preset="6,4" class="slicer-preset tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800">6 × 4</button>
+            <button data-preset="8,5" class="slicer-preset tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800">8 × 5</button>
+            <button data-preset="7,5" class="slicer-preset tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800">7 × 5 (½)</button>
+            <button data-preset="10,6" class="slicer-preset tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800">10 × 6</button>
+          </div>
+
+          <!-- Big Juicy Slice Action Button -->
+          <div class="space-y-2 pt-1">
+            <button id="btn-slice" class="tactile-btn w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:brightness-105 text-white font-display font-bold text-lg shadow-lg shadow-orange-200 flex items-center justify-center gap-2">
+              <span id="slice-btn-icon">✂️</span>
+              <span id="slice-btn-text">Slice Along Diagonal!</span>
+            </button>
+
+            <!-- Secondary 3D Toggles -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-spin-compare" disabled class="tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200 disabled:cursor-not-allowed flex items-center justify-center gap-1.5">
+                <span>🔄</span>
+                <span id="spin-btn-text">Spin Ghost 180°</span>
+              </button>
+              <button id="btn-xray-slicer" class="tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 flex items-center justify-center gap-1.5">
+                <span>🔍</span>
+                <span id="xray-slicer-text">X-Ray Grid: OFF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Formula Readout Cards -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="rounded-2xl bg-indigo-50 border border-indigo-100 p-2.5 text-center">
+              <div class="text-[11px] font-bold text-indigo-600">Rectangle</div>
+              <div id="card-rect-area" class="font-display text-xl font-bold text-indigo-950">24 cm²</div>
+              <div id="card-rect-eq" class="text-[11px] font-semibold text-indigo-700">6 × 4</div>
+            </div>
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-2.5 text-center">
+              <div class="text-[11px] font-bold text-amber-700">Triangle (½)</div>
+              <div id="card-tri-area" class="font-display text-xl font-bold text-amber-950">12 cm²</div>
+              <div id="card-tri-eq" class="text-[11px] font-semibold text-amber-700">24 ÷ 2</div>
+            </div>
+            <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 text-center">
+              <div class="text-[11px] font-bold text-emerald-700">Rule</div>
+              <div class="font-display text-sm font-bold text-emerald-950 leading-tight mt-1">(b × h) ÷ 2</div>
+              <div class="text-[10px] font-semibold text-emerald-700 mt-0.5">Half-Rectangle</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL B: 3D Compound Park Architect Controls -->
+        <div id="controls-park" class="hidden bg-white rounded-3xl shadow-md border border-indigo-100 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-lg font-bold text-slate-800">Compound Park Blueprints</h2>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Build &amp; Measure</span>
+          </div>
+
+          <!-- Architectural Presets -->
+          <div class="grid grid-cols-2 gap-2">
+            <button data-park="lshape" class="park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-indigo-500 bg-indigo-50">
+              <div class="font-display font-bold text-sm text-indigo-950">🏛️ L-Shape Courtyard</div>
+              <div class="text-[11px] text-indigo-700 font-medium">2 Rectangles · 36 cm²</div>
+            </button>
+            <button data-park="house" class="park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-slate-200 bg-slate-50 hover:bg-slate-100">
+              <div class="font-display font-bold text-sm text-slate-800">🏡 Cottage + Roof</div>
+              <div class="text-[11px] text-slate-600 font-medium">Rect + Triangles · 36 cm²</div>
+            </button>
+            <button data-park="twinwing" class="park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-slate-200 bg-slate-50 hover:bg-slate-100">
+              <div class="font-display font-bold text-sm text-slate-800">🌳 Twin-Wing Park</div>
+              <div class="text-[11px] text-slate-600 font-medium">U-Shape · 48 cm²</div>
+            </button>
+            <button data-park="ramp" class="park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-slate-200 bg-slate-50 hover:bg-slate-100">
+              <div class="font-display font-bold text-sm text-slate-800">⛵ Deck + Ramp</div>
+              <div class="text-[11px] text-slate-600 font-medium">Trapezium · 28 cm²</div>
+            </button>
+          </div>
+
+          <!-- Custom Paint Mode Toggle Button -->
+          <button data-park="custom" class="park-preset-btn tactile-btn w-full py-2.5 px-4 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-900 font-display font-bold text-sm flex items-center justify-center gap-2">
+            <span>🎨</span>
+            <span>Free-Paint Custom Park on 3D Grid!</span>
+          </button>
+
+          <!-- Paint Palette (Visible only in Custom Paint mode) -->
+          <div id="custom-paint-tools" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">Click squares on the 3D grid to build:</span>
+              <button id="btn-clear-grid" class="tactile-btn text-xs font-bold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200">Clear Grid</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-brush="full" class="brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">🟩 Full (+1 cm²)</button>
+              <button data-brush="half" class="brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-amber-50">📐 Half (+0.5)</button>
+              <button data-brush="erase" class="brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-rose-50">🧹 Erase</button>
+            </div>
+            <p class="text-[11px] text-slate-500">Tip: With <strong>Half (+0.5)</strong> selected, click a triangle again to rotate its 90° corner!</p>
+          </div>
+
+          <!-- X-Ray Strategy Overlay Selector -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-slate-600">X-Ray Strategy Overlay:</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-overlay="solid" class="overlay-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm">🏗️ Solid 3D</button>
+              <button data-overlay="split" class="overlay-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">🧩 Split &amp; Add</button>
+              <button data-overlay="bbox" class="overlay-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">📦 Outer Box</button>
+            </div>
+          </div>
+
+          <!-- Live Breakdown Panel -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Live Area Breakdown</span>
+              <span id="park-total-badge" class="font-display text-base font-bold text-emerald-700">Total = 36 cm²</span>
+            </div>
+            <div id="park-breakdown-list" class="space-y-1 text-xs font-medium text-slate-700"></div>
+            <div id="park-formula-line" class="pt-1.5 border-t border-slate-200 text-xs font-bold text-indigo-700"></div>
+          </div>
+        </div>
+
+        <!-- Maths Secret Dynamic Card -->
+        <div class="bg-gradient-to-br from-indigo-600 to-sky-600 rounded-3xl shadow-md p-4 text-white">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-xl shrink-0">💡</div>
+            <div>
+              <h3 class="font-display font-bold text-base text-amber-200" id="secret-title">Maths Secret: The Diagonal Twin!</h3>
+              <p class="text-xs sm:text-sm text-sky-50 leading-relaxed mt-0.5" id="secret-body">
+                Every rectangle has Area = base × height. Hit <strong>Slice Along Diagonal!</strong> to cut this 6 × 4 rectangle into two identical right-angled triangles — each is exactly half!
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Tabbed Explorer -->
+    <section id="explorer-section" class="bg-white rounded-3xl shadow-md border border-indigo-100 overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/70 px-3 pt-3 gap-2">
+        <button data-tab="proof" class="explorer-tab tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px">
+          🔍 Visual Proof: Half a Rectangle
+        </button>
+        <button data-tab="strategies" class="explorer-tab tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-slate-600 hover:text-indigo-700 hover:bg-white/60">
+          🧩 Compound Shape Strategies
+        </button>
+        <button data-tab="arcade" class="explorer-tab tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-amber-800 hover:bg-amber-50 flex items-center gap-1.5">
+          <span>🏆</span>
+          <span>Build the Target Area! Arcade</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Visual Proof -->
+      <div id="tab-proof" class="tab-panel p-5 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-indigo-50/80 border border-indigo-100 p-4 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-xl bg-indigo-600 text-white font-display font-bold text-sm flex items-center justify-center">1</span>
+              <h3 class="font-display font-bold text-indigo-950">Start with a Rectangle</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              A rectangle with base <strong id="proof-b">6 cm</strong> and height <strong id="proof-h">4 cm</strong> contains <strong id="proof-rect">24</strong> unit squares of 1 cm².
+            </p>
+            <div class="bg-white rounded-xl p-2.5 text-center font-display font-bold text-indigo-700 text-sm border border-indigo-100" id="proof-eq-1">
+              6 cm × 4 cm = 24 cm²
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-xl bg-amber-500 text-white font-display font-bold text-sm flex items-center justify-center">2</span>
+              <h3 class="font-display font-bold text-amber-950">Slice Corner to Corner</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              A straight diagonal splits the rectangle into <strong>two congruent (identical)</strong> right-angled triangles. Turn on <strong>Spin Ghost 180°</strong> in 3D to watch them match!
+            </p>
+            <button id="btn-demo-proof" class="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-display font-bold text-xs shadow-sm">
+              ▶ Watch 3D Slice &amp; 180° Match!
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white font-display font-bold text-sm flex items-center justify-center">3</span>
+              <h3 class="font-display font-bold text-emerald-950">Divide by 2 — Always!</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              Because both halves have equal area, one right-angled triangle is always half the rectangle — even when the answer ends in <strong>.5 cm²</strong>!
+            </p>
+            <div class="bg-white rounded-xl p-2.5 text-center font-display font-bold text-emerald-700 text-sm border border-emerald-100" id="proof-eq-2">
+              (6 × 4) ÷ 2 = 12 cm²
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Compound Shape Strategies -->
+      <div id="tab-strategies" class="tab-panel hidden p-5 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-sky-50/80 border border-sky-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-lg text-sky-950">🧩 Method 1: Split &amp; Add</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-200 text-sky-900 text-xs font-bold">Great for Houses &amp; L-Shapes</span>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              Cut a compound shape into simple <strong>rectangles</strong> and <strong>right-angled triangles</strong>. Find each piece's area separately, then add them together!
+            </p>
+            <div class="bg-white rounded-xl p-3 text-xs font-semibold text-slate-700 border border-sky-100 space-y-1">
+              <div>🏡 <strong>Cottage Example:</strong></div>
+              <div>• Brick Wall Rectangle: 6 × 4 = <strong>24 cm²</strong></div>
+              <div>• Two Roof Triangles: (3 × 4) ÷ 2 + (3 × 4) ÷ 2 = 6 + 6 = <strong>12 cm²</strong></div>
+              <div class="text-sky-700 font-bold">• Total Area = 24 + 12 = 36 cm²</div>
+            </div>
+            <button id="btn-try-split" class="tactile-btn py-2 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs shadow-sm">
+              ✨ Open Cottage in Split &amp; Add X-Ray
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-rose-50/80 border border-rose-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-lg text-rose-950">📦 Method 2: Outer Box &amp; Subtract</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-900 text-xs font-bold">Great for U-Shapes &amp; Cut-Outs</span>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              Draw one giant <strong>bounding rectangle</strong> around the entire shape. Then subtract the empty cut-out corner or courtyard!
+            </p>
+            <div class="bg-white rounded-xl p-3 text-xs font-semibold text-slate-700 border border-rose-100 space-y-1">
+              <div>🌳 <strong>Twin-Wing Park Example:</strong></div>
+              <div>• Giant Outer Box: 10 × 6 = <strong>60 cm²</strong></div>
+              <div>• Empty Courtyard Cut-Out: 4 × 3 = <strong>12 cm²</strong></div>
+              <div class="text-rose-700 font-bold">• Total Area = 60 − 12 = 48 cm²</div>
+            </div>
+            <button id="btn-try-bbox" class="tactile-btn py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-xs shadow-sm">
+              ✨ Open Twin-Wing Park in Outer Box X-Ray
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Build the Target Area! Arcade Challenge -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display font-bold text-xl text-slate-900">🏆 Build the Target Area! Architect Arcade</h3>
+            <p class="text-sm text-slate-600">Use the 3D sliders, diagonal slicer, or 3D custom park grid above to construct the exact blueprint requested!</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="px-3.5 py-1.5 rounded-2xl bg-indigo-50 border border-indigo-200 font-display font-bold text-sm text-indigo-800">
+              ⭐ Score: <span id="arcade-score">0</span>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-2xl bg-amber-50 border border-amber-200 font-display font-bold text-sm text-amber-800">
+              🔥 Streak: <span id="arcade-streak">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Challenge Card -->
+        <div class="rounded-3xl bg-gradient-to-br from-amber-50 via-white to-indigo-50 border-2 border-amber-200 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="arcade-badge" class="px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-display font-bold text-xs">Mission 1 of 8</span>
+              <span id="arcade-mode-tag" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs">✂️ Slicer Lab</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-arcade-prev" class="tactile-btn px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">◀ Prev</button>
+              <button id="btn-arcade-next" class="tactile-btn px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">Next ▶</button>
+              <button id="btn-arcade-random" class="tactile-btn px-3 py-1 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 text-xs font-bold">🎲 Random</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 id="arcade-title" class="font-display font-bold text-lg sm:text-xl text-slate-900">Warm-Up Rectangle Blueprint</h4>
+            <p id="arcade-prompt" class="text-sm sm:text-base text-slate-700 font-medium">Construct a whole rectangle with Area = 24 cm² and Base = 6 cm.</p>
+          </div>
+
+          <!-- Live Comparison Strip -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="rounded-2xl bg-white border border-slate-200 p-3">
+              <div class="text-[11px] font-bold uppercase text-slate-400">Your Current Build</div>
+              <div id="arcade-current-readout" class="font-display font-bold text-base text-indigo-700 mt-0.5">Rectangle · 24 cm² (6 × 4)</div>
+            </div>
+            <div class="rounded-2xl bg-white border border-slate-200 p-3">
+              <div class="text-[11px] font-bold uppercase text-slate-400">Target Goal</div>
+              <div id="arcade-target-readout" class="font-display font-bold text-base text-amber-700 mt-0.5">Area = 24 cm² · Base = 6 cm</div>
+            </div>
+            <div class="flex items-center">
+              <button id="btn-arcade-check" class="tactile-btn w-full h-full min-h-[54px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-base shadow-md shadow-emerald-200 flex items-center justify-center gap-2">
+                <span>✅</span>
+                <span>Check Blueprint!</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="arcade-feedback" class="hidden rounded-2xl p-3.5 text-sm font-semibold"></div>
+        </div>
+
+        <!-- Progress Dots -->
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-1.5" id="arcade-dots"></div>
+          <span class="text-xs font-semibold text-slate-500">Complete all 8 blueprints or hit 🎲 Random for endless Stage 6 practice!</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* ============================================================
+       1. WEB AUDIO API OFFLINE SOUND ENGINE
+    ============================================================ */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      ensure() {
+        if (this.muted) return null;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        } catch (e) {
+          return null;
+        }
+      },
+      tone(freq, dur, type, gainVal, delay) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      playClick() {
+        this.tone(520, 0.07, 'triangle', 0.08, 0);
+      },
+      playSlider() {
+        this.tone(420, 0.045, 'sine', 0.05, 0);
+      },
+      playSlice() {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.24);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+        this.tone(660, 0.16, 'triangle', 0.1, 0.12);
+        this.tone(880, 0.22, 'sine', 0.1, 0.2);
+      },
+      playRejoin() {
+        this.tone(440, 0.12, 'triangle', 0.09, 0);
+        this.tone(587.33, 0.16, 'triangle', 0.1, 0.09);
+      },
+      playSpin() {
+        this.tone(523.25, 0.1, 'sine', 0.08, 0);
+        this.tone(659.25, 0.12, 'sine', 0.08, 0.08);
+        this.tone(783.99, 0.16, 'sine', 0.08, 0.16);
+      },
+      playPaint(isHalf) {
+        this.tone(isHalf ? 698.46 : 587.33, 0.09, 'triangle', 0.09, 0);
+        this.tone(isHalf ? 880 : 783.99, 0.08, 'sine', 0.06, 0.04);
+      },
+      playErase() {
+        this.tone(330, 0.09, 'triangle', 0.07, 0);
+        this.tone(240, 0.1, 'sine', 0.06, 0.05);
+      },
+      playSuccess() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.tone(n, 0.24, 'triangle', 0.12, idx * 0.09);
+        });
+      },
+      playHint() {
+        this.tone(349.23, 0.14, 'sine', 0.09, 0);
+        this.tone(311.13, 0.2, 'sine', 0.09, 0.13);
+      }
+    };
+
+    /* ============================================================
+       2. APPLICATION STATE & COMPOUND PRESET DATA
+    ============================================================ */
+    const GRID_W = 12;
+    const GRID_H = 10;
+
+    const PARK_PRESETS = {
+      lshape: {
+        name: 'L-Shaped Courtyard',
+        bbox: { x: 2, y: 1, w: 8, h: 7 },
+        pieces: [
+          {
+            label: 'Part A (West Wing)',
+            kind: 'rect',
+            x: 2, y: 1, w: 3, h: 7,
+            area: 21,
+            formula: '3 × 7 = 21 cm²',
+            colour: 0xf97316,
+            cssColour: '#f97316'
+          },
+          {
+            label: 'Part B (South Plaza)',
+            kind: 'rect',
+            x: 5, y: 1, w: 5, h: 3,
+            area: 15,
+            formula: '5 × 3 = 15 cm²',
+            colour: 0x10b981,
+            cssColour: '#10b981'
+          }
+        ],
+        voids: [
+          {
+            label: 'Cut-Out Corner',
+            kind: 'rect',
+            x: 5, y: 4, w: 5, h: 4,
+            area: 20,
+            formula: '5 × 4 = 20 cm²'
+          }
+        ],
+        trees: [[2.5, 7.5], [9.5, 1.5], [3.5, 5.5]]
+      },
+      house: {
+        name: 'Cottage House + Pitched Roof',
+        bbox: { x: 3, y: 1, w: 6, h: 8 },
+        pieces: [
+          {
+            label: 'Part A (Brick Cottage Base)',
+            kind: 'rect',
+            x: 3, y: 1, w: 6, h: 4,
+            area: 24,
+            formula: '6 × 4 = 24 cm²',
+            colour: 0xf59e0b,
+            cssColour: '#f59e0b'
+          },
+          {
+            label: 'Part B (Left Roof Triangle)',
+            kind: 'tri',
+            pts: [[3, 5], [6, 5], [6, 9]],
+            area: 6,
+            formula: '(3 × 4) ÷ 2 = 6 cm²',
+            colour: 0xec4899,
+            cssColour: '#ec4899'
+          },
+          {
+            label: 'Part C (Right Roof Triangle)',
+            kind: 'tri',
+            pts: [[6, 5], [9, 5], [6, 9]],
+            area: 6,
+            formula: '(3 × 4) ÷ 2 = 6 cm²',
+            colour: 0x8b5cf6,
+            cssColour: '#8b5cf6'
+          }
+        ],
+        voids: [
+          {
+            label: 'Left Sky Corner',
+            kind: 'tri',
+            pts: [[3, 5], [6, 9], [3, 9]],
+            area: 6,
+            formula: '(3 × 4) ÷ 2 = 6 cm²'
+          },
+          {
+            label: 'Right Sky Corner',
+            kind: 'tri',
+            pts: [[9, 5], [9, 9], [6, 9]],
+            area: 6,
+            formula: '(3 × 4) ÷ 2 = 6 cm²'
+          }
+        ],
+        trees: [[2.2, 1.8], [9.8, 1.8]]
+      },
+      twinwing: {
+        name: 'Twin-Wing Museum Park',
+        bbox: { x: 1, y: 2, w: 10, h: 6 },
+        pieces: [
+          {
+            label: 'Part A (West Pavilion)',
+            kind: 'rect',
+            x: 1, y: 2, w: 3, h: 6,
+            area: 18,
+            formula: '3 × 6 = 18 cm²',
+            colour: 0x0ea5e9,
+            cssColour: '#0ea5e9'
+          },
+          {
+            label: 'Part B (Central Hall)',
+            kind: 'rect',
+            x: 4, y: 2, w: 4, h: 3,
+            area: 12,
+            formula: '4 × 3 = 12 cm²',
+            colour: 0x10b981,
+            cssColour: '#10b981'
+          },
+          {
+            label: 'Part C (East Pavilion)',
+            kind: 'rect',
+            x: 8, y: 2, w: 3, h: 6,
+            area: 18,
+            formula: '3 × 6 = 18 cm²',
+            colour: 0x6366f1,
+            cssColour: '#6366f1'
+          }
+        ],
+        voids: [
+          {
+            label: 'Inner Courtyard Void',
+            kind: 'rect',
+            x: 4, y: 5, w: 4, h: 3,
+            area: 12,
+            formula: '4 × 3 = 12 cm²'
+          }
+        ],
+        trees: [[2.5, 7.2], [9.5, 7.2], [6.0, 3.2]]
+      },
+      ramp: {
+        name: 'Garden Deck + Lawn Ramp (Trapezium)',
+        bbox: { x: 2, y: 2, w: 9, h: 4 },
+        pieces: [
+          {
+            label: 'Part A (Timber Deck)',
+            kind: 'rect',
+            x: 2, y: 2, w: 5, h: 4,
+            area: 20,
+            formula: '5 × 4 = 20 cm²',
+            colour: 0xf59e0b,
+            cssColour: '#f59e0b'
+          },
+          {
+            label: 'Part B (Triangular Lawn)',
+            kind: 'tri',
+            pts: [[7, 2], [11, 2], [7, 6]],
+            area: 8,
+            formula: '(4 × 4) ÷ 2 = 8 cm²',
+            colour: 0x10b981,
+            cssColour: '#10b981'
+          }
+        ],
+        voids: [
+          {
+            label: 'Outer Sky Triangle',
+            kind: 'tri',
+            pts: [[11, 2], [11, 6], [7, 6]],
+            area: 8,
+            formula: '(4 × 4) ÷ 2 = 8 cm²'
+          }
+        ],
+        trees: [[2.6, 5.4], [8.0, 3.0]]
+      }
+    };
+
+    const CHALLENGES = [
+      {
+        id: 1,
+        mode: 'slicer',
+        title: 'Warm-Up Rectangle Blueprint',
+        prompt: 'Construct a whole rectangle (unsliced) with Area = 24 cm² and Base = 6 cm.',
+        targetSummary: 'Rectangle · 24 cm² · Base = 6 cm',
+        check(s) {
+          const area = s.base * s.height;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (s.isSliced) return { ok: false, msg: 'Click "Rejoin Rectangle!" — this mission asks for a whole rectangle.' };
+          if (s.base !== 6) return { ok: false, msg: 'Set the Base slider to 6 cm (currently ' + s.base + ' cm).' };
+          if (area !== 24) return { ok: false, msg: 'Current rectangle area is ' + area + ' cm². What × 6 makes 24?' };
+          return { ok: true, msg: 'Spot on! 6 cm × 4 cm = 24 cm².' };
+        }
+      },
+      {
+        id: 2,
+        mode: 'slicer',
+        title: 'Your First Diagonal Slice',
+        prompt: 'Build a right-angled triangle with Area = 12 cm² and Base = 6 cm. Remember to slice!',
+        targetSummary: 'Triangle · 12 cm² · Base = 6 cm',
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (s.base !== 6) return { ok: false, msg: 'Keep the Base at 6 cm (currently ' + s.base + ' cm).' };
+          if (!s.isSliced) {
+            if (tri === 12) return { ok: false, msg: 'Great rectangle (24 cm²)! Now hit "✂️ Slice Along Diagonal!" to form your 12 cm² triangle.' };
+            return { ok: false, msg: 'Build the matching rectangle first, then slice along the diagonal!' };
+          }
+          if (tri !== 12) return { ok: false, msg: 'Your triangle is ' + formatNum(tri) + ' cm². Remember: (6 × height) ÷ 2 = 12.' };
+          return { ok: true, msg: 'Brilliant! Half of a 6 × 4 rectangle is (6 × 4) ÷ 2 = 12 cm²!' };
+        }
+      },
+      {
+        id: 3,
+        mode: 'slicer',
+        title: 'Museum Roof Triangle',
+        prompt: 'Build a right-angled triangle with Area = 20 cm² and Base = 8 cm.',
+        targetSummary: 'Triangle · 20 cm² · Base = 8 cm',
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (s.base !== 8) return { ok: false, msg: 'Set Base to 8 cm (currently ' + s.base + ' cm).' };
+          if (!s.isSliced) return { ok: false, msg: 'Almost! Hit "✂️ Slice Along Diagonal!" to create the triangle.' };
+          if (tri !== 20) return { ok: false, msg: 'Your triangle is ' + formatNum(tri) + ' cm². Think: double 20 is 40, so 8 × ? = 40.' };
+          return { ok: true, msg: 'Superb architect work! (8 × 5) ÷ 2 = 20 cm²!' };
+        }
+      },
+      {
+        id: 4,
+        mode: 'slicer',
+        title: 'Tall Tower Triangle',
+        prompt: 'Build a right-angled triangle with Area = 15 cm² and Height = 5 cm.',
+        targetSummary: 'Triangle · 15 cm² · Height = 5 cm',
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (s.height !== 5) return { ok: false, msg: 'Set Perpendicular Height to 5 cm (currently ' + s.height + ' cm).' };
+          if (!s.isSliced) return { ok: false, msg: 'Do not forget to press "✂️ Slice Along Diagonal!"' };
+          if (tri !== 15) return { ok: false, msg: 'Current triangle is ' + formatNum(tri) + ' cm². Double 15 is 30 — what × 5 = 30?' };
+          return { ok: true, msg: 'Top marks! (6 × 5) ÷ 2 = 15 cm²!' };
+        }
+      },
+      {
+        id: 5,
+        mode: 'slicer',
+        title: 'Architect\'s Choice: 18 cm² Triangle',
+        prompt: 'Build ANY right-angled triangle with Area = 18 cm²! (Hint: two different shapes work on this grid!)',
+        targetSummary: 'Any Triangle · Area = 18 cm²',
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (!s.isSliced) return { ok: false, msg: 'Slice your rectangle along the diagonal to make a triangle!' };
+          if (tri !== 18) return { ok: false, msg: 'Current triangle is ' + formatNum(tri) + ' cm². You need Base × Height = 36!' };
+          return { ok: true, msg: 'Clever design! (' + s.base + ' × ' + s.height + ') ÷ 2 = 18 cm²!' };
+        }
+      },
+      {
+        id: 6,
+        mode: 'slicer',
+        title: 'Half-Square Precision Challenge',
+        prompt: 'Build a right-angled triangle with Area = 17.5 cm² and Base = 7 cm!',
+        targetSummary: 'Triangle · 17.5 cm² · Base = 7 cm',
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (s.base !== 7) return { ok: false, msg: 'Set Base to 7 cm (currently ' + s.base + ' cm).' };
+          if (!s.isSliced) return { ok: false, msg: 'Hit "✂️ Slice Along Diagonal!" to turn your rectangle into a triangle.' };
+          if (Math.abs(tri - 17.5) > 0.01) return { ok: false, msg: 'Current triangle is ' + formatNum(tri) + ' cm². Double 17.5 is 35 — what × 7 = 35?' };
+          return { ok: true, msg: 'Precision master! (7 × 5) ÷ 2 = 35 ÷ 2 = 17.5 cm²!' };
+        }
+      },
+      {
+        id: 7,
+        mode: 'park',
+        title: 'Custom Compound Park Plaza',
+        prompt: 'Switch to Park Architect → Free-Paint Custom Park and paint ANY park shape with Total Area = 14 cm²!',
+        targetSummary: 'Custom Park · Total = 14 cm²',
+        check(s) {
+          if (s.mode !== 'park' || s.parkPreset !== 'custom') {
+            return { ok: false, msg: 'Open 🏗️ Park Architect and click "🎨 Free-Paint Custom Park on 3D Grid!"' };
+          }
+          const stats = computeCustomStats();
+          if (Math.abs(stats.totalArea - 14) > 0.01) {
+            return { ok: false, msg: 'Your painted park is currently ' + formatNum(stats.totalArea) + ' cm². Adjust tiles to reach exactly 14 cm²!' };
+          }
+          return { ok: true, msg: 'Wonderful urban planning! Your custom compound park covers exactly 14 cm²!' };
+        }
+      },
+      {
+        id: 8,
+        mode: 'park',
+        title: 'Diagonal Courtyard Masterpiece',
+        prompt: 'In Free-Paint Custom Park, design a compound park with Total Area = 12.5 cm² using at least one Half-Square Triangle (+0.5)!',
+        targetSummary: 'Custom Park · 12.5 cm² (with ½-tile)',
+        check(s) {
+          if (s.mode !== 'park' || s.parkPreset !== 'custom') {
+            return { ok: false, msg: 'Open 🏗️ Park Architect and click "🎨 Free-Paint Custom Park on 3D Grid!"' };
+          }
+          const stats = computeCustomStats();
+          if (stats.halfCount < 1) {
+            return { ok: false, msg: 'Select the "📐 Half (+0.5)" brush and add at least one right-angled half-tile!' };
+          }
+          if (Math.abs(stats.totalArea - 12.5) > 0.01) {
+            return { ok: false, msg: 'Your custom park is ' + formatNum(stats.totalArea) + ' cm². Aim for exactly 12.5 cm²!' };
+          }
+          return { ok: true, msg: 'Master Architect! ' + stats.fullCount + ' full squares + ' + stats.halfCount + ' half-triangles = 12.5 cm²!' };
+        }
+      }
+    ];
+
+    const state = {
+      mode: 'slicer', // 'slicer' | 'park'
+      base: 6,
+      height: 4,
+      isSliced: false,
+      sliceAnim: 0,
+      spinCompare: false,
+      spinAnim: 0,
+      xraySlicer: false,
+      laserFlash: 0,
+
+      parkPreset: 'lshape', // 'lshape' | 'house' | 'twinwing' | 'ramp' | 'custom'
+      parkOverlay: 'solid', // 'solid' | 'split' | 'bbox'
+      paintBrush: 'full', // 'full' | 'half' | 'erase'
+      customGrid: [], // 12 x 10 integers: 0 empty, 1 full, 2..5 half-triangles
+
+      activeTab: 'proof',
+      challengeIndex: 0,
+      customRandomChallenge: null,
+      solvedSet: new Set(),
+      score: 0,
+      streak: 0,
+      missionBannerOpen: false
+    };
+
+    function initCustomGrid(withStarter) {
+      state.customGrid = [];
+      for (let x = 0; x < GRID_W; x++) {
+        state.customGrid[x] = [];
+        for (let y = 0; y < GRID_H; y++) {
+          state.customGrid[x][y] = 0;
+        }
+      }
+      if (withStarter) {
+        // Neat starter 10.5 cm² miniature park so custom mode feels immediately inviting
+        for (let x = 3; x <= 6; x++) {
+          for (let y = 2; y <= 3; y++) {
+            state.customGrid[x][y] = 1;
+          }
+        }
+        state.customGrid[3][4] = 1;
+        state.customGrid[4][4] = 1;
+        state.customGrid[5][4] = 2; // 0.5 cm² corner triangle
+      }
+    }
+    initCustomGrid(true);
+
+    function formatNum(n) {
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function computeCustomStats() {
+      let fullCount = 0;
+      let halfCount = 0;
+      let minX = GRID_W, maxX = -1, minY = GRID_H, maxY = -1;
+      for (let x = 0; x < GRID_W; x++) {
+        for (let y = 0; y < GRID_H; y++) {
+          const v = state.customGrid[x][y];
+          if (v > 0) {
+            if (v === 1) fullCount++;
+            else halfCount++;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      const totalArea = fullCount + halfCount * 0.5;
+      const hasTiles = maxX >= minX;
+      const bw = hasTiles ? (maxX - minX + 1) : 0;
+      const bh = hasTiles ? (maxY - minY + 1) : 0;
+      const bboxArea = bw * bh;
+      const voidArea = Math.max(0, bboxArea - totalArea);
+      return {
+        fullCount, halfCount, totalArea, hasTiles,
+        bbox: hasTiles ? { x: minX, y: minY, w: bw, h: bh } : null,
+        bboxArea, voidArea
+      };
+    }
+
+    /* ============================================================
+       3. THREE.JS r128 3D ARCHITECTURAL ENGINE
+    ============================================================ */
+    let scene, camera, renderer, raycaster;
+    let slicerRoot, tri1Group, tri2Pivot, tri2Group, laserMesh, slicerLabelsGroup;
+    let parkRoot, hoverMesh, celebrationGroup;
+    let gridHitPlane;
+    let celebrationParticles = [];
+    let webglReady = false;
+
+    // Smooth orbit camera spherical coordinates
+    const camState = {
+      theta: 0.58,
+      phi: 0.88,
+      radius: 15.2,
+      targetTheta: 0.58,
+      targetPhi: 0.88,
+      targetRadius: 15.2,
+      lookAt: new THREE.Vector3(0, 0.25, 0)
+    };
+
+    function gridToWorldX(gx) { return gx - GRID_W / 2; }
+    function gridToWorldZ(gy) { return GRID_H / 2 - gy; }
+
+    function clearGroup(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const child = grp.children[0];
+        grp.remove(child);
+        disposeObject(child);
+      }
+    }
+
+    function disposeObject(obj) {
+      if (obj.children) {
+        for (let i = obj.children.length - 1; i >= 0; i--) {
+          disposeObject(obj.children[i]);
+        }
+      }
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach(m => {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        } else {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      }
+    }
+
+    function makeTextSprite(text, bgColour, textColour, scaleW) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 144;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Rounded pill
+      const pad = 16;
+      const r = 34;
+      const w = canvas.width - pad * 2;
+      const h = canvas.height - pad * 2;
+      ctx.fillStyle = bgColour || 'rgba(15, 23, 42, 0.9)';
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(pad + w - r, pad);
+      ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + r);
+      ctx.lineTo(pad + w, pad + h - r);
+      ctx.quadraticCurveTo(pad + w, pad + h, pad + w - r, pad + h);
+      ctx.lineTo(pad + r, pad + h);
+      ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.fillStyle = textColour || '#ffffff';
+      ctx.font = 'bold 48px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      const sw = scaleW || 2.8;
+      sprite.scale.set(sw, sw * (canvas.height / canvas.width), 1);
+      sprite.renderOrder = 20;
+      return sprite;
+    }
+
+    function makeRulerLabel(text, wx, wz) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 64, 34);
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+      const geo = new THREE.PlaneGeometry(0.75, 0.38);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(wx, 0.015, wz);
+      return mesh;
+    }
+
+    function buildArchitecturalTable() {
+      const tableGroup = new THREE.Group();
+
+      // Main drafting board slab
+      const slabGeo = new THREE.BoxGeometry(GRID_W + 1.5, 0.38, GRID_H + 1.5);
+      const slabMat = new THREE.MeshStandardMaterial({
+        color: 0x10203a,
+        roughness: 0.72,
+        metalness: 0.22
+      });
+      const slab = new THREE.Mesh(slabGeo, slabMat);
+      slab.position.set(0, -0.21, 0);
+      slab.receiveShadow = true;
+      tableGroup.add(slab);
+
+      // Luminous blueprint grid deck surface
+      const deckGeo = new THREE.PlaneGeometry(GRID_W, GRID_H);
+      const deckMat = new THREE.MeshStandardMaterial({
+        color: 0x172b4d,
+        roughness: 0.65,
+        metalness: 0.15
+      });
+      const deck = new THREE.Mesh(deckGeo, deckMat);
+      deck.rotation.x = -Math.PI / 2;
+      deck.position.set(0, -0.01, 0);
+      deck.receiveShadow = true;
+      tableGroup.add(deck);
+
+      // Crisp 1 cm² glowing grid lines
+      const gridPts = [];
+      for (let i = 0; i <= GRID_W; i++) {
+        const x = gridToWorldX(i);
+        gridPts.push(new THREE.Vector3(x, 0.005, GRID_H / 2));
+        gridPts.push(new THREE.Vector3(x, 0.005, -GRID_H / 2));
+      }
+      for (let j = 0; j <= GRID_H; j++) {
+        const z = gridToWorldZ(j);
+        gridPts.push(new THREE.Vector3(-GRID_W / 2, 0.005, z));
+        gridPts.push(new THREE.Vector3(GRID_W / 2, 0.005, z));
+      }
+      const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPts);
+      const gridMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 });
+      tableGroup.add(new THREE.LineSegments(gridGeo, gridMat));
+
+      // Glowing outer neon border of the 12 × 10 grid
+      const borderPts = [
+        new THREE.Vector3(-GRID_W / 2, 0.014, GRID_H / 2),
+        new THREE.Vector3(GRID_W / 2, 0.014, GRID_H / 2),
+        new THREE.Vector3(GRID_W / 2, 0.014, -GRID_H / 2),
+        new THREE.Vector3(-GRID_W / 2, 0.014, -GRID_H / 2),
+        new THREE.Vector3(-GRID_W / 2, 0.014, GRID_H / 2)
+      ];
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc });
+      tableGroup.add(new THREE.Line(borderGeo, borderMat));
+
+      // Centimetre ruler ticks along front (X: 0..12) and left (Y: 0..10)
+      for (let i = 0; i <= GRID_W; i += 2) {
+        tableGroup.add(makeRulerLabel(i + 'cm', gridToWorldX(i), GRID_H / 2 + 0.42));
+      }
+      for (let j = 0; j <= GRID_H; j += 2) {
+        tableGroup.add(makeRulerLabel(j + 'cm', -GRID_W / 2 - 0.48, gridToWorldZ(j)));
+      }
+
+      // Invisible raycast plane for painting in Custom Park mode
+      const hitGeo = new THREE.PlaneGeometry(GRID_W, GRID_H);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      gridHitPlane = new THREE.Mesh(hitGeo, hitMat);
+      gridHitPlane.rotation.x = -Math.PI / 2;
+      gridHitPlane.position.set(0, 0.01, 0);
+      tableGroup.add(gridHitPlane);
+
+      // Hover cell cursor for Custom Park Paint
+      const hoverGeo = new THREE.PlaneGeometry(0.96, 0.96);
+      const hoverMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide
+      });
+      hoverMesh = new THREE.Mesh(hoverGeo, hoverMat);
+      hoverMesh.rotation.x = -Math.PI / 2;
+      hoverMesh.position.set(0, 0.03, 0);
+      hoverMesh.visible = false;
+      tableGroup.add(hoverMesh);
+
+      scene.add(tableGroup);
+    }
+
+    /* ============================================================
+       4. MODE 1: 3D RECTANGLE-TO-TRIANGLE SLICER BUILDER
+    ============================================================ */
+    function rebuildSlicerScene() {
+      if (!webglReady) return;
+      clearGroup(slicerRoot);
+      slicerRoot.visible = (state.mode === 'slicer');
+      if (state.mode !== 'slicer') return;
+
+      const B = state.base;
+      const H = state.height;
+      const thickness = 0.85;
+      const ox = Math.floor((GRID_W - B) / 2);
+      const oy = Math.floor((GRID_H - H) / 2);
+      const wx0 = gridToWorldX(ox);
+      const wz0 = gridToWorldZ(oy);
+      const xray = state.xraySlicer;
+
+      // Helper to build a triangle prism mesh + top 1 cm² clipped grid lines + whole/cut pavers
+      function buildTriangleHalf(isFirst) {
+        const group = new THREE.Group();
+        const shape = new THREE.Shape();
+        if (isFirst) {
+          shape.moveTo(0, 0);
+          shape.lineTo(B, 0);
+          shape.lineTo(0, H);
+          shape.closePath();
+        } else {
+          // Local coords centred at midpoint (B/2, H/2) so 180° Y-spin maps directly onto Tri 1!
+          shape.moveTo(B / 2, -H / 2);
+          shape.lineTo(B / 2, H / 2);
+          shape.lineTo(-B / 2, H / 2);
+          shape.closePath();
+        }
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: thickness,
+          bevelEnabled: false
+        });
+        const baseColour = isFirst ? 0xf97316 : (state.isSliced ? 0x38bdf8 : 0xf97316);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: baseColour,
+          roughness: xray ? 0.18 : 0.36,
+          metalness: xray ? 0.15 : 0.12,
+          transparent: xray || (!isFirst && state.isSliced),
+          opacity: xray ? (isFirst ? 0.42 : 0.32) : ((!isFirst && state.isSliced) ? 0.56 : 0.96),
+          side: THREE.DoubleSide
+        });
+
+        const prism = new THREE.Mesh(extrudeGeo, bodyMat);
+        prism.rotation.x = -Math.PI / 2;
+        prism.castShadow = !xray;
+        prism.receiveShadow = true;
+        prism.name = isFirst ? 'tri1Body' : 'tri2Body';
+        group.add(prism);
+
+        // Crisp architectural edges
+        const edgesGeo = new THREE.EdgesGeometry(extrudeGeo);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: isFirst ? 0xffedd5 : 0xbae6fd,
+          transparent: true,
+          opacity: 0.92
+        });
+        const edges = new THREE.LineSegments(edgesGeo, edgeMat);
+        edges.rotation.x = -Math.PI / 2;
+        group.add(edges);
+
+        // Offset helper for local coords (Tri 1 anchored at (0,0), Tri 2 anchored at (B/2, H/2))
+        const offU = isFirst ? 0 : B / 2;
+        const offV = isFirst ? 0 : H / 2;
+
+        // Etched 1 cm² unit square lines on the top face (clipped cleanly along diagonal u/B + v/H = 1)
+        const linePts = [];
+        const topY = thickness + 0.015;
+        for (let i = 1; i < B; i++) {
+          const vDiag = H * (1 - i / B);
+          if (isFirst) {
+            linePts.push(new THREE.Vector3(i - offU, topY, -(0 - offV)));
+            linePts.push(new THREE.Vector3(i - offU, topY, -(vDiag - offV)));
+          } else {
+            linePts.push(new THREE.Vector3(i - offU, topY, -(vDiag - offV)));
+            linePts.push(new THREE.Vector3(i - offU, topY, -(H - offV)));
+          }
+        }
+        for (let j = 1; j < H; j++) {
+          const uDiag = B * (1 - j / H);
+          if (isFirst) {
+            linePts.push(new THREE.Vector3(0 - offU, topY, -(j - offV)));
+            linePts.push(new THREE.Vector3(uDiag - offU, topY, -(j - offV)));
+          } else {
+            linePts.push(new THREE.Vector3(uDiag - offU, topY, -(j - offV)));
+            linePts.push(new THREE.Vector3(B - offU, topY, -(j - offV)));
+          }
+        }
+        if (linePts.length > 0) {
+          const lGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+          const lMat = new THREE.LineBasicMaterial({
+            color: xray ? 0xfef08a : 0xffffff,
+            transparent: true,
+            opacity: xray ? 0.95 : 0.55
+          });
+          group.add(new THREE.LineSegments(lGeo, lMat));
+        }
+
+        // In X-Ray mode (or subtle brick tiles in solid mode), highlight full 1 cm² unit tiles!
+        if (xray && isFirst) {
+          const tileGeo = new THREE.PlaneGeometry(0.84, 0.84);
+          const fullTileMat = new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.45,
+            side: THREE.DoubleSide
+          });
+          for (let i = 0; i < B; i++) {
+            for (let j = 0; j < H; j++) {
+              // Check if entire cell [i, i+1] x [j, j+1] lies inside Triangle 1
+              if ((i + 1) / B + (j + 1) / H <= 1.0001) {
+                const sq = new THREE.Mesh(tileGeo, fullTileMat);
+                sq.rotation.x = -Math.PI / 2;
+                sq.position.set(i + 0.5 - offU, topY + 0.006, -(j + 0.5 - offV));
+                group.add(sq);
+              }
+            }
+          }
+        }
+
+        // Right-angle 90° glowing corner symbol!
+        const raSize = 0.52;
+        const raPts = isFirst
+          ? [
+              new THREE.Vector3(raSize, topY + 0.015, 0),
+              new THREE.Vector3(raSize, topY + 0.015, -raSize),
+              new THREE.Vector3(0, topY + 0.015, -raSize)
+            ]
+          : [
+              new THREE.Vector3(B - raSize - offU, topY + 0.015, -(H - offV)),
+              new THREE.Vector3(B - raSize - offU, topY + 0.015, -(H - raSize - offV)),
+              new THREE.Vector3(B - offU, topY + 0.015, -(H - raSize - offV))
+            ];
+        const raGeo = new THREE.BufferGeometry().setFromPoints(raPts);
+        const raMat = new THREE.LineBasicMaterial({ color: 0xfef08a });
+        group.add(new THREE.Line(raGeo, raMat));
+
+        return group;
+      }
+
+      // Triangle 1 (Fixed Primary Half)
+      tri1Group = buildTriangleHalf(true);
+      tri1Group.position.set(wx0, 0, wz0);
+      slicerRoot.add(tri1Group);
+
+      // Triangle 2 (Movable & Spinnable Ghost Twin)
+      tri2Pivot = new THREE.Group();
+      tri2Pivot.position.set(wx0 + B / 2, 0, wz0 - H / 2);
+      tri2Group = buildTriangleHalf(false);
+      tri2Pivot.add(tri2Group);
+      slicerRoot.add(tri2Pivot);
+
+      // Glowing Diagonal Cut Line (sits on top of rectangle)
+      const diagPts = [
+        new THREE.Vector3(wx0, thickness + 0.04, wz0 - H),
+        new THREE.Vector3(wx0 + B, thickness + 0.04, wz0)
+      ];
+      const diagGeo = new THREE.BufferGeometry().setFromPoints(diagPts);
+      const diagMat = new THREE.LineBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.9
+      });
+      slicerRoot.add(new THREE.Line(diagGeo, diagMat));
+
+      // Laser Flash Beam (briefly lights up when slicing!)
+      const diagLen = Math.hypot(B, H);
+      const laserGeo = new THREE.BoxGeometry(diagLen + 0.4, 0.14, 0.14);
+      const laserMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0
+      });
+      laserMesh = new THREE.Mesh(laserGeo, laserMat);
+      laserMesh.position.set(wx0 + B / 2, thickness + 0.12, wz0 - H / 2);
+      laserMesh.rotation.y = -Math.atan2(H, B);
+      slicerRoot.add(laserMesh);
+
+      // 3D Dimension Bars & Labels
+      slicerLabelsGroup = new THREE.Group();
+      const dimMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+
+      // Base dimension line along bottom
+      const baseZ = wz0 + 0.42;
+      const baseBarPts = [
+        new THREE.Vector3(wx0, 0.08, baseZ),
+        new THREE.Vector3(wx0 + B, 0.08, baseZ),
+        new THREE.Vector3(wx0, 0.08, baseZ - 0.15),
+        new THREE.Vector3(wx0, 0.08, baseZ + 0.15),
+        new THREE.Vector3(wx0 + B, 0.08, baseZ - 0.15),
+        new THREE.Vector3(wx0 + B, 0.08, baseZ + 0.15)
+      ];
+      slicerLabelsGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(baseBarPts), dimMat));
+      const baseSprite = makeTextSprite('Base = ' + B + ' cm', 'rgba(79, 70, 229, 0.92)', '#ffffff', 2.45);
+      baseSprite.position.set(wx0 + B / 2, 0.45, baseZ + 0.45);
+      slicerLabelsGroup.add(baseSprite);
+
+      // Height dimension line along left
+      const heightX = wx0 - 0.42;
+      const heightBarPts = [
+        new THREE.Vector3(heightX, 0.08, wz0),
+        new THREE.Vector3(heightX, 0.08, wz0 - H),
+        new THREE.Vector3(heightX - 0.15, 0.08, wz0),
+        new THREE.Vector3(heightX + 0.15, 0.08, wz0),
+        new THREE.Vector3(heightX - 0.15, 0.08, wz0 - H),
+        new THREE.Vector3(heightX + 0.15, 0.08, wz0 - H)
+      ];
+      slicerLabelsGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(heightBarPts), dimMat));
+      const heightSprite = makeTextSprite('Height = ' + H + ' cm', 'rgba(13, 148, 136, 0.92)', '#ffffff', 2.65);
+      heightSprite.position.set(heightX - 0.9, 0.45, wz0 - H / 2);
+      slicerLabelsGroup.add(heightSprite);
+
+      // Area Floating Badge on Triangle 1
+      const rectArea = B * H;
+      const triArea = rectArea / 2;
+      const areaLabelText = state.isSliced
+        ? ('Triangle: ' + formatNum(triArea) + ' cm²')
+        : ('Rectangle: ' + rectArea + ' cm²');
+      const areaSprite = makeTextSprite(areaLabelText, state.isSliced ? 'rgba(234, 88, 12, 0.92)' : 'rgba(15, 23, 42, 0.88)', '#fef08a', 3.0);
+      areaSprite.position.set(
+        state.isSliced ? wx0 + B * 0.34 : wx0 + B / 2,
+        thickness + 0.72,
+        state.isSliced ? wz0 - H * 0.34 : wz0 - H / 2
+      );
+      slicerLabelsGroup.add(areaSprite);
+
+      // Ghost Half Floating Badge (only when sliced & not spun on top)
+      if (state.isSliced) {
+        const ghostBadge = makeTextSprite(
+          state.spinCompare ? '100% Identical Twin!' : ('Ghost Half: ' + formatNum(triArea) + ' cm²'),
+          'rgba(2, 132, 199, 0.92)',
+          '#ffffff',
+          3.1
+        );
+        ghostBadge.position.set(0.2, thickness + 0.95, -0.2);
+        tri2Pivot.add(ghostBadge);
+      }
+
+      slicerRoot.add(slicerLabelsGroup);
+      updateSlicerTransform();
+    }
+
+    function updateSlicerTransform() {
+      if (!tri2Pivot || state.mode !== 'slicer') return;
+      const B = state.base;
+      const H = state.height;
+      const ox = Math.floor((GRID_W - B) / 2);
+      const oy = Math.floor((GRID_H - H) / 2);
+      const wx0 = gridToWorldX(ox);
+      const wz0 = gridToWorldZ(oy);
+
+      const s = state.sliceAnim; // 0..1
+      const sp = state.spinAnim; // 0..1
+
+      // Ease curves
+      const easeS = s * s * (3 - 2 * s);
+      const easeSp = sp * sp * (3 - 2 * sp);
+
+      // When sliced (sp = 0), slide diagonally out (+1.25, +0.35, -1.25).
+      // When spinning 180° (sp -> 1), lift above Tri 1 (y = 1.05), glide right back over (wx0+B/2, wz0-H/2), and rotate Y by PI!
+      const slideX = 1.25 * easeS * (1 - easeSp);
+      const slideZ = -1.25 * easeS * (1 - easeSp);
+      const liftY = (0.32 * easeS) * (1 - easeSp) + (1.02 * easeSp) + Math.sin(easeSp * Math.PI) * 0.55;
+
+      tri2Pivot.position.set(wx0 + B / 2 + slideX, liftY, wz0 - H / 2 + slideZ);
+      tri2Pivot.rotation.y = Math.PI * easeSp;
+    }
+
+    /* ============================================================
+       5. MODE 2: 3D COMPOUND PARK ARCHITECT BUILDER
+    ============================================================ */
+    function addLowPolyTree(parent, gx, gy, baseY) {
+      const tree = new THREE.Group();
+      const trunkGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.38, 6);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 0.19;
+      tree.add(trunk);
+
+      const crownGeo = new THREE.ConeGeometry(0.24, 0.62, 7);
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+      const crown = new THREE.Mesh(crownGeo, crownMat);
+      crown.position.y = 0.56;
+      crown.castShadow = true;
+      tree.add(crown);
+
+      tree.position.set(gridToWorldX(gx), baseY, gridToWorldZ(gy));
+      parent.add(tree);
+    }
+
+    function buildPiecePrism(piece, thickness, isSplit, isVoid) {
+      const group = new THREE.Group();
+      const shape = new THREE.Shape();
+
+      if (piece.kind === 'rect') {
+        shape.moveTo(piece.x, piece.y);
+        shape.lineTo(piece.x + piece.w, piece.y);
+        shape.lineTo(piece.x + piece.w, piece.y + piece.h);
+        shape.lineTo(piece.x, piece.y + piece.h);
+        shape.closePath();
+      } else {
+        const pts = piece.pts;
+        shape.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) {
+          shape.lineTo(pts[i][0], pts[i][1]);
+        }
+        shape.closePath();
+      }
+
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+      const mat = new THREE.MeshStandardMaterial({
+        color: isVoid ? 0xf43f5e : piece.colour,
+        roughness: isSplit || isVoid ? 0.25 : 0.45,
+        metalness: 0.12,
+        transparent: isSplit || isVoid,
+        opacity: isVoid ? 0.34 : (isSplit ? 0.55 : 0.96),
+        side: THREE.DoubleSide
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(-GRID_W / 2, 0, GRID_H / 2);
+      mesh.castShadow = !isVoid;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({
+          color: isVoid ? 0xfda4af : (isSplit ? 0xffffff : 0xe2e8f0),
+          transparent: true,
+          opacity: 0.9
+        })
+      );
+      edges.rotation.x = -Math.PI / 2;
+      edges.position.set(-GRID_W / 2, 0, GRID_H / 2);
+      group.add(edges);
+
+      // Etched 1 cm² grid overlay on rectangles
+      if (piece.kind === 'rect' && !isVoid) {
+        const pts = [];
+        const topY = thickness + 0.015;
+        for (let i = 1; i < piece.w; i++) {
+          const wx = gridToWorldX(piece.x + i);
+          pts.push(new THREE.Vector3(wx, topY, gridToWorldZ(piece.y)));
+          pts.push(new THREE.Vector3(wx, topY, gridToWorldZ(piece.y + piece.h)));
+        }
+        for (let j = 1; j < piece.h; j++) {
+          const wz = gridToWorldZ(piece.y + j);
+          pts.push(new THREE.Vector3(gridToWorldX(piece.x), topY, wz));
+          pts.push(new THREE.Vector3(gridToWorldX(piece.x + piece.w), topY, wz));
+        }
+        if (pts.length > 0) {
+          group.add(new THREE.LineSegments(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })
+          ));
+        }
+      }
+
+      // Label sprite in Split or Void mode
+      if (isSplit || isVoid) {
+        let cx, cy;
+        if (piece.kind === 'rect') {
+          cx = piece.x + piece.w / 2;
+          cy = piece.y + piece.h / 2;
+        } else {
+          cx = (piece.pts[0][0] + piece.pts[1][0] + piece.pts[2][0]) / 3;
+          cy = (piece.pts[0][1] + piece.pts[1][1] + piece.pts[2][1]) / 3;
+        }
+        const txt = isVoid
+          ? ('−' + piece.area + ' cm²')
+          : (piece.area + ' cm²');
+        const sp = makeTextSprite(txt, isVoid ? 'rgba(225, 29, 72, 0.92)' : 'rgba(15, 23, 42, 0.9)', '#ffffff', 2.0);
+        sp.position.set(gridToWorldX(cx), thickness + 0.65, gridToWorldZ(cy));
+        group.add(sp);
+      }
+
+      return group;
+    }
+
+    function addBoundingBoxWireframe(parent, bbox, heightY, labelText) {
+      if (!bbox) return;
+      const boxGeo = new THREE.BoxGeometry(bbox.w + 0.08, heightY + 0.14, bbox.h + 0.08);
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(boxGeo),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+      );
+      edges.position.set(
+        gridToWorldX(bbox.x + bbox.w / 2),
+        (heightY + 0.14) / 2,
+        gridToWorldZ(bbox.y + bbox.h / 2)
+      );
+      parent.add(edges);
+
+      const sp = makeTextSprite(labelText, 'rgba(2, 132, 199, 0.94)', '#ffffff', 3.4);
+      sp.position.set(
+        gridToWorldX(bbox.x + bbox.w / 2),
+        heightY + 1.25,
+        gridToWorldZ(bbox.y + bbox.h) - 0.35
+      );
+      parent.add(sp);
+    }
+
+    function buildCustomPaintMesh() {
+      const thickness = 0.68;
+      const isSplit = state.parkOverlay === 'split';
+      const isBbox = state.parkOverlay === 'bbox';
+
+      const fullGeo = new THREE.BoxGeometry(0.94, thickness, 0.94);
+      const fullEdgeGeo = new THREE.EdgesGeometry(fullGeo);
+
+      for (let x = 0; x < GRID_W; x++) {
+        for (let y = 0; y < GRID_H; y++) {
+          const v = state.customGrid[x][y];
+          if (v === 0) continue;
+
+          if (v === 1) {
+            const mat = new THREE.MeshStandardMaterial({
+              color: isSplit ? 0x10b981 : 0x22c55e,
+              roughness: isSplit ? 0.25 : 0.48,
+              transparent: isSplit || isBbox,
+              opacity: isBbox ? 0.62 : (isSplit ? 0.68 : 0.96)
+            });
+            const m = new THREE.Mesh(fullGeo, mat);
+            m.position.set(gridToWorldX(x + 0.5), thickness / 2, gridToWorldZ(y + 0.5));
+            m.castShadow = true;
+            m.receiveShadow = true;
+            parkRoot.add(m);
+
+            const edge = new THREE.LineSegments(
+              fullEdgeGeo,
+              new THREE.LineBasicMaterial({ color: 0xd1fae5, transparent: true, opacity: 0.75 })
+            );
+            edge.position.copy(m.position);
+            parkRoot.add(edge);
+          } else {
+            // Half-square right-angled triangle (v = 2..5)
+            const shape = new THREE.Shape();
+            if (v === 2) {
+              shape.moveTo(0, 0); shape.lineTo(1, 0); shape.lineTo(0, 1);
+            } else if (v === 3) {
+              shape.moveTo(0, 0); shape.lineTo(1, 0); shape.lineTo(1, 1);
+            } else if (v === 4) {
+              shape.moveTo(1, 0); shape.lineTo(1, 1); shape.lineTo(0, 1);
+            } else {
+              shape.moveTo(0, 0); shape.lineTo(1, 1); shape.lineTo(0, 1);
+            }
+            shape.closePath();
+
+            const tGeo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+            const tMat = new THREE.MeshStandardMaterial({
+              color: 0xf59e0b,
+              roughness: 0.35,
+              transparent: isSplit || isBbox,
+              opacity: isBbox ? 0.65 : (isSplit ? 0.72 : 0.96),
+              side: THREE.DoubleSide
+            });
+            const tm = new THREE.Mesh(tGeo, tMat);
+            tm.rotation.x = -Math.PI / 2;
+            tm.position.set(gridToWorldX(x), 0, gridToWorldZ(y));
+            tm.castShadow = true;
+            parkRoot.add(tm);
+
+            const tEdge = new THREE.LineSegments(
+              new THREE.EdgesGeometry(tGeo),
+              new THREE.LineBasicMaterial({ color: 0xfef3c7 })
+            );
+            tEdge.rotation.x = -Math.PI / 2;
+            tEdge.position.copy(tm.position);
+            parkRoot.add(tEdge);
+          }
+        }
+      }
+
+      const stats = computeCustomStats();
+      if (isBbox && stats.bbox) {
+        addBoundingBoxWireframe(
+          parkRoot,
+          stats.bbox,
+          thickness,
+          'Outer Box: ' + stats.bbox.w + ' × ' + stats.bbox.h + ' = ' + stats.bboxArea + ' cm²'
+        );
+        // Highlight empty void squares inside bounding box
+        const voidGeo = new THREE.BoxGeometry(0.92, thickness * 0.7, 0.92);
+        const voidMat = new THREE.MeshStandardMaterial({
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: 0.28
+        });
+        for (let x = stats.bbox.x; x < stats.bbox.x + stats.bbox.w; x++) {
+          for (let y = stats.bbox.y; y < stats.bbox.y + stats.bbox.h; y++) {
+            if (state.customGrid[x][y] === 0) {
+              const vm = new THREE.Mesh(voidGeo, voidMat);
+              vm.position.set(gridToWorldX(x + 0.5), thickness * 0.35, gridToWorldZ(y + 0.5));
+              parkRoot.add(vm);
+            }
+          }
+        }
+      }
+    }
+
+    function rebuildParkScene() {
+      if (!webglReady) return;
+      clearGroup(parkRoot);
+      parkRoot.visible = (state.mode === 'park');
+      hoverMesh.visible = (state.mode === 'park' && state.parkPreset === 'custom');
+      if (state.mode !== 'park') return;
+
+      if (state.parkPreset === 'custom') {
+        buildCustomPaintMesh();
+        return;
+      }
+
+      const preset = PARK_PRESETS[state.parkPreset];
+      const thickness = 0.72;
+      const isSplit = state.parkOverlay === 'split';
+      const isBbox = state.parkOverlay === 'bbox';
+
+      preset.pieces.forEach((p, idx) => {
+        const pieceThickness = isSplit ? thickness + idx * 0.04 : thickness;
+        parkRoot.add(buildPiecePrism(p, pieceThickness, isSplit, false));
+      });
+
+      if (state.parkOverlay === 'solid' && preset.trees) {
+        preset.trees.forEach(([tx, ty]) => {
+          const onRoof = (state.parkPreset === 'house');
+          addLowPolyTree(parkRoot, tx, ty, onRoof ? 0 : thickness);
+        });
+      }
+
+      if (isBbox) {
+        const boxArea = preset.bbox.w * preset.bbox.h;
+        addBoundingBoxWireframe(
+          parkRoot,
+          preset.bbox,
+          thickness,
+          'Outer Box: ' + preset.bbox.w + ' × ' + preset.bbox.h + ' = ' + boxArea + ' cm²'
+        );
+        preset.voids.forEach(v => {
+          parkRoot.add(buildPiecePrism(v, thickness * 0.85, false, true));
+        });
+      }
+    }
+
+    /* ============================================================
+       6. 3D CELEBRATION SPARKLE BURST
+    ============================================================ */
+    function triggerCelebrationBurst() {
+      if (!webglReady) return;
+      clearGroup(celebrationGroup);
+      celebrationParticles = [];
+      const colours = [0xfbbf24, 0x34d399, 0x38bdf8, 0xf472b6, 0xa78bfa];
+      const geo = new THREE.OctahedronGeometry(0.18, 0);
+      for (let i = 0; i < 42; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: colours[i % colours.length],
+          emissive: colours[i % colours.length],
+          emissiveIntensity: 0.45
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set((Math.random() - 0.5) * 3.5, 1.2 + Math.random() * 0.6, (Math.random() - 0.5) * 3.5);
+        celebrationGroup.add(mesh);
+        celebrationParticles.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: 0.12 + Math.random() * 0.14,
+          vz: (Math.random() - 0.5) * 0.14,
+          life: 1.0
+        });
+      }
+    }
+
+    /* ============================================================
+       7. INITIALISE THREE.JS SCENE & POINTER CONTROLS
+    ============================================================ */
+    function initThree() {
+      const container = document.getElementById('stage-container');
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+      } catch (err) {
+        document.getElementById('webgl-fallback').classList.remove('hidden');
+        return;
+      }
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      raycaster = new THREE.Raycaster();
+
+      // Studio lighting
+      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.85);
+      scene.add(hemi);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      dirLight.position.set(8, 16, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 36;
+      dirLight.shadow.camera.left = -9;
+      dirLight.shadow.camera.right = 9;
+      dirLight.shadow.camera.top = 9;
+      dirLight.shadow.camera.bottom = -9;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      rimLight.position.set(-10, 6, -8);
+      scene.add(rimLight);
+
+      buildArchitecturalTable();
+
+      slicerRoot = new THREE.Group();
+      parkRoot = new THREE.Group();
+      celebrationGroup = new THREE.Group();
+      scene.add(slicerRoot);
+      scene.add(parkRoot);
+      scene.add(celebrationGroup);
+
+      webglReady = true;
+      rebuildSlicerScene();
+      rebuildParkScene();
+
+      // Drag-to-orbit + click-to-paint pointer handling with setPointerCapture
+      let dragging = false;
+      let pointerDownX = 0;
+      let pointerDownY = 0;
+      let lastX = 0;
+      let lastY = 0;
+      let movedDist = 0;
+
+      const dom = renderer.domElement;
+
+      function getGridCellFromEvent(e) {
+        const rect = dom.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObject(gridHitPlane);
+        if (hits.length === 0) return null;
+        const p = hits[0].point;
+        const gx = Math.floor(p.x + GRID_W / 2);
+        const gy = Math.floor(GRID_H / 2 - p.z);
+        if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return null;
+        return { gx, gy };
+      }
+
+      dom.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        pointerDownX = e.clientX;
+        pointerDownY = e.clientY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        movedDist = 0;
+        try { dom.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      dom.addEventListener('pointermove', (e) => {
+        if (dragging) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          movedDist += Math.hypot(dx, dy);
+          lastX = e.clientX;
+          lastY = e.clientY;
+          camState.targetTheta -= dx * 0.008;
+          camState.targetPhi = Math.max(0.08, Math.min(1.38, camState.targetPhi - dy * 0.008));
+        } else if (state.mode === 'park' && state.parkPreset === 'custom') {
+          const cell = getGridCellFromEvent(e);
+          if (cell) {
+            hoverMesh.visible = true;
+            hoverMesh.position.set(gridToWorldX(cell.gx + 0.5), 0.03, gridToWorldZ(cell.gy + 0.5));
+          } else {
+            hoverMesh.visible = false;
+          }
+        }
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        if (!dragging) return;
+        dragging = false;
+        try { dom.releasePointerCapture(e.pointerId); } catch (err) {}
+
+        // If user clicked cleanly (without dragging) in Custom Paint mode -> paint tile!
+        if (movedDist < 7 && state.mode === 'park' && state.parkPreset === 'custom') {
+          const cell = getGridCellFromEvent(e);
+          if (cell) {
+            applyPaintCell(cell.gx, cell.gy);
+          }
+        }
+      });
+
+      dom.addEventListener('pointercancel', () => { dragging = false; });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.targetRadius = Math.max(9.5, Math.min(24, camState.targetRadius + e.deltaY * 0.01));
+      }, { passive: false });
+
+      // Responsive Resize Handler
+      function handleResize() {
+        if (!renderer || !camera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener('resize', handleResize);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(handleResize).observe(container);
+      }
+
+      // Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // Smooth camera orbit interpolation
+        camState.theta += (camState.targetTheta - camState.theta) * 0.14;
+        camState.phi += (camState.targetPhi - camState.phi) * 0.14;
+        camState.radius += (camState.targetRadius - camState.radius) * 0.14;
+
+        camera.position.set(
+          camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+          camState.radius * Math.cos(camState.phi),
+          camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+        );
+        camera.lookAt(camState.lookAt);
+
+        // Smooth Slicer & 180° Spin transitions
+        const targetSlice = state.isSliced ? 1 : 0;
+        const targetSpin = (state.isSliced && state.spinCompare) ? 1 : 0;
+        let dirtyTransform = false;
+
+        if (Math.abs(state.sliceAnim - targetSlice) > 0.001) {
+          state.sliceAnim += (targetSlice - state.sliceAnim) * 0.11;
+          dirtyTransform = true;
+        } else if (state.sliceAnim !== targetSlice) {
+          state.sliceAnim = targetSlice;
+          dirtyTransform = true;
+        }
+
+        if (Math.abs(state.spinAnim - targetSpin) > 0.001) {
+          state.spinAnim += (targetSpin - state.spinAnim) * 0.09;
+          dirtyTransform = true;
+        } else if (state.spinAnim !== targetSpin) {
+          state.spinAnim = targetSpin;
+          dirtyTransform = true;
+        }
+
+        if (dirtyTransform) updateSlicerTransform();
+
+        // Laser flash decay
+        if (state.laserFlash > 0 && laserMesh) {
+          state.laserFlash = Math.max(0, state.laserFlash - 0.045);
+          laserMesh.material.opacity = state.laserFlash;
+          laserMesh.scale.set(1, 1 + state.laserFlash * 1.4, 1 + state.laserFlash * 1.4);
+        }
+
+        // Celebration particles update
+        if (celebrationParticles.length > 0) {
+          for (let i = celebrationParticles.length - 1; i >= 0; i--) {
+            const p = celebrationParticles[i];
+            p.mesh.position.x += p.vx;
+            p.mesh.position.y += p.vy;
+            p.mesh.position.z += p.vz;
+            p.vy -= 0.0055;
+            p.mesh.rotation.x += 0.12;
+            p.mesh.rotation.y += 0.15;
+            p.life -= 0.015;
+            p.mesh.scale.setScalar(Math.max(0.01, p.life));
+            if (p.life <= 0) {
+              celebrationGroup.remove(p.mesh);
+              p.mesh.material.dispose();
+              celebrationParticles.splice(i, 1);
+            }
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    /* ============================================================
+       8. PAINTING & UI SYNCHRONISATION
+    ============================================================ */
+    function applyPaintCell(gx, gy) {
+      const cur = state.customGrid[gx][gy];
+      if (state.paintBrush === 'erase') {
+        if (cur !== 0) {
+          state.customGrid[gx][gy] = 0;
+          SoundFX.playErase();
+        }
+      } else if (state.paintBrush === 'full') {
+        if (cur === 1) {
+          state.customGrid[gx][gy] = 0;
+          SoundFX.playErase();
+        } else {
+          state.customGrid[gx][gy] = 1;
+          SoundFX.playPaint(false);
+        }
+      } else if (state.paintBrush === 'half') {
+        if (cur >= 2 && cur <= 5) {
+          state.customGrid[gx][gy] = ((cur - 2 + 1) % 4) + 2;
+        } else {
+          state.customGrid[gx][gy] = 2;
+        }
+        SoundFX.playPaint(true);
+      }
+      rebuildParkScene();
+      syncAllUI();
+    }
+
+    function setCameraPreset(name) {
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        const active = btn.dataset.cam === name;
+        btn.className = active
+          ? 'cam-btn tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-500 text-white'
+          : 'cam-btn tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+      });
+      if (name === 'iso') {
+        camState.targetTheta = 0.58;
+        camState.targetPhi = 0.88;
+        camState.targetRadius = 15.2;
+      } else if (name === 'top') {
+        camState.targetTheta = 0.0;
+        camState.targetPhi = 0.08;
+        camState.targetRadius = 15.8;
+      } else if (name === 'side') {
+        camState.targetTheta = 0.25;
+        camState.targetPhi = 1.24;
+        camState.targetRadius = 14.5;
+      }
+      SoundFX.playClick();
+    }
+
+    function getActiveChallenge() {
+      return state.customRandomChallenge || CHALLENGES[state.challengeIndex];
+    }
+
+    function generateRandomChallenge() {
+      const isPark = Math.random() < 0.28;
+      if (isPark) {
+        const half = Math.random() < 0.5;
+        const target = half ? (Math.floor(Math.random() * 10) + 8 + 0.5) : (Math.floor(Math.random() * 14) + 10);
+        return {
+          id: 'R',
+          mode: 'park',
+          title: 'Random Park Commission',
+          prompt: half
+            ? ('In Free-Paint Custom Park, build ANY compound park with Total Area = ' + formatNum(target) + ' cm² (remember to use a Half-Square Triangle!).')
+            : ('In Free-Paint Custom Park, paint ANY compound park with Total Area = ' + target + ' cm²!'),
+          targetSummary: 'Custom Park · ' + formatNum(target) + ' cm²',
+          check(s) {
+            if (s.mode !== 'park' || s.parkPreset !== 'custom') {
+              return { ok: false, msg: 'Open 🏗️ Park Architect → Free-Paint Custom Park first!' };
+            }
+            const stats = computeCustomStats();
+            if (Math.abs(stats.totalArea - target) > 0.01) {
+              return { ok: false, msg: 'Your custom park is ' + formatNum(stats.totalArea) + ' cm². Aim for ' + formatNum(target) + ' cm²!' };
+            }
+            return { ok: true, msg: 'Outstanding custom park! Total Area = ' + formatNum(target) + ' cm²!' };
+          }
+        };
+      }
+      const b = Math.floor(Math.random() * 7) + 3; // 3..9
+      const h = Math.floor(Math.random() * 6) + 3; // 3..8
+      const targetArea = (b * h) / 2;
+      const fixBase = Math.random() < 0.6;
+      return {
+        id: 'R',
+        mode: 'slicer',
+        title: 'Random Triangle Blueprint',
+        prompt: fixBase
+          ? ('Build a right-angled triangle with Area = ' + formatNum(targetArea) + ' cm² and Base = ' + b + ' cm.')
+          : ('Build a right-angled triangle with Area = ' + formatNum(targetArea) + ' cm² and Height = ' + h + ' cm.'),
+        targetSummary: 'Triangle · ' + formatNum(targetArea) + ' cm² · ' + (fixBase ? ('Base = ' + b + ' cm') : ('Height = ' + h + ' cm')),
+        check(s) {
+          const tri = (s.base * s.height) / 2;
+          if (s.mode !== 'slicer') return { ok: false, msg: 'Switch to ✂️ Slicer Lab first!' };
+          if (fixBase && s.base !== b) return { ok: false, msg: 'Set Base to ' + b + ' cm (currently ' + s.base + ' cm).' };
+          if (!fixBase && s.height !== h) return { ok: false, msg: 'Set Height to ' + h + ' cm (currently ' + s.height + ' cm).' };
+          if (!s.isSliced) return { ok: false, msg: 'Now hit "✂️ Slice Along Diagonal!" to turn your rectangle into a triangle.' };
+          if (Math.abs(tri - targetArea) > 0.01) {
+            return { ok: false, msg: 'Your triangle is ' + formatNum(tri) + ' cm². Double ' + formatNum(targetArea) + ' is ' + (b * h) + '!' };
+          }
+          return { ok: true, msg: 'Spot on! (' + s.base + ' × ' + s.height + ') ÷ 2 = ' + formatNum(targetArea) + ' cm²!' };
+        }
+      };
+    }
+
+    function syncAllUI() {
+      const isSlicer = state.mode === 'slicer';
+      const rectArea = state.base * state.height;
+      const triArea = rectArea / 2;
+
+      // Mode buttons & panels
+      document.getElementById('mode-slicer-btn').className = isSlicer
+        ? 'tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md'
+        : 'tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200';
+      document.getElementById('mode-park-btn').className = !isSlicer
+        ? 'tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-emerald-600 text-white shadow-md'
+        : 'tactile-btn py-2.5 px-3 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200';
+
+      document.getElementById('controls-slicer').classList.toggle('hidden', !isSlicer);
+      document.getElementById('controls-park').classList.toggle('hidden', isSlicer);
+
+      document.getElementById('stage-mode-badge').textContent = isSlicer
+        ? '✂️ 3D Rectangle-to-Triangle Slicer'
+        : ('🏗️ 3D Park Architect · ' + (state.parkPreset === 'custom' ? 'Custom Paint' : PARK_PRESETS[state.parkPreset].name));
+
+      document.getElementById('paint-hint-pill').classList.toggle('hidden', !(!isSlicer && state.parkPreset === 'custom'));
+
+      // Slicer controls & readouts
+      document.getElementById('slider-base').value = state.base;
+      document.getElementById('slider-height').value = state.height;
+      document.getElementById('val-base').textContent = state.base + ' cm';
+      document.getElementById('val-height').textContent = state.height + ' cm';
+      document.getElementById('card-rect-area').textContent = rectArea + ' cm²';
+      document.getElementById('card-rect-eq').textContent = state.base + ' × ' + state.height;
+      document.getElementById('card-tri-area').textContent = formatNum(triArea) + ' cm²';
+      document.getElementById('card-tri-eq').textContent = rectArea + ' ÷ 2';
+
+      document.getElementById('slice-btn-icon').textContent = state.isSliced ? '🔗' : '✂️';
+      document.getElementById('slice-btn-text').textContent = state.isSliced ? 'Rejoin Rectangle!' : 'Slice Along Diagonal!';
+
+      const spinBtn = document.getElementById('btn-spin-compare');
+      spinBtn.disabled = !state.isSliced;
+      if (!state.isSliced) {
+        spinBtn.className = 'tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200 disabled:cursor-not-allowed flex items-center justify-center gap-1.5';
+        document.getElementById('spin-btn-text').textContent = 'Spin Ghost 180°';
+      } else {
+        spinBtn.className = state.spinCompare
+          ? 'tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-indigo-600 text-white border border-indigo-600 shadow-sm flex items-center justify-center gap-1.5'
+          : 'tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center justify-center gap-1.5';
+        document.getElementById('spin-btn-text').textContent = state.spinCompare ? 'Separate Ghost' : 'Spin Ghost 180°';
+      }
+
+      document.getElementById('xray-slicer-text').textContent = state.xraySlicer ? 'X-Ray Grid: ON' : 'X-Ray Grid: OFF';
+      document.getElementById('btn-xray-slicer').className = state.xraySlicer
+        ? 'tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-sky-600 text-white border border-sky-600 shadow-sm flex items-center justify-center gap-1.5'
+        : 'tactile-btn py-2 px-3 rounded-2xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 flex items-center justify-center gap-1.5';
+
+      // Proof tab live numbers
+      document.getElementById('proof-b').textContent = state.base + ' cm';
+      document.getElementById('proof-h').textContent = state.height + ' cm';
+      document.getElementById('proof-rect').textContent = String(rectArea);
+      document.getElementById('proof-eq-1').textContent = state.base + ' cm × ' + state.height + ' cm = ' + rectArea + ' cm²';
+      document.getElementById('proof-eq-2').textContent = '(' + state.base + ' × ' + state.height + ') ÷ 2 = ' + formatNum(triArea) + ' cm²';
+
+      // Stage HUD & Maths Secret Card
+      if (isSlicer) {
+        document.getElementById('hud-primary-label').textContent = 'Rectangle Area';
+        document.getElementById('hud-primary-value').textContent = rectArea + ' cm²';
+        document.getElementById('hud-secondary-label').textContent = 'Right-Angled Triangle';
+        document.getElementById('hud-secondary-value').textContent = formatNum(triArea) + ' cm²';
+        document.getElementById('hud-status-chip').textContent = state.isSliced
+          ? (state.spinCompare ? '180° Congruence Match!' : 'Sliced into 2 Congruent Halves')
+          : 'Whole Rectangle';
+
+        if (!state.isSliced) {
+          document.getElementById('secret-title').textContent = 'Maths Secret: The Diagonal Twin!';
+          document.getElementById('secret-body').innerHTML =
+            'This rectangle holds <strong>' + rectArea + '</strong> unit squares (' + state.base + ' × ' + state.height + '). Hit <strong>Slice Along Diagonal!</strong> to split it into two identical right-angled triangles of <strong>' + formatNum(triArea) + ' cm²</strong> each!';
+        } else if (state.spinCompare) {
+          document.getElementById('secret-title').textContent = 'Maths Secret: 180° Congruence Proof!';
+          document.getElementById('secret-body').innerHTML =
+            'Look! Rotating the blue Ghost Half by <strong>180°</strong> fits it <em>perfectly</em> over the orange triangle. Two equal halves prove Area = (' + state.base + ' × ' + state.height + ') ÷ 2 = <strong>' + formatNum(triArea) + ' cm²</strong>!';
+        } else {
+          const isHalfNum = !Number.isInteger(triArea);
+          document.getElementById('secret-title').textContent = isHalfNum
+            ? 'Maths Secret: Odd × Odd Gives a Half-Square!'
+            : 'Maths Secret: Always Half the Rectangle!';
+          document.getElementById('secret-body').innerHTML = isHalfNum
+            ? 'Notice ' + state.base + ' × ' + state.height + ' = ' + rectArea + ' (an odd number), so half is <strong>' + formatNum(triArea) + ' cm²</strong>! Turn on <strong>X-Ray Grid</strong> to inspect the full and cut squares.'
+            : 'The orange triangle (' + formatNum(triArea) + ' cm²) + the blue ghost half (' + formatNum(triArea) + ' cm²) = <strong>' + rectArea + ' cm²</strong>. Click <strong>Spin Ghost 180°</strong> to prove they are exact twins!';
+        }
+      } else {
+        // Park Architect HUD & Breakdown
+        document.querySelectorAll('.park-preset-btn').forEach(btn => {
+          const key = btn.dataset.park;
+          const active = key === state.parkPreset;
+          if (key === 'custom') {
+            btn.className = active
+              ? 'park-preset-btn tactile-btn w-full py-2.5 px-4 rounded-2xl border-2 border-emerald-600 bg-emerald-600 text-white font-display font-bold text-sm flex items-center justify-center gap-2 shadow-md'
+              : 'park-preset-btn tactile-btn w-full py-2.5 px-4 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-900 font-display font-bold text-sm flex items-center justify-center gap-2';
+          } else {
+            btn.className = active
+              ? 'park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-indigo-500 bg-indigo-50 shadow-sm'
+              : 'park-preset-btn tactile-btn p-2.5 rounded-2xl text-left border-2 border-slate-200 bg-slate-50 hover:bg-slate-100';
+          }
+        });
+
+        document.getElementById('custom-paint-tools').classList.toggle('hidden', state.parkPreset !== 'custom');
+
+        document.querySelectorAll('.overlay-btn').forEach(btn => {
+          const active = btn.dataset.overlay === state.parkOverlay;
+          btn.className = active
+            ? 'overlay-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm'
+            : 'overlay-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+        });
+
+        document.querySelectorAll('.brush-btn').forEach(btn => {
+          const active = btn.dataset.brush === state.paintBrush;
+          if (btn.dataset.brush === 'full') {
+            btn.className = active
+              ? 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm'
+              : 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-emerald-50';
+          } else if (btn.dataset.brush === 'half') {
+            btn.className = active
+              ? 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-amber-500 text-white shadow-sm'
+              : 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-amber-50';
+          } else {
+            btn.className = active
+              ? 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-rose-500 text-white shadow-sm'
+              : 'brush-btn tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-rose-50';
+          }
+        });
+
+        const listEl = document.getElementById('park-breakdown-list');
+        const eqEl = document.getElementById('park-formula-line');
+
+        if (state.parkPreset === 'custom') {
+          const stats = computeCustomStats();
+          document.getElementById('hud-primary-label').textContent = 'Custom Park Area';
+          document.getElementById('hud-primary-value').textContent = formatNum(stats.totalArea) + ' cm²';
+          document.getElementById('hud-secondary-label').textContent = 'Outer Bounding Box';
+          document.getElementById('hud-secondary-value').textContent = stats.bboxArea + ' cm²';
+          document.getElementById('hud-status-chip').textContent = stats.fullCount + ' full + ' + stats.halfCount + ' half tiles';
+          document.getElementById('park-total-badge').textContent = 'Total = ' + formatNum(stats.totalArea) + ' cm²';
+
+          listEl.innerHTML =
+            '<div class="flex justify-between"><span>🟩 Full Unit Squares (1 cm²):</span><strong>' + stats.fullCount + ' × 1 = ' + stats.fullCount + ' cm²</strong></div>' +
+            '<div class="flex justify-between"><span>📐 Half-Square Triangles (0.5 cm²):</span><strong>' + stats.halfCount + ' × 0.5 = ' + formatNum(stats.halfCount * 0.5) + ' cm²</strong></div>' +
+            (stats.bbox ? '<div class="flex justify-between text-sky-700"><span>📦 Outer Box (' + stats.bbox.w + ' × ' + stats.bbox.h + '):</span><strong>' + stats.bboxArea + ' cm² (Void: ' + formatNum(stats.voidArea) + ' cm²)</strong></div>' : '');
+          eqEl.textContent = state.parkOverlay === 'bbox' && stats.bbox
+            ? ('Outer Box Method: ' + stats.bboxArea + ' − ' + formatNum(stats.voidArea) + ' = ' + formatNum(stats.totalArea) + ' cm²')
+            : ('Sum Method: ' + stats.fullCount + ' + ' + formatNum(stats.halfCount * 0.5) + ' = ' + formatNum(stats.totalArea) + ' cm²');
+
+          document.getElementById('secret-title').textContent = 'Maths Secret: Tile & Triangle Builder!';
+          document.getElementById('secret-body').innerHTML =
+            'Every whole square adds <strong>1 cm²</strong> and every right-angled half-tile adds <strong>0.5 cm²</strong>. Two half-tiles together always equal <strong>1 whole cm²</strong>!';
+        } else {
+          const preset = PARK_PRESETS[state.parkPreset];
+          const totalArea = preset.pieces.reduce((a, p) => a + p.area, 0);
+          const boxArea = preset.bbox.w * preset.bbox.h;
+          const voidTotal = preset.voids.reduce((a, v) => a + v.area, 0);
+
+          document.getElementById('hud-primary-label').textContent = 'Total Compound Area';
+          document.getElementById('hud-primary-value').textContent = totalArea + ' cm²';
+          document.getElementById('hud-secondary-label').textContent = 'Outer Box Area';
+          document.getElementById('hud-secondary-value').textContent = boxArea + ' cm²';
+          document.getElementById('hud-status-chip').textContent = state.parkOverlay === 'bbox'
+            ? 'Outer Box − Cut-Out'
+            : (state.parkOverlay === 'split' ? 'Split Pieces X-Ray' : 'Solid 3D Blueprint');
+          document.getElementById('park-total-badge').textContent = 'Total = ' + totalArea + ' cm²';
+
+          if (state.parkOverlay === 'bbox') {
+            listEl.innerHTML =
+              '<div class="flex justify-between text-sky-700"><span>📦 Giant Outer Box:</span><strong>' + preset.bbox.w + ' × ' + preset.bbox.h + ' = ' + boxArea + ' cm²</strong></div>' +
+              preset.voids.map(v => '<div class="flex justify-between text-rose-600"><span>✂️ Subtract ' + v.label + ':</span><strong>−' + v.formula + '</strong></div>').join('');
+            eqEl.textContent = 'Subtraction Strategy: ' + boxArea + ' − ' + voidTotal + ' = ' + totalArea + ' cm²';
+          } else {
+            listEl.innerHTML = preset.pieces.map(p =>
+              '<div class="flex justify-between items-center"><span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:' + p.cssColour + '"></span>' + p.label + '</span><strong>' + p.formula + '</strong></div>'
+            ).join('');
+            eqEl.textContent = 'Addition Strategy: ' + preset.pieces.map(p => p.area).join(' + ') + ' = ' + totalArea + ' cm²';
+          }
+
+          document.getElementById('secret-title').textContent = state.parkOverlay === 'bbox'
+            ? 'Maths Secret: The Outer Box Shortcut!'
+            : 'Maths Secret: Split Into Simple Shapes!';
+          document.getElementById('secret-body').innerHTML = state.parkOverlay === 'bbox'
+            ? 'Wrapping the shape in a <strong>' + preset.bbox.w + ' × ' + preset.bbox.h + '</strong> outer rectangle (' + boxArea + ' cm²) and subtracting the pink cut-outs (' + voidTotal + ' cm²) gives the exact same answer: <strong>' + totalArea + ' cm²</strong>!'
+            : 'Even tricky compound shapes are just simple rectangles and right-angled triangles joined together. Switch to <strong>Outer Box</strong> to compare the subtraction strategy!';
+        }
+      }
+
+      // Sync Arcade UI & Active Mission Banner
+      syncArcadeUI();
+    }
+
+    function syncArcadeUI() {
+      const ch = getActiveChallenge();
+      const labelNum = state.customRandomChallenge ? 'Random Mission' : ('Mission ' + (state.challengeIndex + 1) + ' of ' + CHALLENGES.length);
+      document.getElementById('arcade-badge').textContent = labelNum;
+      document.getElementById('arcade-mode-tag').textContent = ch.mode === 'slicer' ? '✂️ Slicer Lab' : '🏗️ Park Architect';
+      document.getElementById('arcade-title').textContent = ch.title;
+      document.getElementById('arcade-prompt').textContent = ch.prompt;
+      document.getElementById('arcade-target-readout').textContent = ch.targetSummary;
+
+      document.getElementById('arcade-score').textContent = state.score;
+      document.getElementById('arcade-streak').textContent = state.streak;
+      document.getElementById('header-score-pill').textContent = state.score + ' pts';
+      document.getElementById('banner-streak').textContent = '🔥 Streak: ' + state.streak;
+      document.getElementById('banner-mission-num').textContent = state.customRandomChallenge ? '🎲' : ('#' + (state.challengeIndex + 1));
+      document.getElementById('banner-mission-text').textContent = ch.prompt;
+
+      // Current 3D build summary
+      let curText = '';
+      if (state.mode === 'slicer') {
+        const area = state.isSliced ? (state.base * state.height) / 2 : (state.base * state.height);
+        curText = (state.isSliced ? 'Triangle' : 'Rectangle') + ' · ' + formatNum(area) + ' cm² (' + state.base + ' × ' + state.height + ')';
+      } else if (state.parkPreset === 'custom') {
+        const stats = computeCustomStats();
+        curText = 'Custom Park · ' + formatNum(stats.totalArea) + ' cm²';
+      } else {
+        const preset = PARK_PRESETS[state.parkPreset];
+        const total = preset.pieces.reduce((a, p) => a + p.area, 0);
+        curText = preset.name + ' · ' + total + ' cm²';
+      }
+      document.getElementById('arcade-current-readout').textContent = curText;
+
+      // Progress dots
+      const dotsEl = document.getElementById('arcade-dots');
+      dotsEl.innerHTML = CHALLENGES.map((c, idx) => {
+        const solved = state.solvedSet.has(c.id);
+        const current = !state.customRandomChallenge && idx === state.challengeIndex;
+        const cls = solved
+          ? 'bg-emerald-500 text-white border-emerald-600'
+          : (current ? 'bg-amber-400 text-amber-950 border-amber-500 ring-2 ring-amber-200' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200');
+        return '<button data-jump-ch="' + idx + '" class="tactile-btn w-7 h-7 rounded-full text-xs font-bold border ' + cls + '">' + (solved ? '✓' : (idx + 1)) + '</button>';
+      }).join('');
+
+      dotsEl.querySelectorAll('[data-jump-ch]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.customRandomChallenge = null;
+          state.challengeIndex = parseInt(btn.dataset.jumpCh, 10);
+          hideFeedback();
+          SoundFX.playClick();
+          syncAllUI();
+        });
+      });
+    }
+
+    function hideFeedback() {
+      document.getElementById('arcade-feedback').classList.add('hidden');
+      document.getElementById('banner-feedback').classList.add('hidden');
+    }
+
+    function showFeedback(ok, msg) {
+      const cls = ok
+        ? 'rounded-2xl p-3.5 text-sm font-bold bg-emerald-100 text-emerald-900 border border-emerald-300'
+        : 'rounded-2xl p-3.5 text-sm font-bold bg-amber-100 text-amber-950 border border-amber-300';
+      const af = document.getElementById('arcade-feedback');
+      af.className = cls;
+      af.textContent = (ok ? '🎉 ' : '💡 ') + msg;
+      af.classList.remove('hidden');
+
+      const bf = document.getElementById('banner-feedback');
+      bf.className = 'mt-2.5 ' + cls;
+      bf.textContent = (ok ? '🎉 ' : '💡 ') + msg;
+      bf.classList.remove('hidden');
+    }
+
+    function checkCurrentChallenge() {
+      const ch = getActiveChallenge();
+      const result = ch.check(state);
+      if (result.ok) {
+        SoundFX.playSuccess();
+        triggerCelebrationBurst();
+        const key = state.customRandomChallenge ? ('R-' + ch.prompt) : ch.id;
+        if (!state.solvedSet.has(key)) {
+          state.solvedSet.add(key);
+          state.score += 100 + state.streak * 20;
+          state.streak += 1;
+        }
+        showFeedback(true, result.msg + ' (+Score! Try Next ▶ or 🎲 Random!)');
+      } else {
+        SoundFX.playHint();
+        state.streak = 0;
+        showFeedback(false, result.msg);
+      }
+      syncArcadeUI();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.explorer-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'explorer-tab tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px'
+          : 'explorer-tab tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm sm:text-base text-slate-600 hover:text-indigo-700 hover:bg-white/60';
+      });
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      if (tabName === 'arcade') {
+        state.missionBannerOpen = true;
+        document.getElementById('active-mission-bar').classList.remove('hidden');
+      }
+    }
+
+    /* ============================================================
+       9. WIRE UP ALL CONTROLS & EVENTS
+    ============================================================ */
+    function bindEvents() {
+      // Header controls
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        SoundFX.muted = !SoundFX.muted;
+        document.getElementById('mute-icon').textContent = SoundFX.muted ? '🔇' : '🔊';
+        document.getElementById('mute-label').textContent = SoundFX.muted ? 'Muted' : 'Sound On';
+      });
+
+      document.getElementById('btn-jump-arcade').addEventListener('click', () => {
+        SoundFX.playClick();
+        switchTab('arcade');
+        document.getElementById('active-mission-bar').classList.remove('hidden');
+        document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('btn-banner-check').addEventListener('click', checkCurrentChallenge);
+      document.getElementById('btn-banner-close').addEventListener('click', () => {
+        document.getElementById('active-mission-bar').classList.add('hidden');
+      });
+
+      // Camera view buttons
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+      });
+
+      // Mode switchers
+      document.getElementById('mode-slicer-btn').addEventListener('click', () => {
+        if (state.mode === 'slicer') return;
+        state.mode = 'slicer';
+        SoundFX.playClick();
+        rebuildSlicerScene();
+        rebuildParkScene();
+        syncAllUI();
+      });
+
+      document.getElementById('mode-park-btn').addEventListener('click', () => {
+        if (state.mode === 'park') return;
+        state.mode = 'park';
+        SoundFX.playClick();
+        rebuildSlicerScene();
+        rebuildParkScene();
+        syncAllUI();
+      });
+
+      // Slicer sliders
+      document.getElementById('slider-base').addEventListener('input', (e) => {
+        state.base = parseInt(e.target.value, 10);
+        SoundFX.playSlider();
+        rebuildSlicerScene();
+        syncAllUI();
+      });
+
+      document.getElementById('slider-height').addEventListener('input', (e) => {
+        state.height = parseInt(e.target.value, 10);
+        SoundFX.playSlider();
+        rebuildSlicerScene();
+        syncAllUI();
+      });
+
+      // Slicer quick presets
+      document.querySelectorAll('.slicer-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const parts = btn.dataset.preset.split(',');
+          state.base = parseInt(parts[0], 10);
+          state.height = parseInt(parts[1], 10);
+          SoundFX.playClick();
+          rebuildSlicerScene();
+          syncAllUI();
+        });
+      });
+
+      // Slice Along Diagonal button
+      document.getElementById('btn-slice').addEventListener('click', () => {
+        state.isSliced = !state.isSliced;
+        if (!state.isSliced) {
+          state.spinCompare = false;
+          SoundFX.playRejoin();
+        } else {
+          state.laserFlash = 1.0;
+          SoundFX.playSlice();
+        }
+        rebuildSlicerScene();
+        syncAllUI();
+      });
+
+      // 180° Spin Compare button
+      document.getElementById('btn-spin-compare').addEventListener('click', () => {
+        if (!state.isSliced) return;
+        state.spinCompare = !state.spinCompare;
+        SoundFX.playSpin();
+        rebuildSlicerScene();
+        syncAllUI();
+      });
+
+      // X-Ray Grid button
+      document.getElementById('btn-xray-slicer').addEventListener('click', () => {
+        state.xraySlicer = !state.xraySlicer;
+        SoundFX.playClick();
+        rebuildSlicerScene();
+        syncAllUI();
+      });
+
+      // Park Architect presets
+      document.querySelectorAll('.park-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.parkPreset = btn.dataset.park;
+          SoundFX.playClick();
+          rebuildParkScene();
+          syncAllUI();
+        });
+      });
+
+      // Park overlay buttons
+      document.querySelectorAll('.overlay-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.parkOverlay = btn.dataset.overlay;
+          SoundFX.playClick();
+          rebuildParkScene();
+          syncAllUI();
+        });
+      });
+
+      // Custom paint brush buttons
+      document.querySelectorAll('.brush-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.paintBrush = btn.dataset.brush;
+          SoundFX.playClick();
+          syncAllUI();
+        });
+      });
+
+      document.getElementById('btn-clear-grid').addEventListener('click', () => {
+        initCustomGrid(false);
+        SoundFX.playErase();
+        rebuildParkScene();
+        syncAllUI();
+      });
+
+      // Explorer tabs
+      document.querySelectorAll('.explorer-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.playClick();
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      // Proof interactive demo button
+      document.getElementById('btn-demo-proof').addEventListener('click', () => {
+        state.mode = 'slicer';
+        state.isSliced = true;
+        state.spinCompare = false;
+        state.laserFlash = 1.0;
+        SoundFX.playSlice();
+        rebuildSlicerScene();
+        rebuildParkScene();
+        syncAllUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => {
+          if (state.mode === 'slicer' && state.isSliced) {
+            state.spinCompare = true;
+            SoundFX.playSpin();
+            rebuildSlicerScene();
+            syncAllUI();
+          }
+        }, 900);
+      });
+
+      // Strategy quick-open buttons
+      document.getElementById('btn-try-split').addEventListener('click', () => {
+        state.mode = 'park';
+        state.parkPreset = 'house';
+        state.parkOverlay = 'split';
+        SoundFX.playClick();
+        rebuildSlicerScene();
+        rebuildParkScene();
+        syncAllUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.getElementById('btn-try-bbox').addEventListener('click', () => {
+        state.mode = 'park';
+        state.parkPreset = 'twinwing';
+        state.parkOverlay = 'bbox';
+        SoundFX.playClick();
+        rebuildSlicerScene();
+        rebuildParkScene();
+        syncAllUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      // Arcade navigation & check
+      document.getElementById('btn-arcade-check').addEventListener('click', checkCurrentChallenge);
+
+      document.getElementById('btn-arcade-prev').addEventListener('click', () => {
+        state.customRandomChallenge = null;
+        state.challengeIndex = (state.challengeIndex - 1 + CHALLENGES.length) % CHALLENGES.length;
+        hideFeedback();
+        SoundFX.playClick();
+        syncAllUI();
+      });
+
+      document.getElementById('btn-arcade-next').addEventListener('click', () => {
+        state.customRandomChallenge = null;
+        state.challengeIndex = (state.challengeIndex + 1) % CHALLENGES.length;
+        hideFeedback();
+        SoundFX.playClick();
+        syncAllUI();
+      });
+
+      document.getElementById('btn-arcade-random').addEventListener('click', () => {
+        state.customRandomChallenge = generateRandomChallenge();
+        hideFeedback();
+        SoundFX.playClick();
+        syncAllUI();
+      });
+    }
+
+    // Boot safely
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        bindEvents();
+        initThree();
+        syncAllUI();
+      } catch (err) {
+        console.error('3D Area Architect init error:', err);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2706 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Terrarium &amp; Water Cycle Island — Stage 5 Science Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #e0f2fe 0%, #f0fdfa 45%, #fefce8 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .chunky-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.16);
+    }
+    .chunky-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .chunky-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
+    }
+    .world-tab-active {
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.22);
+      transform: translateY(-1px);
+    }
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 4px solid #0284c7;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 4px solid #0284c7;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25);
+      cursor: grab;
+    }
+    #stage-canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #stage-canvas-wrap canvas:active {
+      cursor: grabbing;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .badge-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+  <!-- Top Navigation / Header -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b-2 border-sky-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-teal-400 to-emerald-500 flex items-center justify-center text-2xl shadow-md border-2 border-white">
+          🏝️
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 leading-tight">
+              3D Terrarium &amp; Water Cycle Island
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              Stage 5 · EOS1 Revision Lab
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            Interactive 3D Visualiser · Flowering Plants, Water Cycle, Particles &amp; Sound Vibrations
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound-toggle" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-200 text-sky-800 font-semibold text-sm flex items-center gap-1.5" aria-label="Toggle sound effects">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <button id="btn-reset-world" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 text-slate-700 font-semibold text-sm flex items-center gap-1.5">
+          <span>🔄</span>
+          <span>Reset Lab</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+    <!-- 12-Column Interactive 3D Workbench -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <!-- LEFT 7 COLS: 3D WebGL Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="relative flex-1 min-h-[450px] sm:min-h-[520px] lg:min-h-[560px] rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-gradient-to-b from-sky-300 via-sky-200 to-teal-100">
+          <!-- WebGL Container -->
+          <div id="stage-canvas-wrap" class="absolute inset-0 w-full h-full"></div>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-slate-900/90 text-white p-8 flex flex-col items-center justify-center text-center z-20">
+            <div class="text-5xl mb-3">🧪</div>
+            <h2 class="text-2xl font-display font-bold mb-2">3D Graphics Not Available</h2>
+            <p class="text-slate-300 max-w-md text-sm">
+              Your browser could not start WebGL for the 3D scene. Try refreshing the page or opening this file in Chrome, Edge, or Safari — you can still explore the guides and quiz below!
+            </p>
+          </div>
+
+          <!-- Top-Left Live HUD Badge -->
+          <div class="absolute top-3.5 left-3.5 z-10 pointer-events-none flex flex-col gap-2 max-w-[65%]">
+            <div class="bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-md border-2 border-white flex items-center gap-2.5">
+              <span id="hud-world-icon" class="text-2xl">🌧️</span>
+              <div>
+                <div id="hud-world-title" class="font-display font-bold text-slate-800 text-sm sm:text-base leading-tight">
+                  3D Water Cycle Island
+                </div>
+                <div id="hud-metric-sub" class="text-xs font-semibold text-sky-700">
+                  Sun Heat: 26°C · Warm &amp; Rising Vapour
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top-Right Status Pill -->
+          <div class="absolute top-3.5 right-3.5 z-10 pointer-events-none">
+            <div id="hud-status-pill" class="badge-float px-3.5 py-1.5 rounded-full bg-sky-600/90 backdrop-blur-md text-white font-display font-semibold text-xs sm:text-sm shadow-lg border-2 border-white/70">
+              ☀️ Evaporation Active
+            </div>
+          </div>
+
+          <!-- Bottom-Left Drag Hint -->
+          <div class="absolute bottom-3.5 left-3.5 z-10 pointer-events-none hidden sm:flex items-center gap-1.5 bg-slate-900/65 backdrop-blur-sm text-white/95 text-xs font-medium px-3 py-1.5 rounded-full">
+            <span>🖱️</span>
+            <span>Drag to orbit 3D · Scroll to zoom</span>
+          </div>
+
+          <!-- Bottom-Right Camera Controls -->
+          <div class="absolute bottom-3.5 right-3.5 z-10 flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl shadow-lg border-2 border-white">
+            <button data-cam="3d" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-600 text-white transition">
+              3D View
+            </button>
+            <button data-cam="side" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+              Side
+            </button>
+            <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+              Top
+            </button>
+            <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+            <button id="btn-zoom-in" type="button" class="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center" title="Zoom in">+</button>
+            <button id="btn-zoom-out" type="button" class="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center" title="Zoom out">−</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <!-- 3-World Switcher -->
+        <div class="bg-white rounded-3xl p-4 border-2 border-slate-200/80 shadow-md">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Choose Your 3D World</span>
+            <span class="text-xs font-semibold text-teal-600">3 Interactive Sandboxes</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="tab-world-island" data-world="island" type="button" class="world-btn world-tab-active rounded-2xl p-2.5 text-left border-2 border-sky-500 bg-sky-50 text-sky-900 transition">
+              <div class="text-2xl mb-1">🌧️</div>
+              <div class="font-display font-bold text-xs sm:text-sm leading-tight">Water Cycle</div>
+              <div class="text-[11px] text-sky-700 font-medium">Unit 3 Island</div>
+            </button>
+            <button id="tab-world-flower" data-world="flower" type="button" class="world-btn rounded-2xl p-2.5 text-left border-2 border-slate-200 bg-slate-50 hover:bg-rose-50/70 text-slate-700 transition">
+              <div class="text-2xl mb-1">🌺</div>
+              <div class="font-display font-bold text-xs sm:text-sm leading-tight">Flower Lab</div>
+              <div class="text-[11px] text-slate-500 font-medium">Unit 1 Plants</div>
+            </button>
+            <button id="tab-world-particles" data-world="particles" type="button" class="world-btn rounded-2xl p-2.5 text-left border-2 border-slate-200 bg-slate-50 hover:bg-indigo-50/70 text-slate-700 transition">
+              <div class="text-2xl mb-1">🧊</div>
+              <div class="font-display font-bold text-xs sm:text-sm leading-tight">Particle Box</div>
+              <div class="text-[11px] text-slate-500 font-medium">Unit 3 &amp; 2</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Active World Controls -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-slate-200/80 shadow-md flex-1 flex flex-col justify-between gap-4">
+          <!-- WORLD 1 CONTROLS: WATER CYCLE ISLAND -->
+          <div id="ctrl-island" class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-lg text-slate-800 flex items-center gap-2">
+                <span>☀️</span> Sun Heat Controller
+              </h2>
+              <span id="island-temp-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                28°C · Warm
+              </span>
+            </div>
+
+            <div class="bg-gradient-to-r from-sky-50 via-amber-50 to-orange-50 p-3.5 rounded-2xl border border-amber-200/70">
+              <input id="slider-sun-heat" type="range" min="0" max="100" value="58" class="lab-slider w-full bg-gradient-to-r from-sky-300 via-amber-300 to-orange-500" />
+              <div class="flex justify-between text-xs font-bold text-slate-600 mt-2">
+                <span>❄️ Cool (10°C)</span>
+                <span>🌤️ Warm (26°C)</span>
+                <span>🔥 Blazing (42°C)</span>
+              </div>
+            </div>
+
+            <!-- Live Island Meters -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-sky-50 rounded-2xl p-3 border border-sky-100">
+                <div class="text-[11px] font-bold uppercase text-sky-600">Evaporation Rate</div>
+                <div id="meter-evap-label" class="font-display font-bold text-base text-slate-800 mt-0.5">Moderate Vapour</div>
+                <div class="w-full h-2 bg-sky-200/70 rounded-full mt-1.5 overflow-hidden">
+                  <div id="meter-evap-bar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 58%"></div>
+                </div>
+              </div>
+              <div class="bg-indigo-50 rounded-2xl p-3 border border-indigo-100">
+                <div class="text-[11px] font-bold uppercase text-indigo-600">Cloud Moisture</div>
+                <div id="meter-cloud-label" class="font-display font-bold text-base text-slate-800 mt-0.5">Gathering Clouds</div>
+                <div class="w-full h-2 bg-indigo-200/70 rounded-full mt-1.5 overflow-hidden">
+                  <div id="meter-cloud-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 55%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Stage Focus Buttons -->
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Inspect Water Cycle Stages</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-wc-stage="evaporation" type="button" class="wc-stage-btn chunky-btn px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs border border-amber-300 flex items-center gap-1.5">
+                  <span>⬆️</span> 1. Evaporation
+                </button>
+                <button data-wc-stage="condensation" type="button" class="wc-stage-btn chunky-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs border border-slate-300 flex items-center gap-1.5">
+                  <span>☁️</span> 2. Condensation
+                </button>
+                <button data-wc-stage="precipitation" type="button" class="wc-stage-btn chunky-btn px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-xs border border-sky-300 flex items-center gap-1.5">
+                  <span>🌧️</span> 3. Precipitation
+                </button>
+                <button data-wc-stage="collection" type="button" class="wc-stage-btn chunky-btn px-3 py-2 rounded-xl bg-teal-100 hover:bg-teal-200 text-teal-900 font-bold text-xs border border-teal-300 flex items-center gap-1.5">
+                  <span>🏞️</span> 4. Collection
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- WORLD 2 CONTROLS: FLOWER & SEED LAB -->
+          <div id="ctrl-flower" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-lg text-slate-800 flex items-center gap-2">
+                <span>🌱</span> Plant Growth Stage
+              </h2>
+              <span id="flower-stage-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                Stage 4 · Blooming Flower
+              </span>
+            </div>
+
+            <div class="bg-gradient-to-r from-amber-50 via-emerald-50 to-rose-50 p-3.5 rounded-2xl border border-emerald-200/70">
+              <input id="slider-flower-stage" type="range" min="0" max="4" step="1" value="3" class="lab-slider w-full bg-gradient-to-r from-amber-400 via-emerald-400 to-rose-400" />
+              <div class="grid grid-cols-5 text-[10px] sm:text-[11px] font-bold text-slate-600 mt-2 text-center">
+                <span>🌰 Seed</span>
+                <span>💧 Germinate</span>
+                <span>🌱 Seedling</span>
+                <span>🌺 Flower</span>
+                <span>💨 Disperse</span>
+              </div>
+            </div>
+
+            <!-- Stage 3 Flower Part Inspector -->
+            <div id="flower-parts-panel">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Tap to Spotlight Flower Parts</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button data-part="petals" type="button" class="part-btn chunky-btn px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs border border-rose-300">
+                  🌸 Petals
+                </button>
+                <button data-part="sepals" type="button" class="part-btn chunky-btn px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs border border-emerald-300">
+                  🍃 Sepals
+                </button>
+                <button data-part="stamen" type="button" class="part-btn chunky-btn px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs border border-amber-300">
+                  ✨ Stamen &amp; Anther
+                </button>
+                <button data-part="carpel" type="button" class="part-btn chunky-btn px-2.5 py-1.5 rounded-xl bg-lime-100 hover:bg-lime-200 text-lime-900 font-bold text-xs border border-lime-300">
+                  🎯 Carpel &amp; Stigma
+                </button>
+                <button data-part="bee" type="button" class="part-btn chunky-btn px-2.5 py-1.5 rounded-xl bg-yellow-100 hover:bg-yellow-200 text-yellow-900 font-bold text-xs border border-yellow-300">
+                  🐝 Pollinator Bee
+                </button>
+              </div>
+            </div>
+
+            <!-- Stage 4 Seed Dispersal Burst Triggers -->
+            <div id="dispersal-panel" class="hidden">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Launch a 3D Seed Dispersal Burst!</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-disperse="wind" type="button" class="disperse-btn chunky-btn px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-xs border border-sky-300 flex items-center gap-1.5">
+                  <span>💨</span> Wind (Parachutes)
+                </button>
+                <button data-disperse="animal" type="button" class="disperse-btn chunky-btn px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs border border-amber-300 flex items-center gap-1.5">
+                  <span>🐾</span> Animal (Berries/Burrs)
+                </button>
+                <button data-disperse="water" type="button" class="disperse-btn chunky-btn px-3 py-2 rounded-xl bg-teal-100 hover:bg-teal-200 text-teal-900 font-bold text-xs border border-teal-300 flex items-center gap-1.5">
+                  <span>🌊</span> Water (Floating)
+                </button>
+                <button data-disperse="explosion" type="button" class="disperse-btn chunky-btn px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs border border-rose-300 flex items-center gap-1.5">
+                  <span>💥</span> Explosion (Pop!)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- WORLD 3 CONTROLS: 3D PARTICLE BOX -->
+          <div id="ctrl-particles" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-lg text-slate-800 flex items-center gap-2">
+                <span>🌡️</span> Temperature Control
+              </h2>
+              <span id="particle-state-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                −10°C · Solid (Ice)
+              </span>
+            </div>
+
+            <div class="bg-gradient-to-r from-cyan-50 via-blue-50 to-orange-50 p-3.5 rounded-2xl border border-indigo-200/70">
+              <input id="slider-particle-temp" type="range" min="-10" max="120" value="-10" class="lab-slider w-full bg-gradient-to-r from-cyan-400 via-blue-500 to-orange-500" />
+              <div class="flex justify-between text-xs font-bold text-slate-600 mt-2">
+                <span>🧊 −10°C Ice</span>
+                <span>💧 25°C Liquid</span>
+                <span>♨️ 110°C Vapour</span>
+              </div>
+            </div>
+
+            <!-- Preset Temperature Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+              <button data-temp="-10" type="button" class="temp-preset-btn chunky-btn py-2 px-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-900 font-bold text-xs border border-cyan-300">
+                🧊 −10°C Ice
+              </button>
+              <button data-temp="25" type="button" class="temp-preset-btn chunky-btn py-2 px-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold text-xs border border-blue-300">
+                💧 25°C Water
+              </button>
+              <button data-temp="110" type="button" class="temp-preset-btn chunky-btn py-2 px-2 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-900 font-bold text-xs border border-orange-300">
+                ♨️ 110°C Gas
+              </button>
+            </div>
+
+            <!-- Unit 2.1-2.3 Sound Vibration Tap Bonus (Volume & Vibrations ONLY) -->
+            <div class="bg-violet-50 rounded-2xl p-3 border border-violet-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-violet-800">🥁 Sound Vibration Test (Unit 2.1–2.3)</span>
+                <span id="sound-db-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-violet-700 border border-violet-200">Ready</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-tap-quiet" type="button" class="chunky-btn py-1.5 px-2.5 rounded-xl bg-white hover:bg-violet-100 text-violet-900 font-bold text-xs border border-violet-300">
+                  🔈 Quiet Tap (40 dB)
+                </button>
+                <button id="btn-tap-loud" type="button" class="chunky-btn py-1.5 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs border border-violet-700">
+                  🔊 Loud Tap (85 dB)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Instant Dynamic Science Secret Card -->
+          <div id="science-secret-card" class="rounded-2xl p-4 bg-gradient-to-br from-amber-50 to-yellow-50/90 border-2 border-amber-200 shadow-inner">
+            <div class="flex items-start gap-2.5">
+              <span class="text-2xl leading-none mt-0.5">🔬</span>
+              <div>
+                <div id="secret-title" class="font-display font-bold text-amber-900 text-sm sm:text-base">
+                  Science Secret: Evaporation in Action!
+                </div>
+                <p id="secret-body" class="text-xs sm:text-sm text-amber-950/90 mt-1 leading-relaxed">
+                  Heat from the Sun warms liquid ocean water so particles gain energy and escape into the air as invisible water vapour gas!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-lg overflow-hidden">
+      <!-- Explorer Tabs -->
+      <div class="flex flex-wrap border-b-2 border-slate-100 bg-slate-50/70 px-3 pt-3 gap-2">
+        <button data-exp-tab="guide" type="button" class="exp-tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm bg-white text-sky-700 border-t-2 border-x-2 border-slate-200 -mb-[2px]">
+          🌊 Water Cycle, Particles &amp; Sound Guide
+        </button>
+        <button data-exp-tab="plants" type="button" class="exp-tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm text-slate-500 hover:text-slate-700 transition">
+          🌺 Plant Life Cycle &amp; Seed Dispersal Table
+        </button>
+        <button data-exp-tab="quiz" type="button" class="exp-tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm text-slate-500 hover:text-slate-700 transition flex items-center gap-1.5">
+          <span>🏆</span> 6-Question EOS1 Explorer Quiz
+          <span id="quiz-tab-score" class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800">0/6</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: Water Cycle, Particle Model, Dissolving & Sound Vibrations Guide -->
+      <div id="exp-panel-guide" class="p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl p-4 bg-amber-50 border-2 border-amber-100">
+            <div class="text-2xl mb-1.5">⬆️☀️</div>
+            <h3 class="font-display font-bold text-amber-900">1. Evaporation</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              Liquid water warms up and changes into <strong>water vapour</strong> (a gas) rising into the air. Warmer temperature and wind speed up evaporation!
+            </p>
+          </div>
+          <div class="rounded-2xl p-4 bg-slate-50 border-2 border-slate-200">
+            <div class="text-2xl mb-1.5">☁️❄️</div>
+            <h3 class="font-display font-bold text-slate-800">2. Condensation</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              Water vapour rises, <strong>cools down</strong> high in the sky, and turns back into tiny liquid water droplets that clump together to form clouds.
+            </p>
+          </div>
+          <div class="rounded-2xl p-4 bg-sky-50 border-2 border-sky-100">
+            <div class="text-2xl mb-1.5">🌧️💧</div>
+            <h3 class="font-display font-bold text-sky-900">3. Precipitation</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              When water droplets in clouds grow too heavy to stay floating in the air, gravity pulls them down as <strong>rain, hail, or snow</strong>.
+            </p>
+          </div>
+          <div class="rounded-2xl p-4 bg-teal-50 border-2 border-teal-100">
+            <div class="text-2xl mb-1.5">🏞️🌊</div>
+            <h3 class="font-display font-bold text-teal-900">4. Collection</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              Rainwater flows down mountains in streams and rivers, collecting back into lakes, underground soil, and oceans so the cycle repeats!
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Particle Model Summary -->
+          <div class="rounded-2xl p-4 bg-indigo-50/70 border-2 border-indigo-100">
+            <h3 class="font-display font-bold text-indigo-900 text-base flex items-center gap-2 mb-2">
+              <span>🧊</span> Particle Model (Unit 3)
+            </h3>
+            <ul class="text-xs sm:text-sm text-slate-700 space-y-1.5">
+              <li><strong>Solid (Ice, &lt; 0°C):</strong> Particles tightly packed in a regular 3×3×3 pattern, vibrating in fixed places. Fixed shape &amp; volume.</li>
+              <li><strong>Liquid (Water, 0–99°C):</strong> Particles stay close together but slide past each other. Flows to take the shape of its container.</li>
+              <li><strong>Gas (Water Vapour, ≥ 100°C):</strong> Particles far apart, zooming fast in all directions to fill the entire container!</li>
+            </ul>
+          </div>
+
+          <!-- Dissolving & Solutions -->
+          <div class="rounded-2xl p-4 bg-emerald-50/70 border-2 border-emerald-100">
+            <h3 class="font-display font-bold text-emerald-900 text-base flex items-center gap-2 mb-2">
+              <span>🥄</span> Dissolving &amp; Solutions (Unit 3)
+            </h3>
+            <ul class="text-xs sm:text-sm text-slate-700 space-y-1.5">
+              <li><strong>Solute + Solvent = Solution:</strong> For example, sugar (solute) dissolves in water (solvent) to make a clear sugar solution.</li>
+              <li><strong>Still There!</strong> The solute particles spread evenly between solvent particles — the total mass stays the same!</li>
+              <li><strong>Reversible Change:</strong> Evaporating the water leaves the solid sugar or salt crystals behind.</li>
+            </ul>
+          </div>
+
+          <!-- Sound Vibrations & Volume (Unit 2.1–2.3 ONLY) -->
+          <div class="rounded-2xl p-4 bg-violet-50/70 border-2 border-violet-100">
+            <h3 class="font-display font-bold text-violet-900 text-base flex items-center gap-2 mb-2">
+              <span>🥁</span> Sound Vibrations &amp; Volume (Unit 2.1–2.3)
+            </h3>
+            <ul class="text-xs sm:text-sm text-slate-700 space-y-1.5">
+              <li><strong>Vibrations Make Sound:</strong> Every sound starts from a vibrating object passing vibrations through solids, liquids, or gases.</li>
+              <li><strong>Volume (Loud vs Quiet):</strong> Bigger vibrations make a <strong>louder</strong> sound; smaller vibrations make a <strong>quieter</strong> sound.</li>
+              <li><strong>Measuring &amp; Muffling:</strong> Volume is measured in <strong>decibels (dB)</strong> with a sound level meter. Soft materials (foam, cloth) muffle sound!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Plant Life Cycle & Seed Dispersal Compare Table -->
+      <div id="exp-panel-plants" class="hidden p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-lg text-slate-800">Seed Dispersal Comparison Table (Unit 1)</h3>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Plants disperse seeds far from the parent plant so seedlings have enough space, water, and sunlight to grow!
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
+            Germination needs: Water + Warmth (No light needed yet!)
+          </span>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border-2 border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-emerald-600 text-white font-display">
+                <th class="p-3.5">Dispersal Method</th>
+                <th class="p-3.5">Special Seed Features</th>
+                <th class="p-3.5">How It Travels</th>
+                <th class="p-3.5">Real-Life Examples</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 bg-white">
+              <tr class="hover:bg-sky-50/60">
+                <td class="p-3.5 font-bold text-sky-800">💨 Wind</td>
+                <td class="p-3.5 text-slate-700">Very light, papery wings, or fluffy parachute hairs</td>
+                <td class="p-3.5 text-slate-700">Blows, glides, or spins through the air on the breeze</td>
+                <td class="p-3.5 text-slate-700">Dandelion, sycamore, maple</td>
+              </tr>
+              <tr class="hover:bg-amber-50/60">
+                <td class="p-3.5 font-bold text-amber-800">🐾 Animals</td>
+                <td class="p-3.5 text-slate-700">Tasty brightly coloured juicy fruit, OR tiny hooks &amp; spines (burrs)</td>
+                <td class="p-3.5 text-slate-700">Eaten and dropped later, buried by squirrels, or hooked onto fur</td>
+                <td class="p-3.5 text-slate-700">Blackberries, tomatoes, burdock, acorns</td>
+              </tr>
+              <tr class="hover:bg-teal-50/60">
+                <td class="p-3.5 font-bold text-teal-800">🌊 Water</td>
+                <td class="p-3.5 text-slate-700">Waterproof shell with spongy air pockets so it floats</td>
+                <td class="p-3.5 text-slate-700">Floats along rivers and ocean currents to new beaches</td>
+                <td class="p-3.5 text-slate-700">Coconut, water lily, lotus</td>
+              </tr>
+              <tr class="hover:bg-rose-50/60">
+                <td class="p-3.5 font-bold text-rose-800">💥 Explosion</td>
+                <td class="p-3.5 text-slate-700">Dry seed pod that tightens as it dries in the sun</td>
+                <td class="p-3.5 text-slate-700">Splits open suddenly and flings seeds outwards</td>
+                <td class="p-3.5 text-slate-700">Pea pod, gorse, balsam (touch-me-not)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl p-4 bg-rose-50/70 border-2 border-rose-100">
+            <h4 class="font-display font-bold text-rose-900 mb-1.5">🌺 Parts of a Flower &amp; Pollination</h4>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <strong>Petals</strong> attract insects with bright colours and sweet scent. <strong>Sepals</strong> protect the unopened bud. The male <strong>stamen</strong> holds the <strong>anther</strong> (which makes pollen). The female <strong>carpel</strong> has the sticky <strong>stigma</strong> (catches pollen) leading to the <strong>ovary</strong> where fertilised eggs grow into seeds!
+            </p>
+          </div>
+          <div class="rounded-2xl p-4 bg-amber-50/70 border-2 border-amber-100">
+            <h4 class="font-display font-bold text-amber-900 mb-1.5">🧪 Fair Test Tip (Working Scientifically)</h4>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              To run a <strong>fair test</strong> on seed germination (for example, testing whether warmth matters), change only <strong>ONE variable</strong> (temperature), measure the outcome (number of seeds sprouted), and keep all other variables the same (same seed type, same water volume, same cotton wool)!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 6-Question Explorer Quiz -->
+      <div id="exp-panel-quiz" class="hidden p-5 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50 to-amber-50 p-4 rounded-2xl border-2 border-sky-100">
+            <div>
+              <h3 class="font-display font-bold text-lg text-slate-800">EOS1 Science Explorer Challenge</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Test your revision across Plants, Water Cycle, Particles, Dissolving &amp; Sound Vibrations!</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="text-right">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Your Score</div>
+                <div id="quiz-score-display" class="font-display font-bold text-xl text-sky-700">0 / 6</div>
+              </div>
+              <button id="btn-quiz-restart" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-xs">
+                Play Again
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+            <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 16.66%"></div>
+          </div>
+
+          <!-- Active Question Container -->
+          <div id="quiz-card" class="bg-slate-50/70 rounded-2xl p-5 border-2 border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <span id="quiz-unit-tag" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">Unit 3 · Water Cycle</span>
+              <span id="quiz-q-counter" class="text-xs font-bold text-slate-500">Question 1 of 6</span>
+            </div>
+            <h4 id="quiz-question-text" class="font-display font-bold text-lg sm:text-xl text-slate-800 leading-snug"></h4>
+            <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-sm font-medium border-2"></div>
+            <div class="flex justify-end">
+              <button id="btn-quiz-next" type="button" class="hidden chunky-btn px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Quiz Summary -->
+          <div id="quiz-complete-card" class="hidden text-center bg-gradient-to-br from-emerald-50 to-sky-50 rounded-3xl p-7 border-2 border-emerald-200 space-y-3">
+            <div id="quiz-trophy" class="text-5xl">🏆</div>
+            <h4 id="quiz-final-heading" class="font-display font-bold text-2xl text-emerald-900">Brilliant Science Explorer!</h4>
+            <p id="quiz-final-msg" class="text-sm text-slate-700 max-w-md mx-auto"></p>
+            <button id="btn-quiz-replay-final" type="button" class="chunky-btn mt-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm">
+              🔄 Try Quiz Again
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. OFFLINE WEB AUDIO API SFX ENGINE (VOLUME & VIBRATIONS ONLY)
+         ===================================================================== */
+      var audioEnabled = true;
+      var audioCtx = null;
+
+      function ensureAudio() {
+        if (!audioEnabled) return null;
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type, gainVal, delay) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          var t0 = ctx.currentTime + (delay || 0);
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(gainVal || 0.12, t0 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        } catch (e) {}
+      }
+
+      function playSfx(kind) {
+        if (!audioEnabled) return;
+        if (kind === 'click') {
+          playTone(520, 0.08, 'triangle', 0.08, 0);
+        } else if (kind === 'switch') {
+          playTone(440, 0.09, 'sine', 0.08, 0);
+          playTone(620, 0.12, 'sine', 0.09, 0.06);
+        } else if (kind === 'pop') {
+          playTone(320, 0.07, 'sine', 0.14, 0);
+          playTone(680, 0.1, 'triangle', 0.12, 0.04);
+        } else if (kind === 'rain') {
+          playTone(480, 0.08, 'sine', 0.06, 0);
+          playTone(390, 0.1, 'sine', 0.05, 0.07);
+        } else if (kind === 'tapQuiet') {
+          // Same 330 Hz drum/glass tap, small volume
+          playTone(330, 0.16, 'triangle', 0.05, 0);
+        } else if (kind === 'tapLoud') {
+          // Same 330 Hz drum/glass tap, much larger volume!
+          playTone(330, 0.24, 'triangle', 0.26, 0);
+        } else if (kind === 'correct') {
+          playTone(523.25, 0.12, 'sine', 0.11, 0);
+          playTone(659.25, 0.12, 'sine', 0.11, 0.09);
+          playTone(783.99, 0.22, 'sine', 0.12, 0.18);
+        } else if (kind === 'wrong') {
+          playTone(260, 0.15, 'sawtooth', 0.06, 0);
+          playTone(210, 0.22, 'sawtooth', 0.06, 0.12);
+        }
+      }
+
+      /* =====================================================================
+         2. APPLICATION STATE
+         ===================================================================== */
+      var state = {
+        world: 'island', // 'island' | 'flower' | 'particles'
+        sunHeat: 58,     // 0..100
+        wcFocus: 'evaporation',
+        flowerStage: 3,  // 0..4
+        flowerHighlight: 'none',
+        dispersalMode: 'wind',
+        dispersalTimer: 0,
+        particleTemp: -10, // -10..120
+        soundWaveTimer: 0,
+        soundWaveStrength: 0,
+        camMode: '3d'
+      };
+
+      /* =====================================================================
+         3. THREE.JS 3D ENGINE SETUP
+         ===================================================================== */
+      var canvasWrap = document.getElementById('stage-canvas-wrap');
+      var renderer, scene, camera, clock;
+      var hemiLight, dirLight, sunPointLight;
+
+      // Camera orbit spherical coordinates
+      var orbit = {
+        theta: 0.72,
+        phi: 1.08,
+        radius: 11.2,
+        targetTheta: 0.72,
+        targetPhi: 1.08,
+        targetRadius: 11.2,
+        targetLook: new THREE.Vector3(0, 0.8, 0),
+        lookCurrent: new THREE.Vector3(0, 0.8, 0),
+        dragging: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      // World groups
+      var islandGroup, flowerGroup, particleGroup;
+
+      // Island animated objects
+      var islandObjects = {
+        ocean: null,
+        sunGroup: null,
+        sunCore: null,
+        sunRays: null,
+        cloudClusters: [],
+        cloudMat: null,
+        vapourParticles: [],
+        rainDrops: [],
+        runoffDrops: [],
+        splashRings: []
+      };
+
+      // Flower animated objects
+      var flowerObjects = {
+        seedMesh: null,
+        germGroup: null,
+        germWaterDrops: [],
+        germWarmGlow: null,
+        seedlingGroup: null,
+        bloomGroup: null,
+        petalMeshes: [],
+        sepalMeshes: [],
+        stamenMeshes: [],
+        carpelMeshes: [],
+        beeGroup: null,
+        beeWingL: null,
+        beeWingR: null,
+        pollenSparkles: [],
+        dispersalPod: null,
+        dispersalWaterPool: null,
+        dispersalSeeds: [],
+        animalCourier: null
+      };
+
+      // Particle Box animated objects
+      var particleObjects = {
+        boxFrame: null,
+        basePlateMat: null,
+        particles: [],
+        latticeLines: null,
+        soundRings: []
+      };
+
+      var bgTargetColor = new THREE.Color(0x93d8f8);
+      var bgCurrentColor = new THREE.Color(0x93d8f8);
+
+      function initThree() {
+        try {
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.outputEncoding = THREE.sRGBEncoding;
+
+          var w = Math.max(canvasWrap.clientWidth || 640, 260);
+          var h = Math.max(canvasWrap.clientHeight || 480, 260);
+          renderer.setSize(w, h);
+          canvasWrap.innerHTML = '';
+          canvasWrap.appendChild(renderer.domElement);
+
+          scene = new THREE.Scene();
+          scene.background = bgCurrentColor;
+
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+          clock = new THREE.Clock();
+
+          // Lights
+          var ambLight = new THREE.AmbientLight(0xffffff, 0.55);
+          scene.add(ambLight);
+
+          hemiLight = new THREE.HemisphereLight(0xdff6ff, 0x6b8e78, 0.55);
+          scene.add(hemiLight);
+
+          dirLight = new THREE.DirectionalLight(0xfff7e6, 1.05);
+          dirLight.position.set(8, 12, 7);
+          dirLight.castShadow = true;
+          dirLight.shadow.mapSize.width = 1024;
+          dirLight.shadow.mapSize.height = 1024;
+          dirLight.shadow.camera.near = 1;
+          dirLight.shadow.camera.far = 35;
+          dirLight.shadow.camera.left = -8;
+          dirLight.shadow.camera.right = 8;
+          dirLight.shadow.camera.top = 8;
+          dirLight.shadow.camera.bottom = -8;
+          scene.add(dirLight);
+
+          sunPointLight = new THREE.PointLight(0xffd166, 0.7, 25);
+          sunPointLight.position.set(4.5, 5.5, 2.0);
+          scene.add(sunPointLight);
+
+          // Build the 3 interactive 3D worlds
+          buildWaterCycleIsland();
+          buildFlowerLab();
+          buildParticleBox();
+
+          // Attach orbit pointer listeners
+          setupPointerControls(renderer.domElement);
+
+          // Resize handling
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            var ro = new ResizeObserver(handleResize);
+            ro.observe(canvasWrap);
+          }
+
+          setWorld('island', true);
+          animate();
+        } catch (err) {
+          console.error('WebGL init failed:', err);
+          var fb = document.getElementById('webgl-fallback');
+          if (fb) fb.classList.remove('hidden');
+        }
+      }
+
+      function handleResize() {
+        if (!renderer || !camera || !canvasWrap) return;
+        var w = Math.max(canvasWrap.clientWidth || 640, 200);
+        var h = Math.max(canvasWrap.clientHeight || 420, 200);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      }
+
+      /* =====================================================================
+         4. WORLD 1: 3D WATER CYCLE ISLAND
+         ===================================================================== */
+      function buildWaterCycleIsland() {
+        islandGroup = new THREE.Group();
+        scene.add(islandGroup);
+
+        // Floating rocky underside
+        var underGeo = new THREE.ConeGeometry(4.1, 2.3, 14);
+        var underMat = new THREE.MeshStandardMaterial({ color: 0x7c5b43, roughness: 0.9, flatShading: true });
+        var underMesh = new THREE.Mesh(underGeo, underMat);
+        underMesh.rotation.x = Math.PI;
+        underMesh.position.y = -1.45;
+        islandGroup.add(underMesh);
+
+        // Translucent turquoise ocean disc
+        var oceanGeo = new THREE.CylinderGeometry(4.2, 4.0, 0.65, 32);
+        var oceanMat = new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          roughness: 0.2,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.88
+        });
+        var oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+        oceanMesh.position.y = -0.1;
+        oceanMesh.receiveShadow = true;
+        islandGroup.add(oceanMesh);
+        islandObjects.ocean = oceanMesh;
+
+        // Ocean inner bright floor
+        var seaBedGeo = new THREE.CylinderGeometry(3.95, 3.8, 0.2, 24);
+        var seaBedMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
+        var seaBed = new THREE.Mesh(seaBedGeo, seaBedMat);
+        seaBed.position.y = -0.4;
+        islandGroup.add(seaBed);
+
+        // Sandy beach landmass (offset to left-back so right-front is open ocean)
+        var sandGeo = new THREE.CylinderGeometry(2.65, 2.95, 0.42, 22);
+        var sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85, flatShading: true });
+        var sandMesh = new THREE.Mesh(sandGeo, sandMat);
+        sandMesh.position.set(-0.95, 0.25, -0.35);
+        sandMesh.receiveShadow = true;
+        sandMesh.castShadow = true;
+        islandGroup.add(sandMesh);
+
+        // Lush green grass terrace
+        var grassGeo = new THREE.CylinderGeometry(2.25, 2.5, 0.35, 20);
+        var grassMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8, flatShading: true });
+        var grassMesh = new THREE.Mesh(grassGeo, grassMat);
+        grassMesh.position.set(-1.05, 0.52, -0.4);
+        grassMesh.receiveShadow = true;
+        grassMesh.castShadow = true;
+        islandGroup.add(grassMesh);
+
+        // Main Mountain Peak
+        var mtnGeo = new THREE.ConeGeometry(1.55, 2.7, 9);
+        var mtnMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, flatShading: true });
+        var mtnMesh = new THREE.Mesh(mtnGeo, mtnMat);
+        mtnMesh.position.set(-1.55, 1.9, -0.8);
+        mtnMesh.castShadow = true;
+        mtnMesh.receiveShadow = true;
+        islandGroup.add(mtnMesh);
+
+        // Secondary foothill
+        var hillGeo = new THREE.ConeGeometry(1.05, 1.65, 8);
+        var hillMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85, flatShading: true });
+        var hillMesh = new THREE.Mesh(hillGeo, hillMat);
+        hillMesh.position.set(-2.3, 1.32, 0.2);
+        hillMesh.castShadow = true;
+        islandGroup.add(hillMesh);
+
+        // Snow cap on peak
+        var snowGeo = new THREE.ConeGeometry(0.55, 0.95, 9);
+        var snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5, flatShading: true });
+        var snowCap = new THREE.Mesh(snowGeo, snowMat);
+        snowCap.position.set(-1.55, 2.8, -0.8);
+        islandGroup.add(snowCap);
+
+        // Winding 3D River steps from mountain to ocean
+        var riverPts = [
+          new THREE.Vector3(-1.1, 1.55, -0.55),
+          new THREE.Vector3(-0.7, 1.1, -0.3),
+          new THREE.Vector3(-0.25, 0.76, -0.1),
+          new THREE.Vector3(0.3, 0.68, 0.05),
+          new THREE.Vector3(0.85, 0.48, 0.25),
+          new THREE.Vector3(1.35, 0.25, 0.45)
+        ];
+        var riverMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.15 });
+        for (var r = 0; r < riverPts.length - 1; r++) {
+          var pA = riverPts[r];
+          var pB = riverPts[r + 1];
+          var dist = pA.distanceTo(pB);
+          var segGeo = new THREE.CylinderGeometry(0.18 + r * 0.03, 0.22 + r * 0.03, dist + 0.12, 8);
+          var seg = new THREE.Mesh(segGeo, riverMat);
+          seg.position.copy(pA).add(pB).multiplyScalar(0.5);
+          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
+          islandGroup.add(seg);
+        }
+
+        // Animated Runoff Collection droplets along river
+        var dropGeo = new THREE.SphereGeometry(0.11, 10, 10);
+        var runoffMat = new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.45,
+          roughness: 0.15
+        });
+        for (var rd = 0; rd < 14; rd++) {
+          var rDrop = new THREE.Mesh(dropGeo, runoffMat);
+          rDrop.userData = { t: rd / 14, path: riverPts };
+          islandGroup.add(rDrop);
+          islandObjects.runoffDrops.push(rDrop);
+        }
+
+        // Cute low-poly trees on island
+        var treePositions = [
+          [-0.5, 0.72, -1.45, 0.9],
+          [-2.0, 0.7, 0.95, 0.8],
+          [-0.95, 0.7, 0.85, 1.0],
+          [0.15, 0.7, -1.05, 0.75]
+        ];
+        var trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+        var leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75, flatShading: true });
+        treePositions.forEach(function (tp) {
+          var tGrp = new THREE.Group();
+          var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.45, 6), trunkMat);
+          trunk.position.y = 0.22;
+          trunk.castShadow = true;
+          tGrp.add(trunk);
+          var c1 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 7), leafMat);
+          c1.position.y = 0.62;
+          c1.castShadow = true;
+          tGrp.add(c1);
+          var c2 = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.45, 7), leafMat);
+          c2.position.y = 0.9;
+          tGrp.add(c2);
+          tGrp.position.set(tp[0], tp[1], tp[2]);
+          tGrp.scale.setScalar(tp[3]);
+          islandGroup.add(tGrp);
+        });
+
+        // Golden Sun with spinning rays (above ocean side)
+        var sunGrp = new THREE.Group();
+        sunGrp.position.set(3.2, 4.7, -1.1);
+        var sunCoreMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        var sunCore = new THREE.Mesh(new THREE.SphereGeometry(0.72, 20, 20), sunCoreMat);
+        sunGrp.add(sunCore);
+
+        var rayGroup = new THREE.Group();
+        var rayMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 });
+        for (var i = 0; i < 12; i++) {
+          var ang = (i / 12) * Math.PI * 2;
+          var ray = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 5), rayMat);
+          ray.position.set(Math.cos(ang) * 1.05, Math.sin(ang) * 1.05, 0);
+          ray.rotation.z = ang - Math.PI / 2;
+          rayGroup.add(ray);
+        }
+        sunGrp.add(rayGroup);
+        islandGroup.add(sunGrp);
+        islandObjects.sunGroup = sunGrp;
+        islandObjects.sunCore = sunCore;
+        islandObjects.sunRays = rayGroup;
+
+        // Puffy 3D Clouds (above mountain/island)
+        var cloudMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.85,
+          metalness: 0.0
+        });
+        islandObjects.cloudMat = cloudMat;
+
+        var cloudSpecs = [
+          { x: -1.4, y: 4.5, z: -0.65, scale: 1.0 },
+          { x: 0.25, y: 4.75, z: 0.35, scale: 0.82 }
+        ];
+        var puffOffsets = [
+          [0, 0, 0, 0.72],
+          [-0.62, -0.08, 0.12, 0.55],
+          [0.64, -0.06, -0.08, 0.58],
+          [0.15, 0.32, 0.1, 0.54],
+          [-0.25, 0.24, -0.25, 0.48],
+          [0.2, -0.1, 0.45, 0.45]
+        ];
+        cloudSpecs.forEach(function (cs) {
+          var cGrp = new THREE.Group();
+          puffOffsets.forEach(function (po) {
+            var puff = new THREE.Mesh(new THREE.SphereGeometry(po[3], 14, 14), cloudMat);
+            puff.position.set(po[0], po[1], po[2]);
+            puff.castShadow = true;
+            cGrp.add(puff);
+          });
+          cGrp.position.set(cs.x, cs.y, cs.z);
+          cGrp.userData = { baseX: cs.x, baseY: cs.y, baseScale: cs.scale };
+          islandGroup.add(cGrp);
+          islandObjects.cloudClusters.push(cGrp);
+        });
+
+        // Evaporation Vapour Particles rising from ocean
+        var vapGeo = new THREE.SphereGeometry(0.11, 10, 10);
+        for (var v = 0; v < 42; v++) {
+          var vapMat = new THREE.MeshBasicMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.72
+          });
+          var vp = new THREE.Mesh(vapGeo, vapMat);
+          var angle = Math.random() * Math.PI * 1.15 - 0.55;
+          var rad = 1.65 + Math.random() * 1.95;
+          vp.userData = {
+            startX: Math.cos(angle) * rad,
+            startZ: Math.sin(angle) * rad,
+            phase: Math.random(),
+            wobble: Math.random() * Math.PI * 2,
+            speed: 0.22 + Math.random() * 0.18
+          };
+          islandGroup.add(vp);
+          islandObjects.vapourParticles.push(vp);
+        }
+
+        // Precipitation 3D Raindrops falling from clouds onto mountain/island
+        var rainGeo = new THREE.SphereGeometry(0.055, 8, 8);
+        rainGeo.scale(0.8, 2.6, 0.8);
+        var rainMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.88
+        });
+        for (var rn = 0; rn < 56; rn++) {
+          var drop = new THREE.Mesh(rainGeo, rainMat);
+          drop.userData = {
+            x: -2.2 + Math.random() * 3.1,
+            z: -1.4 + Math.random() * 2.3,
+            y: 0.8 + Math.random() * 3.4,
+            speed: 3.4 + Math.random() * 1.6
+          };
+          islandGroup.add(drop);
+          islandObjects.rainDrops.push(drop);
+        }
+
+        // Water Splash Rings on ocean/island
+        var ringGeo = new THREE.RingGeometry(0.05, 0.14, 16);
+        for (var sp = 0; sp < 10; sp++) {
+          var rMat = new THREE.MeshBasicMaterial({
+            color: 0xbae6fd,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.0
+          });
+          var ring = new THREE.Mesh(ringGeo, rMat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(1.2 + Math.random() * 1.8, 0.26, -1.2 + Math.random() * 2.4);
+          ring.userData = { phase: Math.random() };
+          islandGroup.add(ring);
+          islandObjects.splashRings.push(ring);
+        }
+      }
+
+      /* =====================================================================
+         5. WORLD 2: 3D BLOOMING FLOWER & SEED LAB
+         ===================================================================== */
+      function buildFlowerLab() {
+        flowerGroup = new THREE.Group();
+        flowerGroup.visible = false;
+        scene.add(flowerGroup);
+
+        // Stylish Terracotta Planter & Soil Mound
+        var potGeo = new THREE.CylinderGeometry(2.15, 1.55, 1.55, 28);
+        var potMat = new THREE.MeshStandardMaterial({ color: 0xd97757, roughness: 0.72 });
+        var pot = new THREE.Mesh(potGeo, potMat);
+        pot.position.y = -0.82;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        flowerGroup.add(pot);
+
+        var rimGeo = new THREE.TorusGeometry(2.15, 0.16, 12, 32);
+        var rim = new THREE.Mesh(rimGeo, potMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = -0.05;
+        flowerGroup.add(rim);
+
+        var soilGeo = new THREE.CylinderGeometry(2.02, 2.02, 0.26, 26);
+        var soilMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 });
+        var soil = new THREE.Mesh(soilGeo, soilMat);
+        soil.position.y = -0.1;
+        soil.receiveShadow = true;
+        flowerGroup.add(soil);
+
+        // Decorative grass moss tufts & pebbles on soil
+        var pebbleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+        [[-1.1, 0.04, 0.8], [1.2, 0.04, -0.5], [0.65, 0.04, 1.15]].forEach(function (p) {
+          var peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), pebbleMat);
+          peb.position.set(p[0], p[1], p[2]);
+          peb.scale.set(1.2, 0.65, 1.0);
+          flowerGroup.add(peb);
+        });
+
+        // --- STAGE 0: DORMANT SEED ---
+        var seedGeo = new THREE.SphereGeometry(0.36, 18, 16);
+        seedGeo.scale(0.85, 1.25, 0.75);
+        var seedMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45 });
+        var seedMesh = new THREE.Mesh(seedGeo, seedMat);
+        seedMesh.position.set(0, 0.28, 0);
+        seedMesh.rotation.z = 0.25;
+        seedMesh.castShadow = true;
+        flowerGroup.add(seedMesh);
+        flowerObjects.seedMesh = seedMesh;
+
+        // --- STAGE 1: GERMINATION (WATER + WARMTH!) ---
+        var germGrp = new THREE.Group();
+        var gSeed = new THREE.Mesh(seedGeo, seedMat);
+        gSeed.position.set(0, 0.28, 0);
+        gSeed.rotation.z = 0.2;
+        germGrp.add(gSeed);
+
+        // Pale root curving down into soil
+        var rootMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
+        var rootSeg = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 8), rootMat);
+        rootSeg.rotation.x = Math.PI;
+        rootSeg.position.set(0.05, 0.0, 0);
+        germGrp.add(rootSeg);
+
+        // Young green shoot poking up
+        var shootMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.5 });
+        var shoot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.95, 10), shootMat);
+        shoot.position.set(-0.08, 0.85, 0);
+        shoot.rotation.z = 0.18;
+        germGrp.add(shoot);
+
+        var babyLeafGeo = new THREE.SphereGeometry(0.24, 12, 10);
+        babyLeafGeo.scale(1.2, 0.25, 0.65);
+        var bLeaf1 = new THREE.Mesh(babyLeafGeo, shootMat);
+        bLeaf1.position.set(-0.32, 1.32, 0);
+        bLeaf1.rotation.z = 0.4;
+        germGrp.add(bLeaf1);
+        var bLeaf2 = new THREE.Mesh(babyLeafGeo, shootMat);
+        bLeaf2.position.set(0.12, 1.28, 0);
+        bLeaf2.rotation.z = -0.35;
+        germGrp.add(bLeaf2);
+
+        // Warmth halo ring
+        var warmGlow = new THREE.Mesh(
+          new THREE.TorusGeometry(0.95, 0.045, 10, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.7 })
+        );
+        warmGlow.rotation.x = Math.PI / 2;
+        warmGlow.position.y = 0.15;
+        germGrp.add(warmGlow);
+        flowerObjects.germWarmGlow = warmGlow;
+
+        // Falling germination water droplets
+        var gDropGeo = new THREE.SphereGeometry(0.08, 8, 8);
+        gDropGeo.scale(0.85, 1.5, 0.85);
+        var gDropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 });
+        for (var gw = 0; gw < 10; gw++) {
+          var gd = new THREE.Mesh(gDropGeo, gDropMat);
+          gd.userData = {
+            x: (Math.random() - 0.5) * 1.8,
+            z: (Math.random() - 0.5) * 1.8,
+            y: 0.4 + Math.random() * 2.5
+          };
+          germGrp.add(gd);
+          flowerObjects.germWaterDrops.push(gd);
+        }
+        flowerGroup.add(germGrp);
+        flowerObjects.germGroup = germGrp;
+
+        // --- STAGE 2: GROWING SEEDLING ---
+        var seedlingGrp = new THREE.Group();
+        var stemMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.55 });
+        var sStem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.3, 12), stemMat);
+        sStem.position.y = 1.15;
+        sStem.castShadow = true;
+        seedlingGrp.add(sStem);
+
+        var leafGeo = new THREE.SphereGeometry(0.55, 14, 12);
+        leafGeo.scale(1.4, 0.16, 0.72);
+        var leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+        [
+          { x: -0.68, y: 1.45, z: 0.1, rz: 0.35, ry: 0.2 },
+          { x: 0.68, y: 1.65, z: -0.1, rz: -0.35, ry: -0.2 },
+          { x: 0.05, y: 2.25, z: 0.55, rz: 0.0, ry: 1.4, rx: 0.45 },
+          { x: -0.05, y: 2.35, z: -0.5, rz: 0.0, ry: -1.4, rx: -0.45 }
+        ].forEach(function (ld) {
+          var lf = new THREE.Mesh(leafGeo, leafMat);
+          lf.position.set(ld.x, ld.y, ld.z);
+          lf.rotation.set(ld.rx || 0, ld.ry || 0, ld.rz || 0);
+          lf.castShadow = true;
+          seedlingGrp.add(lf);
+        });
+
+        // Tiny closed flower bud at top
+        var bud = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.5 })
+        );
+        bud.scale.set(0.85, 1.35, 0.85);
+        bud.position.y = 2.5;
+        seedlingGrp.add(bud);
+        flowerGroup.add(seedlingGrp);
+        flowerObjects.seedlingGroup = seedlingGrp;
+
+        // --- STAGE 3: GIANT BLOOMING FLOWER + BUZZING 3D BEE ---
+        var bloomGrp = new THREE.Group();
+        var mainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 2.75, 14), stemMat);
+        mainStem.position.y = 1.35;
+        mainStem.castShadow = true;
+        bloomGrp.add(mainStem);
+
+        // Two big stem leaves
+        var bL1 = new THREE.Mesh(leafGeo, leafMat);
+        bL1.position.set(-0.78, 1.25, 0.15);
+        bL1.rotation.z = 0.42;
+        bL1.castShadow = true;
+        bloomGrp.add(bL1);
+        var bL2 = new THREE.Mesh(leafGeo, leafMat);
+        bL2.position.set(0.78, 1.55, -0.15);
+        bL2.rotation.z = -0.38;
+        bL2.castShadow = true;
+        bloomGrp.add(bL2);
+
+        // Flower head tilted slightly toward viewer so kids see stamen & carpel clearly
+        var flowerHead = new THREE.Group();
+        flowerHead.position.set(0, 2.75, 0);
+        flowerHead.rotation.x = 0.35;
+        bloomGrp.add(flowerHead);
+
+        // 5 Green Sepals cradling the bloom
+        var sepalGeo = new THREE.SphereGeometry(0.58, 12, 10);
+        sepalGeo.scale(0.55, 0.14, 1.35);
+        for (var sp = 0; sp < 5; sp++) {
+          var sAng = (sp / 5) * Math.PI * 2 + 0.3;
+          var sMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+          var sepal = new THREE.Mesh(sepalGeo, sMat);
+          sepal.position.set(Math.sin(sAng) * 0.62, -0.18, Math.cos(sAng) * 0.62);
+          sepal.rotation.y = sAng;
+          sepal.rotation.x = 0.35;
+          flowerHead.add(sepal);
+          flowerObjects.sepalMeshes.push(sepal);
+        }
+
+        // 6 Brightly Coloured Petals
+        var petalGeo = new THREE.SphereGeometry(0.75, 16, 14);
+        petalGeo.scale(0.75, 0.13, 1.45);
+        for (var pt = 0; pt < 6; pt++) {
+          var pAng = (pt / 6) * Math.PI * 2;
+          var pMat = new THREE.MeshStandardMaterial({
+            color: pt % 2 === 0 ? 0xf43f5e : 0xfb7185,
+            roughness: 0.35
+          });
+          var petal = new THREE.Mesh(petalGeo, pMat);
+          petal.position.set(Math.sin(pAng) * 1.15, 0.08, Math.cos(pAng) * 1.15);
+          petal.rotation.y = pAng;
+          petal.rotation.x = -0.22;
+          petal.castShadow = true;
+          flowerHead.add(petal);
+          flowerObjects.petalMeshes.push(petal);
+        }
+
+        // Central Carpel (Ovary + Style + Sticky Stigma)
+        var ovaryMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.45 });
+        var ovary = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), ovaryMat);
+        ovary.scale.set(1.0, 1.15, 1.0);
+        ovary.position.y = 0.25;
+        flowerHead.add(ovary);
+        flowerObjects.carpelMeshes.push(ovary);
+
+        var styleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.72, 12), ovaryMat);
+        styleMesh.position.y = 0.72;
+        flowerHead.add(styleMesh);
+        flowerObjects.carpelMeshes.push(styleMesh);
+
+        var stigmaMat = new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.35 });
+        var stigma = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), stigmaMat);
+        stigma.scale.set(1.25, 0.7, 1.25);
+        stigma.position.y = 1.12;
+        flowerHead.add(stigma);
+        flowerObjects.carpelMeshes.push(stigma);
+
+        // 6 Stamens (Filaments + Golden Pollen Anthers)
+        var filMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 });
+        for (var st = 0; st < 6; st++) {
+          var stAng = (st / 6) * Math.PI * 2 + 0.5;
+          var stGrp = new THREE.Group();
+          stGrp.rotation.y = stAng;
+          var fil = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.78, 8), filMat);
+          fil.position.set(0, 0.52, 0.44);
+          fil.rotation.x = 0.32;
+          stGrp.add(fil);
+
+          var antherMat = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.2,
+            roughness: 0.4
+          });
+          var anther = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), antherMat);
+          anther.scale.set(0.85, 1.35, 0.85);
+          anther.position.set(0, 0.92, 0.58);
+          stGrp.add(anther);
+
+          flowerHead.add(stGrp);
+          flowerObjects.stamenMeshes.push(fil, anther);
+        }
+
+        // Animated 3D Pollinator Bee!
+        var beeGrp = new THREE.Group();
+        var beeYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+        var beeBlackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+        var beeBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), beeYellowMat);
+        beeBody.scale.set(1.0, 0.95, 1.4);
+        beeGrp.add(beeBody);
+
+        // Stripes
+        var stripe1 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), beeBlackMat);
+        stripe1.position.z = 0.06;
+        beeGrp.add(stripe1);
+        var stripe2 = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.042, 8, 18), beeBlackMat);
+        stripe2.position.z = -0.1;
+        beeGrp.add(stripe2);
+
+        // Head & Eyes
+        var beeHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), beeBlackMat);
+        beeHead.position.set(0, 0.02, 0.3);
+        beeGrp.add(beeHead);
+
+        // Glowing pollen basket under bee
+        var pollenBasket = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        pollenBasket.position.set(0, -0.2, -0.02);
+        beeGrp.add(pollenBasket);
+
+        // Fluttering Translucent Wings
+        var wingGeo = new THREE.SphereGeometry(0.19, 10, 10);
+        wingGeo.scale(1.4, 0.08, 0.75);
+        var wingMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 });
+        var wingL = new THREE.Mesh(wingGeo, wingMat);
+        wingL.position.set(-0.22, 0.18, 0.02);
+        beeGrp.add(wingL);
+        var wingR = new THREE.Mesh(wingGeo, wingMat);
+        wingR.position.set(0.22, 0.18, 0.02);
+        beeGrp.add(wingR);
+
+        bloomGrp.add(beeGrp);
+        flowerObjects.beeGroup = beeGrp;
+        flowerObjects.beeWingL = wingL;
+        flowerObjects.beeWingR = wingR;
+
+        // Floating golden pollen sparkles around flower
+        var polGeo = new THREE.SphereGeometry(0.045, 8, 8);
+        var polMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+        for (var pk = 0; pk < 16; pk++) {
+          var pkMesh = new THREE.Mesh(polGeo, polMat);
+          pkMesh.userData = { ang: Math.random() * Math.PI * 2, rad: 0.5 + Math.random() * 1.1, phase: Math.random() * 6 };
+          bloomGrp.add(pkMesh);
+          flowerObjects.pollenSparkles.push(pkMesh);
+        }
+
+        flowerGroup.add(bloomGrp);
+        flowerObjects.bloomGroup = bloomGrp;
+
+        // --- STAGE 4: SEED DISPERSAL LAB ---
+        var dispPodGrp = new THREE.Group();
+        var dStem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 2.2, 12), stemMat);
+        dStem.position.y = 1.1;
+        dispPodGrp.add(dStem);
+
+        var podCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 16, 14),
+          new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.65 })
+        );
+        podCore.position.y = 2.3;
+        podCore.scale.set(1.0, 1.25, 1.0);
+        dispPodGrp.add(podCore);
+        flowerGroup.add(dispPodGrp);
+        flowerObjects.dispersalPod = dispPodGrp;
+
+        // Optional Water Pool ring for Water Dispersal mode
+        var dWater = new THREE.Mesh(
+          new THREE.RingGeometry(2.15, 4.3, 32),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+        );
+        dWater.rotation.x = -Math.PI / 2;
+        dWater.position.y = -0.35;
+        dWater.visible = false;
+        flowerGroup.add(dWater);
+        flowerObjects.dispersalWaterPool = dWater;
+
+        // Cute stylised Bird/Animal Courier for Animal Dispersal mode
+        var courierGrp = new THREE.Group();
+        var cBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }));
+        cBody.scale.set(0.9, 0.85, 1.35);
+        courierGrp.add(cBody);
+        var cBeak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 6), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        cBeak.rotation.x = Math.PI / 2;
+        cBeak.position.set(0, 0.05, 0.48);
+        courierGrp.add(cBeak);
+        var cBerry = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+        cBerry.position.set(0, -0.04, 0.56);
+        courierGrp.add(cBerry);
+        courierGrp.visible = false;
+        flowerGroup.add(courierGrp);
+        flowerObjects.animalCourier = courierGrp;
+
+        // 18 Reusable Dispersing 3D Seeds
+        for (var ds = 0; ds < 18; ds++) {
+          var sHolder = new THREE.Group();
+          var sBody = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 })
+          );
+          sHolder.add(sBody);
+          // Fluffy parachute tuft (shown in wind mode)
+          var tuft = new THREE.Mesh(
+            new THREE.ConeGeometry(0.18, 0.22, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+          );
+          tuft.rotation.x = Math.PI;
+          tuft.position.y = 0.2;
+          sHolder.add(tuft);
+          sHolder.userData = {
+            body: sBody,
+            tuft: tuft,
+            vx: 0, vy: 0, vz: 0,
+            angle: (ds / 18) * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 6,
+            seedOffset: Math.random() * Math.PI * 2
+          };
+          sHolder.visible = false;
+          flowerGroup.add(sHolder);
+          flowerObjects.dispersalSeeds.push(sHolder);
+        }
+      }
+
+      /* =====================================================================
+         6. WORLD 3: 3D PARTICLE BOX (27 PARTICLES + SOUND VIBRATION RIPPLE)
+         ===================================================================== */
+      function buildParticleBox() {
+        particleGroup = new THREE.Group();
+        particleGroup.visible = false;
+        scene.add(particleGroup);
+
+        var boxSize = 3.8;
+
+        // Thermal base plate under cube
+        var baseMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.35,
+          roughness: 0.3
+        });
+        var basePlate = new THREE.Mesh(new THREE.BoxGeometry(boxSize + 0.45, 0.32, boxSize + 0.45), baseMat);
+        basePlate.position.y = -0.18;
+        basePlate.receiveShadow = true;
+        particleGroup.add(basePlate);
+        particleObjects.basePlateMat = baseMat;
+
+        // Translucent glass cube walls
+        var glassGeo = new THREE.BoxGeometry(boxSize, boxSize, boxSize);
+        var glassMat = new THREE.MeshPhongMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.13,
+          shininess: 100,
+          depthWrite: false
+        });
+        var glassMesh = new THREE.Mesh(glassGeo, glassMat);
+        glassMesh.position.y = boxSize / 2;
+        particleGroup.add(glassMesh);
+
+        // Crisp glowing wireframe edges
+        var edgesGeo = new THREE.EdgesGeometry(glassGeo);
+        var edgesMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 });
+        var boxFrame = new THREE.LineSegments(edgesGeo, edgesMat);
+        boxFrame.position.y = boxSize / 2;
+        particleGroup.add(boxFrame);
+        particleObjects.boxFrame = boxFrame;
+
+        // 27 Glowing 3D Particles (3x3x3 = 27)
+        var pGeo = new THREE.SphereGeometry(0.27, 18, 18);
+        var spacing = 0.72;
+        var idx = 0;
+        for (var ix = -1; ix <= 1; ix++) {
+          for (var iy = 0; iy < 3; iy++) {
+            for (var iz = -1; iz <= 1; iz++) {
+              var pMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.35,
+                roughness: 0.2,
+                metalness: 0.1
+              });
+              var pMesh = new THREE.Mesh(pGeo, pMat);
+              var gx = ix * spacing;
+              var gy = 0.42 + iy * spacing;
+              var gz = iz * spacing;
+              pMesh.position.set(gx, gy, gz);
+              pMesh.castShadow = true;
+              pMesh.userData = {
+                gridPos: new THREE.Vector3(gx, gy, gz),
+                pos: new THREE.Vector3(gx, gy, gz),
+                vel: new THREE.Vector3(
+                  (Math.random() - 0.5) * 2.5,
+                  (Math.random() - 0.5) * 2.5,
+                  (Math.random() - 0.5) * 2.5
+                ),
+                phase: idx * 0.73
+              };
+              particleGroup.add(pMesh);
+              particleObjects.particles.push(pMesh);
+              idx++;
+            }
+          }
+        }
+
+        // Faint Solid Lattice Bonds (shown only when Solid Ice < 0°C)
+        var linePositions = [];
+        for (var a = 0; a < particleObjects.particles.length; a++) {
+          for (var b = a + 1; b < particleObjects.particles.length; b++) {
+            var d = particleObjects.particles[a].userData.gridPos.distanceTo(
+              particleObjects.particles[b].userData.gridPos
+            );
+            if (d < spacing + 0.05) {
+              var pa = particleObjects.particles[a].userData.gridPos;
+              var pb = particleObjects.particles[b].userData.gridPos;
+              linePositions.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z);
+            }
+          }
+        }
+        var latGeo = new THREE.BufferGeometry();
+        latGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+        var latMat = new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.5 });
+        var latLines = new THREE.LineSegments(latGeo, latMat);
+        particleGroup.add(latLines);
+        particleObjects.latticeLines = latLines;
+
+        // Expanding Golden Sound Vibration Rings (Unit 2.1-2.3 tie-in)
+        for (var sr = 0; sr < 3; sr++) {
+          var sRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.6, 0.045, 10, 36),
+            new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.0 })
+          );
+          sRing.position.set(0, 1.9, 0);
+          sRing.rotation.y = Math.PI / 2;
+          particleGroup.add(sRing);
+          particleObjects.soundRings.push(sRing);
+        }
+      }
+
+      /* =====================================================================
+         7. POINTER ORBIT CONTROLS (DRAG-TO-ORBIT WITH setPointerCapture)
+         ===================================================================== */
+      function setupPointerControls(domEl) {
+        domEl.addEventListener('pointerdown', function (e) {
+          orbit.dragging = true;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          if (domEl.setPointerCapture) {
+            try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+        });
+
+        domEl.addEventListener('pointermove', function (e) {
+          if (!orbit.dragging) return;
+          var dx = e.clientX - orbit.lastX;
+          var dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          orbit.targetTheta -= dx * 0.0085;
+          orbit.targetPhi = Math.max(0.28, Math.min(1.48, orbit.targetPhi - dy * 0.0075));
+        });
+
+        function endDrag(e) {
+          orbit.dragging = false;
+          if (domEl.releasePointerCapture) {
+            try { domEl.releasePointerCapture(e.pointerId); } catch (err) {}
+          }
+        }
+        domEl.addEventListener('pointerup', endDrag);
+        domEl.addEventListener('pointercancel', endDrag);
+
+        domEl.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          orbit.targetRadius = Math.max(6.2, Math.min(17.0, orbit.targetRadius + e.deltaY * 0.008));
+        }, { passive: false });
+      }
+
+      function applyCameraPreset(mode) {
+        state.camMode = mode;
+        var baseRadius = state.world === 'island' ? 11.4 : (state.world === 'flower' ? 8.8 : 9.4);
+        var lookY = state.world === 'island' ? 1.5 : (state.world === 'flower' ? 1.7 : 1.85);
+        orbit.targetLook.set(0, lookY, 0);
+
+        if (mode === '3d') {
+          orbit.targetTheta = state.world === 'flower' ? 0.35 : 0.72;
+          orbit.targetPhi = 1.08;
+          orbit.targetRadius = baseRadius;
+        } else if (mode === 'side') {
+          orbit.targetTheta = 0.0;
+          orbit.targetPhi = 1.38;
+          orbit.targetRadius = baseRadius * 0.96;
+        } else if (mode === 'top') {
+          orbit.targetTheta = 0.25;
+          orbit.targetPhi = 0.32;
+          orbit.targetRadius = baseRadius * 1.05;
+        }
+
+        document.querySelectorAll('.cam-btn').forEach(function (btn) {
+          var active = btn.getAttribute('data-cam') === mode;
+          btn.className = 'cam-btn px-2.5 py-1 rounded-xl text-xs font-bold transition ' +
+            (active ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-100');
+        });
+      }
+
+      /* =====================================================================
+         8. WORLD SWITCHING & UI SYNCHRONISATION
+         ===================================================================== */
+      function setWorld(worldName, silent) {
+        state.world = worldName;
+        if (!silent) playSfx('switch');
+
+        if (islandGroup) islandGroup.visible = (worldName === 'island');
+        if (flowerGroup) flowerGroup.visible = (worldName === 'flower');
+        if (particleGroup) particleGroup.visible = (worldName === 'particles');
+
+        // Toggle control panels
+        document.getElementById('ctrl-island').classList.toggle('hidden', worldName !== 'island');
+        document.getElementById('ctrl-flower').classList.toggle('hidden', worldName !== 'flower');
+        document.getElementById('ctrl-particles').classList.toggle('hidden', worldName !== 'particles');
+
+        // Style world switcher tabs
+        var tabStyles = {
+          island: 'border-sky-500 bg-sky-50 text-sky-900',
+          flower: 'border-rose-500 bg-rose-50 text-rose-900',
+          particles: 'border-indigo-500 bg-indigo-50 text-indigo-900'
+        };
+        document.querySelectorAll('.world-btn').forEach(function (btn) {
+          var w = btn.getAttribute('data-world');
+          var isAct = (w === worldName);
+          btn.className = 'world-btn rounded-2xl p-2.5 text-left border-2 transition ' +
+            (isAct ? ('world-tab-active ' + tabStyles[w]) : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700');
+        });
+
+        applyCameraPreset('3d');
+        if (worldName === 'island') updateIslandUI();
+        else if (worldName === 'flower') updateFlowerUI();
+        else if (worldName === 'particles') updateParticleUI();
+      }
+
+      function setSecretCard(title, body) {
+        document.getElementById('secret-title').textContent = title;
+        document.getElementById('secret-body').textContent = body;
+      }
+
+      function setHUD(icon, title, sub, pillText, pillColorClass) {
+        document.getElementById('hud-world-icon').textContent = icon;
+        document.getElementById('hud-world-title').textContent = title;
+        document.getElementById('hud-metric-sub').textContent = sub;
+        var pill = document.getElementById('hud-status-pill');
+        pill.textContent = pillText;
+        pill.className = 'badge-float px-3.5 py-1.5 rounded-full backdrop-blur-md text-white font-display font-semibold text-xs sm:text-sm shadow-lg border-2 border-white/70 ' + pillColorClass;
+      }
+
+      function updateIslandUI() {
+        var h = state.sunHeat;
+        var tempC = Math.round(10 + (h / 100) * 32);
+        var tempLabel = h < 30 ? 'Cool' : (h < 70 ? 'Warm' : 'Blazing');
+        document.getElementById('island-temp-badge').textContent = tempC + '°C · ' + tempLabel;
+
+        // Meters
+        document.getElementById('meter-evap-bar').style.width = Math.max(10, h) + '%';
+        document.getElementById('meter-evap-label').textContent =
+          h < 25 ? 'Slow Evaporation' : (h < 68 ? 'Steady Water Vapour' : 'Rapid Evaporation!');
+
+        var cloudPct = Math.min(100, Math.round(18 + h * 0.85));
+        document.getElementById('meter-cloud-bar').style.width = cloudPct + '%';
+        document.getElementById('meter-cloud-label').textContent =
+          h < 35 ? 'Light Fluffy Clouds' : (h < 68 ? 'Condensing Clouds' : 'Heavy Rainclouds!');
+
+        // Backdrop sky tint
+        if (state.world === 'island') {
+          if (h >= 68) bgTargetColor.setHex(0x648fb8);
+          else if (h >= 30) bgTargetColor.setHex(0x88d4f7);
+          else bgTargetColor.setHex(0xbbe7fb);
+        }
+
+        var statusText = h >= 68 ? '🌧️ Heavy Precipitation!' : (h >= 35 ? '☁️ Condensing Vapour' : '🌤️ Gentle Evaporation');
+        var pillBg = h >= 68 ? 'bg-indigo-600/90' : (h >= 35 ? 'bg-sky-600/90' : 'bg-amber-500/90');
+        setHUD('🌧️', '3D Water Cycle Island', 'Sun Heat: ' + tempC + '°C · ' + tempLabel, statusText, pillBg);
+
+        // Science Secret
+        if (state.wcFocus === 'evaporation') {
+          setSecretCard(
+            'Science Secret: Evaporation (' + tempC + '°C)',
+            'Heat from the Sun warms liquid ocean water so particles gain energy and escape into the air as water vapour gas. Higher temperature makes evaporation happen faster!'
+          );
+        } else if (state.wcFocus === 'condensation') {
+          setSecretCard(
+            'Science Secret: Condensation in the Sky',
+            'Rising water vapour cools down high above the mountain and turns back from gas into tiny liquid water droplets, forming dark heavy clouds!'
+          );
+        } else if (state.wcFocus === 'precipitation') {
+          setSecretCard(
+            'Science Secret: Precipitation (Rain!)',
+            'When condensed water droplets inside the clouds join together and grow too heavy, gravity pulls them down onto the island as rain!'
+          );
+        } else {
+          setSecretCard(
+            'Science Secret: River Collection & Runoff',
+            'Rainwater runs down the mountain slopes into the winding river and collects back into the ocean — ready to evaporate and cycle all over again!'
+          );
+        }
+      }
+
+      function triggerDispersalBurst(mode) {
+        state.dispersalMode = mode;
+        state.dispersalTimer = 0.001;
+        playSfx(mode === 'explosion' ? 'pop' : 'switch');
+
+        if (flowerObjects.dispersalWaterPool) {
+          flowerObjects.dispersalWaterPool.visible = (mode === 'water');
+        }
+        if (flowerObjects.animalCourier) {
+          flowerObjects.animalCourier.visible = (mode === 'animal');
+        }
+
+        flowerObjects.dispersalSeeds.forEach(function (s, idx) {
+          s.visible = true;
+          var ang = (idx / flowerObjects.dispersalSeeds.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+          var bodyMat = s.userData.body.material;
+          s.userData.tuft.visible = (mode === 'wind');
+
+          if (mode === 'wind') {
+            bodyMat.color.setHex(0x92400e);
+            s.position.set(Math.cos(ang) * 0.25, 2.35, Math.sin(ang) * 0.25);
+            s.userData.vx = 0.9 + Math.random() * 0.7 + Math.cos(ang) * 0.4;
+            s.userData.vy = 0.5 + Math.random() * 0.65;
+            s.userData.vz = Math.sin(ang) * 0.6;
+          } else if (mode === 'animal') {
+            bodyMat.color.setHex(0xe11d48); // Bright berry red!
+            s.position.set(Math.cos(ang) * 0.35, 2.25, Math.sin(ang) * 0.35);
+            s.userData.vx = Math.cos(ang) * (1.2 + Math.random() * 0.7);
+            s.userData.vy = 1.4 + Math.random() * 0.8;
+            s.userData.vz = Math.sin(ang) * (1.2 + Math.random() * 0.7);
+          } else if (mode === 'water') {
+            bodyMat.color.setHex(0x78350f); // Buoyant coconut brown
+            var r = 2.4 + (idx % 4) * 0.42;
+            s.position.set(Math.cos(ang) * r, -0.25, Math.sin(ang) * r);
+            s.userData.vx = r;
+            s.userData.vy = 0;
+            s.userData.vz = ang;
+          } else {
+            // Explosion!
+            bodyMat.color.setHex(0xd97706);
+            s.position.set(0, 2.35, 0);
+            var speed = 2.6 + Math.random() * 1.9;
+            s.userData.vx = Math.cos(ang) * speed;
+            s.userData.vy = 2.2 + Math.random() * 2.0;
+            s.userData.vz = Math.sin(ang) * speed;
+          }
+        });
+
+        var secrets = {
+          wind: ['Wind Dispersal (Dandelion & Maple)', 'Light seeds with fluffy parachutes or papery wings catch the breeze and float far away from the parent plant!'],
+          animal: ['Animal Dispersal (Berries & Burrs)', 'Animals eat brightly coloured tasty fruits and drop the seeds elsewhere, OR hooked burrs cling to passing animal fur!'],
+          water: ['Water Dispersal (Coconut & Water Lily)', 'Buoyant seeds have waterproof shells and spongy air pockets so they float safely along rivers and oceans to new land!'],
+          explosion: ['Explosion Dispersal (Pea Pods & Balsam)', 'As the dry seed pod tightens in the warm sun, pressure builds until it POPS open and flings seeds outwards in all directions!']
+        };
+        setSecretCard('Science Secret: ' + secrets[mode][0], secrets[mode][1]);
+        setHUD('🌺', '3D Flower & Seed Lab', 'Stage 5 · Seed Dispersal (' + mode.toUpperCase() + ')', '🌱 Seeds Dispersing!', 'bg-emerald-600/90');
+      }
+
+      function updateFlowerUI() {
+        var st = state.flowerStage;
+        var names = ['Stage 1 · Dormant Seed', 'Stage 2 · Germination', 'Stage 3 · Seedling', 'Stage 4 · Blooming Flower', 'Stage 5 · Seed Dispersal'];
+        document.getElementById('flower-stage-badge').textContent = names[st];
+
+        // Toggle 3D sub-models
+        if (flowerObjects.seedMesh) flowerObjects.seedMesh.visible = (st === 0);
+        if (flowerObjects.germGroup) flowerObjects.germGroup.visible = (st === 1);
+        if (flowerObjects.seedlingGroup) flowerObjects.seedlingGroup.visible = (st === 2);
+        if (flowerObjects.bloomGroup) flowerObjects.bloomGroup.visible = (st === 3);
+        if (flowerObjects.dispersalPod) flowerObjects.dispersalPod.visible = (st === 4);
+        if (st !== 4) {
+          if (flowerObjects.dispersalWaterPool) flowerObjects.dispersalWaterPool.visible = false;
+          if (flowerObjects.animalCourier) flowerObjects.animalCourier.visible = false;
+          flowerObjects.dispersalSeeds.forEach(function (s) { s.visible = false; });
+        }
+
+        // Toggle sub-panels
+        document.getElementById('flower-parts-panel').classList.toggle('hidden', st !== 3);
+        document.getElementById('dispersal-panel').classList.toggle('hidden', st !== 4);
+
+        if (state.world === 'flower') {
+          bgTargetColor.setHex(0xdcfce7);
+        }
+
+        if (st === 0) {
+          setHUD('🌰', '3D Flower & Seed Lab', 'Stage 1 · Resting Seed in Soil', '💤 Waiting for Water', 'bg-amber-600/90');
+          setSecretCard('Science Secret: Inside a Seed', 'A dormant seed holds a tiny baby plant (embryo) and a packed food store inside a protective seed coat, waiting for the right conditions to germinate!');
+        } else if (st === 1) {
+          setHUD('💧', '3D Flower & Seed Lab', 'Stage 2 · Germination (Water + Warmth)', '💧 Germinating!', 'bg-sky-600/90');
+          setSecretCard('Science Secret: Germination Needs Water & Warmth!', 'Notice the seed sprouts underground without sunlight! Seeds use stored food to grow a root downwards and a shoot upwards — they need WATER and WARMTH to germinate.');
+        } else if (st === 2) {
+          setHUD('🌱', '3D Flower & Seed Lab', 'Stage 3 · Growing Seedling', '☀️ Catching Sunlight', 'bg-emerald-600/90');
+          setSecretCard('Science Secret: Leaves Make Food!', 'Once the seedling unfolds green leaves above the soil, it needs sunlight, water, and warmth to make its own food and grow tall and healthy.');
+        } else if (st === 3) {
+          setHUD('🌺', '3D Flower & Seed Lab', 'Stage 4 · Blooming Flower & Bee', '🐝 Bee Pollinating!', 'bg-rose-500/90');
+          applyFlowerPartHighlight(state.flowerHighlight);
+        } else if (st === 4) {
+          triggerDispersalBurst(state.dispersalMode);
+        }
+      }
+
+      function applyFlowerPartHighlight(part) {
+        state.flowerHighlight = part;
+        // Reset emissive on all flower parts
+        function resetList(arr, baseEmissive) {
+          arr.forEach(function (m) {
+            if (m.material && m.material.emissive) {
+              m.material.emissive.setHex(baseEmissive || 0x000000);
+              m.material.emissiveIntensity = baseEmissive ? 0.2 : 0;
+            }
+          });
+        }
+        resetList(flowerObjects.petalMeshes, 0x000000);
+        resetList(flowerObjects.sepalMeshes, 0x000000);
+        resetList(flowerObjects.stamenMeshes, 0x000000);
+        resetList(flowerObjects.carpelMeshes, 0x000000);
+
+        function glowList(arr, hex) {
+          arr.forEach(function (m) {
+            if (m.material && m.material.emissive) {
+              m.material.emissive.setHex(hex);
+              m.material.emissiveIntensity = 0.65;
+            }
+          });
+        }
+
+        if (part === 'petals') {
+          glowList(flowerObjects.petalMeshes, 0xf43f5e);
+          setSecretCard('Science Secret: Brightly Coloured Petals', 'Insect-pollinated flowers grow large, brightly coloured petals and sweet scents to attract bees and butterflies to the centre of the flower!');
+        } else if (part === 'sepals') {
+          glowList(flowerObjects.sepalMeshes, 0x22c55e);
+          setSecretCard('Science Secret: Protective Sepals', 'Sepals are the green leaf-like parts beneath the petals. Before the flower opens, sepals wrap tightly around the bud to protect it.');
+        } else if (part === 'stamen') {
+          glowList(flowerObjects.stamenMeshes, 0xf59e0b);
+          setSecretCard('Science Secret: Stamen & Anther (Male Part)', 'Each stamen has a slender filament holding up the golden anther. The anther produces yellow pollen grains needed for pollination!');
+        } else if (part === 'carpel') {
+          glowList(flowerObjects.carpelMeshes, 0xa3e635);
+          setSecretCard('Science Secret: Carpel & Sticky Stigma (Female Part)', 'At the very centre sits the carpel! Pollen sticks to the top stigma and travels down to fertilise eggs in the ovary so new seeds can form.');
+        } else if (part === 'bee') {
+          setSecretCard('Science Secret: Pollination by Insects!', 'As the bee visits the flower for sweet nectar, golden pollen brushes from the anther onto its fuzzy body and rubs onto the sticky stigma — that is pollination!');
+        } else {
+          setSecretCard('Science Secret: Pollination in Full Bloom!', 'Orbit around the giant flower and tap any flower part button above to spotlight petals, sepals, stamens, the central carpel, or our busy bee!');
+        }
+      }
+
+      function updateParticleUI() {
+        var t = state.particleTemp;
+        var stateName, stateTag, pillBg, hudIcon;
+        if (t < 0) {
+          stateName = 'Solid (Ice)';
+          stateTag = '🧊 Fixed 3×3×3 Lattice';
+          pillBg = 'bg-cyan-600/90';
+          hudIcon = '🧊';
+          if (state.world === 'particles') bgTargetColor.setHex(0x0f172a);
+          setSecretCard(
+            'Science Secret: Solid Ice (' + t + '°C)',
+            'Below 0°C, the 27 water particles are tightly packed in a regular 3×3×3 lattice! They cannot swap places — they only vibrate in fixed positions, keeping a definite shape.'
+          );
+        } else if (t < 100) {
+          stateName = 'Liquid (Water)';
+          stateTag = '💧 Close & Sliding';
+          pillBg = 'bg-blue-600/90';
+          hudIcon = '💧';
+          if (state.world === 'particles') bgTargetColor.setHex(0x13223e);
+          setSecretCard(
+            'Science Secret: Liquid Water (' + t + '°C)',
+            'Between 0°C and 99°C, particles have enough energy to break out of the fixed ice rows! They stay close together at the bottom of the box, sliding and flowing past each other.'
+          );
+        } else {
+          stateName = 'Gas (Water Vapour)';
+          stateTag = '♨️ Zooming Fast!';
+          pillBg = 'bg-orange-600/90';
+          hudIcon = '♨️';
+          if (state.world === 'particles') bgTargetColor.setHex(0x1f1933);
+          setSecretCard(
+            'Science Secret: Water Vapour Gas (' + t + '°C)',
+            'At 100°C (boiling point) and above, particles gain huge energy! They separate completely, zoom rapidly in all directions, and bounce off every wall to fill the whole glass box!'
+          );
+        }
+
+        document.getElementById('particle-state-badge').textContent = (t < 0 ? '−' + Math.abs(t) : t) + '°C · ' + stateName;
+        setHUD(hudIcon, '3D Particle Box (27 Particles)', 'Temperature: ' + (t < 0 ? '−' + Math.abs(t) : t) + '°C · ' + stateName, stateTag, pillBg);
+      }
+
+      function triggerSoundTap(isLoud) {
+        state.soundWaveTimer = 1.0;
+        state.soundWaveStrength = isLoud ? 1.0 : 0.35;
+        playSfx(isLoud ? 'tapLoud' : 'tapQuiet');
+
+        var dbBadge = document.getElementById('sound-db-badge');
+        dbBadge.textContent = isLoud ? '85 dB · LOUD!' : '40 dB · Quiet';
+        dbBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full border ' +
+          (isLoud ? 'bg-violet-600 text-white border-violet-700' : 'bg-white text-violet-700 border-violet-200');
+
+        var mediumNote = state.particleTemp < 0
+          ? 'In a solid, tightly packed particles pass sound vibrations along super quickly!'
+          : (state.particleTemp < 100
+            ? 'Sound vibrations travel smoothly through close liquid particles!'
+            : 'Sound vibrations travel through gas particles too, bumping from particle to particle!');
+
+        setSecretCard(
+          isLoud ? 'Science Secret: BIG Vibrations = LOUD Sound (85 dB)!' : 'Science Secret: Small Vibrations = Quiet Sound (40 dB)!',
+          (isLoud
+            ? 'Tapping harder sends BIGGER vibrations rippling across the particles, making a louder sound measured in decibels (dB). '
+            : 'Tapping gently makes SMALLER vibrations, so the sound volume is much quieter. ') + mediumNote
+        );
+      }
+
+      /* =====================================================================
+         9. MAIN 3D ANIMATION LOOP
+         ===================================================================== */
+      var elapsed = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!renderer || !scene || !camera) return;
+
+        var dt = Math.min(clock.getDelta(), 0.05);
+        elapsed += dt;
+
+        // Smooth sky background colour transition
+        bgCurrentColor.lerp(bgTargetColor, Math.min(1, dt * 4));
+
+        // Smooth camera orbit damping
+        orbit.theta += (orbit.targetTheta - orbit.theta) * Math.min(1, dt * 8);
+        orbit.phi += (orbit.targetPhi - orbit.phi) * Math.min(1, dt * 8);
+        orbit.radius += (orbit.targetRadius - orbit.radius) * Math.min(1, dt * 8);
+        orbit.lookCurrent.lerp(orbit.targetLook, Math.min(1, dt * 8));
+
+        camera.position.set(
+          orbit.lookCurrent.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+          orbit.lookCurrent.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.lookCurrent.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.lookCurrent);
+
+        if (state.world === 'island') animateIsland(dt);
+        else if (state.world === 'flower') animateFlower(dt);
+        else if (state.world === 'particles') animateParticles(dt);
+
+        renderer.render(scene, camera);
+      }
+
+      function animateIsland(dt) {
+        var h = state.sunHeat / 100; // 0..1
+
+        // Gentle ocean bob
+        if (islandObjects.ocean) {
+          islandObjects.ocean.position.y = -0.1 + Math.sin(elapsed * 2.1) * 0.035;
+        }
+
+        // Dynamic Sun scaling, glow & rotation
+        if (islandObjects.sunGroup) {
+          var sScale = 0.8 + h * 0.55;
+          islandObjects.sunGroup.scale.setScalar(sScale);
+          islandObjects.sunRays.rotation.z += dt * (0.4 + h * 1.4);
+          var sunCol = new THREE.Color().setHSL(0.14 - h * 0.055, 0.96, 0.62 - h * 0.08);
+          islandObjects.sunCore.material.color.copy(sunCol);
+          sunPointLight.intensity = 0.4 + h * 1.1;
+          dirLight.intensity = 0.85 + h * 0.45;
+        }
+
+        // Clouds swell and darken with Condensation
+        if (islandObjects.cloudMat) {
+          var cShade = 1.0 - Math.max(0, (h - 0.2) * 0.58);
+          islandObjects.cloudMat.color.setRGB(cShade * 0.92, cShade * 0.95, Math.min(1, cShade * 1.02));
+        }
+        islandObjects.cloudClusters.forEach(function (cl, idx) {
+          var grow = cl.userData.baseScale * (0.78 + h * 0.52);
+          cl.scale.setScalar(grow);
+          cl.position.x = cl.userData.baseX + Math.sin(elapsed * 0.65 + idx * 2.1) * 0.28;
+          cl.position.y = cl.userData.baseY + Math.cos(elapsed * 0.9 + idx) * 0.08;
+        });
+
+        // Evaporation Vapour Particles rising from ocean
+        var activeVapCount = Math.floor(8 + h * 34);
+        islandObjects.vapourParticles.forEach(function (vp, idx) {
+          vp.visible = idx < activeVapCount;
+          if (!vp.visible) return;
+          vp.userData.phase += dt * vp.userData.speed * (0.45 + h * 1.55);
+          if (vp.userData.phase > 1) vp.userData.phase -= 1;
+          var p = vp.userData.phase;
+          // Curve gently from ocean toward mountain clouds as they rise
+          var driftX = -p * 1.35;
+          vp.position.set(
+            vp.userData.startX + driftX + Math.sin(elapsed * 2.5 + vp.userData.wobble) * 0.16,
+            0.25 + p * 4.1,
+            vp.userData.startZ + Math.cos(elapsed * 2.2 + vp.userData.wobble) * 0.16
+          );
+          var fade = Math.sin(p * Math.PI);
+          vp.material.opacity = fade * (0.45 + h * 0.4);
+          vp.scale.setScalar(0.65 + p * 0.7);
+        });
+
+        // Precipitation 3D Raindrops (active above heat 42)
+        var rainStrength = Math.max(0, (h - 0.4) / 0.6);
+        var activeRainCount = Math.floor(rainStrength * islandObjects.rainDrops.length);
+        islandObjects.rainDrops.forEach(function (rd, idx) {
+          rd.visible = idx < activeRainCount;
+          if (!rd.visible) return;
+          rd.userData.y -= dt * rd.userData.speed * (0.8 + rainStrength * 0.75);
+          if (rd.userData.y < 0.5) {
+            rd.userData.y = 4.25 + Math.random() * 0.4;
+          }
+          rd.position.set(rd.userData.x, rd.userData.y, rd.userData.z);
+        });
+
+        // Splash rings when raining
+        islandObjects.splashRings.forEach(function (sr) {
+          if (rainStrength < 0.08) {
+            sr.material.opacity = 0;
+            return;
+          }
+          sr.userData.phase += dt * (1.2 + rainStrength);
+          if (sr.userData.phase > 1) sr.userData.phase -= 1;
+          var sp = sr.userData.phase;
+          sr.scale.setScalar(0.5 + sp * 2.1);
+          sr.material.opacity = (1 - sp) * 0.65 * rainStrength;
+        });
+
+        // River Collection Runoff droplets streaming mountain ➔ ocean
+        var riverSpeed = 0.22 + h * 0.48;
+        islandObjects.runoffDrops.forEach(function (drop) {
+          drop.userData.t += dt * riverSpeed;
+          if (drop.userData.t >= 1) drop.userData.t -= 1;
+          var pts = drop.userData.path;
+          var scaled = drop.userData.t * (pts.length - 1);
+          var segIdx = Math.min(pts.length - 2, Math.floor(scaled));
+          var localT = scaled - segIdx;
+          drop.position.lerpVectors(pts[segIdx], pts[segIdx + 1], localT);
+          drop.position.y += 0.14;
+          drop.scale.setScalar(0.75 + h * 0.45);
+        });
+      }
+
+      function animateFlower(dt) {
+        if (state.flowerStage === 1 && flowerObjects.germGroup) {
+          // Germination water drops & warmth glow pulse
+          flowerObjects.germWaterDrops.forEach(function (gd) {
+            gd.userData.y -= dt * 1.9;
+            if (gd.userData.y < 0.1) gd.userData.y = 2.6 + Math.random() * 0.5;
+            gd.position.set(gd.userData.x, gd.userData.y, gd.userData.z);
+          });
+          if (flowerObjects.germWarmGlow) {
+            var pulse = 1.0 + Math.sin(elapsed * 3.5) * 0.12;
+            flowerObjects.germWarmGlow.scale.setScalar(pulse);
+          }
+        }
+
+        if (state.flowerStage === 3 && flowerObjects.bloomGroup) {
+          // Gentle living flower sway
+          flowerObjects.bloomGroup.rotation.z = Math.sin(elapsed * 1.3) * 0.03;
+
+          // Animated buzzing 3D Bee orbiting & visiting anthers/stigma
+          if (flowerObjects.beeGroup) {
+            var bAng = elapsed * 1.45;
+            var dip = Math.sin(elapsed * 2.9) > 0.45 ? 0.55 : 1.55;
+            var bx = Math.cos(bAng) * dip;
+            var bz = Math.sin(bAng) * dip + 0.35;
+            var by = 3.55 + Math.sin(elapsed * 4.2) * 0.25 - (dip < 1 ? 0.35 : 0);
+            flowerObjects.beeGroup.position.set(bx, by, bz);
+            flowerObjects.beeGroup.rotation.y = -bAng + Math.PI;
+            // Rapid fluttering wings
+            var flap = Math.sin(elapsed * 45) * 0.55;
+            flowerObjects.beeWingL.rotation.z = 0.35 + flap;
+            flowerObjects.beeWingR.rotation.z = -0.35 - flap;
+          }
+
+          // Floating pollen sparkles
+          flowerObjects.pollenSparkles.forEach(function (pk) {
+            var a = pk.userData.ang + elapsed * 0.6;
+            pk.position.set(
+              Math.cos(a) * pk.userData.rad,
+              3.0 + Math.sin(elapsed * 2.2 + pk.userData.phase) * 0.45,
+              Math.sin(a) * pk.userData.rad + 0.25
+            );
+          });
+        }
+
+        if (state.flowerStage === 4) {
+          state.dispersalTimer += dt;
+          var mode = state.dispersalMode;
+
+          if (mode === 'animal' && flowerObjects.animalCourier) {
+            var ca = elapsed * 1.6;
+            flowerObjects.animalCourier.position.set(Math.cos(ca) * 2.6, 1.45 + Math.abs(Math.sin(elapsed * 5)) * 0.45, Math.sin(ca) * 2.6);
+            flowerObjects.animalCourier.rotation.y = -ca;
+          }
+
+          flowerObjects.dispersalSeeds.forEach(function (s) {
+            if (!s.visible) return;
+            if (mode === 'wind') {
+              s.position.x += s.userData.vx * dt;
+              s.position.y += (s.userData.vy + Math.sin(elapsed * 3 + s.userData.seedOffset) * 0.4) * dt;
+              s.position.z += s.userData.vz * dt;
+              s.rotation.y += s.userData.spin * dt;
+              if (s.position.x > 4.6 || s.position.y > 5.0) {
+                s.position.set(0, 2.35, 0);
+              }
+            } else if (mode === 'animal') {
+              s.position.x += s.userData.vx * dt;
+              s.position.y += s.userData.vy * dt;
+              s.position.z += s.userData.vz * dt;
+              s.userData.vy -= 4.2 * dt;
+              if (s.position.y < 0.05) {
+                s.position.y = 0.05;
+                s.userData.vx *= 0.92;
+                s.userData.vz *= 0.92;
+                s.userData.vy = Math.abs(s.userData.vy) * 0.35;
+              }
+            } else if (mode === 'water') {
+              s.userData.vz += dt * 0.75;
+              var rr = s.userData.vx;
+              s.position.set(
+                Math.cos(s.userData.vz) * rr,
+                -0.25 + Math.sin(elapsed * 3.5 + s.userData.seedOffset) * 0.08,
+                Math.sin(s.userData.vz) * rr
+              );
+              s.rotation.y += dt * 1.2;
+            } else {
+              // Explosion parabolic burst
+              s.position.x += s.userData.vx * dt;
+              s.position.y += s.userData.vy * dt;
+              s.position.z += s.userData.vz * dt;
+              s.userData.vy -= 7.8 * dt;
+              if (s.position.y < -0.5) {
+                s.position.y = -0.5;
+                s.userData.vx *= 0.85;
+                s.userData.vz *= 0.85;
+                s.userData.vy = 0;
+              }
+            }
+          });
+        }
+      }
+
+      function animateParticles(dt) {
+        var temp = state.particleTemp;
+        var halfBound = 1.62;
+        var minY = 0.30;
+        var maxY = 3.50;
+
+        // Thermal base glow colour
+        if (particleObjects.basePlateMat) {
+          if (temp < 0) {
+            particleObjects.basePlateMat.color.setHex(0x38bdf8);
+            particleObjects.basePlateMat.emissive.setHex(0x0284c7);
+          } else if (temp < 100) {
+            particleObjects.basePlateMat.color.setHex(0x3b82f6);
+            particleObjects.basePlateMat.emissive.setHex(0x1d4ed8);
+          } else {
+            particleObjects.basePlateMat.color.setHex(0xf97316);
+            particleObjects.basePlateMat.emissive.setHex(0xea580c);
+          }
+        }
+
+        // Show solid crystal bonds only below 0°C
+        if (particleObjects.latticeLines) {
+          particleObjects.latticeLines.visible = (temp < 0);
+        }
+
+        // Sound vibration ripple animation (Unit 2.1–2.3)
+        var wavePush = 0;
+        if (state.soundWaveTimer > 0) {
+          state.soundWaveTimer = Math.max(0, state.soundWaveTimer - dt * 1.35);
+          wavePush = state.soundWaveTimer * state.soundWaveStrength;
+        }
+        particleObjects.soundRings.forEach(function (ring, idx) {
+          if (state.soundWaveTimer <= 0.01) {
+            ring.material.opacity = 0;
+            return;
+          }
+          var prog = Math.min(1, (1 - state.soundWaveTimer) * 1.35 - idx * 0.16);
+          if (prog < 0) {
+            ring.material.opacity = 0;
+          } else {
+            ring.scale.setScalar(0.5 + prog * (1.8 + state.soundWaveStrength * 2.2));
+            ring.position.x = -1.7 + prog * 3.4;
+            ring.material.opacity = (1 - prog) * (0.45 + state.soundWaveStrength * 0.5);
+          }
+        });
+
+        var pList = particleObjects.particles;
+        var targetColor = temp < 0
+          ? new THREE.Color(0x67e8f9)
+          : (temp < 100 ? new THREE.Color(0x3b82f6) : new THREE.Color(0xfb923c));
+        var targetEmissive = temp < 0
+          ? new THREE.Color(0x0891b2)
+          : (temp < 100 ? new THREE.Color(0x1d4ed8) : new THREE.Color(0xea580c));
+
+        if (temp < 0) {
+          // SOLID: Fixed 3x3x3 vibrating lattice
+          var vibAmp = 0.025 + ((temp + 10) / 10) * 0.035 + wavePush * 0.16;
+          pList.forEach(function (pm) {
+            pm.material.color.lerp(targetColor, dt * 6);
+            pm.material.emissive.lerp(targetEmissive, dt * 6);
+            var g = pm.userData.gridPos;
+            var ph = pm.userData.phase;
+            pm.userData.pos.lerp(g, Math.min(1, dt * 8));
+            pm.position.set(
+              pm.userData.pos.x + Math.sin(elapsed * 26 + ph) * vibAmp,
+              pm.userData.pos.y + Math.cos(elapsed * 24 + ph * 1.3) * vibAmp,
+              pm.userData.pos.z + Math.sin(elapsed * 28 + ph * 0.7) * vibAmp
+            );
+          });
+        } else if (temp < 100) {
+          // LIQUID: Close together in bottom half, smoothly sliding past each other
+          var liqEnergy = 0.9 + (temp / 100) * 1.7;
+          var liqMaxY = 1.65;
+          for (var i = 0; i < pList.length; i++) {
+            var p = pList[i];
+            p.material.color.lerp(targetColor, dt * 6);
+            p.material.emissive.lerp(targetEmissive, dt * 6);
+            var pos = p.userData.pos;
+            var vel = p.userData.vel;
+
+            // Gentle swirling thermal motion + gravity
+            vel.x += Math.sin(elapsed * 2.2 + p.userData.phase) * dt * liqEnergy * 1.4;
+            vel.z += Math.cos(elapsed * 2.0 + p.userData.phase) * dt * liqEnergy * 1.4;
+            vel.y -= 3.8 * dt;
+            if (wavePush > 0) {
+              vel.x += Math.sin(elapsed * 35 + p.userData.phase) * wavePush * 6 * dt;
+            }
+
+            // Soft particle-particle repulsion so they stay close without overlapping
+            for (var j = i + 1; j < pList.length; j++) {
+              var other = pList[j];
+              var dx = pos.x - other.userData.pos.x;
+              var dy = pos.y - other.userData.pos.y;
+              var dz = pos.z - other.userData.pos.z;
+              var distSq = dx * dx + dy * dy + dz * dz;
+              var minD = 0.62;
+              if (distSq > 0.0001 && distSq < minD * minD) {
+                var dist = Math.sqrt(distSq);
+                var force = (minD - dist) * 12 * dt;
+                var nx = dx / dist, ny = dy / dist, nz = dz / dist;
+                vel.x += nx * force; vel.y += ny * force; vel.z += nz * force;
+                other.userData.vel.x -= nx * force;
+                other.userData.vel.y -= ny * force;
+                other.userData.vel.z -= nz * force;
+              }
+            }
+
+            vel.multiplyScalar(0.95);
+            pos.addScaledVector(vel, dt * 1.5);
+
+            // Box containment (lower half liquid)
+            if (pos.x < -halfBound) { pos.x = -halfBound; vel.x = Math.abs(vel.x) * 0.7; }
+            if (pos.x > halfBound)  { pos.x = halfBound;  vel.x = -Math.abs(vel.x) * 0.7; }
+            if (pos.z < -halfBound) { pos.z = -halfBound; vel.z = Math.abs(vel.z) * 0.7; }
+            if (pos.z > halfBound)  { pos.z = halfBound;  vel.z = -Math.abs(vel.z) * 0.7; }
+            if (pos.y < minY) { pos.y = minY; vel.y = Math.abs(vel.y) * 0.4 + 0.35 * liqEnergy * Math.random(); }
+            if (pos.y > liqMaxY) { pos.y = liqMaxY; vel.y = -Math.abs(vel.y) * 0.5; }
+
+            p.position.copy(pos);
+          }
+        } else {
+          // GAS: Zooming fast in all directions, filling the entire 3D box!
+          var gasSpeed = 3.2 + ((temp - 100) / 20) * 1.6;
+          pList.forEach(function (p) {
+            p.material.color.lerp(targetColor, dt * 6);
+            p.material.emissive.lerp(targetEmissive, dt * 6);
+            var pos = p.userData.pos;
+            var vel = p.userData.vel;
+
+            if (vel.length() < 1.2) {
+              vel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(gasSpeed);
+            } else {
+              vel.normalize().multiplyScalar(gasSpeed);
+            }
+
+            pos.addScaledVector(vel, dt);
+            if (pos.x < -halfBound) { pos.x = -halfBound; vel.x = Math.abs(vel.x); }
+            if (pos.x > halfBound)  { pos.x = halfBound;  vel.x = -Math.abs(vel.x); }
+            if (pos.z < -halfBound) { pos.z = -halfBound; vel.z = Math.abs(vel.z); }
+            if (pos.z > halfBound)  { pos.z = halfBound;  vel.z = -Math.abs(vel.z); }
+            if (pos.y < minY)       { pos.y = minY;       vel.y = Math.abs(vel.y); }
+            if (pos.y > maxY)       { pos.y = maxY;       vel.y = -Math.abs(vel.y); }
+
+            p.position.set(
+              pos.x + Math.sin(elapsed * 40 + p.userData.phase) * wavePush * 0.18,
+              pos.y,
+              pos.z
+            );
+          });
+        }
+      }
+
+      /* =====================================================================
+         10. 6-QUESTION EOS1 EXPLORER QUIZ (UNIT 1, UNIT 3 & UNIT 2.1–2.3)
+         ===================================================================== */
+      var quizData = [
+        {
+          unit: 'Unit 3 · Water Cycle',
+          q: 'Warm water vapour rises high into the cool sky and turns back into tiny liquid water droplets to form clouds. What is this process called?',
+          options: ['Evaporation', 'Condensation', 'Melting', 'Dissolving'],
+          answer: 1,
+          explain: 'Spot on! Cooling turns invisible water vapour gas back into tiny liquid water droplets — that is condensation.'
+        },
+        {
+          unit: 'Unit 1 · Germination Fair Test',
+          q: 'Maya puts bean seeds on damp cotton wool inside a warm, dark cupboard. Which TWO conditions do seeds need to start germinating?',
+          options: ['Sunlight and soil', 'Water and warmth', 'Wind and brightly coloured petals', 'Ice and darkness'],
+          answer: 1,
+          explain: 'Brilliant! Seeds need water and warmth to germinate. They use stored food inside the seed, so they do not need sunlight until green leaves grow.'
+        },
+        {
+          unit: 'Unit 3 · Particle Model',
+          q: 'In the 3D Particle Box heated to 110°C (water vapour), how are the particles behaving?',
+          options: [
+            'Locked in neat rows, vibrating in place',
+            'Close together at the bottom, sliding past each other',
+            'Moving very fast in all directions, filling the whole box',
+            'Completely still and frozen together'
+          ],
+          answer: 2,
+          explain: 'Correct! Gas particles have lots of energy, spread far apart, and zoom fast in all directions to fill the entire container.'
+        },
+        {
+          unit: 'Unit 1 · Flowering Plants',
+          q: 'Which part of a flower makes pollen, and why do insect-pollinated flowers have brightly coloured petals?',
+          options: [
+            'The anther makes pollen; bright petals attract pollinating insects like bees',
+            'The sepals make pollen; bright petals soak up water from soil',
+            'The roots make pollen; bright petals explode to launch seeds',
+            'The stigma makes pollen; bright petals keep the seed dry'
+          ],
+          answer: 0,
+          explain: 'Well done! The male anther (on the stamen) produces pollen, and brightly coloured petals attract bees and butterflies to pollinate the flower.'
+        },
+        {
+          unit: 'Unit 3 · Dissolving & Solutions',
+          q: 'Liam stirs a spoonful of sugar into warm water until it disappears and forms a clear liquid. Which statement is TRUE?',
+          options: [
+            'The sugar has turned into a gas and vanished forever',
+            'Sugar is the solute, water is the solvent, and the sugar is still in the solution',
+            'Dissolving is irreversible, so you can never get the sugar back',
+            'The mass of the water decreases when sugar dissolves'
+          ],
+          answer: 1,
+          explain: 'Super science! Sugar (solute) dissolves in water (solvent) to form a solution. It is reversible — evaporating the water leaves solid sugar behind!'
+        },
+        {
+          unit: 'Unit 2.1–2.3 · Sound Vibrations & Volume',
+          q: 'When you hit a drum harder, the sound becomes louder. Why does this happen?',
+          options: [
+            'The drum skin stops vibrating completely',
+            'The drum skin makes bigger vibrations, producing a louder sound (higher decibels)',
+            'Sound cannot travel through air when tapped gently',
+            'The air turns into a solid block around the drum'
+          ],
+          answer: 1,
+          explain: 'Awesome! Sounds are made by vibrations. Bigger vibrations produce a louder volume (measured in decibels, dB), while smaller vibrations make a quieter sound.'
+        }
+      ];
+
+      var quizIndex = 0;
+      var quizScore = 0;
+      var quizAnswered = false;
+
+      function renderQuizQuestion() {
+        var item = quizData[quizIndex];
+        quizAnswered = false;
+        document.getElementById('quiz-card').classList.remove('hidden');
+        document.getElementById('quiz-complete-card').classList.add('hidden');
+        document.getElementById('quiz-unit-tag').textContent = item.unit;
+        document.getElementById('quiz-q-counter').textContent = 'Question ' + (quizIndex + 1) + ' of ' + quizData.length;
+        document.getElementById('quiz-question-text').textContent = item.q;
+        document.getElementById('quiz-progress-bar').style.width = (((quizIndex + 1) / quizData.length) * 100) + '%';
+
+        var fb = document.getElementById('quiz-feedback');
+        fb.classList.add('hidden');
+        document.getElementById('btn-quiz-next').classList.add('hidden');
+
+        var optWrap = document.getElementById('quiz-options');
+        optWrap.innerHTML = '';
+        var letters = ['A', 'B', 'C', 'D'];
+        item.options.forEach(function (optText, idx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chunky-btn text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border-2 border-slate-200 font-semibold text-sm text-slate-800 flex items-start gap-2.5';
+          btn.innerHTML = '<span class="w-6 h-6 shrink-0 rounded-lg bg-slate-100 text-slate-700 font-display font-bold text-xs flex items-center justify-center">' + letters[idx] + '</span><span>' + optText + '</span>';
+          btn.addEventListener('click', function () { handleQuizAnswer(idx, btn); });
+          optWrap.appendChild(btn);
+        });
+      }
+
+      function handleQuizAnswer(chosenIdx, clickedBtn) {
+        if (quizAnswered) return;
+        quizAnswered = true;
+        var item = quizData[quizIndex];
+        var isRight = (chosenIdx === item.answer);
+        var optButtons = document.querySelectorAll('#quiz-options button');
+
+        optButtons.forEach(function (b, idx) {
+          b.disabled = true;
+          if (idx === item.answer) {
+            b.className = 'text-left p-3.5 rounded-2xl bg-emerald-100 border-2 border-emerald-500 font-bold text-sm text-emerald-950 flex items-start gap-2.5';
+          } else if (idx === chosenIdx && !isRight) {
+            b.className = 'text-left p-3.5 rounded-2xl bg-amber-100 border-2 border-amber-500 font-semibold text-sm text-amber-950 flex items-start gap-2.5';
+          } else {
+            b.className = 'text-left p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 font-medium text-sm text-slate-400 flex items-start gap-2.5 opacity-75';
+          }
+        });
+
+        var fb = document.getElementById('quiz-feedback');
+        fb.classList.remove('hidden');
+        if (isRight) {
+          quizScore++;
+          playSfx('correct');
+          fb.className = 'rounded-2xl p-4 text-sm font-medium border-2 bg-emerald-50 border-emerald-300 text-emerald-900';
+          fb.innerHTML = '<strong>✅ Correct!</strong> ' + item.explain;
+        } else {
+          playSfx('wrong');
+          fb.className = 'rounded-2xl p-4 text-sm font-medium border-2 bg-amber-50 border-amber-300 text-amber-950';
+          fb.innerHTML = '<strong>💡 Good try!</strong> ' + item.explain;
+        }
+
+        updateQuizScoreUI();
+        var nextBtn = document.getElementById('btn-quiz-next');
+        nextBtn.textContent = (quizIndex < quizData.length - 1) ? 'Next Question ➔' : 'See My Results 🏆';
+        nextBtn.classList.remove('hidden');
+      }
+
+      function updateQuizScoreUI() {
+        document.getElementById('quiz-score-display').textContent = quizScore + ' / ' + quizData.length;
+        document.getElementById('quiz-tab-score').textContent = quizScore + '/' + quizData.length;
+      }
+
+      function showQuizSummary() {
+        document.getElementById('quiz-card').classList.add('hidden');
+        document.getElementById('quiz-complete-card').classList.remove('hidden');
+        var heading = document.getElementById('quiz-final-heading');
+        var msg = document.getElementById('quiz-final-msg');
+        var trophy = document.getElementById('quiz-trophy');
+
+        if (quizScore === 6) {
+          trophy.textContent = '🏆🌟';
+          heading.textContent = '6 / 6 — EOS1 Science Superstar!';
+          msg.textContent = 'Outstanding work! You have mastered Flowering Plants, the Water Cycle, Particle States, Dissolving, and Sound Vibrations!';
+          playSfx('correct');
+        } else if (quizScore >= 4) {
+          trophy.textContent = '🎉🔬';
+          heading.textContent = quizScore + ' / 6 — Great Science Explorer!';
+          msg.textContent = 'Brilliant effort! Have another play in the 3D Island, Flower Lab, or Particle Box to lock in a full 6 out of 6!';
+          playSfx('correct');
+        } else {
+          trophy.textContent = '🌱🧪';
+          heading.textContent = quizScore + ' / 6 — Keep Exploring!';
+          msg.textContent = 'Every great scientist practises! Try out the 3D models and revision tabs above, then replay the quiz!';
+        }
+      }
+
+      function resetQuiz() {
+        quizIndex = 0;
+        quizScore = 0;
+        updateQuizScoreUI();
+        renderQuizQuestion();
+      }
+
+      /* =====================================================================
+         11. WIRE UP ALL UI CONTROLS
+         ===================================================================== */
+      function bindUI() {
+        // Sound mute toggle
+        document.getElementById('btn-sound-toggle').addEventListener('click', function () {
+          audioEnabled = !audioEnabled;
+          document.getElementById('sound-icon').textContent = audioEnabled ? '🔊' : '🔇';
+          document.getElementById('sound-label').textContent = audioEnabled ? 'Sound On' : 'Muted';
+          if (audioEnabled) playSfx('click');
+        });
+
+        // Reset Lab button
+        document.getElementById('btn-reset-world').addEventListener('click', function () {
+          playSfx('switch');
+          state.sunHeat = 58;
+          state.wcFocus = 'evaporation';
+          document.getElementById('slider-sun-heat').value = 58;
+          state.flowerStage = 3;
+          state.flowerHighlight = 'none';
+          document.getElementById('slider-flower-stage').value = 3;
+          state.particleTemp = -10;
+          document.getElementById('slider-particle-temp').value = -10;
+          applyCameraPreset('3d');
+          if (state.world === 'island') updateIslandUI();
+          else if (state.world === 'flower') updateFlowerUI();
+          else updateParticleUI();
+        });
+
+        // Camera preset buttons & zoom
+        document.querySelectorAll('.cam-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playSfx('click');
+            applyCameraPreset(btn.getAttribute('data-cam'));
+          });
+        });
+        document.getElementById('btn-zoom-in').addEventListener('click', function () {
+          playSfx('click');
+          orbit.targetRadius = Math.max(6.2, orbit.targetRadius - 1.4);
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', function () {
+          playSfx('click');
+          orbit.targetRadius = Math.min(17.0, orbit.targetRadius + 1.4);
+        });
+
+        // 3-World Switcher
+        document.querySelectorAll('.world-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            setWorld(btn.getAttribute('data-world'), false);
+          });
+        });
+
+        // World 1: Sun Heat Slider & Stage Focus buttons
+        document.getElementById('slider-sun-heat').addEventListener('input', function (e) {
+          state.sunHeat = parseInt(e.target.value, 10);
+          if (state.sunHeat < 38) state.wcFocus = 'evaporation';
+          else if (state.sunHeat < 68) state.wcFocus = 'condensation';
+          else state.wcFocus = 'precipitation';
+          updateIslandUI();
+        });
+
+        document.querySelectorAll('.wc-stage-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var stg = btn.getAttribute('data-wc-stage');
+            state.wcFocus = stg;
+            if (stg === 'evaporation') { state.sunHeat = 55; playSfx('click'); }
+            else if (stg === 'condensation') { state.sunHeat = 65; playSfx('click'); }
+            else if (stg === 'precipitation') { state.sunHeat = 92; playSfx('rain'); }
+            else if (stg === 'collection') { state.sunHeat = 82; playSfx('rain'); }
+            document.getElementById('slider-sun-heat').value = state.sunHeat;
+            updateIslandUI();
+          });
+        });
+
+        // World 2: Flower Growth Slider, Part Inspector & Dispersal Bursts
+        document.getElementById('slider-flower-stage').addEventListener('input', function (e) {
+          state.flowerStage = parseInt(e.target.value, 10);
+          playSfx('click');
+          updateFlowerUI();
+        });
+
+        document.querySelectorAll('.part-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playSfx('pop');
+            applyFlowerPartHighlight(btn.getAttribute('data-part'));
+          });
+        });
+
+        document.querySelectorAll('.disperse-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            triggerDispersalBurst(btn.getAttribute('data-disperse'));
+          });
+        });
+
+        // World 3: Particle Temperature Slider, Presets & Sound Tap Bonus
+        document.getElementById('slider-particle-temp').addEventListener('input', function (e) {
+          state.particleTemp = parseInt(e.target.value, 10);
+          updateParticleUI();
+        });
+
+        document.querySelectorAll('.temp-preset-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playSfx('pop');
+            state.particleTemp = parseInt(btn.getAttribute('data-temp'), 10);
+            document.getElementById('slider-particle-temp').value = state.particleTemp;
+            updateParticleUI();
+          });
+        });
+
+        document.getElementById('btn-tap-quiet').addEventListener('click', function () {
+          triggerSoundTap(false);
+        });
+        document.getElementById('btn-tap-loud').addEventListener('click', function () {
+          triggerSoundTap(true);
+        });
+
+        // Lower Explorer Tabs
+        document.querySelectorAll('.exp-tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playSfx('click');
+            var target = btn.getAttribute('data-exp-tab');
+            document.querySelectorAll('.exp-tab-btn').forEach(function (tb) {
+              var isAct = tb.getAttribute('data-exp-tab') === target;
+              tb.className = 'exp-tab-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm transition flex items-center gap-1.5 ' +
+                (isAct ? 'bg-white text-sky-700 border-t-2 border-x-2 border-slate-200 -mb-[2px]' : 'text-slate-500 hover:text-slate-700');
+            });
+            document.getElementById('exp-panel-guide').classList.toggle('hidden', target !== 'guide');
+            document.getElementById('exp-panel-plants').classList.toggle('hidden', target !== 'plants');
+            document.getElementById('exp-panel-quiz').classList.toggle('hidden', target !== 'quiz');
+          });
+        });
+
+        // Quiz buttons
+        document.getElementById('btn-quiz-next').addEventListener('click', function () {
+          playSfx('click');
+          if (quizIndex < quizData.length - 1) {
+            quizIndex++;
+            renderQuizQuestion();
+          } else {
+            showQuizSummary();
+          }
+        });
+        document.getElementById('btn-quiz-restart').addEventListener('click', function () {
+          playSfx('switch');
+          resetQuiz();
+        });
+        document.getElementById('btn-quiz-replay-final').addEventListener('click', function () {
+          playSfx('switch');
+          resetQuiz();
+        });
+      }
+
+      // Boot everything once DOM is ready
+      window.addEventListener('DOMContentLoaded', function () {
+        bindUI();
+        renderQuizQuestion();
+        initThree();
+      });
+    })();
+  </script>
+</body>
+</html>

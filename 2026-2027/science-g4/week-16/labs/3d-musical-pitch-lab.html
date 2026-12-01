@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Musical Pitch Lab — Changing Pitch (Stage 5 Science)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-sky: #f0f9ff;
+      --card-border: #dbeafe;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(155deg, #f0f9ff 0%, #fefce8 48%, #f5f3ff 100%);
+      color: #1e293b;
+      min-height: 100vh;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 2px solid #e2e8f0;
+      box-shadow: 0 10px 28px -8px rgba(30, 41, 59, 0.10);
+    }
+    .stage-container {
+      position: relative;
+      width: 100%;
+      height: 500px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #e0f2fe 0%, #bae6fd 55%, #dbeafe 100%);
+      touch-action: none;
+      user-select: none;
+    }
+    @media (min-width: 1024px) {
+      .stage-container {
+        height: 560px;
+      }
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+    input[type="range"].pitch-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].pitch-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+      cursor: pointer;
+    }
+    .slider-emerald::-webkit-slider-thumb { background: #059669 !important; box-shadow: 0 2px 6px rgba(5, 150, 105, 0.45) !important; }
+    .slider-amber::-webkit-slider-thumb { background: #d97706 !important; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45) !important; }
+    .slider-violet::-webkit-slider-thumb { background: #7c3aed !important; box-shadow: 0 2px 6px rgba(124, 58, 237, 0.45) !important; }
+    .slider-cyan::-webkit-slider-thumb { background: #0891b2 !important; box-shadow: 0 2px 6px rgba(8, 145, 178, 0.45) !important; }
+
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.30);
+    }
+    .pulse-ring {
+      animation: softPulse 1.8s infinite ease-in-out;
+    }
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- Top Header -->
+  <header class="max-w-7xl mx-auto px-4 pt-4 pb-3">
+    <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-sky-500 to-teal-400 flex items-center justify-center text-2xl shadow-md text-white">
+          🎵
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">3D Musical Pitch Lab</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
+              Cambridge Stage 5 • 5Ps.03
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Unit 2.4 Changing Pitch — Explore how string length, tightness, thickness &amp; bottle air columns change sound!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnMute" type="button"
+          class="tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-100 text-emerald-800 border-2 border-emerald-300 hover:bg-emerald-200 flex items-center gap-1.5">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">Sound On</span>
+        </button>
+        <button id="btnJumpArcade" type="button"
+          class="tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold bg-amber-400 text-amber-950 border-2 border-amber-500 hover:bg-amber-300 shadow-sm flex items-center gap-1.5">
+          <span>🎯</span>
+          <span>Match the Pitch!</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 12-Column Interactive Lab -->
+  <main class="max-w-7xl mx-auto px-4 space-y-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLS: 3D WebGL Studio Stage -->
+      <section class="lg:col-span-7 glass-card rounded-3xl p-3">
+        <div id="stageWrap" class="stage-container border-2 border-sky-200">
+          <!-- WebGL Canvas mounts here -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-sky-50">
+            <div class="text-4xl mb-2">🎸</div>
+            <h2 class="text-xl font-bold text-slate-800 mb-1">3D Studio Needs WebGL</h2>
+            <p class="text-sm text-slate-600 max-w-md">Your browser could not start the 3D scene, but you can still click the controls on the right to hear and compare pitches!</p>
+          </div>
+
+          <!-- Top-Left HUD: Instrument & Last Played Note -->
+          <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2 z-10">
+            <div id="hudInstrumentBadge" class="px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur border border-sky-200 shadow-sm flex items-center gap-2">
+              <span class="text-lg">🎸</span>
+              <span class="font-display font-bold text-sm text-slate-800">5-String Harp</span>
+            </div>
+            <div id="hudNoteBadge" class="px-3 py-1.5 rounded-xl bg-indigo-600/95 text-white shadow-md flex items-center gap-2">
+              <span class="text-xs uppercase tracking-wider text-indigo-200 font-bold">Pitch</span>
+              <span id="hudHz" class="font-display font-bold text-base">330 Hz</span>
+              <span id="hudNoteName" class="px-1.5 py-0.5 rounded-md bg-white/20 text-xs font-bold">E4</span>
+            </div>
+          </div>
+
+          <!-- Top-Right HUD: Camera View Buttons -->
+          <div class="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+            <button data-cam="iso" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm border border-indigo-700">3D View</button>
+            <button data-cam="front" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 text-slate-700 hover:bg-white shadow-sm border border-slate-200">Front</button>
+            <button data-cam="top" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 text-slate-700 hover:bg-white shadow-sm border border-slate-200">Top</button>
+            <button id="btnZoomIn" title="Zoom in" class="tactile-btn w-7 h-7 rounded-xl text-sm font-bold bg-white/90 text-slate-700 hover:bg-white shadow-sm border border-slate-200">+</button>
+            <button id="btnZoomOut" title="Zoom out" class="tactile-btn w-7 h-7 rounded-xl text-sm font-bold bg-white/90 text-slate-700 hover:bg-white shadow-sm border border-slate-200">−</button>
+          </div>
+
+          <!-- Active Arcade Challenge Banner Overlay (visible only during Match the Pitch challenge) -->
+          <div id="stageChallengeBanner" class="hidden absolute top-14 left-3 right-3 z-10 pointer-events-none flex justify-center">
+            <div class="pointer-events-auto px-4 py-2 rounded-2xl bg-amber-400/95 text-amber-950 border-2 border-amber-600 shadow-lg flex flex-wrap items-center gap-3">
+              <span class="font-display font-bold text-sm">🎯 Match the Pitch Challenge Active!</span>
+              <span id="stageChallengeHint" class="text-xs font-semibold bg-white/75 px-2.5 py-0.5 rounded-full">Tune String 3 to match the mystery note!</span>
+              <button id="btnStageReplayTarget" type="button" class="tactile-btn px-2.5 py-1 rounded-lg bg-amber-900 text-white text-xs font-bold hover:bg-amber-800">🔊 Hear Target</button>
+            </div>
+          </div>
+
+          <!-- Bottom HUD: Interactive Tip + Live Vibration Speed Meter -->
+          <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 z-10">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/75 text-white text-xs font-medium backdrop-blur flex items-center gap-2">
+              <span id="stageHintIcon">👆</span>
+              <span id="stageHintText">Click any 3D string to pluck it • Drag empty space to orbit</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur border border-slate-200 shadow-sm flex items-center gap-2">
+              <canvas id="waveCanvas" width="110" height="30" class="rounded bg-slate-900"></canvas>
+              <div class="leading-tight">
+                <div id="hudSpeedLabel" class="font-display font-bold text-xs text-emerald-700">Medium Pitch</div>
+                <div id="hudVibText" class="text-[11px] text-slate-500">330 vibrations/sec</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <aside class="lg:col-span-5 space-y-4">
+
+        <!-- Instrument Switcher Card -->
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <span>🎛️</span> Choose Your 3D Instrument
+            </h2>
+            <span class="text-xs font-semibold text-slate-500">Real Web Audio Notes</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnInstHarp" type="button"
+              class="tactile-btn p-3 rounded-2xl border-2 text-left bg-indigo-600 text-white border-indigo-700 shadow-md">
+              <div class="text-2xl mb-0.5">🎸</div>
+              <div class="font-display font-bold text-sm leading-tight">5-String Harp</div>
+              <div class="text-[11px] text-indigo-100 mt-0.5">Length, Tension &amp; Thickness</div>
+            </button>
+
+            <button id="btnInstBottles" type="button"
+              class="tactile-btn p-3 rounded-2xl border-2 text-left bg-white text-slate-700 border-slate-200 hover:border-cyan-400">
+              <div class="text-2xl mb-0.5">🧪</div>
+              <div class="font-display font-bold text-sm leading-tight">5-Bottle Xylophone</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Blow Air vs Tap Glass</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- HARP CONTROLS -->
+        <div id="panelHarp" class="glass-card rounded-3xl p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display font-bold text-slate-800 text-base">🎸 Tune Your Strings</h3>
+            <button id="btnStrumAll" type="button"
+              class="tactile-btn px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 text-white font-display font-bold text-sm shadow-md hover:from-indigo-600 hover:to-sky-600">
+              🎶 Strum All 5!
+            </button>
+          </div>
+
+          <!-- String Selector Pills -->
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
+              <span>Select a string to adjust (or click it in 3D):</span>
+              <span id="harpSelectedSummary" class="text-indigo-700 font-bold">String 3 • 330 Hz</span>
+            </div>
+            <div id="harpStringPills" class="grid grid-cols-5 gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Sliders for Selected String -->
+          <div class="space-y-3 bg-slate-50 rounded-2xl p-3 border border-slate-200">
+            <!-- Length Slider -->
+            <div>
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <span class="text-emerald-700">📏 Vibrating String Length</span>
+                <span id="valHarpLen" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">65 cm</span>
+              </div>
+              <input id="sliderHarpLen" type="range" min="40" max="90" step="1" value="65" class="pitch-slider slider-emerald" />
+              <div class="flex justify-between text-[11px] text-slate-500 mt-0.5">
+                <span>Short (High Pitch ↑)</span>
+                <span>Long (Low Pitch ↓)</span>
+              </div>
+            </div>
+
+            <!-- Tension Slider -->
+            <div>
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <span class="text-amber-700">🔧 Tightness (Tension)</span>
+                <span id="valHarpTen" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Level 5 (Medium)</span>
+              </div>
+              <input id="sliderHarpTen" type="range" min="2" max="10" step="1" value="5" class="pitch-slider slider-amber" />
+              <div class="flex justify-between text-[11px] text-slate-500 mt-0.5">
+                <span>Loose (Low Pitch ↓)</span>
+                <span>Tight (High Pitch ↑)</span>
+              </div>
+            </div>
+
+            <!-- Thickness Slider -->
+            <div>
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <span class="text-violet-700">🧵 String Thickness</span>
+                <span id="valHarpThk" class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">1.3 mm (Medium)</span>
+              </div>
+              <input id="sliderHarpThk" type="range" min="1" max="5" step="1" value="3" class="pitch-slider slider-violet" />
+              <div class="flex justify-between text-[11px] text-slate-500 mt-0.5">
+                <span>Thin (High Pitch ↑)</span>
+                <span>Thick (Low Pitch ↓)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fair Test Presets -->
+          <div>
+            <div class="text-xs font-bold text-slate-600 mb-1.5">⚡ Quick Fair Test Presets (Change Only ONE Variable!):</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-harp-preset="length" class="tactile-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+                📏 Fair Test: Length
+              </button>
+              <button data-harp-preset="tension" class="tactile-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">
+                🔧 Fair Test: Tension
+              </button>
+              <button data-harp-preset="thickness" class="tactile-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100">
+                🧵 Fair Test: Thickness
+              </button>
+              <button data-harp-preset="concert" class="tactile-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">
+                🎵 Concert Scale
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- WATER BOTTLE CONTROLS -->
+        <div id="panelBottles" class="hidden glass-card rounded-3xl p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display font-bold text-slate-800 text-base">🧪 Water-Bottle Lab</h3>
+            <button id="btnPlayAllBottles" type="button"
+              class="tactile-btn px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-display font-bold text-sm shadow-md hover:from-cyan-600 hover:to-teal-600">
+              🎵 Play All 5!
+            </button>
+          </div>
+
+          <!-- Blow vs Tap Mode Toggle -->
+          <div class="bg-slate-100 p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 border border-slate-200">
+            <button id="btnModeBlow" type="button"
+              class="tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow flex flex-col items-center">
+              <span class="text-lg">💨</span>
+              <span>Blow Across Top</span>
+              <span class="text-[10px] font-medium opacity-90">Air column vibrates</span>
+            </button>
+            <button id="btnModeTap" type="button"
+              class="tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-amber-50 flex flex-col items-center">
+              <span class="text-lg">🥢</span>
+              <span>Tap Side with Spoon</span>
+              <span class="text-[10px] font-medium text-slate-500">Water + glass vibrate</span>
+            </button>
+          </div>
+
+          <!-- Bottle Selector Pills -->
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
+              <span>Select a bottle to fill or empty (or click it in 3D):</span>
+              <span id="bottleSelectedSummary" class="text-cyan-700 font-bold">Bottle 3 • 482 Hz</span>
+            </div>
+            <div id="bottlePills" class="grid grid-cols-5 gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Water Level Slider & Readouts -->
+          <div class="space-y-2.5 bg-slate-50 rounded-2xl p-3 border border-slate-200">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-cyan-800">💧 Water Level in Selected Bottle</span>
+              <span id="valWaterPct" class="px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">46% full</span>
+            </div>
+            <input id="sliderWater" type="range" min="0" max="85" step="1" value="46" class="pitch-slider slider-cyan" />
+
+            <!-- Air vs Water Visual Bar -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="rounded-xl p-2 bg-sky-100/80 border border-sky-200 text-center">
+                <div class="text-[11px] font-bold text-sky-700">💨 Air Column Height</div>
+                <div id="valAirCm" class="font-display font-bold text-base text-sky-900">13.0 cm</div>
+              </div>
+              <div class="rounded-xl p-2 bg-blue-100/80 border border-blue-200 text-center">
+                <div class="text-[11px] font-bold text-blue-700">💧 Water Height</div>
+                <div id="valWaterCm" class="font-display font-bold text-base text-blue-900">11.0 cm</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Fill Presets -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-bottle-preset="staircase" class="tactile-btn px-2 py-2 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-800 border border-cyan-200 hover:bg-cyan-100">
+              📈 Staircase
+            </button>
+            <button data-bottle-preset="equal" class="tactile-btn px-2 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">
+              ⚖️ All Equal
+            </button>
+            <button id="btnCompareBlowTap" type="button" class="tactile-btn px-2 py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200">
+              🔁 Blow vs Tap!
+            </button>
+          </div>
+        </div>
+
+        <!-- SCIENCE SECRET CARD -->
+        <div id="scienceSecretCard" class="rounded-3xl p-4 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 shadow-sm">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-amber-400 text-amber-950 flex items-center justify-center text-xl shrink-0 shadow-sm">
+              💡
+            </div>
+            <div>
+              <h3 id="secretTitle" class="font-display font-bold text-amber-950 text-sm">Science Secret: Faster Vibrations = Higher Pitch!</h3>
+              <p id="secretBody" class="text-xs text-amber-900/90 mt-1 leading-relaxed">
+                Make a string <strong>shorter</strong>, <strong>tighter</strong>, or <strong>thinner</strong> and it vibrates more times every second — producing a higher-pitched note!
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+    <!-- BOTTOM TABBED EXPLORER -->
+    <section id="explorerSection" class="glass-card rounded-3xl p-4 sm:p-5">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap items-center gap-2 border-b-2 border-slate-100 pb-3 mb-4">
+        <button data-tab="how" class="tab-btn active tactile-btn px-4 py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-slate-100">
+          🔎 1. How Pitch Works
+        </button>
+        <button data-tab="compare" class="tab-btn tactile-btn px-4 py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-slate-100">
+          ⚖️ 2. Blow vs Tap Bottle Rule
+        </button>
+        <button data-tab="arcade" class="tab-btn tactile-btn px-4 py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          <span>🎯 3. Match the Pitch! Arcade</span>
+          <span id="tabScoreBadge" class="px-2 py-0.5 rounded-full text-xs bg-amber-200 text-amber-950 font-bold">0 pts</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: HOW PITCH WORKS -->
+      <div id="tab-how" class="tab-pane space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="rounded-2xl p-4 bg-emerald-50 border-2 border-emerald-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">📏</div>
+              <h4 class="font-display font-bold text-emerald-900 text-base">1. String Length</h4>
+              <p class="text-xs text-emerald-900/85 mt-1 leading-relaxed">
+                <strong>Shorter strings</strong> vibrate faster → <strong>Higher pitch</strong>.<br />
+                <strong>Longer strings</strong> vibrate slower → <strong>Lower pitch</strong>.
+              </p>
+            </div>
+            <button data-try-demo="harp-length" class="tactile-btn mt-3 w-full py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+              Try Length Fair Test →
+            </button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-amber-50 border-2 border-amber-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">🔧</div>
+              <h4 class="font-display font-bold text-amber-900 text-base">2. String Tightness</h4>
+              <p class="text-xs text-amber-900/85 mt-1 leading-relaxed">
+                <strong>Tighter strings</strong> (more tension) snap back faster → <strong>Higher pitch</strong>.<br />
+                <strong>Looser strings</strong> vibrate slower → <strong>Lower pitch</strong>.
+              </p>
+            </div>
+            <button data-try-demo="harp-tension" class="tactile-btn mt-3 w-full py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700">
+              Try Tension Fair Test →
+            </button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-violet-50 border-2 border-violet-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">🧵</div>
+              <h4 class="font-display font-bold text-violet-900 text-base">3. String Thickness</h4>
+              <p class="text-xs text-violet-900/85 mt-1 leading-relaxed">
+                <strong>Thinner strings</strong> are lighter and vibrate faster → <strong>Higher pitch</strong>.<br />
+                <strong>Thicker strings</strong> are heavier and vibrate slower → <strong>Lower pitch</strong>.
+              </p>
+            </div>
+            <button data-try-demo="harp-thickness" class="tactile-btn mt-3 w-full py-1.5 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700">
+              Try Thickness Fair Test →
+            </button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-cyan-50 border-2 border-cyan-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">💨</div>
+              <h4 class="font-display font-bold text-cyan-900 text-base">4. Air Column (Wind)</h4>
+              <p class="text-xs text-cyan-900/85 mt-1 leading-relaxed">
+                On wind instruments like flutes, recorders, and blown bottles: a <strong>shorter column of air</strong> vibrates faster → <strong>Higher pitch</strong>!
+              </p>
+            </div>
+            <button data-try-demo="bottle-blow" class="tactile-btn mt-3 w-full py-1.5 rounded-xl bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-700">
+              Try Blowing Bottles →
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-3.5 bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+          <div>
+            <strong>🌟 Watch Out! Pitch ≠ Volume:</strong> Plucking a string harder makes the sound <strong>louder</strong> (bigger vibrations), but does <em>not</em> change its pitch. To change pitch, you must change how <strong>fast</strong> it vibrates (in hertz, Hz)!
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BLOW VS TAP COMPARISON -->
+      <div id="tab-compare" class="tab-pane hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display font-bold text-lg text-slate-800">Why Do Blowing and Tapping Do the Exact Opposite?!</h3>
+            <p class="text-xs sm:text-sm text-slate-600">It all depends on <strong>what is vibrating</strong> to make the sound wave!</p>
+          </div>
+          <button id="btnCompareDemoFromTab" type="button"
+            class="tactile-btn px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-amber-500 text-white font-display font-bold text-sm shadow-md">
+            🔊 Hear Same 5 Bottles: Blow then Tap!
+          </button>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border-2 border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700">
+                <th class="p-3 font-display font-bold border-b border-slate-200">Question</th>
+                <th class="p-3 font-display font-bold border-b border-slate-200 bg-cyan-50 text-cyan-900">💨 Blowing Across the Top</th>
+                <th class="p-3 font-display font-bold border-b border-slate-200 bg-amber-50 text-amber-900">🥢 Tapping the Side with a Spoon</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 bg-white">
+              <tr>
+                <td class="p-3 font-bold text-slate-700">What vibrates?</td>
+                <td class="p-3 bg-cyan-50/40 text-cyan-950 font-semibold">The <strong>air column</strong> inside the top of the bottle</td>
+                <td class="p-3 bg-amber-50/40 text-amber-950 font-semibold">The <strong>glass bottle and the water</strong> inside it</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-700">Bottle with MORE water (almost full)</td>
+                <td class="p-3 bg-cyan-50/40">
+                  <span class="px-2 py-0.5 rounded-full bg-cyan-600 text-white font-bold text-xs">HIGH PITCH ↑</span>
+                  <div class="text-xs text-slate-600 mt-1">Only a short air column is left → air vibrates fast!</div>
+                </td>
+                <td class="p-3 bg-amber-50/40">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-700 text-white font-bold text-xs">LOW PITCH ↓</span>
+                  <div class="text-xs text-slate-600 mt-1">Heavy glass + lots of water → vibrates slowly!</div>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-700">Bottle with LESS water (almost empty)</td>
+                <td class="p-3 bg-cyan-50/40">
+                  <span class="px-2 py-0.5 rounded-full bg-slate-600 text-white font-bold text-xs">LOW PITCH ↓</span>
+                  <div class="text-xs text-slate-600 mt-1">Long air column → air vibrates slowly!</div>
+                </td>
+                <td class="p-3 bg-amber-50/40">
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-xs">HIGH PITCH ↑</span>
+                  <div class="text-xs text-slate-600 mt-1">Light glass with little water → vibrates fast!</div>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-700">Real Instrument Family</td>
+                <td class="p-3 bg-cyan-50/40 text-slate-700">Wind instruments (flute, recorder, panpipes)</td>
+                <td class="p-3 bg-amber-50/40 text-slate-700">Percussion instruments (xylophone, chime bars, bells)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: MATCH THE PITCH ARCADE -->
+      <div id="tab-arcade" class="tab-pane hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+          <!-- Left Challenge Controls -->
+          <div class="lg:col-span-7 rounded-2xl p-4 bg-gradient-to-br from-indigo-50 via-sky-50 to-violet-50 border-2 border-indigo-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-lg text-indigo-950">🎯 Match the Pitch! Ear-Training Arcade</h3>
+                <p class="text-xs text-indigo-900/80">Listen to the mystery note, tune the golden 3D string or bottle, and match within ±25 Hz!</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-white border border-indigo-200 text-xs font-bold text-indigo-800">
+                  ⭐ Score: <span id="arcadeScore">0</span>
+                </span>
+                <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-xs font-bold text-amber-900">
+                  🔥 Streak: <span id="arcadeStreak">0</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Challenge Mode Picker -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-600">Challenge Mode:</span>
+              <button data-arcade-mode="harp" class="arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white">🎸 Harp String</button>
+              <button data-arcade-mode="blow" class="arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">💨 Bottle Blow</button>
+              <button data-arcade-mode="tap" class="arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">🥢 Bottle Tap</button>
+              <button data-arcade-mode="mixed" class="arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">🎲 Mixed</button>
+            </div>
+
+            <!-- Active Challenge Box -->
+            <div class="rounded-2xl bg-white p-3.5 border-2 border-indigo-100 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="arcadeMissionText" class="text-sm font-bold text-slate-800">
+                  Press "Start New Round" to hear your mystery target pitch!
+                </div>
+                <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+                  <input id="chkShowTargetHz" type="checkbox" class="rounded accent-indigo-600" />
+                  <span>Show Hz Helper</span>
+                </label>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <button id="btnArcadeNew" type="button"
+                  class="tactile-btn px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-display font-bold text-sm shadow hover:bg-indigo-700">
+                  🎲 Start New Round
+                </button>
+                <button id="btnArcadePlayTarget" type="button" disabled
+                  class="tactile-btn px-4 py-2.5 rounded-xl bg-amber-400 text-amber-950 font-display font-bold text-sm shadow hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed">
+                  🔊 Play Mystery Target
+                </button>
+                <button id="btnArcadePlayMine" type="button" disabled
+                  class="tactile-btn px-4 py-2.5 rounded-xl bg-sky-100 text-sky-900 border border-sky-300 font-display font-bold text-sm hover:bg-sky-200 disabled:opacity-40 disabled:cursor-not-allowed">
+                  🎵 Hear My Note
+                </button>
+                <button id="btnArcadeCheck" type="button" disabled
+                  class="tactile-btn px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-display font-bold text-sm shadow hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                  ✅ Check My Match!
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Feedback & Accuracy Meter -->
+          <div class="lg:col-span-5 rounded-2xl p-4 bg-white border-2 border-slate-200 flex flex-col justify-between space-y-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Pitch Detective Feedback</div>
+              <div id="arcadeFeedbackBox" class="mt-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed min-h-[108px]">
+                Ready to train your scientific ears? Start a round, listen carefully, then use the sliders above to raise or lower your pitch!
+              </div>
+            </div>
+
+            <!-- Visual Pitch Comparison Gauge -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold text-slate-600">
+                <span>Low (180 Hz)</span>
+                <span id="arcadeHzSummary" class="text-indigo-700">Target: ??? Hz</span>
+                <span>High (820 Hz)</span>
+              </div>
+              <div class="relative h-5 rounded-full bg-gradient-to-r from-rose-200 via-emerald-200 to-violet-200 border border-slate-300 overflow-hidden">
+                <!-- Target tolerance zone (shown when checked or helper enabled) -->
+                <div id="gaugeTargetZone" class="hidden absolute top-0 bottom-0 bg-amber-400/70 border-x-2 border-amber-700" style="left:45%; width:8%;"></div>
+                <!-- Player current marker -->
+                <div id="gaugePlayerDot" class="absolute top-0.5 bottom-0.5 w-3.5 rounded-full bg-indigo-600 border-2 border-white shadow transition-all duration-150" style="left:35%;"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>🔵 Your current note</span>
+                <span>🟡 Target match zone (±25 Hz)</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. STATE & SCIENTIFIC PITCH PHYSICS
+    // =========================================================================
+    const STRING_COLOURS = [0xf43f5e, 0xf59e0b, 0x10b981, 0x0ea5e9, 0x8b5cf6];
+    const STRING_CSS = ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'];
+    const BOTTLE_WATER_COLOURS = [0x38bdf8, 0x2dd4bf, 0x34d399, 0xa78bfa, 0xf472b6];
+    const BOTTLE_CSS = ['#0284c7', '#0d9488', '#059669', '#7c3aed', '#db2777'];
+    const BOTTLE_TOTAL_CM = 24;
+
+    const state = {
+      instrument: 'harp', // 'harp' | 'bottles'
+      muted: false,
+      lastHz: 330,
+      lastPlayedTime: 0,
+
+      // 5 Harp strings: length (40-90 cm), tension (2-10), thickness (1-5)
+      selectedString: 2,
+      strings: [
+        { len: 86, ten: 5, thk: 3, amp: 0, phase: 0, freq: 249 },
+        { len: 75, ten: 5, thk: 3, amp: 0, phase: 0, freq: 286 },
+        { len: 65, ten: 5, thk: 3, amp: 0, phase: 0, freq: 330 },
+        { len: 55, ten: 5, thk: 3, amp: 0, phase: 0, freq: 390 },
+        { len: 46, ten: 5, thk: 3, amp: 0, phase: 0, freq: 466 }
+      ],
+
+      // 5 Water bottles: waterPct (0-85%)
+      bottleMode: 'blow', // 'blow' | 'tap'
+      selectedBottle: 2,
+      bottles: [
+        { waterPct: 10, pulse: 0, ripple: 0 },
+        { waterPct: 28, pulse: 0, ripple: 0 },
+        { waterPct: 46, pulse: 0, ripple: 0 },
+        { waterPct: 64, pulse: 0, ripple: 0 },
+        { waterPct: 82, pulse: 0, ripple: 0 }
+      ],
+
+      // Arcade Ear-Training Game
+      arcade: {
+        active: false,
+        modeChoice: 'harp', // 'harp' | 'blow' | 'tap' | 'mixed'
+        roundType: 'harp',  // actual type of current round
+        targetIndex: 2,
+        targetHz: 440,
+        solved: false,
+        score: 0,
+        streak: 0,
+        attempts: 0,
+        showHelper: false
+      }
+    };
+
+    // Real Mersenne's Law scaled into a musical, kid-friendly hearing range
+    function calcStringHz(s) {
+      const diameterMm = 0.8 + (s.thk - 1) * 0.25; // 0.8mm to 1.8mm
+      const hz = 330 * (65 / s.len) * Math.sqrt(s.ten / 5) * (1.3 / diameterMm);
+      return Math.round(hz);
+    }
+
+    function calcBottleHz(waterPct, mode) {
+      const ratio = Math.max(0, Math.min(85, waterPct)) / 85;
+      if (mode === 'blow') {
+        // Air column vibrates: MORE water = SHORTER air column = HIGHER pitch
+        return Math.round(260 + 520 * Math.pow(ratio, 1.35));
+      } else {
+        // Glass + water vibrates: MORE water = MORE mass = LOWER pitch
+        return Math.round(820 - 520 * Math.pow(ratio, 0.92));
+      }
+    }
+
+    function hzToNoteName(hz) {
+      const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const midi = Math.round(69 + 12 * Math.log2(Math.max(50, hz) / 440));
+      const note = names[((midi % 12) + 12) % 12];
+      const octave = Math.floor(midi / 12) - 1;
+      return note + octave;
+    }
+
+    function getPitchCategory(hz) {
+      if (hz < 300) return { label: 'Low Pitch', colour: 'text-rose-600', hex: 0xf43f5e };
+      if (hz < 520) return { label: 'Medium Pitch', colour: 'text-emerald-700', hex: 0x10b981 };
+      return { label: 'High Pitch', colour: 'text-violet-700', hex: 0x8b5cf6 };
+    }
+
+    function getTensionText(t) {
+      if (t <= 3) return 'Level ' + t + ' (Loose)';
+      if (t <= 7) return 'Level ' + t + ' (Medium)';
+      return 'Level ' + t + ' (Very Tight)';
+    }
+
+    function getThicknessText(thk) {
+      const mm = (0.8 + (thk - 1) * 0.25).toFixed(2);
+      const tags = ['Very Thin', 'Thin', 'Medium', 'Thick', 'Very Thick'];
+      return mm + ' mm (' + tags[thk - 1] + ')';
+    }
+
+    // =========================================================================
+    // 2. WEB AUDIO API SYNTHESISER (OFFLINE REAL MUSICAL NOTES)
+    // =========================================================================
+    let audioCtx = null;
+    let noiseBuffer = null;
+
+    function ensureAudio() {
+      if (state.muted) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (!noiseBuffer && audioCtx) {
+          const len = audioCtx.sampleRate * 1.0;
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Plucked string sound (rich harmonic harp/guitar tone)
+    function playPluckNote(hz, duration) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dur = duration || 1.35;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.28, now + 0.008);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.min(4800, hz * 7), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(400, hz * 1.6), now + dur * 0.75);
+      filter.Q.value = 1.2;
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(hz, now);
+
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(hz, now);
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.35;
+
+      const osc3 = ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(hz * 2, now);
+      const g3 = ctx.createGain();
+      g3.gain.value = 0.22;
+
+      osc1.connect(filter);
+      osc2.connect(g2); g2.connect(filter);
+      osc3.connect(g3); g3.connect(filter);
+      filter.connect(master);
+      master.connect(ctx.destination);
+
+      osc1.start(now); osc2.start(now); osc3.start(now);
+      osc1.stop(now + dur + 0.05);
+      osc2.stop(now + dur + 0.05);
+      osc3.stop(now + dur + 0.05);
+    }
+
+    // Bottle Blow sound (warm Helmholtz flute tone + gentle breathy air rush)
+    function playBottleBlowNote(hz, duration) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dur = duration || 0.95;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.26, now + 0.08);
+      master.gain.setValueAtTime(0.23, now + dur * 0.55);
+      master.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      master.connect(ctx.destination);
+
+      // Pure resonant air tone
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz * 0.985, now);
+      osc.frequency.exponentialRampToValueAtTime(hz, now + 0.07);
+
+      // Gentle 2nd harmonic breathiness
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(hz * 2, now);
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.06;
+
+      osc.connect(master);
+      osc2.connect(g2); g2.connect(master);
+
+      // Filtered breath noise across the rim
+      if (noiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(hz * 1.5, now);
+        bp.Q.value = 6;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.001, now);
+        ng.gain.linearRampToValueAtTime(0.14, now + 0.05);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.85);
+        noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + dur);
+      }
+
+      osc.start(now); osc2.start(now);
+      osc.stop(now + dur + 0.05);
+      osc2.stop(now + dur + 0.05);
+    }
+
+    // Bottle Tap sound (crisp glass xylophone ping with wooden spoon transient)
+    function playBottleTapNote(hz, duration) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dur = duration || 0.85;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.28, now + 0.004);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      master.connect(ctx.destination);
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(hz, now);
+
+      // Glassy inharmonic overtone shimmer
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(hz * 2.75, now);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.16, now);
+      g2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+      // Crisp wooden click transient
+      const click = ctx.createOscillator();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(1800, now);
+      click.frequency.exponentialRampToValueAtTime(520, now + 0.025);
+      const gc = ctx.createGain();
+      gc.gain.setValueAtTime(0.14, now);
+      gc.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+      osc1.connect(master);
+      osc2.connect(g2); g2.connect(master);
+      click.connect(gc); gc.connect(ctx.destination);
+
+      osc1.start(now); osc2.start(now); click.start(now);
+      osc1.stop(now + dur + 0.05);
+      osc2.stop(now + 0.28);
+      click.stop(now + 0.04);
+    }
+
+    function playCelebrationChime() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        setTimeout(() => playPluckNote(f, 0.55), idx * 95);
+      });
+    }
+
+    function playSoftTryAgain() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.linearRampToValueAtTime(240, now + 0.22);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    }
+
+    // =========================================================================
+    // 3. THREE.JS r128 3D MUSIC STUDIO SCENE
+    // =========================================================================
+    let scene, camera, renderer, raycaster;
+    let harpGroup, bottlesGroup, fxGroup;
+    let stringObjects = [];
+    let bottleObjects = [];
+    let soundRings = [];
+    let confettiParticles = [];
+    let spoonRig = null;
+    let spoonAnim = { active: false, t: 0, targetIdx: 0 };
+    let blowPuffRig = null;
+    let blowAnim = { active: false, t: 0, targetIdx: 0 };
+    let harpSelectionRing = null;
+    let bottleSelectionRing = null;
+    let hoveredObj = null;
+
+    // Smooth Orbit Camera state
+    const camState = {
+      theta: 0.26,
+      phi: 1.24,
+      radius: 9.6,
+      targetTheta: 0.26,
+      targetPhi: 1.24,
+      targetRadius: 9.6,
+      lookAt: new THREE.Vector3(0, 1.35, 0)
+    };
+
+    const pointerInfo = {
+      down: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      moved: false
+    };
+
+    function initThree() {
+      const container = document.getElementById('stageWrap');
+      try {
+        scene = new THREE.Scene();
+
+        const w = container.clientWidth || 700;
+        const h = container.clientHeight || 520;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        container.insertBefore(renderer.domElement, container.firstChild);
+
+        raycaster = new THREE.Raycaster();
+
+        // Warm cheerful studio lighting
+        const hemi = new THREE.HemisphereLight(0xf0f9ff, 0xfde68a, 0.78);
+        scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.92);
+        keyLight.position.set(5, 9, 6);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 25;
+        keyLight.shadow.camera.left = -6;
+        keyLight.shadow.camera.right = 6;
+        keyLight.shadow.camera.top = 6;
+        keyLight.shadow.camera.bottom = -6;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+        rimLight.position.set(-6, 5, -5);
+        scene.add(rimLight);
+
+        buildStudioWorkbench();
+        buildHarpInstrument();
+        buildBottlesInstrument();
+
+        fxGroup = new THREE.Group();
+        scene.add(fxGroup);
+
+        updateInstrumentVisibility();
+        updateAll3DVisuals();
+        bindStagePointerEvents(renderer.domElement);
+        window.addEventListener('resize', handleResize);
+
+        animate();
+      } catch (err) {
+        console.error('WebGL initialisation error:', err);
+        const fb = document.getElementById('webglFallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function buildStudioWorkbench() {
+      const benchGroup = new THREE.Group();
+
+      // Main warm oak tabletop
+      const tableGeo = new THREE.BoxGeometry(10.5, 0.45, 5.4);
+      const tableMat = new THREE.MeshStandardMaterial({
+        color: 0xd9a066,
+        roughness: 0.62,
+        metalness: 0.05
+      });
+      const table = new THREE.Mesh(tableGeo, tableMat);
+      table.position.set(0, -0.225, 0);
+      table.receiveShadow = true;
+      benchGroup.add(table);
+
+      // Front trim strip
+      const trimGeo = new THREE.BoxGeometry(10.6, 0.14, 0.12);
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x9a6436, roughness: 0.5 });
+      const trim = new THREE.Mesh(trimGeo, trimMat);
+      trim.position.set(0, -0.05, 2.7);
+      benchGroup.add(trim);
+
+      // Soft studio mat on top of workbench
+      const matGeo = new THREE.BoxGeometry(7.8, 0.04, 3.3);
+      const matMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.85 });
+      const studioMat = new THREE.Mesh(matGeo, matMat);
+      studioMat.position.set(0, 0.02, 0.05);
+      studioMat.receiveShadow = true;
+      benchGroup.add(studioMat);
+
+      // Decorative studio acoustic backdrop tiles (subtle pastel panels behind bench)
+      const backWallGeo = new THREE.BoxGeometry(11.2, 5.6, 0.2);
+      const backWallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+      const backWall = new THREE.Mesh(backWallGeo, backWallMat);
+      backWall.position.set(0, 2.5, -2.85);
+      backWall.receiveShadow = true;
+      benchGroup.add(backWall);
+
+      const tileColours = [0xbae6fd, 0xfde68a, 0xa7f3d0, 0xddd6fe];
+      for (let i = 0; i < 4; i++) {
+        const tile = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 1.3, 0.08),
+          new THREE.MeshStandardMaterial({ color: tileColours[i], roughness: 0.85 })
+        );
+        tile.position.set(-3.6 + i * 2.4, 3.6, -2.72);
+        benchGroup.add(tile);
+      }
+
+      scene.add(benchGroup);
+    }
+
+    // =========================================================================
+    // 3A. 3D 5-STRING HARP / GUITAR FRAME
+    // =========================================================================
+    function buildHarpInstrument() {
+      harpGroup = new THREE.Group();
+      scene.add(harpGroup);
+
+      const woodDark = new THREE.MeshStandardMaterial({ color: 0x7c3f1d, roughness: 0.45, metalness: 0.06 });
+      const woodWarm = new THREE.MeshStandardMaterial({ color: 0xc27a3e, roughness: 0.5, metalness: 0.04 });
+      const woodLight = new THREE.MeshStandardMaterial({ color: 0xf3d19c, roughness: 0.55 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.28, metalness: 0.78 });
+
+      // Acoustic Soundbox Base
+      const soundbox = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.52, 1.45), woodWarm);
+      soundbox.position.set(0, 0.30, 0);
+      soundbox.castShadow = true;
+      soundbox.receiveShadow = true;
+      harpGroup.add(soundbox);
+
+      // Top maple face plate
+      const topPlate = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.06, 1.25), woodLight);
+      topPlate.position.set(0, 0.58, 0);
+      topPlate.receiveShadow = true;
+      harpGroup.add(topPlate);
+
+      // Decorative Guitar Soundhole on front of soundbox
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.20, 0.20, 0.05, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.9 })
+      );
+      hole.rotation.x = Math.PI / 2;
+      hole.position.set(0, 0.30, 0.72);
+      harpGroup.add(hole);
+
+      const rosette = new THREE.Mesh(
+        new THREE.TorusGeometry(0.22, 0.028, 12, 28),
+        brassMat
+      );
+      rosette.position.set(0, 0.30, 0.74);
+      harpGroup.add(rosette);
+
+      // Left and right wooden pillars
+      const pillarGeo = new THREE.BoxGeometry(0.32, 3.65, 0.38);
+      const leftPillar = new THREE.Mesh(pillarGeo, woodDark);
+      leftPillar.position.set(-2.55, 2.38, 0);
+      leftPillar.castShadow = true;
+      harpGroup.add(leftPillar);
+
+      const rightPillar = new THREE.Mesh(pillarGeo, woodDark);
+      rightPillar.position.set(2.55, 2.38, 0);
+      rightPillar.castShadow = true;
+      harpGroup.add(rightPillar);
+
+      // Top Headstock Beam
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(5.55, 0.34, 0.44), woodDark);
+      topBeam.position.set(0, 4.18, 0);
+      topBeam.castShadow = true;
+      harpGroup.add(topBeam);
+
+      // Subtle Length Ruler Bar on the left pillar
+      const rulerBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 3.2, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
+      );
+      rulerBar.position.set(-2.34, 2.35, 0.18);
+      harpGroup.add(rulerBar);
+
+      // Selection golden ring on base
+      harpSelectionRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.26, 0.38, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+      );
+      harpSelectionRing.rotation.x = -Math.PI / 2;
+      harpSelectionRing.position.set(0, 0.625, 0);
+      harpGroup.add(harpSelectionRing);
+
+      // 5 Interactive Vibrating Strings
+      const yBottom = 0.64;
+      const yTop = 4.02;
+      const fullSpan = yTop - yBottom; // 3.38 units
+      const SEGMENTS = 28;
+
+      stringObjects = [];
+      for (let i = 0; i < 5; i++) {
+        const x = -1.72 + i * 0.86;
+        const col = STRING_COLOURS[i];
+
+        // Number badge disc on the front of the base
+        const badge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.05, 20),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+        );
+        badge.rotation.x = Math.PI / 2;
+        badge.position.set(x, 0.30, 0.73);
+        harpGroup.add(badge);
+
+        // Anchor pin at bottom
+        const bottomPin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 14), brassMat);
+        bottomPin.position.set(x, yBottom, 0);
+        harpGroup.add(bottomPin);
+
+        // Tuning Peg Group at top (physically rotates with Tension!)
+        const pegGroup = new THREE.Group();
+        pegGroup.position.set(x, 4.38, 0);
+        const pegShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.36, 12), brassMat);
+        pegGroup.add(pegShaft);
+        const pegHandle = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.12, 0.07),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.2 })
+        );
+        pegHandle.position.set(0, 0.16, 0);
+        pegGroup.add(pegHandle);
+        harpGroup.add(pegGroup);
+
+        // Movable Bridge / Capo Stop (slides up & down to change vibrating length!)
+        const bridgeGroup = new THREE.Group();
+        const bridgeBlock = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.14, 0.24),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35, metalness: 0.25 })
+        );
+        bridgeBlock.castShadow = true;
+        bridgeGroup.add(bridgeBlock);
+        const bridgeAccent = new THREE.Mesh(
+          new THREE.BoxGeometry(0.44, 0.05, 0.26),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
+        );
+        bridgeGroup.add(bridgeAccent);
+        bridgeGroup.position.set(x, yTop, 0);
+        harpGroup.add(bridgeGroup);
+
+        // Muted upper string segment (above the movable bridge, doesn't vibrate)
+        const mutedMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          roughness: 0.6,
+          metalness: 0.4,
+          transparent: true,
+          opacity: 0.55
+        });
+        const mutedMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10), mutedMat);
+        mutedMesh.position.set(x, yTop, 0);
+        harpGroup.add(mutedMesh);
+
+        // Active Vibrating String (composed of small connected bead/capsule segments along a live sine wave!)
+        const vibGroup = new THREE.Group();
+        const vibMat = new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 0.18,
+          roughness: 0.25,
+          metalness: 0.55
+        });
+        const segGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+        const segMeshes = [];
+        for (let k = 0; k < SEGMENTS; k++) {
+          const seg = new THREE.Mesh(segGeo, vibMat);
+          vibGroup.add(seg);
+          segMeshes.push(seg);
+        }
+        harpGroup.add(vibGroup);
+
+        // Generous invisible hitbox for effortless kid clicking!
+        const hitMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, fullSpan + 0.5, 0.68),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.set(x, (yBottom + yTop) / 2, 0);
+        hitMesh.userData = { type: 'string', index: i };
+        harpGroup.add(hitMesh);
+
+        stringObjects.push({
+          index: i,
+          x,
+          yBottom,
+          yTop,
+          fullSpan,
+          pegGroup,
+          bridgeGroup,
+          mutedMesh,
+          vibMat,
+          segMeshes,
+          hitMesh,
+          activeTopY: yTop
+        });
+      }
+    }
+
+    // =========================================================================
+    // 3B. 3D 5-BOTTLE WATER XYLOPHONE
+    // =========================================================================
+    function buildBottlesInstrument() {
+      bottlesGroup = new THREE.Group();
+      scene.add(bottlesGroup);
+
+      // Wooden bottle tray stand
+      const tray = new THREE.Mesh(
+        new THREE.BoxGeometry(6.5, 0.28, 1.85),
+        new THREE.MeshStandardMaterial({ color: 0xb47844, roughness: 0.55 })
+      );
+      tray.position.set(0, 0.16, 0);
+      tray.castShadow = true;
+      tray.receiveShadow = true;
+      bottlesGroup.add(tray);
+
+      // Back height-guide rail with cm markings feel
+      const railPostL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.07, 2.75, 12),
+        new THREE.MeshStandardMaterial({ color: 0x7c3f1d, roughness: 0.5 })
+      );
+      railPostL.position.set(-3.05, 1.5, -0.78);
+      bottlesGroup.add(railPostL);
+
+      const railPostR = railPostL.clone();
+      railPostR.position.set(3.05, 1.5, -0.78);
+      bottlesGroup.add(railPostR);
+
+      // Horizontal reference guide wires (25%, 50%, 75% marks)
+      [0.85, 1.45, 2.05].forEach((hy) => {
+        const bar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.015, 0.015, 6.1, 8),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.5 })
+        );
+        bar.rotation.z = Math.PI / 2;
+        bar.position.set(0, hy, -0.78);
+        bottlesGroup.add(bar);
+      });
+
+      // Selection golden ring
+      bottleSelectionRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.48, 0.60, 32),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+      );
+      bottleSelectionRing.rotation.x = -Math.PI / 2;
+      bottleSelectionRing.position.set(0, 0.315, 0);
+      bottlesGroup.add(bottleSelectionRing);
+
+      // Glass material (translucent, glossy)
+      const glassMatBase = new THREE.MeshPhongMaterial({
+        color: 0xe0f2fe,
+        specular: 0xffffff,
+        shininess: 120,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false
+      });
+
+      bottleObjects = [];
+      for (let i = 0; i < 5; i++) {
+        const x = -2.2 + i * 1.1;
+        const bGroup = new THREE.Group();
+        bGroup.position.set(x, 0.30, 0);
+        bottlesGroup.add(bGroup);
+
+        const glassMat = glassMatBase.clone();
+
+        // Bottle thick glass base disc
+        const baseDisc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.41, 0.41, 0.08, 28),
+          new THREE.MeshPhongMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, shininess: 90 })
+        );
+        baseDisc.position.y = 0.04;
+        bGroup.add(baseDisc);
+
+        // Main cylindrical glass body (height 2.25)
+        const bodyMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.41, 0.41, 2.25, 28, 1, true),
+          glassMat
+        );
+        bodyMesh.position.y = 1.205;
+        bGroup.add(bodyMesh);
+
+        // Bottle shoulder taper
+        const shoulder = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.41, 0.42, 28, 1, true),
+          glassMat
+        );
+        shoulder.position.y = 2.54;
+        bGroup.add(shoulder);
+
+        // Bottle neck
+        const neck = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.46, 24, 1, true),
+          glassMat
+        );
+        neck.position.y = 2.98;
+        bGroup.add(neck);
+
+        // Rim lip ring
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.185, 0.032, 12, 24),
+          new THREE.MeshPhongMaterial({ color: 0xe0f2fe, shininess: 140, transparent: true, opacity: 0.75 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 3.21;
+        bGroup.add(rim);
+
+        // Water Cylinder inside bottle (scales vertically with waterPct!)
+        const waterCol = BOTTLE_WATER_COLOURS[i];
+        const waterMat = new THREE.MeshPhongMaterial({
+          color: waterCol,
+          emissive: waterCol,
+          emissiveIntensity: 0.08,
+          shininess: 95,
+          transparent: true,
+          opacity: 0.78
+        });
+        const waterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 1, 24), waterMat);
+        waterMesh.position.y = 0.58;
+        bGroup.add(waterMesh);
+
+        // Glowing Water Meniscus Disc on top of water
+        const meniscusMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.55
+        });
+        const meniscus = new THREE.Mesh(new THREE.CircleGeometry(0.365, 24), meniscusMat);
+        meniscus.rotation.x = -Math.PI / 2;
+        meniscus.position.y = 1.08;
+        bGroup.add(meniscus);
+
+        // Air Column Visualiser Rings (glow gently inside the empty air space when Blow mode is active!)
+        const airGroup = new THREE.Group();
+        const airRings = [];
+        for (let r = 0; r < 3; r++) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.24, 0.016, 8, 22),
+            new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.35 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          airGroup.add(ring);
+          airRings.push(ring);
+        }
+        bGroup.add(airGroup);
+
+        // Number badge on front of wooden tray
+        const numBadge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.05, 20),
+          new THREE.MeshStandardMaterial({ color: waterCol, roughness: 0.35 })
+        );
+        numBadge.rotation.x = Math.PI / 2;
+        numBadge.position.set(0, -0.14, 0.93);
+        bGroup.add(numBadge);
+
+        // Generous click hitbox
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.48, 0.48, 3.35, 16),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.y = 1.68;
+        hitMesh.userData = { type: 'bottle', index: i };
+        bGroup.add(hitMesh);
+
+        bottleObjects.push({
+          index: i,
+          x,
+          group: bGroup,
+          glassMat,
+          waterMesh,
+          waterMat,
+          meniscus,
+          airGroup,
+          airRings,
+          hitMesh
+        });
+      }
+
+      // 3D Wooden Spoon / Mallet for Tap Mode
+      spoonRig = new THREE.Group();
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.042, 1.35, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 })
+      );
+      handle.rotation.z = Math.PI / 2;
+      handle.position.set(0.65, 0, 0);
+      spoonRig.add(handle);
+
+      const malletHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.125, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 })
+      );
+      malletHead.position.set(0, 0, 0);
+      spoonRig.add(malletHead);
+
+      spoonRig.visible = false;
+      bottlesGroup.add(spoonRig);
+
+      // 3D Swirling Air Puff for Blow Mode
+      blowPuffRig = new THREE.Group();
+      const puffMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
+      for (let p = 0; p < 3; p++) {
+        const puffRing = new THREE.Mesh(new THREE.TorusGeometry(0.11 + p * 0.055, 0.018, 8, 20), puffMat.clone());
+        puffRing.position.set(p * 0.16, 0, 0);
+        puffRing.rotation.y = Math.PI / 2;
+        blowPuffRig.add(puffRing);
+      }
+      blowPuffRig.visible = false;
+      bottlesGroup.add(blowPuffRig);
+    }
+
+    // Spawn expanding 3D glowing soundwave ring at played source
+    function spawnSoundWaveRing(x, y, z, hexColour, hz) {
+      if (!fxGroup) return;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.024, 10, 28),
+        new THREE.MeshBasicMaterial({ color: hexColour, transparent: true, opacity: 0.85 })
+      );
+      ring.position.set(x, y, z);
+      ring.rotation.x = Math.PI / 2;
+      fxGroup.add(ring);
+      soundRings.push({
+        mesh: ring,
+        age: 0,
+        maxAge: 0.95,
+        speed: 1.4 + (hz / 600) * 1.1
+      });
+    }
+
+    // Spawn joyful 3D confetti burst when player wins an Arcade match!
+    function spawn3DConfetti() {
+      if (!fxGroup) return;
+      const palette = [0xf43f5e, 0xf59e0b, 0x10b981, 0x0ea5e9, 0x8b5cf6, 0xfacc15];
+      for (let i = 0; i < 36; i++) {
+        const piece = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.12, 0.03),
+          new THREE.MeshBasicMaterial({ color: palette[i % palette.length] })
+        );
+        piece.position.set((Math.random() - 0.5) * 3.5, 2.2 + Math.random() * 1.4, (Math.random() - 0.5) * 1.5);
+        fxGroup.add(piece);
+        confettiParticles.push({
+          mesh: piece,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: 1.8 + Math.random() * 2.4,
+          vz: (Math.random() - 0.5) * 2.2,
+          rotSpeed: (Math.random() - 0.5) * 10,
+          age: 0,
+          maxAge: 1.7 + Math.random() * 0.6
+        });
+      }
+    }
+
+    function updateInstrumentVisibility() {
+      if (!harpGroup || !bottlesGroup) return;
+      harpGroup.visible = state.instrument === 'harp';
+      bottlesGroup.visible = state.instrument === 'bottles';
+    }
+
+    // Update static 3D geometry positions from current state (lengths, pegs, water heights)
+    function updateAll3DVisuals() {
+      // Harp visual updates
+      for (let i = 0; i < 5; i++) {
+        const s = state.strings[i];
+        s.freq = calcStringHz(s);
+        const obj = stringObjects[i];
+        if (!obj) continue;
+
+        // Vibrating length maps 40..90 cm -> 45%..100% of full frame span
+        const frac = (s.len - 40) / 50; // 0 to 1
+        const activeLen = obj.fullSpan * (0.44 + frac * 0.56);
+        const activeTopY = obj.yBottom + activeLen;
+        obj.activeTopY = activeTopY;
+
+        // Position movable bridge at activeTopY
+        obj.bridgeGroup.position.y = activeTopY;
+
+        // Position muted segment between activeTopY and yTop
+        const mutedLen = Math.max(0.001, obj.yTop - activeTopY);
+        obj.mutedMesh.visible = mutedLen > 0.04;
+        obj.mutedMesh.scale.set(1, mutedLen, 1);
+        obj.mutedMesh.position.y = activeTopY + mutedLen / 2;
+
+        // Rotate tuning peg proportionally to tension
+        obj.pegGroup.rotation.y = (s.ten - 2) * 0.55;
+
+        // Highlight selected string slightly brighter
+        const isSel = i === state.selectedString;
+        obj.vibMat.emissiveIntensity = isSel ? 0.36 : 0.12;
+      }
+
+      if (harpSelectionRing && stringObjects[state.selectedString]) {
+        harpSelectionRing.position.x = stringObjects[state.selectedString].x;
+      }
+
+      // Bottles visual updates
+      for (let i = 0; i < 5; i++) {
+        const b = state.bottles[i];
+        const obj = bottleObjects[i];
+        if (!obj) continue;
+
+        const maxWaterHeight = 2.15; // fills up to shoulder
+        const waterH = Math.max(0.01, (b.waterPct / 85) * maxWaterHeight);
+        obj.waterMesh.visible = b.waterPct > 0;
+        obj.waterMesh.scale.set(1, waterH, 1);
+        obj.waterMesh.position.y = 0.08 + waterH / 2;
+
+        obj.meniscus.visible = b.waterPct > 0;
+        obj.meniscus.position.y = 0.08 + waterH + 0.005;
+
+        // Air column visualiser rings sit between water surface and bottle rim (y = 3.15)
+        const airBottom = 0.14 + (b.waterPct > 0 ? waterH : 0);
+        const airTop = 3.05;
+        const airSpan = Math.max(0.25, airTop - airBottom);
+        obj.airGroup.visible = state.bottleMode === 'blow';
+        for (let r = 0; r < obj.airRings.length; r++) {
+          const fracR = (r + 0.5) / obj.airRings.length;
+          obj.airRings[r].position.y = airBottom + fracR * airSpan;
+          const radiusScale = obj.airRings[r].position.y > 2.38 ? 0.52 : 1.0;
+          obj.airRings[r].scale.set(radiusScale, radiusScale, 1);
+        }
+
+        const isSel = i === state.selectedBottle;
+        obj.waterMat.emissiveIntensity = isSel ? 0.24 : 0.06;
+      }
+
+      if (bottleSelectionRing && bottleObjects[state.selectedBottle]) {
+        bottleSelectionRing.position.x = bottleObjects[state.selectedBottle].x;
+      }
+    }
+
+    // =========================================================================
+    // 4. INTERACTIONS: PLUCKING STRINGS & BLOWING/TAPPING BOTTLES
+    // =========================================================================
+    function triggerString(idx, silentSelect) {
+      state.selectedString = idx;
+      const s = state.strings[idx];
+      const hz = calcStringHz(s);
+      s.freq = hz;
+
+      if (!silentSelect) {
+        s.amp = 1.0;
+        s.phase = 0;
+        state.lastHz = hz;
+        state.lastPlayedTime = performance.now();
+        playPluckNote(hz);
+        const obj = stringObjects[idx];
+        if (obj) {
+          spawnSoundWaveRing(obj.x, (obj.yBottom + obj.activeTopY) * 0.5, 0, STRING_COLOURS[idx], hz);
+        }
+        updatePitchHUD(hz);
+      }
+
+      updateAll3DVisuals();
+      syncControlsUI();
+    }
+
+    function triggerBottle(idx, silentSelect) {
+      state.selectedBottle = idx;
+      const b = state.bottles[idx];
+      const hz = calcBottleHz(b.waterPct, state.bottleMode);
+
+      if (!silentSelect) {
+        b.pulse = 1.0;
+        b.ripple = 1.0;
+        state.lastHz = hz;
+        state.lastPlayedTime = performance.now();
+
+        const obj = bottleObjects[idx];
+        if (state.bottleMode === 'blow') {
+          playBottleBlowNote(hz);
+          blowAnim = { active: true, t: 0, targetIdx: idx };
+          if (obj) spawnSoundWaveRing(obj.x, 3.55, 0, 0x06b6d4, hz);
+        } else {
+          playBottleTapNote(hz);
+          spoonAnim = { active: true, t: 0, targetIdx: idx };
+          if (obj) spawnSoundWaveRing(obj.x, 1.55, 0, 0xf59e0b, hz);
+        }
+        updatePitchHUD(hz);
+      }
+
+      updateAll3DVisuals();
+      syncControlsUI();
+    }
+
+    function strumAllStrings() {
+      if (state.instrument !== 'harp') switchInstrument('harp');
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => triggerString(i, false), i * 240);
+      }
+    }
+
+    function playAllBottles() {
+      if (state.instrument !== 'bottles') switchInstrument('bottles');
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => triggerBottle(i, false), i * 320);
+      }
+    }
+
+    function runBlowVsTapDemo() {
+      switchInstrument('bottles');
+      applyBottlePreset('staircase');
+      setBottleMode('blow');
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => triggerBottle(i, false), i * 310);
+      }
+      setTimeout(() => {
+        setBottleMode('tap');
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => triggerBottle(i, false), i * 310);
+        }
+      }, 2050);
+    }
+
+    // =========================================================================
+    // 5. POINTER / ORBIT / RAYCAST CONTROLS
+    // =========================================================================
+    function bindStagePointerEvents(dom) {
+      dom.addEventListener('pointerdown', (e) => {
+        pointerInfo.down = true;
+        pointerInfo.pointerId = e.pointerId;
+        pointerInfo.startX = e.clientX;
+        pointerInfo.startY = e.clientY;
+        pointerInfo.lastX = e.clientX;
+        pointerInfo.lastY = e.clientY;
+        pointerInfo.moved = false;
+        try { dom.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      dom.addEventListener('pointermove', (e) => {
+        if (pointerInfo.down) {
+          const dx = e.clientX - pointerInfo.lastX;
+          const dy = e.clientY - pointerInfo.lastY;
+          if (Math.hypot(e.clientX - pointerInfo.startX, e.clientY - pointerInfo.startY) > 6) {
+            pointerInfo.moved = true;
+          }
+          camState.targetTheta -= dx * 0.0075;
+          camState.targetPhi = Math.max(0.45, Math.min(1.52, camState.targetPhi - dy * 0.0065));
+          pointerInfo.lastX = e.clientX;
+          pointerInfo.lastY = e.clientY;
+        } else {
+          // Hover cursor feedback
+          const hit = raycastInteractive(e.clientX, e.clientY, dom);
+          hoveredObj = hit;
+          dom.style.cursor = hit ? 'pointer' : 'grab';
+        }
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        if (!pointerInfo.down) return;
+        pointerInfo.down = false;
+        try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (!pointerInfo.moved) {
+          const hit = raycastInteractive(e.clientX, e.clientY, dom);
+          if (hit) {
+            if (hit.type === 'string') {
+              triggerString(hit.index, false);
+            } else if (hit.type === 'bottle') {
+              triggerBottle(hit.index, false);
+            }
+          }
+        }
+      });
+
+      dom.addEventListener('pointercancel', () => {
+        pointerInfo.down = false;
+      });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.targetRadius = Math.max(5.5, Math.min(14.5, camState.targetRadius + e.deltaY * 0.004));
+      }, { passive: false });
+    }
+
+    function raycastInteractive(clientX, clientY, dom) {
+      if (!raycaster || !camera) return null;
+      const rect = dom.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(mouse, camera);
+
+      const targets = state.instrument === 'harp'
+        ? stringObjects.map((o) => o.hitMesh)
+        : bottleObjects.map((o) => o.hitMesh);
+
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0 && hits[0].object.userData) {
+        return hits[0].object.userData;
+      }
+      return null;
+    }
+
+    function handleResize() {
+      const container = document.getElementById('stageWrap');
+      if (!container || !renderer || !camera) return;
+      const w = container.clientWidth || 700;
+      const h = container.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    // =========================================================================
+    // 6. REAL-TIME ANIMATION LOOP (3D + OSCILLOSCOPE WAVE)
+    // =========================================================================
+    let prevTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      // Smooth camera orbit interpolation
+      camState.theta += (camState.targetTheta - camState.theta) * 0.12;
+      camState.phi += (camState.targetPhi - camState.phi) * 0.12;
+      camState.radius += (camState.targetRadius - camState.radius) * 0.12;
+
+      if (camera) {
+        const sinP = Math.sin(camState.phi);
+        camera.position.set(
+          camState.lookAt.x + camState.radius * sinP * Math.sin(camState.theta),
+          camState.lookAt.y + camState.radius * Math.cos(camState.phi),
+          camState.lookAt.z + camState.radius * sinP * Math.cos(camState.theta)
+        );
+        camera.lookAt(camState.lookAt);
+      }
+
+      // Animate 3D Vibrating Strings
+      if (state.instrument === 'harp') {
+        for (let i = 0; i < 5; i++) {
+          const s = state.strings[i];
+          const obj = stringObjects[i];
+          if (!obj) continue;
+
+          if (s.amp > 0.002) {
+            // Visual oscillation speed proportional to pitch frequency!
+            const visualOmega = 16 + (s.freq / 450) * 38;
+            s.phase += dt * visualOmega;
+            s.amp *= Math.pow(0.18, dt); // smooth natural decay
+          } else {
+            s.amp = 0;
+          }
+
+          const radius = 0.017 + (s.thk - 1) * 0.0095;
+          const activeLen = obj.activeTopY - obj.yBottom;
+          const segCount = obj.segMeshes.length;
+          const segH = activeLen / segCount;
+          const maxDisp = 0.19 * s.amp;
+
+          for (let k = 0; k < segCount; k++) {
+            const t0 = k / segCount;
+            const t1 = (k + 1) / segCount;
+            const tm = (t0 + t1) * 0.5;
+            // Standing wave fundamental mode: sin(pi * t)
+            const dx0 = Math.sin(Math.PI * t0) * Math.sin(s.phase) * maxDisp;
+            const dx1 = Math.sin(Math.PI * t1) * Math.sin(s.phase) * maxDisp;
+            const dxm = (dx0 + dx1) * 0.5;
+            const slope = (dx1 - dx0) / segH;
+
+            const seg = obj.segMeshes[k];
+            seg.position.set(obj.x + dxm, obj.yBottom + tm * activeLen, 0);
+            seg.scale.set(radius, segH * 1.06, radius);
+            seg.rotation.z = -Math.atan(slope);
+          }
+
+          // Subtle glow pulse while vibrating
+          const isSel = i === state.selectedString;
+          const isHover = hoveredObj && hoveredObj.type === 'string' && hoveredObj.index === i;
+          obj.vibMat.emissiveIntensity = (isSel ? 0.34 : isHover ? 0.28 : 0.12) + s.amp * 0.55;
+        }
+      }
+
+      // Animate 3D Bottles, Spoon Tap, and Air Blow Puff
+      if (state.instrument === 'bottles') {
+        const tSec = now * 0.001;
+        for (let i = 0; i < 5; i++) {
+          const b = state.bottles[i];
+          const obj = bottleObjects[i];
+          if (!obj) continue;
+
+          if (b.pulse > 0.004) {
+            b.pulse *= Math.pow(0.12, dt);
+          } else {
+            b.pulse = 0;
+          }
+
+          const isSel = i === state.selectedBottle;
+          const isHover = hoveredObj && hoveredObj.type === 'bottle' && hoveredObj.index === i;
+
+          // Subtle vibration shake when tapped
+          if (state.bottleMode === 'tap' && b.pulse > 0.01) {
+            const hz = calcBottleHz(b.waterPct, 'tap');
+            const shakeSpeed = 24 + (hz / 500) * 32;
+            obj.group.position.x = obj.x + Math.sin(tSec * shakeSpeed) * 0.045 * b.pulse;
+            obj.meniscus.scale.set(1 + Math.sin(tSec * 25) * 0.06 * b.pulse, 1 + Math.cos(tSec * 25) * 0.06 * b.pulse, 1);
+          } else {
+            obj.group.position.x = obj.x;
+            obj.meniscus.scale.set(1, 1, 1);
+          }
+
+          // Gently bob air column rings in Blow mode (faster when pitch is higher!)
+          if (state.bottleMode === 'blow') {
+            const hz = calcBottleHz(b.waterPct, 'blow');
+            const bobSpeed = 3.5 + (hz / 500) * 6.5;
+            for (let r = 0; r < obj.airRings.length; r++) {
+              const ring = obj.airRings[r];
+              ring.material.opacity = (isSel ? 0.42 : 0.22) + b.pulse * 0.55;
+              const sc = (ring.position.y > 2.38 ? 0.52 : 1.0) * (1 + Math.sin(tSec * bobSpeed + r * 1.4) * (0.06 + b.pulse * 0.18));
+              ring.scale.set(sc, sc, 1);
+            }
+          }
+
+          obj.waterMat.emissiveIntensity = (isSel ? 0.24 : isHover ? 0.18 : 0.06) + b.pulse * 0.42;
+        }
+
+        // Spoon Tap Animation
+        if (spoonRig && spoonAnim.active) {
+          spoonAnim.t += dt * 3.8;
+          const bObj = bottleObjects[spoonAnim.targetIdx];
+          if (bObj) {
+            spoonRig.visible = true;
+            const swing = Math.sin(Math.min(Math.PI, spoonAnim.t * Math.PI));
+            spoonRig.position.set(bObj.x + 0.52 + (1 - swing) * 0.35, 1.55, 0.38);
+            spoonRig.rotation.y = -0.35 + swing * 0.45;
+            spoonRig.rotation.z = -0.25 + swing * 0.3;
+          }
+          if (spoonAnim.t >= 1.05) {
+            spoonAnim.active = false;
+            spoonRig.visible = false;
+          }
+        }
+
+        // Air Blow Puff Animation
+        if (blowPuffRig && blowAnim.active) {
+          blowAnim.t += dt * 1.9;
+          const bObj = bottleObjects[blowAnim.targetIdx];
+          if (bObj) {
+            blowPuffRig.visible = true;
+            blowPuffRig.position.set(bObj.x - 0.32 + blowAnim.t * 0.58, 3.56, 0);
+            blowPuffRig.children.forEach((ring, idx) => {
+              const s = 0.8 + blowAnim.t * (0.85 + idx * 0.2);
+              ring.scale.set(s, s, 1);
+              ring.material.opacity = Math.max(0, (1 - blowAnim.t) * 0.78);
+            });
+          }
+          if (blowAnim.t >= 1.0) {
+            blowAnim.active = false;
+            blowPuffRig.visible = false;
+          }
+        }
+      }
+
+      // Animate Golden Selection Rings gently pulsing
+      const pulseScale = 1 + Math.sin(now * 0.005) * 0.07;
+      if (harpSelectionRing) harpSelectionRing.scale.set(pulseScale, pulseScale, 1);
+      if (bottleSelectionRing) bottleSelectionRing.scale.set(pulseScale, pulseScale, 1);
+
+      // Animate expanding 3D Soundwave Rings
+      for (let i = soundRings.length - 1; i >= 0; i--) {
+        const sr = soundRings[i];
+        sr.age += dt;
+        const p = sr.age / sr.maxAge;
+        if (p >= 1) {
+          fxGroup.remove(sr.mesh);
+          sr.mesh.geometry.dispose();
+          sr.mesh.material.dispose();
+          soundRings.splice(i, 1);
+        } else {
+          const sc = 1 + p * 3.6 * sr.speed * 0.5;
+          sr.mesh.scale.set(sc, sc, 1);
+          sr.mesh.position.y += dt * 0.75;
+          sr.mesh.material.opacity = (1 - p) * 0.8;
+        }
+      }
+
+      // Animate 3D Confetti Particles
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const cp = confettiParticles[i];
+        cp.age += dt;
+        if (cp.age >= cp.maxAge) {
+          fxGroup.remove(cp.mesh);
+          cp.mesh.geometry.dispose();
+          cp.mesh.material.dispose();
+          confettiParticles.splice(i, 1);
+        } else {
+          cp.vy -= 5.8 * dt;
+          cp.mesh.position.x += cp.vx * dt;
+          cp.mesh.position.y += cp.vy * dt;
+          cp.mesh.position.z += cp.vz * dt;
+          cp.mesh.rotation.x += cp.rotSpeed * dt;
+          cp.mesh.rotation.y += cp.rotSpeed * 0.8 * dt;
+        }
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+
+      drawMiniOscilloscope(now);
+    }
+
+    // Mini real-time oscilloscope showing slow waves (low pitch) vs fast squished waves (high pitch)
+    function drawMiniOscilloscope(now) {
+      const canvas = document.getElementById('waveCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle centre line
+      ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      const hz = state.lastHz || 330;
+      const cycles = 1.4 + (hz - 140) / 105; // low Hz = few wide waves, high Hz = many tight waves
+      const elapsed = (now - state.lastPlayedTime) / 1000;
+      const ampDecay = elapsed < 1.6 ? Math.max(0.32, 1 - elapsed * 0.42) : 0.32;
+      const amp = (h * 0.38) * ampDecay;
+      const phase = now * 0.008 * (hz / 300);
+
+      const cat = getPitchCategory(hz);
+      ctx.strokeStyle = cat.label === 'Low Pitch' ? '#fb7185' : cat.label === 'Medium Pitch' ? '#34d399' : '#a78bfa';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x++) {
+        const y = h / 2 + Math.sin((x / w) * Math.PI * 2 * cycles - phase) * amp;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // =========================================================================
+    // 7. UI SYNCHRONISATION & DYNAMIC SCIENCE SECRET CARD
+    // =========================================================================
+    function updatePitchHUD(hz) {
+      const cat = getPitchCategory(hz);
+      document.getElementById('hudHz').textContent = hz + ' Hz';
+      document.getElementById('hudNoteName').textContent = hzToNoteName(hz);
+      const speedEl = document.getElementById('hudSpeedLabel');
+      speedEl.textContent = cat.label;
+      speedEl.className = 'font-display font-bold text-xs ' + cat.colour;
+      document.getElementById('hudVibText').textContent = hz + ' vibrations/sec';
+      updateArcadeGauge();
+    }
+
+    function updateScienceSecret(customTitle, customBody) {
+      const titleEl = document.getElementById('secretTitle');
+      const bodyEl = document.getElementById('secretBody');
+      if (customTitle && customBody) {
+        titleEl.textContent = customTitle;
+        bodyEl.innerHTML = customBody;
+        return;
+      }
+      if (state.instrument === 'harp') {
+        const s = state.strings[state.selectedString];
+        titleEl.textContent = 'Science Secret: String Pitch (Mersenne’s Rules)';
+        bodyEl.innerHTML =
+          'String ' + (state.selectedString + 1) + ' is <strong>' + s.len + ' cm</strong> long, tension <strong>' + s.ten + '</strong>, thickness <strong>' + (0.8 + (s.thk - 1) * 0.25).toFixed(2) + ' mm</strong> (' + calcStringHz(s) + ' Hz). ' +
+          'Making a string <strong>shorter</strong>, <strong>tighter</strong>, or <strong>thinner</strong> makes it vibrate faster → <strong>higher pitch</strong>!';
+      } else if (state.bottleMode === 'blow') {
+        const b = state.bottles[state.selectedBottle];
+        const airCm = (BOTTLE_TOTAL_CM * (1 - b.waterPct / 100)).toFixed(1);
+        titleEl.textContent = 'Science Secret: Blowing Across a Bottle (Wind)';
+        bodyEl.innerHTML =
+          'When you <strong>blow across the top</strong>, the <strong>air column</strong> (' + airCm + ' cm tall) vibrates! ' +
+          'Adding MORE water leaves a <strong>shorter air column</strong>, which vibrates faster and makes a <strong>HIGHER pitch</strong>!';
+      } else {
+        const b = state.bottles[state.selectedBottle];
+        const waterCm = (BOTTLE_TOTAL_CM * (b.waterPct / 100)).toFixed(1);
+        titleEl.textContent = 'Science Secret: Tapping a Bottle with a Spoon (Percussion)';
+        bodyEl.innerHTML =
+          'When you <strong>tap the side</strong>, the <strong>glass + water</strong> (' + waterCm + ' cm deep) vibrate together! ' +
+          'Adding MORE water makes the bottle <strong>heavier</strong>, so it vibrates slower and makes a <strong>LOWER pitch</strong>!';
+      }
+    }
+
+    function syncControlsUI() {
+      // Harp pills & sliders
+      const harpPills = document.getElementById('harpStringPills');
+      harpPills.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const hz = calcStringHz(state.strings[i]);
+        const isSel = i === state.selectedString;
+        const isArcadeTarget = state.arcade.active && state.arcade.roundType === 'harp' && state.arcade.targetIndex === i;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tactile-btn py-1.5 px-1 rounded-xl text-center border-2 transition ' +
+          (isSel ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300') +
+          (isArcadeTarget ? ' pulse-ring' : '');
+        btn.innerHTML =
+          '<div class="font-display font-bold text-xs flex items-center justify-center gap-1">' +
+          '<span class="w-2 h-2 rounded-full inline-block" style="background:' + STRING_CSS[i] + '"></span>S' + (i + 1) +
+          (isArcadeTarget ? '🎯' : '') + '</div>' +
+          '<div class="text-[10px] ' + (isSel ? 'text-indigo-100' : 'text-slate-500') + '">' + hz + ' Hz</div>';
+        btn.addEventListener('click', () => triggerString(i, false));
+        harpPills.appendChild(btn);
+      }
+
+      const selS = state.strings[state.selectedString];
+      const selSHz = calcStringHz(selS);
+      document.getElementById('harpSelectedSummary').textContent = 'String ' + (state.selectedString + 1) + ' • ' + selSHz + ' Hz (' + hzToNoteName(selSHz) + ')';
+      document.getElementById('sliderHarpLen').value = selS.len;
+      document.getElementById('valHarpLen').textContent = selS.len + ' cm';
+      document.getElementById('sliderHarpTen').value = selS.ten;
+      document.getElementById('valHarpTen').textContent = getTensionText(selS.ten);
+      document.getElementById('sliderHarpThk').value = selS.thk;
+      document.getElementById('valHarpThk').textContent = getThicknessText(selS.thk);
+
+      // Bottle pills & sliders
+      const bottlePills = document.getElementById('bottlePills');
+      bottlePills.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const hz = calcBottleHz(state.bottles[i].waterPct, state.bottleMode);
+        const isSel = i === state.selectedBottle;
+        const isArcadeTarget = state.arcade.active && state.arcade.roundType !== 'harp' && state.arcade.targetIndex === i;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tactile-btn py-1.5 px-1 rounded-xl text-center border-2 transition ' +
+          (isSel ? 'bg-cyan-600 text-white border-cyan-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-cyan-300') +
+          (isArcadeTarget ? ' pulse-ring' : '');
+        btn.innerHTML =
+          '<div class="font-display font-bold text-xs flex items-center justify-center gap-1">' +
+          '<span class="w-2 h-2 rounded-full inline-block" style="background:' + BOTTLE_CSS[i] + '"></span>B' + (i + 1) +
+          (isArcadeTarget ? '🎯' : '') + '</div>' +
+          '<div class="text-[10px] ' + (isSel ? 'text-cyan-100' : 'text-slate-500') + '">' + hz + ' Hz</div>';
+        btn.addEventListener('click', () => triggerBottle(i, false));
+        bottlePills.appendChild(btn);
+      }
+
+      const selB = state.bottles[state.selectedBottle];
+      const selBHz = calcBottleHz(selB.waterPct, state.bottleMode);
+      const waterCm = (BOTTLE_TOTAL_CM * (selB.waterPct / 100)).toFixed(1);
+      const airCm = (BOTTLE_TOTAL_CM - parseFloat(waterCm)).toFixed(1);
+      document.getElementById('bottleSelectedSummary').textContent = 'Bottle ' + (state.selectedBottle + 1) + ' • ' + selBHz + ' Hz (' + hzToNoteName(selBHz) + ')';
+      document.getElementById('sliderWater').value = selB.waterPct;
+      document.getElementById('valWaterPct').textContent = selB.waterPct + '% full';
+      document.getElementById('valAirCm').textContent = airCm + ' cm';
+      document.getElementById('valWaterCm').textContent = waterCm + ' cm';
+
+      updateScienceSecret();
+      updateArcadeGauge();
+    }
+
+    function switchInstrument(inst) {
+      state.instrument = inst;
+      const isHarp = inst === 'harp';
+
+      document.getElementById('panelHarp').classList.toggle('hidden', !isHarp);
+      document.getElementById('panelBottles').classList.toggle('hidden', isHarp);
+
+      const btnH = document.getElementById('btnInstHarp');
+      const btnB = document.getElementById('btnInstBottles');
+      if (isHarp) {
+        btnH.className = 'tactile-btn p-3 rounded-2xl border-2 text-left bg-indigo-600 text-white border-indigo-700 shadow-md';
+        btnH.querySelector('div:last-child').className = 'text-[11px] text-indigo-100 mt-0.5';
+        btnB.className = 'tactile-btn p-3 rounded-2xl border-2 text-left bg-white text-slate-700 border-slate-200 hover:border-cyan-400';
+        btnB.querySelector('div:last-child').className = 'text-[11px] text-slate-500 mt-0.5';
+        document.getElementById('hudInstrumentBadge').innerHTML = '<span class="text-lg">🎸</span><span class="font-display font-bold text-sm text-slate-800">5-String Harp</span>';
+        document.getElementById('stageHintText').textContent = 'Click any 3D string to pluck it • Drag empty space to orbit';
+      } else {
+        btnB.className = 'tactile-btn p-3 rounded-2xl border-2 text-left bg-cyan-600 text-white border-cyan-700 shadow-md';
+        btnB.querySelector('div:last-child').className = 'text-[11px] text-cyan-100 mt-0.5';
+        btnH.className = 'tactile-btn p-3 rounded-2xl border-2 text-left bg-white text-slate-700 border-slate-200 hover:border-indigo-400';
+        btnH.querySelector('div:last-child').className = 'text-[11px] text-slate-500 mt-0.5';
+        document.getElementById('hudInstrumentBadge').innerHTML = '<span class="text-lg">🧪</span><span class="font-display font-bold text-sm text-slate-800">5-Bottle Xylophone</span>';
+        document.getElementById('stageHintText').textContent = 'Click any 3D bottle to ' + (state.bottleMode === 'blow' ? 'blow across it' : 'tap it with the spoon') + ' • Drag to orbit';
+      }
+
+      updateInstrumentVisibility();
+      updateAll3DVisuals();
+      const hz = isHarp
+        ? calcStringHz(state.strings[state.selectedString])
+        : calcBottleHz(state.bottles[state.selectedBottle].waterPct, state.bottleMode);
+      state.lastHz = hz;
+      updatePitchHUD(hz);
+      syncControlsUI();
+    }
+
+    function setBottleMode(mode) {
+      state.bottleMode = mode;
+      const isBlow = mode === 'blow';
+      const btnBlow = document.getElementById('btnModeBlow');
+      const btnTap = document.getElementById('btnModeTap');
+
+      if (isBlow) {
+        btnBlow.className = 'tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow flex flex-col items-center';
+        btnBlow.querySelector('span:last-child').className = 'text-[10px] font-medium opacity-90';
+        btnTap.className = 'tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-amber-50 flex flex-col items-center';
+        btnTap.querySelector('span:last-child').className = 'text-[10px] font-medium text-slate-500';
+      } else {
+        btnTap.className = 'tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-amber-500 text-amber-950 shadow flex flex-col items-center';
+        btnTap.querySelector('span:last-child').className = 'text-[10px] font-medium opacity-90';
+        btnBlow.className = 'tactile-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-cyan-50 flex flex-col items-center';
+        btnBlow.querySelector('span:last-child').className = 'text-[10px] font-medium text-slate-500';
+      }
+
+      if (state.instrument === 'bottles') {
+        document.getElementById('stageHintText').textContent = 'Click any 3D bottle to ' + (isBlow ? 'blow across it' : 'tap it with the spoon') + ' • Drag to orbit';
+      }
+
+      updateAll3DVisuals();
+      const hz = calcBottleHz(state.bottles[state.selectedBottle].waterPct, state.bottleMode);
+      state.lastHz = hz;
+      updatePitchHUD(hz);
+      syncControlsUI();
+    }
+
+    function applyHarpPreset(preset) {
+      if (preset === 'length') {
+        const lens = [90, 78, 65, 52, 40];
+        state.strings.forEach((s, i) => { s.len = lens[i]; s.ten = 5; s.thk = 3; });
+        updateScienceSecret('📏 Fair Test: Changing String Length Only!', 'All 5 strings have the <strong>exact same tightness (5) and thickness (1.30 mm)</strong> — only <strong>Length</strong> changes! Press "Strum All 5!" to hear short strings play higher notes.');
+      } else if (preset === 'tension') {
+        const tens = [2, 4, 6, 8, 10];
+        state.strings.forEach((s, i) => { s.len = 65; s.ten = tens[i]; s.thk = 3; });
+        updateScienceSecret('🔧 Fair Test: Changing String Tightness Only!', 'All 5 strings have the <strong>exact same length (65 cm) and thickness (1.30 mm)</strong> — watch the brass tuning pegs turn as <strong>Tension</strong> increases from loose to tight!');
+      } else if (preset === 'thickness') {
+        const thks = [5, 4, 3, 2, 1];
+        state.strings.forEach((s, i) => { s.len = 65; s.ten = 5; s.thk = thks[i]; });
+        updateScienceSecret('🧵 Fair Test: Changing String Thickness Only!', 'All 5 strings have the <strong>exact same length (65 cm) and tightness (5)</strong> — only <strong>Thickness</strong> changes from thick (left) to thin (right)!');
+      } else {
+        const lens = [86, 75, 65, 55, 46];
+        const tens = [4, 5, 5, 6, 7];
+        const thks = [4, 3, 3, 2, 2];
+        state.strings.forEach((s, i) => { s.len = lens[i]; s.ten = tens[i]; s.thk = thks[i]; });
+      }
+      updateAll3DVisuals();
+      syncControlsUI();
+      strumAllStrings();
+    }
+
+    function applyBottlePreset(preset) {
+      const levels = preset === 'equal' ? [45, 45, 45, 45, 45] : [10, 28, 46, 64, 82];
+      state.bottles.forEach((b, i) => { b.waterPct = levels[i]; });
+      updateAll3DVisuals();
+      syncControlsUI();
+    }
+
+    // =========================================================================
+    // 8. "MATCH THE PITCH!" EAR-TRAINING ARCADE GAME
+    // =========================================================================
+    function getPlayerCurrentArcadeHz() {
+      const a = state.arcade;
+      if (a.roundType === 'harp') {
+        return calcStringHz(state.strings[a.targetIndex]);
+      }
+      return calcBottleHz(state.bottles[a.targetIndex].waterPct, a.roundType);
+    }
+
+    function playMysteryTargetSound() {
+      const a = state.arcade;
+      if (!a.active) return;
+      if (a.roundType === 'harp') playPluckNote(a.targetHz, 1.35);
+      else if (a.roundType === 'blow') playBottleBlowNote(a.targetHz, 1.0);
+      else playBottleTapNote(a.targetHz, 0.9);
+    }
+
+    function startArcadeRound() {
+      const a = state.arcade;
+      a.active = true;
+      a.solved = false;
+      a.attempts = 0;
+
+      // Pick round type
+      if (a.modeChoice === 'mixed') {
+        const choices = ['harp', 'blow', 'tap'];
+        a.roundType = choices[Math.floor(Math.random() * choices.length)];
+      } else {
+        a.roundType = a.modeChoice;
+      }
+
+      a.targetIndex = 2; // Centre string 3 or bottle 3 so it's crystal clear!
+
+      if (a.roundType === 'harp') {
+        switchInstrument('harp');
+        state.selectedString = a.targetIndex;
+        // Pick a reachable target pitch between 230 and 620 Hz
+        const tLen = 44 + Math.floor(Math.random() * 42);
+        const tTen = 3 + Math.floor(Math.random() * 7);
+        const tThk = 2 + Math.floor(Math.random() * 3);
+        a.targetHz = calcStringHz({ len: tLen, ten: tTen, thk: tThk });
+
+        // Reset String 3 away from target so player must actually tune it
+        state.strings[a.targetIndex].len = tLen < 65 ? 82 : 46;
+        state.strings[a.targetIndex].ten = 5;
+        state.strings[a.targetIndex].thk = 3;
+
+        document.getElementById('arcadeMissionText').textContent =
+          '🎸 Tune String 3 (Length, Tightness or Thickness) to match the mystery harp note!';
+        document.getElementById('stageChallengeHint').textContent =
+          'Tune String 3 to match the mystery note (±25 Hz)!';
+      } else {
+        switchInstrument('bottles');
+        setBottleMode(a.roundType);
+        state.selectedBottle = a.targetIndex;
+        const targetWater = 10 + Math.floor(Math.random() * 70);
+        a.targetHz = calcBottleHz(targetWater, a.roundType);
+
+        // Start Bottle 3 at a different water level
+        state.bottles[a.targetIndex].waterPct = targetWater > 45 ? 12 : 76;
+
+        const verb = a.roundType === 'blow' ? '💨 Blow Mode: Fill or empty Bottle 3' : '🥢 Tap Mode: Fill or empty Bottle 3';
+        document.getElementById('arcadeMissionText').textContent = verb + ' to match the mystery bottle note!';
+        document.getElementById('stageChallengeHint').textContent =
+          (a.roundType === 'blow' ? '💨 Blow: ' : '🥢 Tap: ') + 'Adjust Bottle 3 water level (±25 Hz)!';
+      }
+
+      document.getElementById('stageChallengeBanner').classList.remove('hidden');
+      document.getElementById('btnArcadePlayTarget').disabled = false;
+      document.getElementById('btnArcadePlayMine').disabled = false;
+      document.getElementById('btnArcadeCheck').disabled = false;
+
+      document.getElementById('arcadeFeedbackBox').innerHTML =
+        '<div class="font-bold text-indigo-800">👂 Listen closely!</div>' +
+        '<p class="mt-1 text-xs text-slate-600">We just played the mystery target note. Now adjust the sliders above, click your 3D ' +
+        (a.roundType === 'harp' ? 'String 3' : 'Bottle 3') + ' to test it, and press <strong>Check My Match!</strong></p>';
+
+      updateAll3DVisuals();
+      syncControlsUI();
+      updateArcadeGauge();
+
+      setTimeout(() => playMysteryTargetSound(), 120);
+    }
+
+    function checkArcadeMatch() {
+      const a = state.arcade;
+      if (!a.active || a.solved) return;
+      a.attempts++;
+
+      const myHz = getPlayerCurrentArcadeHz();
+      const diff = myHz - a.targetHz;
+      const absDiff = Math.abs(diff);
+
+      // Play player's note so they hear it
+      if (a.roundType === 'harp') triggerString(a.targetIndex, false);
+      else triggerBottle(a.targetIndex, false);
+
+      const fb = document.getElementById('arcadeFeedbackBox');
+
+      if (absDiff <= 25) {
+        a.solved = true;
+        a.streak++;
+        const bonus = absDiff <= 10 ? 150 : 100;
+        const streakBonus = (a.streak - 1) * 25;
+        a.score += bonus + streakBonus;
+
+        document.getElementById('arcadeScore').textContent = a.score;
+        document.getElementById('arcadeStreak').textContent = a.streak;
+        document.getElementById('tabScoreBadge').textContent = a.score + ' pts';
+
+        fb.innerHTML =
+          '<div class="font-display font-bold text-emerald-700 text-base">🎉 Brilliant Match! (+' + (bonus + streakBonus) + ' pts)</div>' +
+          '<p class="text-xs text-slate-700 mt-1">Target was <strong>' + a.targetHz + ' Hz</strong> (' + hzToNoteName(a.targetHz) + ') and yours was <strong>' + myHz + ' Hz</strong> — off by only <strong>' + absDiff + ' Hz</strong>!</p>' +
+          '<p class="text-xs text-emerald-700 font-semibold mt-1">Press "Start New Round" to keep your 🔥 ' + a.streak + ' streak going!</p>';
+
+        playCelebrationChime();
+        spawn3DConfetti();
+        updateArcadeGauge(true);
+      } else {
+        a.streak = 0;
+        document.getElementById('arcadeStreak').textContent = '0';
+        playSoftTryAgain();
+
+        let sciHint = '';
+        if (diff < 0) {
+          // Player pitch is TOO LOW -> needs HIGHER pitch
+          if (a.roundType === 'harp') {
+            sciHint = 'Try making String 3 <strong>shorter</strong>, <strong>tighter</strong>, or <strong>thinner</strong> so it vibrates faster!';
+          } else if (a.roundType === 'blow') {
+            sciHint = 'In <strong>Blow mode</strong>, add <strong>MORE water</strong> to make a shorter air column that vibrates faster!';
+          } else {
+            sciHint = 'In <strong>Tap mode</strong>, pour <strong>OUT some water</strong> so the lighter bottle vibrates faster!';
+          }
+          fb.innerHTML =
+            '<div class="font-display font-bold text-rose-600">📉 Too Low! (You are at ' + myHz + ' Hz)</div>' +
+            '<p class="text-xs text-slate-700 mt-1">You need a <strong>HIGHER pitch</strong> (faster vibrations). ' + sciHint + '</p>';
+        } else {
+          // Player pitch is TOO HIGH -> needs LOWER pitch
+          if (a.roundType === 'harp') {
+            sciHint = 'Try making String 3 <strong>longer</strong>, <strong>looser</strong>, or <strong>thicker</strong> so it vibrates slower!';
+          } else if (a.roundType === 'blow') {
+            sciHint = 'In <strong>Blow mode</strong>, pour <strong>OUT some water</strong> to make a longer air column that vibrates slower!';
+          } else {
+            sciHint = 'In <strong>Tap mode</strong>, add <strong>MORE water</strong> so the heavier bottle vibrates slower!';
+          }
+          fb.innerHTML =
+            '<div class="font-display font-bold text-amber-700">📈 Too High! (You are at ' + myHz + ' Hz)</div>' +
+            '<p class="text-xs text-slate-700 mt-1">You need a <strong>LOWER pitch</strong> (slower vibrations). ' + sciHint + '</p>';
+        }
+      }
+    }
+
+    function updateArcadeGauge(revealTarget) {
+      const a = state.arcade;
+      const minHz = 180;
+      const maxHz = 820;
+      const hzToPct = (hz) => Math.max(2, Math.min(96, ((hz - minHz) / (maxHz - minHz)) * 100));
+
+      const currentHz = a.active ? getPlayerCurrentArcadeHz() : state.lastHz;
+      const dot = document.getElementById('gaugePlayerDot');
+      if (dot) dot.style.left = 'calc(' + hzToPct(currentHz).toFixed(1) + '% - 7px)';
+
+      const zone = document.getElementById('gaugeTargetZone');
+      const sum = document.getElementById('arcadeHzSummary');
+      const shouldShow = a.active && (a.showHelper || a.solved || revealTarget);
+
+      if (shouldShow && zone) {
+        const leftPct = hzToPct(a.targetHz - 25);
+        const rightPct = hzToPct(a.targetHz + 25);
+        zone.style.left = leftPct.toFixed(1) + '%';
+        zone.style.width = Math.max(4, rightPct - leftPct).toFixed(1) + '%';
+        zone.classList.remove('hidden');
+        sum.textContent = 'Target: ' + a.targetHz + ' Hz | Yours: ' + currentHz + ' Hz';
+      } else {
+        if (zone) zone.classList.add('hidden');
+        sum.textContent = a.active ? ('Target: ??? Hz | Yours: ' + currentHz + ' Hz') : 'Start a round to see your pitch!';
+      }
+    }
+
+    // =========================================================================
+    // 9. WIRE UP DOM EVENT LISTENERS
+    // =========================================================================
+    function bindUIEvents() {
+      // Mute toggle
+      document.getElementById('btnMute').addEventListener('click', () => {
+        state.muted = !state.muted;
+        const btn = document.getElementById('btnMute');
+        document.getElementById('muteIcon').textContent = state.muted ? '🔇' : '🔊';
+        document.getElementById('muteLabel').textContent = state.muted ? 'Muted' : 'Sound On';
+        btn.className = state.muted
+          ? 'tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-200 text-slate-700 border-2 border-slate-300 flex items-center gap-1.5'
+          : 'tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-100 text-emerald-800 border-2 border-emerald-300 hover:bg-emerald-200 flex items-center gap-1.5';
+      });
+
+      // Jump to Arcade tab
+      document.getElementById('btnJumpArcade').addEventListener('click', () => {
+        activateTab('arcade');
+        document.getElementById('explorerSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      // Camera presets
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cam-btn').forEach((b) => {
+            b.className = 'cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 text-slate-700 hover:bg-white shadow-sm border border-slate-200';
+          });
+          btn.className = 'cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm border border-indigo-700';
+
+          const mode = btn.getAttribute('data-cam');
+          if (mode === 'iso') {
+            camState.targetTheta = 0.26;
+            camState.targetPhi = 1.24;
+            camState.targetRadius = 9.6;
+          } else if (mode === 'front') {
+            camState.targetTheta = 0;
+            camState.targetPhi = 1.42;
+            camState.targetRadius = 9.2;
+          } else if (mode === 'top') {
+            camState.targetTheta = 0;
+            camState.targetPhi = 0.52;
+            camState.targetRadius = 9.8;
+          }
+        });
+      });
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        camState.targetRadius = Math.max(5.5, camState.targetRadius - 1.1);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        camState.targetRadius = Math.min(14.5, camState.targetRadius + 1.1);
+      });
+
+      // Instrument Switcher
+      document.getElementById('btnInstHarp').addEventListener('click', () => switchInstrument('harp'));
+      document.getElementById('btnInstBottles').addEventListener('click', () => switchInstrument('bottles'));
+
+      // Harp Sliders
+      document.getElementById('sliderHarpLen').addEventListener('input', (e) => {
+        state.strings[state.selectedString].len = parseInt(e.target.value, 10);
+        updateAll3DVisuals();
+        const hz = calcStringHz(state.strings[state.selectedString]);
+        state.lastHz = hz;
+        updatePitchHUD(hz);
+        syncControlsUI();
+      });
+      document.getElementById('sliderHarpLen').addEventListener('change', () => {
+        triggerString(state.selectedString, false);
+      });
+
+      document.getElementById('sliderHarpTen').addEventListener('input', (e) => {
+        state.strings[state.selectedString].ten = parseInt(e.target.value, 10);
+        updateAll3DVisuals();
+        const hz = calcStringHz(state.strings[state.selectedString]);
+        state.lastHz = hz;
+        updatePitchHUD(hz);
+        syncControlsUI();
+      });
+      document.getElementById('sliderHarpTen').addEventListener('change', () => {
+        triggerString(state.selectedString, false);
+      });
+
+      document.getElementById('sliderHarpThk').addEventListener('input', (e) => {
+        state.strings[state.selectedString].thk = parseInt(e.target.value, 10);
+        updateAll3DVisuals();
+        const hz = calcStringHz(state.strings[state.selectedString]);
+        state.lastHz = hz;
+        updatePitchHUD(hz);
+        syncControlsUI();
+      });
+      document.getElementById('sliderHarpThk').addEventListener('change', () => {
+        triggerString(state.selectedString, false);
+      });
+
+      document.getElementById('btnStrumAll').addEventListener('click', strumAllStrings);
+
+      document.querySelectorAll('[data-harp-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => applyHarpPreset(btn.getAttribute('data-harp-preset')));
+      });
+
+      // Bottle Controls
+      document.getElementById('btnModeBlow').addEventListener('click', () => setBottleMode('blow'));
+      document.getElementById('btnModeTap').addEventListener('click', () => setBottleMode('tap'));
+      document.getElementById('btnPlayAllBottles').addEventListener('click', playAllBottles);
+      document.getElementById('btnCompareBlowTap').addEventListener('click', runBlowVsTapDemo);
+      document.getElementById('btnCompareDemoFromTab').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(runBlowVsTapDemo, 300);
+      });
+
+      document.getElementById('sliderWater').addEventListener('input', (e) => {
+        state.bottles[state.selectedBottle].waterPct = parseInt(e.target.value, 10);
+        updateAll3DVisuals();
+        const hz = calcBottleHz(state.bottles[state.selectedBottle].waterPct, state.bottleMode);
+        state.lastHz = hz;
+        updatePitchHUD(hz);
+        syncControlsUI();
+      });
+      document.getElementById('sliderWater').addEventListener('change', () => {
+        triggerBottle(state.selectedBottle, false);
+      });
+
+      document.querySelectorAll('[data-bottle-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyBottlePreset(btn.getAttribute('data-bottle-preset'));
+          playAllBottles();
+        });
+      });
+
+      // Bottom Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab')));
+      });
+
+      // "Try It" buttons inside Tab 1
+      document.querySelectorAll('[data-try-demo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const demo = btn.getAttribute('data-try-demo');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (demo === 'harp-length') { switchInstrument('harp'); applyHarpPreset('length'); }
+          else if (demo === 'harp-tension') { switchInstrument('harp'); applyHarpPreset('tension'); }
+          else if (demo === 'harp-thickness') { switchInstrument('harp'); applyHarpPreset('thickness'); }
+          else if (demo === 'bottle-blow') { switchInstrument('bottles'); setBottleMode('blow'); applyBottlePreset('staircase'); playAllBottles(); }
+        });
+      });
+
+      // Arcade Buttons
+      document.querySelectorAll('.arcade-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.arcade.modeChoice = btn.getAttribute('data-arcade-mode');
+          document.querySelectorAll('.arcade-mode-btn').forEach((b) => {
+            b.className = 'arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+          });
+          btn.className = 'arcade-mode-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white';
+        });
+      });
+
+      document.getElementById('btnArcadeNew').addEventListener('click', startArcadeRound);
+      document.getElementById('btnArcadePlayTarget').addEventListener('click', playMysteryTargetSound);
+      document.getElementById('btnStageReplayTarget').addEventListener('click', playMysteryTargetSound);
+      document.getElementById('btnArcadePlayMine').addEventListener('click', () => {
+        if (!state.arcade.active) return;
+        if (state.arcade.roundType === 'harp') triggerString(state.arcade.targetIndex, false);
+        else triggerBottle(state.arcade.targetIndex, false);
+      });
+      document.getElementById('btnArcadeCheck').addEventListener('click', checkArcadeMatch);
+      document.getElementById('chkShowTargetHz').addEventListener('change', (e) => {
+        state.arcade.showHelper = e.target.checked;
+        updateArcadeGauge();
+      });
+    }
+
+    function activateTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
+      });
+      document.querySelectorAll('.tab-pane').forEach((p) => {
+        p.classList.toggle('hidden', p.id !== 'tab-' + tabName);
+      });
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      bindUIEvents();
+      initThree();
+      syncControlsUI();
+      updatePitchHUD(calcStringHz(state.strings[state.selectedString]));
+    });
+  })();
+  </script>
+</body>
+</html>

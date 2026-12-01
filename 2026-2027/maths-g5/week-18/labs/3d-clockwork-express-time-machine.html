@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Clockwork &amp; Express Time Machine — Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top left, #fef9ec 0%, #eef6ff 48%, #f4f1ff 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    #stage-container {
+      touch-action: none;
+      cursor: grab;
+      background: radial-gradient(circle at 50% 35%, #1e3358 0%, #0d182d 68%, #070d1a 100%);
+    }
+    #stage-container:active {
+      cursor: grabbing;
+    }
+    /* Custom chunky range slider */
+    input[type="range"].brass-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 50%, #f59e0b 100%);
+      outline: none;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.25);
+    }
+    input[type="range"].brass-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fef08a 0%, #f59e0b 55%, #b45309 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].brass-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].brass-slider::-moz-range-thumb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fef08a 0%, #f59e0b 55%, #b45309 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+    .ticket-card {
+      background-image: radial-gradient(circle at 0 50%, transparent 10px, #ffffff 10.5px),
+                        radial-gradient(circle at 100% 50%, transparent 10px, #ffffff 10.5px);
+      background-size: 51% 100%;
+      background-position: left, right;
+      background-repeat: no-repeat;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+    .train-active-glow {
+      animation: pulseGlow 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-slate-900/92 text-white border-b-2 border-amber-400/60 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 flex items-center justify-center text-2xl shadow-md border-2 border-amber-200/80">
+          🕰️
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-amber-300 leading-none">
+              3D Clockwork &amp; Express Time Machine
+            </h1>
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">
+              Stage 6 Maths · 6Gt.01
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            Explore Base-10 Decimal Time vs Base-60 Clock Time on the Grand Clockwork Station!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound" type="button" class="tactile-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-semibold text-amber-200" aria-label="Toggle sound effects">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 12-Column Interactive Studio -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <!-- LEFT 7 COLS: 3D Clockwork & Express Train Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 bg-slate-950 flex-1 min-h-[440px] sm:min-h-[540px] flex flex-col">
+          <!-- WebGL Canvas Container -->
+          <div id="stage-container" class="relative w-full flex-1 min-h-[440px] sm:min-h-[540px]">
+            <canvas id="three-canvas" class="block w-full h-full"></canvas>
+
+            <!-- Top-Left Live HUD Badges -->
+            <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2">
+              <div class="flex flex-wrap gap-2">
+                <div class="bg-slate-950/80 backdrop-blur-md border border-cyan-400/50 rounded-2xl px-3.5 py-2 shadow-lg">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Base-10 Decimal</div>
+                  <div id="hud-decimal" class="font-display text-xl sm:text-2xl font-bold text-white leading-tight">0.50 h</div>
+                </div>
+                <div class="bg-slate-950/80 backdrop-blur-md border border-amber-400/60 rounded-2xl px-3.5 py-2 shadow-lg">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Base-60 Clock</div>
+                  <div id="hud-clock" class="font-display text-xl sm:text-2xl font-bold text-amber-200 leading-tight">0 h 30 min</div>
+                </div>
+              </div>
+
+              <!-- Camera View Toggle Buttons -->
+              <div class="pointer-events-auto flex items-center gap-1 bg-slate-950/80 backdrop-blur-md p-1 rounded-2xl border border-slate-600/80 shadow-lg">
+                <button type="button" data-view="3d" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+                  3D View
+                </button>
+                <button type="button" data-view="front" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:bg-slate-800">
+                  Front
+                </button>
+                <button type="button" data-view="top" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:bg-slate-800">
+                  Top Track
+                </button>
+              </div>
+            </div>
+
+            <!-- Bottom Stage Strip: Legend + Drag Hint -->
+            <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 bg-slate-950/75 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3 py-1.5 text-[11px] font-semibold text-slate-200">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                  Outer Ring: Base-10 (0.0–1.0)
+                </span>
+                <span class="text-slate-500">•</span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                  Inner Ring: Base-60 (0–60)
+                </span>
+              </div>
+              <div class="bg-slate-950/75 backdrop-blur-md border border-slate-700/80 rounded-full px-3 py-1 text-[11px] font-semibold text-amber-200/90">
+                🖱️ Drag to orbit · Scroll to zoom
+              </div>
+            </div>
+
+            <!-- WebGL Fallback Notice (hidden unless WebGL fails) -->
+            <div id="webgl-fallback" class="hidden absolute inset-0 flex items-center justify-center p-6 text-center bg-slate-900/95 text-white">
+              <div class="max-w-sm space-y-2">
+                <div class="text-4xl">⚙️</div>
+                <h2 class="text-xl font-bold text-amber-300">3D View Unavailable</h2>
+                <p class="text-sm text-slate-300">Your browser could not start WebGL. You can still use the controls, Visual Decoder Bar, Cheat Sheet, and Express Ticket Master Arcade below!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <!-- Main Controls Card -->
+        <div class="bg-white rounded-3xl p-5 shadow-xl border-2 border-amber-200/90 space-y-4">
+          <!-- Mode Toggle -->
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+              1. Choose Your Time Machine Mode
+            </div>
+            <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+              <button id="mode-hours" type="button" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md">
+                ⏱️ Hours ⇄ Decimal
+              </button>
+              <button id="mode-minutes" type="button" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-slate-700 hover:bg-white">
+                ⏲️ Minutes ⇄ Decimal
+              </button>
+            </div>
+          </div>
+
+          <!-- Slider + Fine Steppers -->
+          <div class="bg-gradient-to-br from-slate-50 to-sky-50/70 rounded-2xl p-4 border border-sky-200/80 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="time-slider" class="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                2. Dial Decimal Time
+              </label>
+              <span id="slider-step-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
+                0.00 to 5.00 h (0.05 steps)
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <button id="btn-step-down" type="button" class="tactile-btn w-10 h-10 shrink-0 rounded-xl bg-white hover:bg-amber-50 border-2 border-slate-300 font-display text-xl font-bold text-slate-800 shadow-sm" aria-label="Decrease decimal time">
+                −
+              </button>
+              <input id="time-slider" type="range" min="0" max="5" step="0.05" value="0.5" class="brass-slider flex-1" />
+              <button id="btn-step-up" type="button" class="tactile-btn w-10 h-10 shrink-0 rounded-xl bg-white hover:bg-amber-50 border-2 border-slate-300 font-display text-xl font-bold text-slate-800 shadow-sm" aria-label="Increase decimal time">
+                +
+              </button>
+            </div>
+
+            <div class="flex justify-between text-[11px] font-bold text-slate-400 px-12">
+              <span>0.0</span>
+              <span>1.0</span>
+              <span>2.0</span>
+              <span>3.0</span>
+              <span>4.0</span>
+              <span>5.0</span>
+            </div>
+          </div>
+
+          <!-- Quick Landmark Buttons -->
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+              3. Quick Landmark Stops
+            </div>
+            <div id="landmark-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2">
+              <!-- Populated dynamically by JS -->
+            </div>
+          </div>
+
+          <!-- Train Action Row -->
+          <div class="grid grid-cols-12 gap-2 pt-1">
+            <button id="btn-run-train" type="button" class="col-span-8 tactile-btn py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 via-red-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-display font-bold text-base shadow-lg border-b-4 border-rose-800 flex items-center justify-center gap-2">
+              <span id="train-btn-icon">🚂</span>
+              <span id="train-btn-text">Run Train!</span>
+            </button>
+            <button id="btn-reset-clock" type="button" class="col-span-4 tactile-btn py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-sm border-b-4 border-slate-300">
+              ↺ Reset
+            </button>
+          </div>
+
+          <!-- Live Base-10 vs Base-60 Breakdown Badges -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="rounded-2xl p-3 bg-cyan-50 border-2 border-cyan-200">
+              <div class="text-[11px] font-extrabold uppercase tracking-wide text-cyan-800">Base-10 Split</div>
+              <div id="panel-base10-val" class="font-display text-lg font-bold text-slate-900 mt-0.5">0 + 0.50 h</div>
+              <div id="panel-base10-sub" class="text-xs font-medium text-cyan-900/80 mt-0.5">Whole + decimal part</div>
+            </div>
+            <div class="rounded-2xl p-3 bg-amber-50 border-2 border-amber-300">
+              <div class="text-[11px] font-extrabold uppercase tracking-wide text-amber-800">Base-60 Formula</div>
+              <div id="panel-base60-val" class="font-display text-lg font-bold text-slate-900 mt-0.5">0.50 × 60 = 30</div>
+              <div id="panel-base60-sub" class="text-xs font-medium text-amber-900/80 mt-0.5">0 h 30 min (30 min total)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Maths Secret Card (Busts 1.5 h != 1 h 50 min Trap!) -->
+        <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl p-4 sm:p-5 shadow-xl border-2 border-amber-400/70 relative overflow-hidden">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 shrink-0 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-xl font-bold shadow">
+              💡
+            </div>
+            <div class="space-y-1.5 flex-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h2 class="font-display text-base sm:text-lg font-bold text-amber-300">
+                  Maths Secret: Bust the 1.5 h Trap!
+                </h2>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/50">
+                  1.5 h ≠ 1 h 50 min
+                </span>
+              </div>
+              <p id="secret-live-text" class="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                Normal decimals use <strong class="text-cyan-300">Base-10</strong> (100 hundredths in 1), but clocks use <strong class="text-amber-300">Base-60</strong> (60 minutes in 1 hour)! Multiply the decimal part by <strong class="text-amber-300">60</strong>: <strong class="text-white">0.50 × 60 = 30 min</strong> — never 50 min!
+              </p>
+              <div id="secret-formula-pill" class="inline-flex items-center gap-2 mt-1 px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-cyan-200">
+                ⚡ Every 0.1 = 6 minutes (because 60 ÷ 10 = 6)
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM FULL-WIDTH TABBED EXPLORER -->
+    <section class="bg-white rounded-3xl shadow-xl border-2 border-slate-200/90 overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="flex flex-wrap items-center gap-2 p-3 sm:p-4 bg-slate-900 border-b-2 border-amber-400/50">
+        <button type="button" data-tab="decoder" class="explorer-tab tactile-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-amber-400 text-slate-950 shadow">
+          📊 1. Base-60 vs Base-10 Decoder
+        </button>
+        <button type="button" data-tab="cheatsheet" class="explorer-tab tactile-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base text-slate-200 hover:bg-slate-800">
+          🧭 2. Express Conversion Cheat Sheet
+        </button>
+        <button type="button" data-tab="arcade" class="explorer-tab tactile-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base text-slate-200 hover:bg-slate-800 flex items-center gap-2">
+          <span>🚆 3. Express Ticket Master Arcade</span>
+          <span id="tab-arcade-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500 text-white font-sans font-extrabold">
+            10 Tickets
+          </span>
+        </button>
+      </div>
+
+      <!-- TAB 1: BASE-60 vs BASE-10 VISUAL DECODER BAR -->
+      <div id="tab-decoder" class="tab-panel p-5 sm:p-6 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display text-xl sm:text-2xl font-bold text-slate-900">
+              Visual Decoder Bar: See Why 0.1 Always Equals 6!
+            </h3>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Tap any glowing <strong class="text-cyan-700">Base-10 tenth block</strong> below to snap the 3D Clockwork Tower and Express Train right to it!
+            </p>
+          </div>
+          <div class="px-3.5 py-2 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm font-bold text-indigo-900">
+            Fractional Part Now: <span id="decoder-live-readout" class="text-indigo-600">0.50 = 30 min</span>
+          </div>
+        </div>
+
+        <!-- Dual Aligned Bar Container -->
+        <div class="bg-slate-950 rounded-3xl p-4 sm:p-5 text-white space-y-4 border-2 border-slate-800 shadow-inner">
+          <!-- Top Bar: Base-10 Decimal Tenths -->
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                Base-10 Decimal Bar (10 equal tenths of 1.0)
+              </span>
+              <span class="text-xs font-semibold text-slate-400">Click any tenth!</span>
+            </div>
+            <div id="decoder-base10-bar" class="grid grid-cols-10 gap-1 sm:gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Alignment Ruler Pointer -->
+          <div class="relative h-7 bg-slate-900 rounded-xl border border-slate-700 overflow-hidden">
+            <div id="decoder-fill-bar" class="h-full bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-400 transition-all duration-300" style="width: 50%;"></div>
+            <div id="decoder-pointer-label" class="absolute inset-0 flex items-center justify-center text-xs font-extrabold tracking-wide text-white drop-shadow">
+              0.50 × 60 = 30 min
+            </div>
+          </div>
+
+          <!-- Bottom Bar: Base-60 Clock Units (10 blocks of 6) -->
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span id="decoder-base60-title" class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                Base-60 Clock Bar (60 minutes = ten 6-minute blocks)
+              </span>
+              <span class="text-xs font-semibold text-amber-200/80">Quarter Stops: 15 · 30 · 45</span>
+            </div>
+            <div id="decoder-base60-bar" class="grid grid-cols-10 gap-1 sm:gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Trap Buster Comparison Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl p-4 bg-rose-50 border-2 border-rose-200">
+            <div class="flex items-center gap-2 font-display font-bold text-rose-800 text-base">
+              <span>🚫</span> The Common Mistake (Base-10 Trap)
+            </div>
+            <p class="text-sm text-rose-900/90 mt-1.5">
+              Thinking <strong>1.5 hours = 1 hour 50 minutes</strong> treats an hour as if it had 100 minutes. That is wrong because a clock resets at <strong>60</strong>, not 100!
+            </p>
+            <div class="mt-2.5 flex items-center gap-2 text-xs font-bold text-rose-700 bg-white/80 rounded-xl px-3 py-2 border border-rose-200">
+              <span>❌ 1.5 h ≠ 1 h 50 min</span>
+              <span class="text-rose-300">|</span>
+              <span>❌ 2.4 h ≠ 2 h 40 min</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-emerald-50 border-2 border-emerald-200">
+            <div class="flex items-center gap-2 font-display font-bold text-emerald-800 text-base">
+              <span>✅</span> The Clockwork Master Rule (Base-60)
+            </div>
+            <p class="text-sm text-emerald-900/90 mt-1.5">
+              Keep the whole number, then multiply the decimal part by <strong>60</strong>! Remember: <strong>0.1 = 6</strong>, so <strong>0.4 = 4 × 6 = 24</strong> and <strong>0.5 = half of 60 = 30</strong>!
+            </p>
+            <div class="mt-2.5 flex items-center gap-2 text-xs font-bold text-emerald-800 bg-white/80 rounded-xl px-3 py-2 border border-emerald-200">
+              <span>✅ 1.5 h = 1 h 30 min</span>
+              <span class="text-emerald-300">|</span>
+              <span>✅ 2.4 h = 2 h 24 min</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: EXPRESS CONVERSION CHEAT SHEET -->
+      <div id="tab-cheatsheet" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display text-xl sm:text-2xl font-bold text-slate-900">
+              Express Conversion Cheat Sheet (0.1 to 0.9 &amp; Quarters)
+            </h3>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Tap any card to spin the 3D Clockwork Tower straight to that time and check it on both rings!
+            </p>
+          </div>
+          <div class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-900">
+            Golden Shortcut: Decimal Tenth × 6 = Minutes (or Seconds)!
+          </div>
+        </div>
+
+        <!-- 0.1 to 0.9 Grid -->
+        <div id="cheatsheet-tenths" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Bonus Quarter Cards -->
+        <div>
+          <h4 class="font-display text-base font-bold text-slate-800 mb-2.5">
+            ⭐ Super-Useful Quarter Landmarks (0.25 &amp; 0.75)
+          </h4>
+          <div id="cheatsheet-quarters" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: EXPRESS TICKET MASTER ARCADE CHALLENGE -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <!-- Arcade HUD Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-900 text-white rounded-3xl p-4 border-2 border-amber-400/60">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-2xl shadow">
+              🚆
+            </div>
+            <div>
+              <h3 class="font-display text-lg sm:text-xl font-bold text-amber-300">
+                Express Ticket Master Arcade
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-300">
+                Stamp all 10 tickets! Watch the 3D Clockwork Tower spin to prove every answer.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="px-3.5 py-1.5 rounded-2xl bg-white/10 border border-white/15 text-center">
+              <div class="text-[10px] uppercase font-bold text-slate-300">Ticket</div>
+              <div id="arcade-qnum" class="font-display text-base font-bold text-white">1 / 10</div>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-center">
+              <div class="text-[10px] uppercase font-bold text-emerald-200">Score</div>
+              <div id="arcade-score" class="font-display text-base font-bold text-emerald-300">0</div>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-center">
+              <div class="text-[10px] uppercase font-bold text-amber-200">Streak</div>
+              <div id="arcade-streak" class="font-display text-base font-bold text-amber-300">🔥 0</div>
+            </div>
+            <button id="btn-arcade-restart" type="button" class="tactile-btn px-3.5 py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold text-xs sm:text-sm">
+              ↻ New Run
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Stamp Pips -->
+        <div id="arcade-pips" class="grid grid-cols-10 gap-1.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Question Arena -->
+        <div id="arcade-play-area" class="bg-gradient-to-br from-amber-50/70 via-white to-sky-50/70 rounded-3xl p-5 sm:p-6 border-2 border-amber-200 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="arcade-direction-tag" class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+              Decimal ➔ Hours &amp; Minutes
+            </span>
+            <span class="text-xs font-semibold text-slate-500">
+              Tip: Check the 3D outer Base-10 ring &amp; inner Base-60 ring!
+            </span>
+          </div>
+
+          <div class="text-center py-2">
+            <div class="text-xs font-bold uppercase tracking-widest text-slate-500">Grand Express Departure Ticket</div>
+            <div id="arcade-prompt" class="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+              Convert 1.5 hours into hours and minutes:
+            </div>
+          </div>
+
+          <!-- 4 Choice Ticket Buttons -->
+          <div id="arcade-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Feedback Banner -->
+          <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div id="arcade-feedback-title" class="font-display text-lg font-bold"></div>
+              <p id="arcade-feedback-body" class="text-sm leading-relaxed"></p>
+            </div>
+            <button id="btn-arcade-next" type="button" class="tactile-btn shrink-0 px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-display font-bold text-sm sm:text-base shadow">
+              Next Ticket ➔
+            </button>
+          </div>
+        </div>
+
+        <!-- Arcade Completion Screen -->
+        <div id="arcade-complete" class="hidden text-center bg-gradient-to-br from-emerald-50 via-amber-50 to-sky-50 rounded-3xl p-8 border-2 border-emerald-300 space-y-4">
+          <div id="complete-trophy" class="text-6xl">🏆</div>
+          <h3 id="complete-heading" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+            Express Ticket Master!
+          </h3>
+          <p id="complete-summary" class="text-base text-slate-700 max-w-xl mx-auto"></p>
+          <div class="flex justify-center gap-3 pt-2">
+            <button id="btn-play-again" type="button" class="tactile-btn px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-display font-bold text-base shadow-lg">
+              🚆 Play Another 10 Tickets!
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. OFFLINE WEB AUDIO API SOUND ENGINE
+      // ============================================================
+      const SoundFX = {
+        ctx: null,
+        muted: false,
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        playTone(freq, duration, type, volume, startOffset) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + (startOffset || 0);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume || 0.08, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        },
+        playTick() {
+          this.playTone(760, 0.045, 'triangle', 0.045, 0);
+        },
+        playChime(pitchMult) {
+          const base = 523.25 * (pitchMult || 1);
+          this.playTone(base, 0.16, 'sine', 0.08, 0);
+          this.playTone(base * 1.25, 0.22, 'triangle', 0.06, 0.06);
+        },
+        playWhistle() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          // Two-tone cheerful steam train whistle
+          this.playTone(587.33, 0.24, 'triangle', 0.075, 0);
+          this.playTone(739.99, 0.24, 'sine', 0.05, 0);
+          this.playTone(587.33, 0.36, 'triangle', 0.085, 0.28);
+          this.playTone(880.0, 0.36, 'sine', 0.055, 0.28);
+        },
+        playCorrect() {
+          this.playTone(523.25, 0.14, 'triangle', 0.09, 0);
+          this.playTone(659.25, 0.14, 'triangle', 0.09, 0.09);
+          this.playTone(783.99, 0.28, 'sine', 0.1, 0.18);
+        },
+        playWrong() {
+          this.playTone(280, 0.16, 'sawtooth', 0.055, 0);
+          this.playTone(215, 0.24, 'triangle', 0.07, 0.12);
+        },
+        playFanfare() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            this.playTone(n, idx === 3 ? 0.45 : 0.16, 'triangle', 0.09, idx * 0.11);
+          });
+        },
+      };
+
+      // ============================================================
+      // 2. SHARED APP STATE & CONVERSION HELPERS
+      // ============================================================
+      const state = {
+        mode: 'hours', // 'hours' | 'minutes'
+        targetValue: 0.5,
+        displayValue: 0.5,
+        trainRunning: false,
+        lastTickStep: -1,
+      };
+
+      function getModeMeta(mode) {
+        if (mode === 'hours') {
+          return {
+            bigUnit: 'h',
+            bigUnitWord: 'hour',
+            bigUnitPlural: 'hours',
+            smallUnit: 'min',
+            smallUnitWord: 'minute',
+            smallUnitPlural: 'minutes',
+            step: 0.05,
+            decimals: 2,
+            stepLabel: '0.00 to 5.00 h (0.05 steps)',
+            landmarks: [
+              { val: 0.1, label: '0.1 h', sub: '= 6 min' },
+              { val: 0.25, label: '0.25 h', sub: '= 15 min' },
+              { val: 0.5, label: '0.5 h', sub: '= 30 min' },
+              { val: 0.75, label: '0.75 h', sub: '= 45 min' },
+              { val: 1.5, label: '1.5 h', sub: '= 1 h 30 min' },
+              { val: 2.4, label: '2.4 h', sub: '= 2 h 24 min' },
+            ],
+          };
+        }
+        return {
+          bigUnit: 'min',
+          bigUnitWord: 'minute',
+          bigUnitPlural: 'minutes',
+          smallUnit: 's',
+          smallUnitWord: 'second',
+          smallUnitPlural: 'seconds',
+          step: 0.1,
+          decimals: 1,
+          stepLabel: '0.0 to 5.0 min (0.1 steps)',
+          landmarks: [
+            { val: 0.1, label: '0.1 min', sub: '= 6 s' },
+            { val: 0.5, label: '0.5 min', sub: '= 30 s' },
+            { val: 1.2, label: '1.2 min', sub: '= 1 min 12 s' },
+            { val: 1.5, label: '1.5 min', sub: '= 1 min 30 s' },
+            { val: 2.4, label: '2.4 min', sub: '= 2 min 24 s' },
+            { val: 3.7, label: '3.7 min', sub: '= 3 min 42 s' },
+          ],
+        };
+      }
+
+      function computeBreakdown(val, mode) {
+        const clamped = Math.max(0, Math.min(5, Number(val) || 0));
+        const totalSmall = Math.round(clamped * 60);
+        const whole = Math.floor(totalSmall / 60);
+        const rem = totalSmall % 60;
+        const frac = Number((rem / 60).toFixed(4));
+        const meta = getModeMeta(mode);
+        const decimalStr = mode === 'hours' ? clamped.toFixed(2) : (Math.abs((clamped * 10) % 1) > 0.01 ? clamped.toFixed(2) : clamped.toFixed(1));
+        const fracStr = mode === 'hours' ? frac.toFixed(2) : (Math.abs((frac * 10) % 1) > 0.01 ? frac.toFixed(2) : frac.toFixed(1));
+        const clockStr = `${whole} ${meta.bigUnit} ${rem} ${meta.smallUnit}`;
+        return {
+          val: clamped,
+          totalSmall,
+          whole,
+          rem,
+          frac,
+          decimalStr,
+          fracStr,
+          clockStr,
+          meta,
+        };
+      }
+
+      // ============================================================
+      // 3. THREE.JS 3D CLOCKWORK & EXPRESS TRAIN SCENE
+      // ============================================================
+      let scene, camera, renderer;
+      let clockDialMesh, dialTexHours, dialTexMinutes;
+      let dialSectorMesh, plazaSectorMesh;
+      let bigHandGroup, smallHandGroup;
+      let gears = [];
+      let trainGroup, trainWheels = [], steamPuffs = [];
+      let sparklesPoints;
+      let threeReady = false;
+
+      // Orbit Camera Spherical State
+      const orbit = {
+        theta: 0.36,
+        phi: 1.14,
+        radius: 12.2,
+        targetTheta: 0.36,
+        targetPhi: 1.14,
+        targetRadius: 12.2,
+        lookAt: new THREE.Vector3(0, 1.85, 0),
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+      };
+
+      const TRACK_RADIUS = 4.35;
+
+      function createClockDialTexture(mode) {
+        const size = 1024;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const cx = size / 2;
+        const cy = size / 2;
+
+        ctx.clearRect(0, 0, size, size);
+
+        // Outer Base-10 Glowing Ring Background (r: 375 to 498)
+        const outerGrad = ctx.createRadialGradient(cx, cy, 370, cx, cy, 502);
+        outerGrad.addColorStop(0, '#0f172a');
+        outerGrad.addColorStop(0.55, '#132a4f');
+        outerGrad.addColorStop(1, '#082f49');
+        ctx.beginPath();
+        ctx.arc(cx, cy, 502, 0, Math.PI * 2);
+        ctx.fillStyle = outerGrad;
+        ctx.fill();
+
+        // Outer Rim Brass Ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, 496, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // 10 Base-10 Tenth Dividers on Outer Ring
+        for (let i = 0; i < 10; i++) {
+          const angle = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+          const x1 = cx + Math.cos(angle) * 372;
+          const y1 = cy + Math.sin(angle) * 372;
+          const x2 = cx + Math.cos(angle) * 490;
+          const y2 = cy + Math.sin(angle) * 490;
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.strokeStyle = i % 5 === 0 ? '#67e8f9' : 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = i % 5 === 0 ? 5 : 3;
+          ctx.stroke();
+
+          // Decimal label (0.0 .. 0.9)
+          const lr = 438;
+          const lx = cx + Math.cos(angle) * lr;
+          const ly = cy + Math.sin(angle) * lr;
+          ctx.save();
+          ctx.fillStyle = i === 0 || i === 5 ? '#fde047' : '#67e8f9';
+          ctx.font = 'bold 42px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText((i / 10).toFixed(1), lx, ly);
+          ctx.restore();
+        }
+
+        // Quarter decimal badges (0.25 & 0.75) in Outer Ring
+        const quarters = [
+          { f: 0.25, text: '0.25' },
+          { f: 0.75, text: '0.75' },
+        ];
+        quarters.forEach((q) => {
+          const angle = -Math.PI / 2 + q.f * Math.PI * 2;
+          const lx = cx + Math.cos(angle) * 442;
+          const ly = cy + Math.sin(angle) * 442;
+          ctx.save();
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+          ctx.beginPath();
+          ctx.arc(lx, ly, 38, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(q.text, lx, ly);
+          ctx.restore();
+        });
+
+        // Inner Cream Clock Face (r: 0 to 372)
+        const faceGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 372);
+        faceGrad.addColorStop(0, '#fffef7');
+        faceGrad.addColorStop(0.78, '#fef9e7');
+        faceGrad.addColorStop(1, '#fde68a');
+        ctx.beginPath();
+        ctx.arc(cx, cy, 372, 0, Math.PI * 2);
+        ctx.fillStyle = faceGrad;
+        ctx.fill();
+
+        // Separator Ring between Base-60 and Base-10
+        ctx.beginPath();
+        ctx.arc(cx, cy, 372, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // Base-60 Minute/Second Ticks (60 ticks!)
+        for (let m = 0; m < 60; m++) {
+          const angle = -Math.PI / 2 + (m / 60) * Math.PI * 2;
+          const isFive = m % 5 === 0;
+          const isSix = m % 6 === 0; // Matches 0.1!
+          const rOuter = 360;
+          const rInner = isFive ? 324 : isSix ? 330 : 342;
+
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(angle) * rInner, cy + Math.sin(angle) * rInner);
+          ctx.lineTo(cx + Math.cos(angle) * rOuter, cy + Math.sin(angle) * rOuter);
+          ctx.strokeStyle = isSix ? '#0284c7' : isFive ? '#b45309' : '#94a3b8';
+          ctx.lineWidth = isFive ? 6 : isSix ? 5 : 2.5;
+          ctx.stroke();
+
+          // Base-60 numbers every 5 (0, 5, 10, ..., 55)
+          if (isFive) {
+            const nr = 290;
+            const nx = cx + Math.cos(angle) * nr;
+            const ny = cy + Math.sin(angle) * nr;
+            ctx.fillStyle = m % 15 === 0 ? '#b45309' : '#1e293b';
+            ctx.font = m % 15 === 0 ? 'bold 42px Fredoka, sans-serif' : 'bold 34px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(m === 0 ? '0' : String(m), nx, ny);
+          }
+
+          // Subtle cyan dots & tiny 6-min callouts at 6, 12, 18, 24, 36, 42, 48, 54
+          if (isSix && !isFive) {
+            const dr = 310;
+            const dx = cx + Math.cos(angle) * dr;
+            const dy = cy + Math.sin(angle) * dr;
+            ctx.fillStyle = '#0369a1';
+            ctx.font = 'bold 24px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(m), dx, dy);
+          }
+        }
+
+        // Inner Decorative Ring & Hour Numbers (1-12) or Mode Emblem
+        ctx.beginPath();
+        ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        if (mode === 'hours') {
+          for (let h = 1; h <= 12; h++) {
+            const angle = -Math.PI / 2 + (h / 12) * Math.PI * 2;
+            const hx = cx + Math.cos(angle) * 195;
+            const hy = cy + Math.sin(angle) * 195;
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 30px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(h) + 'h', hx, hy);
+          }
+        } else {
+          for (let m = 1; m <= 12; m++) {
+            const angle = -Math.PI / 2 + (m / 12) * Math.PI * 2;
+            const hx = cx + Math.cos(angle) * 195;
+            const hy = cy + Math.sin(angle) * 195;
+            ctx.fillStyle = '#0f766e';
+            ctx.font = 'bold 26px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(m * 5) + 's', hx, hy);
+          }
+        }
+
+        // Centre Label Badge
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mode === 'hours' ? 'BASE-60 MINUTES' : 'BASE-60 SECONDS', cx, cy + 78);
+        ctx.fillStyle = '#0284c7';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.fillText(mode === 'hours' ? 'OUTER: DECIMAL HOURS' : 'OUTER: DECIMAL MINUTES', cx, cy + 110);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createGearMesh(outerR, innerR, teeth, depth, material) {
+        const shape = new THREE.Shape();
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const a1 = a0 + step * 0.2;
+          const a2 = a0 + step * 0.35;
+          const a3 = a0 + step * 0.65;
+          const a4 = a0 + step * 0.8;
+          const rBase = outerR * 0.84;
+          const rTip = outerR;
+          if (i === 0) {
+            shape.moveTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
+          } else {
+            shape.lineTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
+          }
+          shape.lineTo(Math.cos(a1) * rBase, Math.sin(a1) * rBase);
+          shape.lineTo(Math.cos(a2) * rTip, Math.sin(a2) * rTip);
+          shape.lineTo(Math.cos(a3) * rTip, Math.sin(a3) * rTip);
+          shape.lineTo(Math.cos(a4) * rBase, Math.sin(a4) * rBase);
+        }
+        shape.closePath();
+
+        if (innerR > 0.05) {
+          const hole = new THREE.Path();
+          hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+          shape.holes.push(hole);
+        }
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: depth,
+          bevelEnabled: true,
+          bevelThickness: 0.03,
+          bevelSize: 0.025,
+          bevelSegments: 2,
+        });
+        geo.center();
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      function createMilepostLabel(text) {
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 80;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 8;
+        const rx = 6, ry = 6, rw = 148, rh = 68, rr = 18;
+        ctx.beginPath();
+        ctx.moveTo(rx + rr, ry);
+        ctx.lineTo(rx + rw - rr, ry);
+        ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + rr);
+        ctx.lineTo(rx + rw, ry + rh - rr);
+        ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - rr, ry + rh);
+        ctx.lineTo(rx + rr, ry + rh);
+        ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rr);
+        ctx.lineTo(rx, ry + rr);
+        ctx.quadraticCurveTo(rx, ry, rx + rr, ry);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 42px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 80, 42);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(1.15, 0.58, 1);
+        return sprite;
+      }
+
+      function buildSectorGeometry(innerR, outerR, frac) {
+        const clamped = Math.max(0.0001, Math.min(0.9999, frac));
+        const segments = Math.max(12, Math.round(clamped * 72));
+        const shape = new THREE.Shape();
+        const startAngle = Math.PI / 2;
+        const endAngle = startAngle - clamped * Math.PI * 2;
+
+        // Clockwise outer arc
+        shape.moveTo(Math.cos(startAngle) * outerR, Math.sin(startAngle) * outerR);
+        shape.absarc(0, 0, outerR, startAngle, endAngle, true);
+        // Counter-clockwise inner arc back
+        shape.lineTo(Math.cos(endAngle) * innerR, Math.sin(endAngle) * innerR);
+        shape.absarc(0, 0, innerR, endAngle, startAngle, false);
+        shape.closePath();
+
+        return new THREE.ShapeGeometry(shape, segments);
+      }
+
+      function updateSectorArcs(frac, isWholeComplete) {
+        if (!threeReady || !dialSectorMesh || !plazaSectorMesh) return;
+        const visualFrac = isWholeComplete ? 0.9995 : frac;
+
+        if (visualFrac < 0.002) {
+          dialSectorMesh.visible = false;
+          plazaSectorMesh.visible = false;
+          return;
+        }
+        dialSectorMesh.visible = true;
+        plazaSectorMesh.visible = true;
+
+        dialSectorMesh.geometry.dispose();
+        dialSectorMesh.geometry = buildSectorGeometry(1.48, 2.02, visualFrac);
+
+        plazaSectorMesh.geometry.dispose();
+        plazaSectorMesh.geometry = buildSectorGeometry(2.95, 3.85, visualFrac);
+
+        // Colour-code key landmarks!
+        const isLandmark =
+          Math.abs(frac - 0.25) < 0.006 ||
+          Math.abs(frac - 0.5) < 0.006 ||
+          Math.abs(frac - 0.75) < 0.006 ||
+          isWholeComplete;
+        const col = isWholeComplete ? 0x34d399 : isLandmark ? 0xfbbf24 : 0x22d3ee;
+        dialSectorMesh.material.color.setHex(col);
+        plazaSectorMesh.material.color.setHex(col);
+      }
+
+      function buildExpressTrain() {
+        const group = new THREE.Group();
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.78, roughness: 0.25 });
+        const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.35, roughness: 0.35 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4 });
+        const glowWindowMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.9,
+          roughness: 0.2,
+        });
+        const tealMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.3, roughness: 0.35 });
+        const violetMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, metalness: 0.3, roughness: 0.35 });
+
+        function addWheelPair(parent, zPos, radius) {
+          [-0.27, 0.27].forEach((xSide) => {
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.07, 16), brassMat);
+            w.rotation.z = Math.PI / 2;
+            w.position.set(xSide, radius, zPos);
+            parent.add(w);
+            trainWheels.push(w);
+          });
+        }
+
+        function placeOnTrack(obj, angleOffset) {
+          const holder = new THREE.Group();
+          holder.userData.angleOffset = angleOffset;
+          holder.add(obj);
+          group.add(holder);
+          return holder;
+        }
+
+        // 1. Locomotive Engine
+        const engine = new THREE.Group();
+        // Chassis
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 1.12), darkMat);
+        chassis.position.set(0, 0.2, 0);
+        engine.add(chassis);
+        // Boiler
+        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.68, 20), crimsonMat);
+        boiler.rotation.x = Math.PI / 2;
+        boiler.position.set(0, 0.44, 0.16);
+        engine.add(boiler);
+        // Brass Boiler Rings
+        [0.02, 0.34].forEach((zBand) => {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.02, 10, 20), brassMat);
+          band.position.set(0, 0.44, zBand);
+          engine.add(band);
+        });
+        // Brass Funnel
+        const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.34, 14), brassMat);
+        funnel.position.set(0, 0.72, 0.34);
+        engine.add(funnel);
+        // Cabin
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.48, 0.4), darkMat);
+        cabin.position.set(0, 0.5, -0.32);
+        engine.add(cabin);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.07, 0.48), brassMat);
+        roof.position.set(0, 0.76, -0.32);
+        engine.add(roof);
+        // Cabin glowing windows
+        const cabWin = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.22), glowWindowMat);
+        cabWin.position.set(0, 0.55, -0.32);
+        engine.add(cabWin);
+        // Cowcatcher nose
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.24, 4), brassMat);
+        nose.rotation.x = Math.PI / 2;
+        nose.rotation.y = Math.PI / 4;
+        nose.position.set(0, 0.22, 0.62);
+        engine.add(nose);
+        // Headlamp
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), glowWindowMat);
+        lamp.position.set(0, 0.46, 0.52);
+        engine.add(lamp);
+
+        addWheelPair(engine, 0.32, 0.13);
+        addWheelPair(engine, 0.0, 0.13);
+        addWheelPair(engine, -0.34, 0.15);
+
+        // Steam Puffs attached above funnel
+        const puffMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.75,
+          roughness: 1,
+        });
+        for (let i = 0; i < 4; i++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.08 + i * 0.025, 10, 10), puffMat.clone());
+          puff.position.set(0, 0.92 + i * 0.22, 0.34 - i * 0.14);
+          puff.userData.phase = i * 0.25;
+          engine.add(puff);
+          steamPuffs.push(puff);
+        }
+
+        placeOnTrack(engine, 0);
+
+        // 2. Two Cute Passenger Carriages
+        function buildCarriage(bodyMat) {
+          const car = new THREE.Group();
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.95), darkMat);
+          base.position.set(0, 0.18, 0);
+          car.add(base);
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.88), bodyMat);
+          body.position.set(0, 0.42, 0);
+          car.add(body);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.64), glowWindowMat);
+          win.position.set(0, 0.46, 0);
+          car.add(win);
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.07, 0.94), brassMat);
+          top.position.set(0, 0.64, 0);
+          car.add(top);
+          addWheelPair(car, 0.28, 0.12);
+          addWheelPair(car, -0.28, 0.12);
+          return car;
+        }
+
+        placeOnTrack(buildCarriage(tealMat), -0.29);
+        placeOnTrack(buildCarriage(violetMat), -0.56);
+
+        return group;
+      }
+
+      function positionTrainOnTrack(decimalVal) {
+        if (!trainGroup) return;
+        // Angle 0 is at 12 o'clock (-Z in top view, or +Z? Let's make 0.0 at front-top: z = -R so clockwise from Top View matches the clock face!)
+        // Wait: when looking from Top View (+Y looking down, +Z towards viewer, +X to the right):
+        // 12 o'clock is (x=0, z=-R). Clockwise goes to 3 o'clock (x=+R, z=0), 6 o'clock (x=0, z=+R), 9 o'clock (x=-R, z=0).
+        // That matches the clock face 100%!
+        const baseAngle = decimalVal * Math.PI * 2;
+        trainGroup.children.forEach((holder) => {
+          const a = baseAngle + (holder.userData.angleOffset || 0);
+          const x = Math.sin(a) * TRACK_RADIUS;
+          const z = -Math.cos(a) * TRACK_RADIUS;
+          holder.position.set(x, 0.22, z);
+          // Tangent direction for clockwise motion: dx/da = cos(a), dz/da = sin(a)
+          holder.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+        });
+      }
+
+      function initThreeScene() {
+        const container = document.getElementById('stage-container');
+        const canvas = document.getElementById('three-canvas');
+        if (!window.THREE || !container || !canvas) {
+          document.getElementById('webgl-fallback').classList.remove('hidden');
+          return;
+        }
+
+        try {
+          scene = new THREE.Scene();
+          scene.fog = new THREE.FogExp2(0x0b1528, 0.022);
+
+          const w = container.clientWidth || 640;
+          const h = container.clientHeight || 520;
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h, false);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          // Lighting — Warm Brass Key + Cool Cyan Rim + Hemisphere Fill
+          const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+          scene.add(hemi);
+
+          const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+          keyLight.position.set(7, 12, 9);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 1024;
+          keyLight.shadow.mapSize.height = 1024;
+          scene.add(keyLight);
+
+          const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
+          rimLight.position.set(-9, 6, -7);
+          scene.add(rimLight);
+
+          const warmAccent = new THREE.PointLight(0xf59e0b, 1.0, 18);
+          warmAccent.position.set(0, 2.2, 3.8);
+          scene.add(warmAccent);
+
+          // Shared Materials
+          const brassMat = new THREE.MeshStandardMaterial({
+            color: 0xf5b942,
+            metalness: 0.78,
+            roughness: 0.24,
+          });
+          const copperMat = new THREE.MeshStandardMaterial({
+            color: 0xd97706,
+            metalness: 0.72,
+            roughness: 0.3,
+          });
+          const slateMat = new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            metalness: 0.35,
+            roughness: 0.55,
+          });
+          const stoneMat = new THREE.MeshStandardMaterial({
+            color: 0x26344d,
+            metalness: 0.2,
+            roughness: 0.7,
+          });
+          const woodMat = new THREE.MeshStandardMaterial({
+            color: 0x78350f,
+            roughness: 0.85,
+          });
+
+          // 1. Circular Grand Station Pedestal
+          const pedestalBase = new THREE.Mesh(new THREE.CylinderGeometry(5.15, 5.45, 0.42, 64), stoneMat);
+          pedestalBase.position.y = -0.02;
+          pedestalBase.receiveShadow = true;
+          scene.add(pedestalBase);
+
+          const pedestalRim = new THREE.Mesh(new THREE.TorusGeometry(5.16, 0.09, 14, 64), brassMat);
+          pedestalRim.rotation.x = Math.PI / 2;
+          pedestalRim.position.y = 0.18;
+          scene.add(pedestalRim);
+
+          // Inner Raised Plaza Deck
+          const innerDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 4.02, 0.14, 48), slateMat);
+          innerDeck.position.y = 0.24;
+          innerDeck.receiveShadow = true;
+          scene.add(innerDeck);
+
+          // Flat Glowing Plaza Decimal Sector (syncs with clock!)
+          const plazaSecMat = new THREE.MeshBasicMaterial({
+            color: 0x22d3ee,
+            transparent: true,
+            opacity: 0.36,
+            side: THREE.DoubleSide,
+          });
+          plazaSectorMesh = new THREE.Mesh(buildSectorGeometry(2.95, 3.85, 0.5), plazaSecMat);
+          plazaSectorMesh.rotation.x = -Math.PI / 2;
+          plazaSectorMesh.position.y = 0.325;
+          scene.add(plazaSectorMesh);
+
+          // 2. Circular Railway Track (2 brass rails + 48 wooden sleepers)
+          [-0.25, 0.25].forEach((offset) => {
+            const rail = new THREE.Mesh(new THREE.TorusGeometry(TRACK_RADIUS + offset, 0.035, 10, 80), brassMat);
+            rail.rotation.x = Math.PI / 2;
+            rail.position.y = 0.22;
+            scene.add(rail);
+          });
+
+          const sleeperGeo = new THREE.BoxGeometry(0.11, 0.05, 0.72);
+          for (let i = 0; i < 48; i++) {
+            const a = (i / 48) * Math.PI * 2;
+            const sl = new THREE.Mesh(sleeperGeo, woodMat);
+            sl.position.set(Math.sin(a) * TRACK_RADIUS, 0.195, -Math.cos(a) * TRACK_RADIUS);
+            sl.rotation.y = -a + Math.PI / 2;
+            scene.add(sl);
+          }
+
+          // Station Milepost Signposts at 0.0, 0.25, 0.50, 0.75
+          const mileposts = [
+            { f: 0.0, label: '0.0' },
+            { f: 0.25, label: '0.25' },
+            { f: 0.5, label: '0.50' },
+            { f: 0.75, label: '0.75' },
+          ];
+          mileposts.forEach((mp) => {
+            const a = mp.f * Math.PI * 2;
+            const r = 4.92;
+            const x = Math.sin(a) * r;
+            const z = -Math.cos(a) * r;
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.75, 10), brassMat);
+            post.position.set(x, 0.56, z);
+            scene.add(post);
+
+            const sprite = createMilepostLabel(mp.label);
+            sprite.position.set(x, 1.15, z);
+            scene.add(sprite);
+          });
+
+          // Cute Start Station Arch at 0.0 (12 o'clock: x=0, z=-TRACK_RADIUS)
+          const archGroup = new THREE.Group();
+          archGroup.position.set(0, 0.2, -TRACK_RADIUS);
+          [-0.68, 0.68].forEach((xP) => {
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.55, 12), brassMat);
+            pillar.position.set(0, 0.78, xP);
+            archGroup.add(pillar);
+          });
+          const archBeam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 1.6), copperMat);
+          archBeam.position.set(0, 1.55, 0);
+          archGroup.add(archBeam);
+          scene.add(archGroup);
+
+          // 3. Central Clockwork Tower Base + Interlocking Rotating Brass Gears
+          const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.55, 0.55, 8), slateMat);
+          towerBase.position.y = 0.56;
+          towerBase.castShadow = true;
+          scene.add(towerBase);
+
+          // Four ornate brass pillars holding the clock head
+          const pillarCoords = [
+            [-1.35, -0.42],
+            [1.35, -0.42],
+            [-1.35, 0.42],
+            [1.35, 0.42],
+          ];
+          pillarCoords.forEach(([px, pz]) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.75, 14), brassMat);
+            p.position.set(px, 1.65, pz);
+            p.castShadow = true;
+            scene.add(p);
+          });
+
+          // Interlocking Golden Brass Gears!
+          const gearDefs = [
+            { r: 0.78, hole: 0.22, teeth: 14, depth: 0.18, x: -0.62, y: 1.52, z: 0.05, ratio: 1.0, mat: brassMat },
+            { r: 0.56, hole: 0.16, teeth: 10, depth: 0.18, x: 0.56, y: 1.48, z: 0.05, ratio: -1.4, mat: copperMat },
+            { r: 0.46, hole: 0.12, teeth: 8, depth: 0.16, x: 0.12, y: 2.02, z: -0.18, ratio: 1.75, mat: brassMat },
+            { r: 1.12, hole: 0.35, teeth: 18, depth: 0.16, x: -1.72, y: 3.18, z: -0.32, ratio: -0.85, mat: copperMat },
+            { r: 0.88, hole: 0.26, teeth: 14, depth: 0.16, x: 1.78, y: 3.45, z: -0.32, ratio: 1.1, mat: brassMat },
+          ];
+          gearDefs.forEach((gd) => {
+            const gMesh = createGearMesh(gd.r, gd.hole, gd.teeth, gd.depth, gd.mat);
+            gMesh.position.set(gd.x, gd.y, gd.z);
+            gMesh.userData.ratio = gd.ratio;
+            scene.add(gMesh);
+            gears.push(gMesh);
+          });
+
+          // 4. Chunky Dual-Ring 3D Clock Head (centred at y = 3.55)
+          const clockGroup = new THREE.Group();
+          clockGroup.position.set(0, 3.55, 0);
+          scene.add(clockGroup);
+
+          // Brass Casing Drum
+          const casing = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.18, 0.52, 64), brassMat);
+          casing.rotation.x = Math.PI / 2;
+          casing.castShadow = true;
+          clockGroup.add(casing);
+
+          // Decorative Front & Back Bezel Rings
+          const frontBezel = new THREE.Mesh(new THREE.TorusGeometry(2.14, 0.11, 16, 64), brassMat);
+          frontBezel.position.z = 0.26;
+          clockGroup.add(frontBezel);
+
+          const backCap = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.08, 48), slateMat);
+          backCap.rotation.x = Math.PI / 2;
+          backCap.position.z = -0.25;
+          clockGroup.add(backCap);
+
+          // Top Clockwork Crown / Finial Bell
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 0.38, 16), brassMat);
+          crown.position.set(0, 2.34, 0);
+          clockGroup.add(crown);
+          const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), copperMat);
+          finialOrb.position.set(0, 2.6, 0);
+          clockGroup.add(finialOrb);
+
+          // Crisp High-Res Dual-Ring Dial Textures
+          dialTexHours = createClockDialTexture('hours');
+          dialTexMinutes = createClockDialTexture('minutes');
+
+          const dialMat = new THREE.MeshBasicMaterial({ map: dialTexHours });
+          clockDialMesh = new THREE.Mesh(new THREE.CircleGeometry(2.06, 64), dialMat);
+          clockDialMesh.position.z = 0.27;
+          clockGroup.add(clockDialMesh);
+
+          // Dynamic Glowing Base-10 Outer Sector Arc on Clock Face
+          const dialSecMat = new THREE.MeshBasicMaterial({
+            color: 0x22d3ee,
+            transparent: true,
+            opacity: 0.42,
+            side: THREE.DoubleSide,
+          });
+          dialSectorMesh = new THREE.Mesh(buildSectorGeometry(1.48, 2.02, 0.5), dialSecMat);
+          dialSectorMesh.position.z = 0.285;
+          clockGroup.add(dialSectorMesh);
+
+          // 5. Sweeping 3D Clock Hands
+          // Short Chunky Whole-Unit Hand (Hours / Minutes)
+          bigHandGroup = new THREE.Group();
+          bigHandGroup.position.z = 0.33;
+          const bigHandBody = new THREE.Mesh(
+            new THREE.BoxGeometry(0.15, 0.96, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.25 })
+          );
+          bigHandBody.position.y = 0.42;
+          bigHandGroup.add(bigHandBody);
+          const bigHandTip = new THREE.Mesh(
+            new THREE.ConeGeometry(0.13, 0.24, 4),
+            new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.6, roughness: 0.25 })
+          );
+          bigHandTip.position.y = 1.0;
+          bigHandGroup.add(bigHandTip);
+          clockGroup.add(bigHandGroup);
+
+          // Long Sleek Fractional-Unit Hand (Minutes / Seconds — reaches out to Base-10 ring!)
+          smallHandGroup = new THREE.Group();
+          smallHandGroup.position.z = 0.39;
+          const smallHandBody = new THREE.Mesh(
+            new THREE.BoxGeometry(0.09, 1.66, 0.05),
+            new THREE.MeshStandardMaterial({
+              color: 0xf43f5e,
+              emissive: 0xbe123c,
+              emissiveIntensity: 0.35,
+              roughness: 0.3,
+            })
+          );
+          smallHandBody.position.y = 0.78;
+          smallHandGroup.add(smallHandBody);
+          const smallHandTip = new THREE.Mesh(
+            new THREE.ConeGeometry(0.09, 0.24, 12),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.6,
+            })
+          );
+          smallHandTip.position.y = 1.72;
+          smallHandGroup.add(smallHandTip);
+          clockGroup.add(smallHandGroup);
+
+          // Central Brass Boss Hub
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 20), brassMat);
+          hub.rotation.x = Math.PI / 2;
+          hub.position.z = 0.42;
+          clockGroup.add(hub);
+
+          // 6. Animated 3D Express Train
+          trainGroup = buildExpressTrain();
+          scene.add(trainGroup);
+
+          // 7. Magical Golden Brass Sparkles in Station Air
+          const sparkCount = 90;
+          const sparkPos = new Float32Array(sparkCount * 3);
+          for (let i = 0; i < sparkCount; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 3.0 + Math.random() * 6.5;
+            sparkPos[i * 3] = Math.cos(a) * r;
+            sparkPos[i * 3 + 1] = 0.8 + Math.random() * 6.5;
+            sparkPos[i * 3 + 2] = Math.sin(a) * r;
+          }
+          const sparkGeo = new THREE.BufferGeometry();
+          sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+          const sparkMat = new THREE.PointsMaterial({
+            color: 0xfef08a,
+            size: 0.09,
+            transparent: true,
+            opacity: 0.7,
+          });
+          sparklesPoints = new THREE.Points(sparkGeo, sparkMat);
+          scene.add(sparklesPoints);
+
+          threeReady = true;
+          bindPointerOrbit(canvas);
+          window.addEventListener('resize', handleResize);
+          handleResize();
+          updateVisuals(state.displayValue);
+          animateLoop();
+        } catch (err) {
+          console.error('Three.js init error:', err);
+          document.getElementById('webgl-fallback').classList.remove('hidden');
+        }
+      }
+
+      function bindPointerOrbit(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          orbit.dragging = true;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!orbit.dragging) return;
+          const dx = e.clientX - orbit.lastX;
+          const dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          orbit.targetTheta -= dx * 0.008;
+          orbit.targetPhi = Math.max(0.22, Math.min(1.48, orbit.targetPhi - dy * 0.007));
+        });
+
+        const endDrag = (e) => {
+          orbit.dragging = false;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        };
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            orbit.targetRadius = Math.max(7.6, Math.min(17.5, orbit.targetRadius + e.deltaY * 0.008));
+          },
+          { passive: false }
+        );
+      }
+
+      function handleResize() {
+        if (!threeReady || !renderer || !camera) return;
+        const container = document.getElementById('stage-container');
+        if (!container) return;
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 520;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+      }
+
+      function updateVisuals(val) {
+        if (!threeReady) return;
+        const totalSmall = val * 60;
+        const wholeFloat = val;
+        const fracFloat = val - Math.floor(val + 1e-7);
+        const isWholeComplete = val > 0.01 && Math.abs(val - Math.round(val)) < 0.004;
+
+        // Long hand sweeps 0 -> 1.0 clockwise (rotation.z negative is clockwise)
+        smallHandGroup.rotation.z = -(fracFloat * Math.PI * 2);
+
+        // Short hand:
+        // In Hours mode: sweeps 0..12 hours around the 12h clock face
+        // In Minutes mode: sweeps 0..60 minutes around the 60-tick dial
+        if (state.mode === 'hours') {
+          bigHandGroup.rotation.z = -((wholeFloat / 12) * Math.PI * 2);
+        } else {
+          bigHandGroup.rotation.z = -((wholeFloat / 60) * Math.PI * 2);
+        }
+
+        // Gears turn mechanically with the continuous time!
+        const masterAngle = val * Math.PI * 2;
+        gears.forEach((g) => {
+          g.rotation.z = masterAngle * (g.userData.ratio || 1);
+        });
+
+        // Glowing sector arcs on dial and station plaza
+        updateSectorArcs(fracFloat, isWholeComplete);
+
+        // Express train runs along circular track matching decimal progress
+        positionTrainOnTrack(val);
+
+        // Train wheels spin proportionally to distance
+        const wheelAngle = totalSmall * 0.65;
+        trainWheels.forEach((w) => {
+          w.rotation.x = wheelAngle;
+        });
+      }
+
+      let lastFrameTime = performance.now();
+      function animateLoop() {
+        requestAnimationFrame(animateLoop);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // If Train Running Mode is active, advance smoothly!
+        if (state.trainRunning) {
+          state.targetValue += dt * 0.32;
+          if (state.targetValue > 5.0) {
+            state.targetValue = 0.0;
+          }
+          const slider = document.getElementById('time-slider');
+          if (slider) {
+            slider.value = state.targetValue.toFixed(2);
+          }
+          syncUIReadouts(state.targetValue);
+        }
+
+        // Smooth interpolation of 3D display value
+        const diff = state.targetValue - state.displayValue;
+        if (Math.abs(diff) > 0.0005) {
+          state.displayValue += diff * Math.min(1, dt * 10);
+        } else {
+          state.displayValue = state.targetValue;
+        }
+        updateVisuals(state.displayValue);
+
+        // Animate rising train steam puffs
+        const steamSpeed = state.trainRunning ? 1.8 : 0.65;
+        steamPuffs.forEach((p) => {
+          p.userData.phase = (p.userData.phase + dt * steamSpeed) % 1;
+          const t = p.userData.phase;
+          p.position.y = 0.88 + t * 0.85;
+          p.position.z = 0.34 - t * 0.55;
+          const s = 0.5 + t * 1.1;
+          p.scale.set(s, s, s);
+          p.material.opacity = (1 - t) * 0.72;
+        });
+
+        // Subtle sparkle float
+        if (sparklesPoints) {
+          sparklesPoints.rotation.y += dt * 0.06;
+        }
+
+        // Smooth Camera Orbit Damping
+        orbit.theta += (orbit.targetTheta - orbit.theta) * Math.min(1, dt * 8);
+        orbit.phi += (orbit.targetPhi - orbit.phi) * Math.min(1, dt * 8);
+        orbit.radius += (orbit.targetRadius - orbit.radius) * Math.min(1, dt * 8);
+
+        camera.position.x = orbit.lookAt.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        camera.position.y = orbit.lookAt.y + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.lookAt.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.lookAt(orbit.lookAt);
+
+        renderer.render(scene, camera);
+      }
+
+      // ============================================================
+      // 4. UI SYNCHRONISATION, LANDMARKS, DECODER & CHEAT SHEET
+      // ============================================================
+      function setTimeValue(newVal, playSound) {
+        const clamped = Math.max(0, Math.min(5, Math.round(newVal * 100) / 100));
+        state.targetValue = clamped;
+        const slider = document.getElementById('time-slider');
+        if (slider) {
+          slider.value = clamped;
+        }
+        syncUIReadouts(clamped);
+        if (playSound) SoundFX.playTick();
+      }
+
+      function syncUIReadouts(val) {
+        const b = computeBreakdown(val, state.mode);
+        const m = b.meta;
+
+        // 3D Stage HUD
+        document.getElementById('hud-decimal').textContent = `${b.decimalStr} ${m.bigUnit}`;
+        document.getElementById('hud-clock').textContent = b.clockStr;
+
+        // Right Control Panel Split Badges
+        document.getElementById('panel-base10-val').textContent = `${b.whole} + ${b.fracStr} ${m.bigUnit}`;
+        document.getElementById('panel-base10-sub').textContent =
+          b.frac === 0
+            ? `Exact whole ${b.whole === 1 ? m.bigUnitWord : m.bigUnitPlural}!`
+            : `${b.whole} whole + ${b.fracStr} of a ${m.bigUnitWord}`;
+
+        document.getElementById('panel-base60-val').textContent = `${b.fracStr} × 60 = ${b.rem} ${m.smallUnit}`;
+        document.getElementById('panel-base60-sub').textContent = `${b.clockStr} (${b.totalSmall} ${m.smallUnit} total)`;
+
+        // Maths Secret Live Explanation
+        const secretEl = document.getElementById('secret-live-text');
+        const pillEl = document.getElementById('secret-formula-pill');
+        if (b.rem === 0) {
+          secretEl.innerHTML =
+            `Right now at <strong class="text-cyan-300">${b.decimalStr} ${m.bigUnit}</strong>, there is no leftover decimal! The Express Train has completed <strong class="text-amber-300">${b.whole} full ${b.whole === 1 ? 'lap' : 'laps'}</strong> = <strong class="text-white">${b.totalSmall} ${m.smallUnitPlural}</strong>.`;
+        } else {
+          const trapGuess = Math.round(b.frac * 100);
+          secretEl.innerHTML =
+            `At <strong class="text-cyan-300">${b.decimalStr} ${m.bigUnit}</strong>, do NOT guess ${b.whole} ${m.bigUnit} ${trapGuess} ${m.smallUnit}! Clocks use <strong class="text-amber-300">Base-60</strong>, so multiply the decimal part by 60: <strong class="text-white">${b.fracStr} × 60 = ${b.rem} ${m.smallUnit}</strong> ➔ <strong class="text-emerald-300">${b.clockStr}</strong>!`;
+        }
+        pillEl.textContent = `⚡ Every 0.1 ${m.bigUnit} = 6 ${m.smallUnitPlural} (because 60 ÷ 10 = 6)`;
+
+        // Decoder Bar Live Pointer
+        const pct = b.val > 0.005 && b.rem === 0 ? 100 : b.frac * 100;
+        const fillBar = document.getElementById('decoder-fill-bar');
+        const ptrLabel = document.getElementById('decoder-pointer-label');
+        const liveReadout = document.getElementById('decoder-live-readout');
+        if (fillBar) fillBar.style.width = `${pct}%`;
+        const shownFrac = b.val > 0.005 && b.rem === 0 ? '1.0' : b.fracStr;
+        const shownSmall = b.val > 0.005 && b.rem === 0 ? 60 : b.rem;
+        if (ptrLabel) ptrLabel.textContent = `${shownFrac} × 60 = ${shownSmall} ${m.smallUnit}`;
+        if (liveReadout) liveReadout.textContent = `${shownFrac} ${m.bigUnit} = ${shownSmall} ${m.smallUnit}`;
+
+        // Highlight active decoder tenth blocks
+        const activeTenths = Math.round(pct / 10);
+        document.querySelectorAll('.dec10-block').forEach((el, idx) => {
+          const lit = idx < activeTenths;
+          el.classList.toggle('bg-cyan-500', lit);
+          el.classList.toggle('text-slate-950', lit);
+          el.classList.toggle('border-cyan-300', lit);
+          el.classList.toggle('bg-slate-800', !lit);
+          el.classList.toggle('text-cyan-200', !lit);
+          el.classList.toggle('border-slate-700', !lit);
+        });
+        document.querySelectorAll('.dec60-block').forEach((el, idx) => {
+          const lit = idx < activeTenths;
+          el.classList.toggle('bg-amber-400', lit);
+          el.classList.toggle('text-slate-950', lit);
+          el.classList.toggle('border-amber-200', lit);
+          el.classList.toggle('bg-slate-800', !lit);
+          el.classList.toggle('text-amber-200', !lit);
+          el.classList.toggle('border-slate-700', !lit);
+        });
+      }
+
+      function renderLandmarks() {
+        const meta = getModeMeta(state.mode);
+        const grid = document.getElementById('landmark-grid');
+        grid.innerHTML = '';
+        meta.landmarks.forEach((lm) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'tactile-btn text-left px-3 py-2 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 hover:border-amber-400 transition-colors';
+          btn.innerHTML =
+            `<div class="font-display font-bold text-sm text-slate-900">${lm.label}</div>` +
+            `<div class="text-[11px] font-bold text-amber-800">${lm.sub}</div>`;
+          btn.addEventListener('click', () => {
+            stopTrainIfRunning();
+            setTimeValue(lm.val, false);
+            SoundFX.playChime(0.9 + lm.val * 0.12);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function buildDecoderBars() {
+        const meta = getModeMeta(state.mode);
+        const b10 = document.getElementById('decoder-base10-bar');
+        const b60 = document.getElementById('decoder-base60-bar');
+        document.getElementById('decoder-base60-title').textContent =
+          `Base-60 Clock Bar (60 ${meta.smallUnitPlural} = ten 6-${meta.smallUnitWord} blocks)`;
+
+        b10.innerHTML = '';
+        b60.innerHTML = '';
+
+        for (let i = 1; i <= 10; i++) {
+          const decVal = i / 10;
+          const smallVal = i * 6;
+
+          const btn10 = document.createElement('button');
+          btn10.type = 'button';
+          btn10.className =
+            'dec10-block tactile-btn py-2.5 px-1 rounded-xl border text-center font-display font-bold text-xs sm:text-sm bg-slate-800 text-cyan-200 border-slate-700 hover:border-cyan-300';
+          btn10.innerHTML = `<div>${decVal.toFixed(1)}</div><div class="text-[9px] font-sans opacity-75">+0.1</div>`;
+          btn10.addEventListener('click', () => {
+            stopTrainIfRunning();
+            const whole = Math.floor(state.targetValue + 1e-7);
+            const target = i === 10 ? Math.min(5, whole + 1) : Math.min(5, whole + decVal);
+            setTimeValue(target, false);
+            SoundFX.playChime(0.85 + i * 0.05);
+          });
+          b10.appendChild(btn10);
+
+          const btn60 = document.createElement('button');
+          btn60.type = 'button';
+          btn60.className =
+            'dec60-block tactile-btn py-2.5 px-1 rounded-xl border text-center font-display font-bold text-xs sm:text-sm bg-slate-800 text-amber-200 border-slate-700 hover:border-amber-300';
+          btn60.innerHTML = `<div>${smallVal}${meta.smallUnit}</div><div class="text-[9px] font-sans opacity-75">+6${meta.smallUnit}</div>`;
+          btn60.addEventListener('click', () => {
+            stopTrainIfRunning();
+            const whole = Math.floor(state.targetValue + 1e-7);
+            const target = i === 10 ? Math.min(5, whole + 1) : Math.min(5, whole + decVal);
+            setTimeValue(target, false);
+            SoundFX.playChime(0.85 + i * 0.05);
+          });
+          b60.appendChild(btn60);
+        }
+      }
+
+      function buildCheatSheet() {
+        const tenthsWrap = document.getElementById('cheatsheet-tenths');
+        const quartersWrap = document.getElementById('cheatsheet-quarters');
+        tenthsWrap.innerHTML = '';
+        quartersWrap.innerHTML = '';
+
+        const fractions = ['1/10', '1/5', '3/10', '2/5', '1/2', '3/5', '7/10', '4/5', '9/10'];
+        for (let i = 1; i <= 9; i++) {
+          const dec = (i / 10).toFixed(1);
+          const small = i * 6;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className =
+            'tactile-btn text-left p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-sky-50/70 hover:from-amber-50 hover:to-cyan-50 border-2 border-slate-200 hover:border-cyan-400 shadow-sm flex items-center justify-between gap-3';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-display text-xl font-bold text-cyan-700">${dec}</span>
+                <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${fractions[i - 1]}</span>
+              </div>
+              <div class="text-sm font-bold text-slate-800 mt-1">${dec} h = <span class="text-amber-700">${small} min</span></div>
+              <div class="text-xs font-semibold text-slate-600">${dec} min = <span class="text-emerald-700">${small} s</span></div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[11px] font-bold text-slate-400">${i} × 6 = ${small}</div>
+              <span class="inline-block mt-1 px-2.5 py-1 rounded-xl bg-slate-900 text-amber-300 text-[11px] font-bold">See 3D ➔</span>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            stopTrainIfRunning();
+            setTimeValue(i / 10, false);
+            SoundFX.playChime(0.85 + i * 0.05);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          tenthsWrap.appendChild(card);
+        }
+
+        const quarterItems = [
+          { dec: 0.25, frac: '¼ (quarter)', mins: 15, note: 'Quarter past the hour — 60 ÷ 4 = 15' },
+          { dec: 0.75, frac: '¾ (three quarters)', mins: 45, note: 'Quarter to the next hour — 3 × 15 = 45' },
+        ];
+        quarterItems.forEach((q) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className =
+            'tactile-btn text-left p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-50 hover:from-amber-100 hover:to-yellow-100 border-2 border-amber-300 shadow-sm flex items-center justify-between gap-3';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-display text-xl font-bold text-amber-800">${q.dec.toFixed(2)}</span>
+                <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">${q.frac}</span>
+              </div>
+              <div class="text-sm font-bold text-slate-900 mt-1">${q.dec.toFixed(2)} h = ${q.mins} min · ${q.dec.toFixed(2)} min = ${q.mins} s</div>
+              <div class="text-xs font-medium text-amber-900/80 mt-0.5">${q.note}</div>
+            </div>
+            <span class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold shadow">See 3D ➔</span>
+          `;
+          card.addEventListener('click', () => {
+            stopTrainIfRunning();
+            switchMode('hours');
+            setTimeValue(q.dec, false);
+            SoundFX.playChime(1.15);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          quartersWrap.appendChild(card);
+        });
+      }
+
+      function switchMode(newMode) {
+        state.mode = newMode;
+        const meta = getModeMeta(newMode);
+        const btnH = document.getElementById('mode-hours');
+        const btnM = document.getElementById('mode-minutes');
+        const slider = document.getElementById('time-slider');
+
+        if (newMode === 'hours') {
+          btnH.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md';
+          btnM.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-slate-700 hover:bg-white';
+        } else {
+          btnM.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md';
+          btnH.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-slate-700 hover:bg-white';
+        }
+
+        slider.step = meta.step;
+        document.getElementById('slider-step-badge').textContent = meta.stepLabel;
+
+        // Swap 3D clock dial texture!
+        if (threeReady && clockDialMesh) {
+          clockDialMesh.material.map = newMode === 'hours' ? dialTexHours : dialTexMinutes;
+          clockDialMesh.material.needsUpdate = true;
+        }
+
+        // Snap current value to valid step
+        const snapped = Math.round(state.targetValue / meta.step) * meta.step;
+        renderLandmarks();
+        buildDecoderBars();
+        setTimeValue(snapped, false);
+      }
+
+      function stopTrainIfRunning() {
+        if (!state.trainRunning) return;
+        state.trainRunning = false;
+        const btn = document.getElementById('btn-run-train');
+        btn.classList.remove('train-active-glow');
+        document.getElementById('train-btn-icon').textContent = '🚂';
+        document.getElementById('train-btn-text').textContent = 'Run Train!';
+      }
+
+      // ============================================================
+      // 5. EXPRESS TICKET MASTER ARCADE (10 RAPID CHALLENGES)
+      // ============================================================
+      const ARCADE_POOL = [
+        {
+          dir: 'Decimal ➔ Hours & Minutes',
+          mode: 'hours',
+          targetVal: 1.5,
+          prompt: 'Convert 1.5 hours into hours and minutes:',
+          correct: '1 h 30 min',
+          options: ['1 h 30 min', '1 h 50 min', '1 h 15 min', '1 h 05 min'],
+          explain: '0.5 means half of 60 minutes (0.5 × 60 = 30 min), never 50 min! So 1.5 h = 1 h 30 min.',
+        },
+        {
+          dir: 'Decimal ➔ Hours & Minutes',
+          mode: 'hours',
+          targetVal: 0.25,
+          prompt: 'How many minutes is 0.25 hours?',
+          correct: '15 min',
+          options: ['15 min', '25 min', '20 min', '12 min'],
+          explain: '0.25 is one quarter (¼). One quarter of 60 minutes is 60 ÷ 4 = 15 min!',
+        },
+        {
+          dir: 'Decimal ➔ Hours & Minutes',
+          mode: 'hours',
+          targetVal: 2.4,
+          prompt: 'Convert 2.4 hours into hours and minutes:',
+          correct: '2 h 24 min',
+          options: ['2 h 24 min', '2 h 40 min', '2 h 04 min', '2 h 34 min'],
+          explain: 'Every 0.1 h = 6 min, so 0.4 h = 4 × 6 = 24 min. Therefore 2.4 h = 2 h 24 min!',
+        },
+        {
+          dir: 'Decimal ➔ Hours & Minutes',
+          mode: 'hours',
+          targetVal: 0.75,
+          prompt: 'How many minutes is 0.75 hours?',
+          correct: '45 min',
+          options: ['45 min', '75 min', '35 min', '50 min'],
+          explain: '0.75 is three quarters (¾). Three quarters of 60 minutes is 3 × 15 = 45 min!',
+        },
+        {
+          dir: 'Decimal ➔ Hours & Minutes',
+          mode: 'hours',
+          targetVal: 0.1,
+          prompt: 'How many minutes is 0.1 hours?',
+          correct: '6 min',
+          options: ['6 min', '10 min', '1 min', '12 min'],
+          explain: 'One tenth of 60 minutes is 60 ÷ 10 = 6 min!',
+        },
+        {
+          dir: 'Hours & Minutes ➔ Decimal',
+          mode: 'hours',
+          targetVal: 1.5,
+          prompt: 'Write 1 hour 30 minutes as decimal hours:',
+          correct: '1.5 h',
+          options: ['1.5 h', '1.3 h', '1.30 h', '1.6 h'],
+          explain: '30 minutes is half an hour (30 ÷ 60 = 0.5), so 1 h 30 min = 1.5 h!',
+        },
+        {
+          dir: 'Hours & Minutes ➔ Decimal',
+          mode: 'hours',
+          targetVal: 2.2,
+          prompt: 'Write 2 hours 12 minutes as decimal hours:',
+          correct: '2.2 h',
+          options: ['2.2 h', '2.12 h', '2.4 h', '2.6 h'],
+          explain: '12 ÷ 60 = 0.2 (two 6-minute tenths), so 2 h 12 min = 2.2 h!',
+        },
+        {
+          dir: 'Hours & Minutes ➔ Decimal',
+          mode: 'hours',
+          targetVal: 3.25,
+          prompt: 'Write 3 hours 15 minutes as decimal hours:',
+          correct: '3.25 h',
+          options: ['3.25 h', '3.15 h', '3.5 h', '3.4 h'],
+          explain: '15 minutes is a quarter of an hour (15 ÷ 60 = 0.25), so 3 h 15 min = 3.25 h!',
+        },
+        {
+          dir: 'Hours & Minutes ➔ Decimal',
+          mode: 'hours',
+          targetVal: 1.8,
+          prompt: 'Write 1 hour 48 minutes as decimal hours:',
+          correct: '1.8 h',
+          options: ['1.8 h', '1.48 h', '1.75 h', '1.9 h'],
+          explain: '48 ÷ 6 = 8 tenths (48 ÷ 60 = 0.8), so 1 h 48 min = 1.8 h!',
+        },
+        {
+          dir: 'Decimal ➔ Minutes & Seconds',
+          mode: 'minutes',
+          targetVal: 0.5,
+          prompt: 'How many seconds is 0.5 minutes?',
+          correct: '30 s',
+          options: ['30 s', '50 s', '5 s', '25 s'],
+          explain: 'Half of 60 seconds is 0.5 × 60 = 30 seconds!',
+        },
+        {
+          dir: 'Decimal ➔ Minutes & Seconds',
+          mode: 'minutes',
+          targetVal: 2.3,
+          prompt: 'Convert 2.3 minutes into minutes and seconds:',
+          correct: '2 min 18 s',
+          options: ['2 min 18 s', '2 min 30 s', '2 min 03 s', '2 min 23 s'],
+          explain: '0.3 × 60 = 18 seconds (3 × 6 = 18), so 2.3 min = 2 min 18 s!',
+        },
+        {
+          dir: 'Decimal ➔ Minutes & Seconds',
+          mode: 'minutes',
+          targetVal: 1.6,
+          prompt: 'Convert 1.6 minutes into minutes and seconds:',
+          correct: '1 min 36 s',
+          options: ['1 min 36 s', '1 min 60 s', '1 min 06 s', '1 min 42 s'],
+          explain: '0.6 × 60 = 36 seconds (6 × 6 = 36), so 1.6 min = 1 min 36 s!',
+        },
+        {
+          dir: 'Minutes & Seconds ➔ Decimal',
+          mode: 'minutes',
+          targetVal: 2.4,
+          prompt: 'Write 2 minutes 24 seconds as decimal minutes:',
+          correct: '2.4 min',
+          options: ['2.4 min', '2.24 min', '2.5 min', '2.6 min'],
+          explain: '24 ÷ 60 = 0.4 (four 6-second tenths), so 2 min 24 s = 2.4 min!',
+        },
+        {
+          dir: 'Minutes & Seconds ➔ Decimal',
+          mode: 'minutes',
+          targetVal: 0.7,
+          prompt: 'Write 42 seconds as decimal minutes:',
+          correct: '0.7 min',
+          options: ['0.7 min', '0.42 min', '0.6 min', '0.8 min'],
+          explain: '42 ÷ 60 = 0.7 (since 7 × 6 = 42), so 42 s = 0.7 min!',
+        },
+      ];
+
+      const arcade = {
+        questions: [],
+        index: 0,
+        score: 0,
+        streak: 0,
+        bestStreak: 0,
+        results: [], // 'correct' | 'wrong' | null
+        answered: false,
+      };
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function startArcadeRun() {
+        arcade.questions = shuffleArray(ARCADE_POOL).slice(0, 10);
+        arcade.index = 0;
+        arcade.score = 0;
+        arcade.streak = 0;
+        arcade.bestStreak = 0;
+        arcade.results = new Array(10).fill(null);
+        arcade.answered = false;
+
+        document.getElementById('arcade-complete').classList.add('hidden');
+        document.getElementById('arcade-play-area').classList.remove('hidden');
+        renderArcadeQuestion();
+      }
+
+      function renderArcadePips() {
+        const pipsEl = document.getElementById('arcade-pips');
+        pipsEl.innerHTML = '';
+        arcade.results.forEach((res, idx) => {
+          const pip = document.createElement('div');
+          let cls = 'h-3 rounded-full transition-all ';
+          if (res === 'correct') cls += 'bg-emerald-500';
+          else if (res === 'wrong') cls += 'bg-rose-400';
+          else if (idx === arcade.index) cls += 'bg-amber-400 ring-2 ring-amber-300';
+          else cls += 'bg-slate-200';
+          pip.className = cls;
+          pipsEl.appendChild(pip);
+        });
+      }
+
+      function renderArcadeQuestion() {
+        const q = arcade.questions[arcade.index];
+        arcade.answered = false;
+
+        document.getElementById('arcade-qnum').textContent = `${arcade.index + 1} / 10`;
+        document.getElementById('arcade-score').textContent = String(arcade.score);
+        document.getElementById('arcade-streak').textContent = `🔥 ${arcade.streak}`;
+        document.getElementById('arcade-direction-tag').textContent = q.dir;
+        document.getElementById('arcade-prompt').textContent = q.prompt;
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.add('hidden');
+
+        const optsWrap = document.getElementById('arcade-options');
+        optsWrap.innerHTML = '';
+        const shuffledOpts = shuffleArray(q.options);
+
+        shuffledOpts.forEach((optText) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'arcade-opt tactile-btn ticket-card px-5 py-4 rounded-2xl border-2 border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/50 font-display text-xl font-bold text-slate-900 shadow-sm text-center';
+          btn.textContent = optText;
+          btn.addEventListener('click', () => handleArcadeChoice(btn, optText, q));
+          optsWrap.appendChild(btn);
+        });
+
+        renderArcadePips();
+      }
+
+      function handleArcadeChoice(clickedBtn, chosenText, q) {
+        if (arcade.answered) return;
+        arcade.answered = true;
+        const isCorrect = chosenText === q.correct;
+
+        // Spin the 3D Clockwork Station & Express Train right to the answer!
+        stopTrainIfRunning();
+        if (state.mode !== q.mode) {
+          switchMode(q.mode);
+        }
+        setTimeValue(q.targetVal, false);
+
+        // Style all option buttons
+        document.querySelectorAll('.arcade-opt').forEach((btn) => {
+          btn.disabled = true;
+          if (btn.textContent === q.correct) {
+            btn.classList.remove('border-slate-300');
+            btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900', 'ring-2', 'ring-emerald-300');
+          } else if (btn === clickedBtn && !isCorrect) {
+            btn.classList.remove('border-slate-300');
+            btn.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-800');
+          } else {
+            btn.classList.add('opacity-55');
+          }
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        const fbTitle = document.getElementById('arcade-feedback-title');
+        const fbBody = document.getElementById('arcade-feedback-body');
+        fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-rose-50', 'border-rose-300');
+
+        if (isCorrect) {
+          arcade.score += 1;
+          arcade.streak += 1;
+          if (arcade.streak > arcade.bestStreak) arcade.bestStreak = arcade.streak;
+          arcade.results[arcade.index] = 'correct';
+          SoundFX.playCorrect();
+          fb.classList.add('bg-emerald-50', 'border-emerald-300');
+          fbTitle.className = 'font-display text-lg font-bold text-emerald-800';
+          fbTitle.textContent = '🎟️ Ticket Stamped! Spot On!';
+          fbBody.className = 'text-sm text-emerald-900 leading-relaxed';
+          fbBody.textContent = `${q.explain} Look up at the 3D Clockwork Tower to see it proved live!`;
+        } else {
+          arcade.streak = 0;
+          arcade.results[arcade.index] = 'wrong';
+          SoundFX.playWrong();
+          fb.classList.add('bg-rose-50', 'border-rose-300');
+          fbTitle.className = 'font-display text-lg font-bold text-rose-800';
+          fbTitle.textContent = `🚂 Watch Out for the Base-10 Trap! Answer: ${q.correct}`;
+          fbBody.className = 'text-sm text-rose-900 leading-relaxed';
+          fbBody.textContent = `${q.explain} Check the glowing 3D rings above to see why!`;
+        }
+
+        document.getElementById('arcade-score').textContent = String(arcade.score);
+        document.getElementById('arcade-streak').textContent = `🔥 ${arcade.streak}`;
+        document.getElementById('btn-arcade-next').textContent =
+          arcade.index === 9 ? 'See Final Score 🏆' : 'Next Ticket ➔';
+        renderArcadePips();
+      }
+
+      function finishArcadeRun() {
+        document.getElementById('arcade-play-area').classList.add('hidden');
+        const comp = document.getElementById('arcade-complete');
+        comp.classList.remove('hidden');
+        SoundFX.playFanfare();
+
+        const pct = arcade.score * 10;
+        let trophy = '🏅';
+        let title = 'Brilliant Clockwork Apprentice!';
+        if (arcade.score === 10) {
+          trophy = '🏆';
+          title = 'Grand Express Ticket Master — 10/10!';
+        } else if (arcade.score >= 8) {
+          trophy = '🌟';
+          title = 'Super Time-Machine Engineer!';
+        }
+        document.getElementById('complete-trophy').textContent = trophy;
+        document.getElementById('complete-heading').textContent = title;
+        document.getElementById('complete-summary').textContent =
+          `You stamped ${arcade.score} out of 10 tickets (${pct}%) with a best streak of 🔥 ${arcade.bestStreak}! You are mastering Base-60 vs Base-10 decimal time!`;
+      }
+
+      // ============================================================
+      // 6. EVENT LISTENERS & INITIAL BOOTSTRAP
+      // ============================================================
+      function bindUIEvents() {
+        // Sound Toggle
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          SoundFX.muted = !SoundFX.muted;
+          document.getElementById('sound-icon').textContent = SoundFX.muted ? '🔇' : '🔊';
+          document.getElementById('sound-label').textContent = SoundFX.muted ? 'Muted' : 'Sound On';
+          if (!SoundFX.muted) SoundFX.playChime(1.0);
+        });
+
+        // Camera View Presets
+        const camPresets = {
+          '3d': { theta: 0.36, phi: 1.14, radius: 12.2 },
+          front: { theta: 0.0, phi: 1.38, radius: 10.2 },
+          top: { theta: 0.0, phi: 0.28, radius: 13.4 },
+        };
+        document.querySelectorAll('.cam-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const view = btn.getAttribute('data-view');
+            const p = camPresets[view];
+            if (!p) return;
+            orbit.targetTheta = p.theta;
+            orbit.targetPhi = p.phi;
+            orbit.targetRadius = p.radius;
+            document.querySelectorAll('.cam-btn').forEach((b) => {
+              b.className = 'cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:bg-slate-800';
+            });
+            btn.className = 'cam-btn tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950';
+            SoundFX.playTick();
+          });
+        });
+
+        // Mode Toggle Buttons
+        document.getElementById('mode-hours').addEventListener('click', () => {
+          stopTrainIfRunning();
+          switchMode('hours');
+          SoundFX.playChime(1.0);
+        });
+        document.getElementById('mode-minutes').addEventListener('click', () => {
+          stopTrainIfRunning();
+          switchMode('minutes');
+          SoundFX.playChime(1.18);
+        });
+
+        // Slider Input
+        const slider = document.getElementById('time-slider');
+        slider.addEventListener('input', (e) => {
+          stopTrainIfRunning();
+          const val = parseFloat(e.target.value);
+          const stepIdx = Math.round(val * 20);
+          const shouldTick = stepIdx !== state.lastTickStep;
+          state.lastTickStep = stepIdx;
+          setTimeValue(val, shouldTick);
+        });
+
+        // Fine Stepper Buttons
+        document.getElementById('btn-step-down').addEventListener('click', () => {
+          stopTrainIfRunning();
+          const step = getModeMeta(state.mode).step;
+          setTimeValue(state.targetValue - step, true);
+        });
+        document.getElementById('btn-step-up').addEventListener('click', () => {
+          stopTrainIfRunning();
+          const step = getModeMeta(state.mode).step;
+          setTimeValue(state.targetValue + step, true);
+        });
+
+        // Run Train Toggle
+        document.getElementById('btn-run-train').addEventListener('click', () => {
+          state.trainRunning = !state.trainRunning;
+          const btn = document.getElementById('btn-run-train');
+          if (state.trainRunning) {
+            btn.classList.add('train-active-glow');
+            document.getElementById('train-btn-icon').textContent = '⏸️';
+            document.getElementById('train-btn-text').textContent = 'Pause Train';
+            SoundFX.playWhistle();
+          } else {
+            btn.classList.remove('train-active-glow');
+            document.getElementById('train-btn-icon').textContent = '🚂';
+            document.getElementById('train-btn-text').textContent = 'Run Train!';
+            SoundFX.playTick();
+          }
+        });
+
+        // Reset Button
+        document.getElementById('btn-reset-clock').addEventListener('click', () => {
+          stopTrainIfRunning();
+          setTimeValue(0.5, false);
+          orbit.targetTheta = 0.36;
+          orbit.targetPhi = 1.14;
+          orbit.targetRadius = 12.2;
+          SoundFX.playChime(0.9);
+        });
+
+        // Lower Explorer Tabs
+        document.querySelectorAll('.explorer-tab').forEach((tabBtn) => {
+          tabBtn.addEventListener('click', () => {
+            const target = tabBtn.getAttribute('data-tab');
+            document.querySelectorAll('.explorer-tab').forEach((b) => {
+              b.className = 'explorer-tab tactile-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base text-slate-200 hover:bg-slate-800 flex items-center gap-2';
+            });
+            tabBtn.className = 'explorer-tab tactile-btn px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base bg-amber-400 text-slate-950 shadow flex items-center gap-2';
+
+            document.querySelectorAll('.tab-panel').forEach((panel) => {
+              panel.classList.add('hidden');
+            });
+            const activePanel = document.getElementById(`tab-${target}`);
+            if (activePanel) activePanel.classList.remove('hidden');
+            SoundFX.playTick();
+          });
+        });
+
+        // Arcade Next / Restart Buttons
+        document.getElementById('btn-arcade-next').addEventListener('click', () => {
+          if (arcade.index < 9) {
+            arcade.index += 1;
+            renderArcadeQuestion();
+            SoundFX.playTick();
+          } else {
+            finishArcadeRun();
+          }
+        });
+        document.getElementById('btn-arcade-restart').addEventListener('click', () => {
+          startArcadeRun();
+          SoundFX.playWhistle();
+        });
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          startArcadeRun();
+          SoundFX.playWhistle();
+        });
+      }
+
+      // Safe Boot
+      try {
+        bindUIEvents();
+        renderLandmarks();
+        buildDecoderBars();
+        buildCheatSheet();
+        startArcadeRun();
+        initThreeScene();
+        syncUIReadouts(state.targetValue);
+      } catch (bootErr) {
+        console.error('Boot error:', bootErr);
+      }
+    })();
+  </script>
+</body>
+</html>

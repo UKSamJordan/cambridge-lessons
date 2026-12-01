@@ -1,0 +1,2917 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Checkpoint Science Sandbox — Cambridge Stage 6 EOS1 Revision</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 45%, #fef3c7 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px);
+    }
+    #stage-container {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage-container:active {
+      cursor: grabbing;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+      height: 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .station-active-body {
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      color: #ffffff;
+      border-color: #9f1239;
+    }
+    .station-active-materials {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      border-color: #9a3412;
+    }
+    .station-active-gravity {
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+    .tab-active {
+      background-color: #1e293b;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.96); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-200 selection:text-slate-900">
+
+  <!-- Top Header Banner -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-2 border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-2xl shadow-md border-b-4 border-indigo-800">
+          🔬
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight tracking-tight">
+            3D Checkpoint Science Sandbox
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">
+            Grade 5 • Cambridge Stage 6 (0097) • EOS1 Interactive Museum Lab
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+          ✨ 3 Interactive 3D Stations
+        </span>
+        <button id="btn-sound" type="button"
+          class="tactile-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border-b-4 border-slate-300 text-xs sm:text-sm font-bold"
+          aria-label="Toggle sound effects">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- 12-Column Interactive 3D Lab + Control Panel -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- LEFT 7 COLS: 3D Interactive Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="relative flex-1 min-h-[450px] sm:min-h-[530px] rounded-3xl overflow-hidden shadow-xl border-4 border-white bg-slate-900">
+          <!-- WebGL Stage Container -->
+          <div id="stage-container" class="w-full h-full min-h-[450px] sm:min-h-[530px]"></div>
+
+          <!-- Top-Left Live HUD Badge -->
+          <div class="pointer-events-none absolute top-3.5 left-3.5 z-10 flex flex-col gap-2 max-w-[68%]">
+            <div class="glass-hud text-white px-3.5 py-2 rounded-2xl border border-white/15 shadow-lg">
+              <div class="flex items-center gap-2">
+                <span id="hud-station-icon" class="text-lg">🫀</span>
+                <span id="hud-station-title" class="font-display font-semibold text-sm sm:text-base tracking-wide">Heart &amp; Lungs Lab</span>
+              </div>
+              <p id="hud-telemetry" class="text-xs text-sky-200 font-semibold mt-0.5">
+                70 bpm • 14 breaths/min • Rest Mode
+              </p>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera Controls -->
+          <div class="absolute top-3.5 right-3.5 z-10 flex flex-wrap justify-end gap-1.5">
+            <button data-cam="iso" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold shadow border-b-2 border-sky-700">3D</button>
+            <button data-cam="front" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 text-xs font-bold shadow border-b-2 border-slate-300">Front</button>
+            <button data-cam="top" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 text-xs font-bold shadow border-b-2 border-slate-300">Top</button>
+            <button data-cam="reset" class="cam-btn tactile-btn px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-bold shadow border-b-2 border-slate-950" title="Reset Camera">↺</button>
+          </div>
+
+          <!-- Bottom-Left Live 3D Legend -->
+          <div id="hud-legend" class="pointer-events-none absolute bottom-3.5 left-3.5 z-10 flex flex-wrap gap-1.5 max-w-[72%]">
+            <!-- Populated dynamically per station -->
+          </div>
+
+          <!-- Bottom-Right Drag Hint -->
+          <div class="pointer-events-none absolute bottom-3.5 right-3.5 z-10 hidden sm:flex items-center gap-1.5 glass-hud text-slate-200 px-3 py-1.5 rounded-full text-[11px] font-semibold border border-white/10">
+            🖱️ Drag to orbit • Scroll to zoom
+          </div>
+
+          <!-- WebGL Fallback Box -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-slate-900 text-white">
+            <div class="text-4xl mb-2">⚠️</div>
+            <h2 class="font-display text-xl font-bold">3D Graphics Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md mt-2">
+              Your browser could not start WebGL for the 3D stage. You can still use the controls, comparison tables, and Checkpoint Arcade below!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- 3-Station Museum Switcher -->
+        <div class="bg-white rounded-3xl p-4 shadow-md border-2 border-slate-200/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="font-display text-sm font-bold uppercase tracking-wider text-slate-500">
+              Choose a 3D Museum Station
+            </h2>
+            <span class="text-xs font-semibold text-slate-400">Live 3D Morph</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btn-station-body" type="button"
+              class="tactile-btn station-btn station-active-body flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-b-4 text-center shadow-sm">
+              <span class="text-2xl leading-none mb-1">🫀</span>
+              <span class="font-display text-xs sm:text-sm font-bold leading-tight">Body Lab</span>
+              <span class="text-[10px] opacity-90 font-semibold">Unit 1</span>
+            </button>
+            <button id="btn-station-materials" type="button"
+              class="tactile-btn station-btn bg-slate-100 hover:bg-amber-50 text-slate-800 border-b-4 border-slate-300 flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl text-center">
+              <span class="text-2xl leading-none mb-1">🔥</span>
+              <span class="font-display text-xs sm:text-sm font-bold leading-tight">Materials</span>
+              <span class="text-[10px] opacity-75 font-semibold">Unit 2</span>
+            </button>
+            <button id="btn-station-gravity" type="button"
+              class="tactile-btn station-btn bg-slate-100 hover:bg-indigo-50 text-slate-800 border-b-4 border-slate-300 flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl text-center">
+              <span class="text-2xl leading-none mb-1">🚀</span>
+              <span class="font-display text-xs sm:text-sm font-bold leading-tight">Gravity</span>
+              <span class="text-[10px] opacity-75 font-semibold">Unit 5</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Station-Specific Controls Container -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-md border-2 border-slate-200/80 flex-1 flex flex-col justify-between gap-4">
+
+          <!-- STATION 1 CONTROLS: HEART & LUNGS -->
+          <div id="ctrl-body" class="space-y-4 animate-pop">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-lg font-bold text-rose-700 flex items-center gap-2">
+                <span>🫀</span> Heart, Lungs &amp; Defence
+              </h3>
+              <span id="badge-activity" class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                😌 Rest
+              </span>
+            </div>
+
+            <!-- Exercise Intensity Slider -->
+            <div class="bg-rose-50/70 rounded-2xl p-3.5 border border-rose-200/80 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="slider-bpm" class="text-xs font-bold uppercase tracking-wide text-rose-900">
+                  Exercise Intensity
+                </label>
+                <span id="val-bpm" class="font-display text-lg font-bold text-rose-600">70 bpm</span>
+              </div>
+              <input id="slider-bpm" type="range" min="70" max="150" step="2" value="70" class="w-full" />
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button type="button" data-bpm="70" class="bpm-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-rose-100 text-rose-900 border border-rose-200 border-b-2 text-xs font-bold">
+                  😌 Rest (70)
+                </button>
+                <button type="button" data-bpm="110" class="bpm-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-rose-100 text-rose-900 border border-rose-200 border-b-2 text-xs font-bold">
+                  🚶 Jog (110)
+                </button>
+                <button type="button" data-bpm="150" class="bpm-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-rose-100 text-rose-900 border border-rose-200 border-b-2 text-xs font-bold">
+                  🏃 Sprint (150)
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Body Telemetry Readouts -->
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                <div class="text-[11px] font-bold text-slate-500">Heart Rate</div>
+                <div id="readout-hr" class="font-display text-lg font-bold text-rose-600">70 bpm</div>
+              </div>
+              <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                <div class="text-[11px] font-bold text-slate-500">Breathing</div>
+                <div id="readout-br" class="font-display text-lg font-bold text-sky-600">14 /min</div>
+              </div>
+              <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                <div class="text-[11px] font-bold text-slate-500">O₂ Demand</div>
+                <div id="readout-o2" class="font-display text-base font-bold text-emerald-600">Normal</div>
+              </div>
+            </div>
+
+            <!-- Disease Defence Toggle -->
+            <button id="btn-defence-toggle" type="button"
+              class="tactile-btn w-full py-2.5 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-2 border-emerald-300 border-b-4 font-display font-bold text-sm flex items-center justify-between">
+              <span class="flex items-center gap-2">
+                <span>🛡️</span> Test Body Disease Defence Shield
+              </span>
+              <span id="defence-status" class="px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">OFF</span>
+            </button>
+          </div>
+
+          <!-- STATION 2 CONTROLS: MATERIALS & CHANGES -->
+          <div id="ctrl-materials" class="hidden space-y-3.5 animate-pop">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-lg font-bold text-amber-700 flex items-center gap-2">
+                <span>🔥</span> Materials &amp; Changes Bench
+              </h3>
+            </div>
+
+            <!-- Sub-Mode Switcher: Conductors vs Particle Chamber -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+              <button id="btn-mat-conductors" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl bg-amber-500 text-white font-display font-bold text-xs sm:text-sm shadow">
+                ⚡ Conductors Rig
+              </button>
+              <button id="btn-mat-chamber" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-slate-700 hover:bg-white font-display font-bold text-xs sm:text-sm">
+                🧊 0°C–100°C Chamber
+              </button>
+            </div>
+
+            <!-- Sub-panel A: Conductors -->
+            <div id="subctrl-conductors" class="space-y-3">
+              <div class="bg-amber-50/70 rounded-2xl p-3 border border-amber-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-amber-900">
+                    1. Thermal Heat Conduction Test
+                  </span>
+                  <span id="heat-state-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-500 text-white">🔥 Heating</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="btn-heat-toggle" type="button"
+                    class="tactile-btn py-2 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white border-b-4 border-orange-700 font-display text-xs sm:text-sm font-bold">
+                    🔥 Burner: ON
+                  </button>
+                  <button id="btn-heat-reset" type="button"
+                    class="tactile-btn py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 border-b-4 font-display text-xs sm:text-sm font-bold">
+                    ❄️ Cool &amp; Reset Wax
+                  </button>
+                </div>
+              </div>
+
+              <div class="bg-sky-50/70 rounded-2xl p-3 border border-sky-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-sky-900">
+                    2. Clip Material into Bulb Circuit
+                  </span>
+                  <span id="bulb-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-300 text-yellow-950">💡 Bulb LIT</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" data-mat="copper" class="mat-pick tactile-btn py-2 px-1 rounded-xl bg-amber-600 text-white border-b-4 border-amber-800 text-xs font-bold">Copper</button>
+                  <button type="button" data-mat="steel" class="mat-pick tactile-btn py-2 px-1 rounded-xl bg-white text-slate-800 border border-slate-300 border-b-4 text-xs font-bold">Steel</button>
+                  <button type="button" data-mat="wood" class="mat-pick tactile-btn py-2 px-1 rounded-xl bg-white text-slate-800 border border-slate-300 border-b-4 text-xs font-bold">Wood</button>
+                  <button type="button" data-mat="plastic" class="mat-pick tactile-btn py-2 px-1 rounded-xl bg-white text-slate-800 border border-slate-300 border-b-4 text-xs font-bold">Plastic</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="bg-white rounded-xl p-2 border border-slate-200 text-center">
+                    <div class="text-[10px] font-bold text-slate-500">Thermal Property</div>
+                    <div id="readout-thermal" class="font-display text-xs sm:text-sm font-bold text-orange-600">Fast Conductor</div>
+                  </div>
+                  <div class="bg-white rounded-xl p-2 border border-slate-200 text-center">
+                    <div class="text-[10px] font-bold text-slate-500">Electrical Property</div>
+                    <div id="readout-elec" class="font-display text-xs sm:text-sm font-bold text-emerald-600">Conductor (ON)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-panel B: Particle Chamber -->
+            <div id="subctrl-chamber" class="hidden space-y-3">
+              <div class="bg-sky-50/80 rounded-2xl p-3.5 border border-sky-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label for="slider-temp" class="text-xs font-bold uppercase tracking-wide text-sky-950">
+                    Chamber Temperature (H₂O)
+                  </label>
+                  <span id="val-temp" class="font-display text-xl font-bold text-sky-700">25 °C</span>
+                </div>
+                <input id="slider-temp" type="range" min="-10" max="120" step="1" value="25" class="w-full" />
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-temp="-5" class="temp-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 border-b-2 text-xs font-bold">
+                    🧊 Ice (−5 °C)
+                  </button>
+                  <button type="button" data-temp="25" class="temp-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 border-b-2 text-xs font-bold">
+                    💧 Water (25 °C)
+                  </button>
+                  <button type="button" data-temp="110" class="temp-preset tactile-btn py-1.5 px-2 rounded-xl bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 border-b-2 text-xs font-bold">
+                    💨 Steam (110 °C)
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">State of Matter</div>
+                  <div id="readout-state" class="font-display text-sm font-bold text-sky-700">Liquid</div>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">Key Points</div>
+                  <div class="font-display text-xs font-bold text-slate-700">0 °C / 100 °C</div>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">Change Type</div>
+                  <div class="font-display text-xs font-bold text-emerald-700">Reversible</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATION 3 CONTROLS: EARTH VS MOON GRAVITY TOWER -->
+          <div id="ctrl-gravity" class="hidden space-y-3.5 animate-pop">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-lg font-bold text-indigo-700 flex items-center gap-2">
+                <span>🚀</span> Earth vs Moon Gravity Tower
+              </h3>
+              <span id="badge-planet" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">
+                🌍 10 N/kg
+              </span>
+            </div>
+
+            <!-- Planet Toggle -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-planet-earth" type="button"
+                class="tactile-btn py-2.5 px-3 rounded-2xl bg-sky-600 text-white border-b-4 border-sky-800 font-display text-sm font-bold shadow">
+                🌍 Earth (10 N/kg)
+              </button>
+              <button id="btn-planet-moon" type="button"
+                class="tactile-btn py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-b-4 border-slate-300 font-display text-sm font-bold">
+                🌕 Moon (1.6 N/kg)
+              </button>
+            </div>
+
+            <!-- Crate Mass Slider -->
+            <div class="bg-indigo-50/70 rounded-2xl p-3.5 border border-indigo-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="slider-mass" class="text-xs font-bold uppercase tracking-wide text-indigo-950">
+                  Crate Mass (Amount of Matter)
+                </label>
+                <span id="val-mass" class="font-display text-xl font-bold text-indigo-700">10 kg</span>
+              </div>
+              <input id="slider-mass" type="range" min="2" max="20" step="1" value="10" class="w-full" />
+              <div class="flex justify-between text-[11px] font-semibold text-indigo-700/80">
+                <span>2 kg (Light)</span>
+                <span>10 kg (Medium)</span>
+                <span>20 kg (Heavy)</span>
+              </div>
+            </div>
+
+            <!-- Live Mass vs Weight Readouts -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-emerald-50 rounded-2xl p-2.5 border-2 border-emerald-200 text-center">
+                <div class="text-[11px] font-bold text-emerald-800">MASS (Same Everywhere!)</div>
+                <div id="readout-mass" class="font-display text-2xl font-bold text-emerald-700">10 kg</div>
+              </div>
+              <div class="bg-rose-50 rounded-2xl p-2.5 border-2 border-rose-200 text-center">
+                <div class="text-[11px] font-bold text-rose-800">WEIGHT (Force of Gravity)</div>
+                <div id="readout-weight" class="font-display text-2xl font-bold text-rose-600">100 N</div>
+              </div>
+            </div>
+
+            <!-- Drop & Parachute Actions -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-drop-crate" type="button"
+                class="tactile-btn py-2.5 px-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white border-b-4 border-indigo-900 font-display text-sm font-bold shadow">
+                ⬇️ Drop Crate!
+              </button>
+              <button id="btn-air-toggle" type="button"
+                class="tactile-btn py-2.5 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-b-4 border-amber-300 font-display text-xs sm:text-sm font-bold">
+                🪂 Parachute: OFF
+              </button>
+            </div>
+          </div>
+
+          <!-- Instant Visual "Science Secret" Card -->
+          <div id="science-secret-card" class="rounded-2xl p-3.5 bg-gradient-to-br from-amber-50 to-yellow-50 border-2 border-amber-200/90 shadow-inner">
+            <div class="flex items-start gap-2.5">
+              <span class="text-xl leading-none mt-0.5">💡</span>
+              <div>
+                <h4 class="font-display text-xs font-bold uppercase tracking-wider text-amber-900">
+                  Science Secret
+                </h4>
+                <p id="science-secret-text" class="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed mt-0.5">
+                  Your heart is a double pump! The right side pumps oxygen-poor blood (blue) to the lungs, and the left side pumps oxygen-rich blood (red) to your muscles.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section class="bg-white rounded-3xl shadow-lg border-2 border-slate-200/80 overflow-hidden">
+      <!-- Tab Bar -->
+      <div class="bg-slate-100/90 p-2.5 sm:p-3 border-b border-slate-200 flex flex-wrap gap-2">
+        <button data-tab="concepts" type="button"
+          class="explorer-tab tab-active tactile-btn px-4 py-2.5 rounded-2xl font-display text-sm font-bold flex items-center gap-2">
+          <span>📚</span> Quick Concept Cards
+        </button>
+        <button data-tab="compare" type="button"
+          class="explorer-tab tactile-btn px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-display text-sm font-bold flex items-center gap-2 border border-slate-200">
+          <span>📊</span> Compare &amp; Data Tables
+        </button>
+        <button data-tab="arcade" type="button"
+          class="explorer-tab tactile-btn px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-display text-sm font-bold flex items-center gap-2 border border-slate-200">
+          <span>🎮</span> Checkpoint Arcade (6 Questions)
+          <span id="arcade-pill-score" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">0/6</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: QUICK CONCEPT CARDS -->
+      <div id="tab-concepts" class="p-5 sm:p-6 animate-pop">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Unit 1 Card -->
+          <article class="rounded-2xl p-4 bg-rose-50/70 border-2 border-rose-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-2xl">🫀</span>
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Unit 1 • Biology</span>
+                  <h3 class="font-display text-lg font-bold text-slate-900 leading-tight">Body Systems &amp; Defence</h3>
+                </div>
+              </div>
+              <ul class="text-sm text-slate-700 space-y-1.5 list-disc pl-4">
+                <li><strong>Circulatory system:</strong> Heart pumps blood through <strong>arteries</strong> (away from heart), <strong>veins</strong> (back to heart), and tiny <strong>capillaries</strong>.</li>
+                <li><strong>Respiratory system:</strong> Lungs take in <strong>oxygen (O₂)</strong> and breathe out <strong>carbon dioxide (CO₂)</strong>.</li>
+                <li><strong>Exercise effect:</strong> Muscles need more oxygen, so both <strong>heart rate</strong> and <strong>breathing rate</strong> rise.</li>
+                <li><strong>Disease defence:</strong> Skin acts as a barrier, sticky mucus traps germs in airways, stomach acid kills swallowed microbes, and white blood cells fight infection.</li>
+              </ul>
+            </div>
+            <div class="text-xs font-bold text-rose-800 bg-white/80 rounded-xl px-3 py-2 border border-rose-200">
+              ⭐ Fair Test Tip: Count pulse for 60 seconds (or 15 seconds × 4) before and straight after exercise!
+            </div>
+          </article>
+
+          <!-- Unit 2 Card -->
+          <article class="rounded-2xl p-4 bg-amber-50/70 border-2 border-amber-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-2xl">🔥</span>
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Unit 2 • Chemistry</span>
+                  <h3 class="font-display text-lg font-bold text-slate-900 leading-tight">Materials &amp; Changes</h3>
+                </div>
+              </div>
+              <ul class="text-sm text-slate-700 space-y-1.5 list-disc pl-4">
+                <li><strong>Conductors:</strong> Metals like <strong>copper</strong> and <strong>steel</strong> let heat and electricity pass through easily.</li>
+                <li><strong>Insulators:</strong> <strong>Wood</strong> and <strong>plastic</strong> block heat and electricity — great for saucepan handles and wire coatings!</li>
+                <li><strong>Fixed points of pure water:</strong> Melting/freezing point is <strong>0 °C</strong>; boiling point is <strong>100 °C</strong> (water turns into water vapour/steam).</li>
+                <li><strong>Reversible vs Irreversible:</strong> Melting, freezing, and dissolving are <strong>reversible</strong> (no new substance). Burning wood, baking a cake, or rusting iron are <strong>irreversible</strong> (new substances form).</li>
+              </ul>
+            </div>
+            <div class="text-xs font-bold text-amber-900 bg-white/80 rounded-xl px-3 py-2 border border-amber-200">
+              ⭐ Fair Test Tip: Keep all test rods the same length and thickness when comparing heat conduction!
+            </div>
+          </article>
+
+          <!-- Unit 5 Card -->
+          <article class="rounded-2xl p-4 bg-indigo-50/70 border-2 border-indigo-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-2xl">🚀</span>
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Unit 5.1–5.2 • Physics</span>
+                  <h3 class="font-display text-lg font-bold text-slate-900 leading-tight">Mass, Weight &amp; Forces</h3>
+                </div>
+              </div>
+              <ul class="text-sm text-slate-700 space-y-1.5 list-disc pl-4">
+                <li><strong>Mass (kg):</strong> The amount of matter in an object. It stays <strong>identical</strong> on Earth and the Moon!</li>
+                <li><strong>Weight (N):</strong> The downward pull of gravity on an object, measured in <strong>newtons (N)</strong>.</li>
+                <li><strong>Golden Formula:</strong> Weight (N) = Mass (kg) × Gravity strength (10 N/kg on Earth; 1.6 N/kg on Moon).</li>
+                <li><strong>Force Arrows:</strong> Longer arrows show bigger forces. Equal opposite arrows (Weight = Normal force) mean <strong>balanced forces</strong> and no change in motion.</li>
+              </ul>
+            </div>
+            <div class="text-xs font-bold text-indigo-900 bg-white/80 rounded-xl px-3 py-2 border border-indigo-200">
+              ⭐ Exam Secret: On the Moon, there is no air — so a feather and a hammer fall at the exact same speed!
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE & DATA TABLES -->
+      <div id="tab-compare" class="hidden p-5 sm:p-6 animate-pop">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Earth vs Moon Table -->
+          <div class="rounded-2xl border-2 border-indigo-200 overflow-hidden">
+            <div class="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between">
+              <h3 class="font-display font-bold text-base">🌍 Earth vs 🌕 Moon: Mass &amp; Weight</h3>
+              <span class="text-xs font-semibold bg-white/20 px-2.5 py-0.5 rounded-full">Weight = Mass × g</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-indigo-50 text-indigo-950 font-bold text-xs uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Object Mass</th>
+                    <th class="px-4 py-2.5">Earth Weight (10 N/kg)</th>
+                    <th class="px-4 py-2.5">Moon Weight (1.6 N/kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="table-gravity-body" class="divide-y divide-slate-200">
+                  <!-- Populated via JS so active crate mass highlights live! -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Conductors & Changes Table -->
+          <div class="rounded-2xl border-2 border-amber-200 overflow-hidden">
+            <div class="bg-amber-500 text-white px-4 py-3 flex items-center justify-between">
+              <h3 class="font-display font-bold text-base">🔥 Material Properties Comparison</h3>
+              <span class="text-xs font-semibold bg-white/20 px-2.5 py-0.5 rounded-full">Unit 2 Fair Test</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-amber-50 text-amber-950 font-bold text-xs uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Material</th>
+                    <th class="px-4 py-2.5">Thermal</th>
+                    <th class="px-4 py-2.5">Electrical</th>
+                    <th class="px-4 py-2.5">Everyday Use</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  <tr class="hover:bg-amber-50/40">
+                    <td class="px-4 py-2.5 font-bold text-amber-800">Copper</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">Fast Conductor</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Conductor</span></td>
+                    <td class="px-4 py-2.5 text-slate-600">Electrical wires &amp; pan bases</td>
+                  </tr>
+                  <tr class="hover:bg-amber-50/40">
+                    <td class="px-4 py-2.5 font-bold text-slate-700">Steel</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">Conductor</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Conductor</span></td>
+                    <td class="px-4 py-2.5 text-slate-600">Cooking pots &amp; radiators</td>
+                  </tr>
+                  <tr class="hover:bg-amber-50/40">
+                    <td class="px-4 py-2.5 font-bold text-amber-900">Wood</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Insulator</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">Insulator</span></td>
+                    <td class="px-4 py-2.5 text-slate-600">Wooden spoons &amp; handles</td>
+                  </tr>
+                  <tr class="hover:bg-amber-50/40">
+                    <td class="px-4 py-2.5 font-bold text-sky-700">Plastic</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Insulator</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">Insulator</span></td>
+                    <td class="px-4 py-2.5 text-slate-600">Safe cable sleeves &amp; plugs</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHECKPOINT ARCADE (6-QUESTION CHALLENGE) -->
+      <div id="tab-arcade" class="hidden p-5 sm:p-6 animate-pop">
+        <div class="max-w-3xl mx-auto space-y-4">
+          <!-- Arcade Header Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">🏆</span>
+              <div>
+                <h3 class="font-display text-lg font-bold leading-tight">EOS1 Checkpoint Arcade</h3>
+                <p id="quiz-progress-text" class="text-xs text-sky-300 font-semibold">Question 1 of 6 • Test all 3 units!</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="text-center px-3 py-1 rounded-xl bg-white/10">
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-bold">Score</div>
+                <div id="quiz-score" class="font-display text-lg font-bold text-amber-300">0 / 6</div>
+              </div>
+              <div class="text-center px-3 py-1 rounded-xl bg-white/10">
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-bold">Streak</div>
+                <div id="quiz-streak" class="font-display text-lg font-bold text-emerald-300">0 🔥</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+            <div id="quiz-bar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-600 transition-all duration-300" style="width: 16.6%;"></div>
+          </div>
+
+          <!-- Question Card -->
+          <div id="quiz-card" class="bg-slate-50 rounded-3xl p-5 sm:p-6 border-2 border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <span id="quiz-unit-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                Unit 1 • Body Systems
+              </span>
+              <span class="text-xs font-semibold text-slate-500">Choose the best answer</span>
+            </div>
+            <h4 id="quiz-question" class="font-display text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+              Loading question...
+            </h4>
+            <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated dynamically -->
+            </div>
+            <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-sm font-semibold border-2"></div>
+            <div class="flex justify-end">
+              <button id="btn-quiz-next" type="button"
+                class="hidden tactile-btn px-6 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white border-b-4 border-indigo-900 font-display font-bold text-sm">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Results Celebration Card -->
+          <div id="quiz-results" class="hidden bg-gradient-to-br from-indigo-50 via-white to-amber-50 rounded-3xl p-6 sm:p-8 border-2 border-indigo-200 text-center space-y-4">
+            <div id="result-medal" class="text-6xl">🥇</div>
+            <h4 id="result-title" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Gold Checkpoint Scientist!</h4>
+            <p id="result-summary" class="text-slate-700 font-medium max-w-lg mx-auto"></p>
+            <button id="btn-quiz-restart" type="button"
+              class="tactile-btn px-7 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white border-b-4 border-indigo-900 font-display font-bold text-base shadow-lg">
+              🔄 Play Checkpoint Arcade Again
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-4 font-medium">
+      Cambridge Primary Stage 6 Science (0097) • Interactive 3D EOS1 Revision Sandbox • Built for Hands-On Exploration
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. OFFLINE WEB AUDIO API SYNTHESIZER
+      // ============================================================
+      var soundEnabled = true;
+      var audioCtx = null;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            var AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextCtor) audioCtx = new AudioContextCtor();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration, type, gainVal, slideTo) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          var now = ctx.currentTime;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(gainVal || 0.08, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      var SFX = {
+        pop: function () { playTone(520, 0.09, 'sine', 0.07, 740); },
+        switchStation: function () {
+          playTone(390, 0.1, 'triangle', 0.07, 580);
+          setTimeout(function () { playTone(660, 0.12, 'triangle', 0.06, 820); }, 70);
+        },
+        heartbeat: function () {
+          playTone(95, 0.08, 'sine', 0.05, 65);
+          setTimeout(function () { playTone(82, 0.09, 'sine', 0.04, 55); }, 120);
+        },
+        bulbOn: function () { playTone(740, 0.16, 'triangle', 0.07, 1080); },
+        bulbOff: function () { playTone(260, 0.14, 'sawtooth', 0.04, 170); },
+        waxDrop: function () { playTone(440, 0.12, 'sine', 0.07, 220); },
+        earthThud: function () { playTone(120, 0.16, 'triangle', 0.11, 48); },
+        moonBounce: function () { playTone(260, 0.22, 'sine', 0.07, 140); },
+        correct: function () {
+          playTone(523.25, 0.12, 'triangle', 0.08);
+          setTimeout(function () { playTone(659.25, 0.12, 'triangle', 0.08); }, 95);
+          setTimeout(function () { playTone(783.99, 0.22, 'triangle', 0.09); }, 190);
+        },
+        wrong: function () {
+          playTone(280, 0.16, 'sawtooth', 0.05, 220);
+          setTimeout(function () { playTone(210, 0.2, 'sawtooth', 0.05, 165); }, 140);
+        }
+      };
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      var state = {
+        activeStation: 'body', // 'body' | 'materials' | 'gravity'
+        // Station 1: Body
+        bpm: 70,
+        defenceActive: false,
+        lastBeatPhase: 0,
+        // Station 2: Materials
+        materialsMode: 'conductors', // 'conductors' | 'chamber'
+        burnerOn: true,
+        selectedMaterial: 'copper', // 'copper' | 'steel' | 'wood' | 'plastic'
+        heatProgress: { copper: 0, steel: 0, wood: 0, plastic: 0 },
+        waxDropped: { copper: false, steel: false, wood: false, plastic: false },
+        chamberTemp: 25,
+        // Station 3: Gravity
+        planet: 'earth', // 'earth' | 'moon'
+        crateMass: 10,
+        airResistanceOn: false,
+        crateDropping: false,
+        crateY: 0,
+        crateVel: 0,
+        crateRestY: 0.72,
+        crateDropStartY: 4.55
+      };
+
+      var MATERIAL_DATA = {
+        copper: {
+          label: 'Copper',
+          colour: 0xd97706,
+          metalness: 0.75,
+          roughness: 0.25,
+          thermalSpeed: 0.26,
+          maxHeat: 1.0,
+          conductsElectricity: true,
+          thermalLabel: 'Fast Conductor',
+          elecLabel: 'Conductor (ON)',
+          secret: 'Copper is a metal with tightly packed atoms and free-moving electrons, so both heat and electricity travel through it very fast!'
+        },
+        steel: {
+          label: 'Steel',
+          colour: 0x94a3b8,
+          metalness: 0.7,
+          roughness: 0.3,
+          thermalSpeed: 0.15,
+          maxHeat: 1.0,
+          conductsElectricity: true,
+          thermalLabel: 'Good Conductor',
+          elecLabel: 'Conductor (ON)',
+          secret: 'Steel is a strong metal alloy that conducts both heat and electricity — faster than wood or plastic, though slightly slower than copper.'
+        },
+        wood: {
+          label: 'Wood',
+          colour: 0xa16207,
+          metalness: 0.05,
+          roughness: 0.85,
+          thermalSpeed: 0.03,
+          maxHeat: 0.18,
+          conductsElectricity: false,
+          thermalLabel: 'Thermal Insulator',
+          elecLabel: 'Insulator (OFF)',
+          secret: 'Wood is both a thermal insulator and an electrical insulator! Heat stalls near the burner and electricity cannot cross to light the bulb.'
+        },
+        plastic: {
+          label: 'Plastic',
+          colour: 0x0ea5e9,
+          metalness: 0.08,
+          roughness: 0.35,
+          thermalSpeed: 0.025,
+          maxHeat: 0.14,
+          conductsElectricity: false,
+          thermalLabel: 'Thermal Insulator',
+          elecLabel: 'Insulator (OFF)',
+          secret: 'Plastic blocks both heat and electricity — that is why electrical cables are wrapped in plastic sleeves to keep people safe!'
+        }
+      };
+
+      // ============================================================
+      // 3. THREE.JS SCENE SETUP & HELPERS
+      // ============================================================
+      var stageEl = document.getElementById('stage-container');
+      var scene, camera, renderer, dirLight, ambientLight, hemiLight;
+      var stationGroups = {};
+      var webglReady = false;
+
+      // Orbit Camera Controller State
+      var camCtrl = {
+        theta: 0.55,
+        phi: 1.18,
+        radius: 9.2,
+        targetTheta: 0.55,
+        targetPhi: 1.18,
+        targetRadius: 9.2,
+        lookAt: new THREE.Vector3(0, 1.35, 0),
+        targetLookAt: new THREE.Vector3(0, 1.35, 0),
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        pointerId: null
+      };
+
+      function createTextSprite(text, bgColour, textColour, fontSize) {
+        var canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        var ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Rounded pill background
+        var r = 28;
+        var x = 16, y = 16, w = 480, h = 96;
+        ctx.fillStyle = bgColour || 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = textColour || '#ffffff';
+        ctx.font = 'bold ' + (fontSize || 42) + 'px Fredoka, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 66);
+
+        var texture = new THREE.CanvasTexture(canvas);
+        texture.needsUpdate = true;
+        var mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+        var sprite = new THREE.Sprite(mat);
+        sprite.scale.set(2.1, 0.52, 1);
+        sprite.userData.canvas = canvas;
+        sprite.userData.texture = texture;
+        return sprite;
+      }
+
+      function updateTextSprite(sprite, text, bgColour, textColour, fontSize) {
+        if (!sprite || !sprite.userData.canvas) return;
+        var canvas = sprite.userData.canvas;
+        var ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        var r = 28;
+        var x = 16, y = 16, w = 480, h = 96;
+        ctx.fillStyle = bgColour || 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = textColour || '#ffffff';
+        ctx.font = 'bold ' + (fontSize || 42) + 'px Fredoka, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 66);
+        sprite.userData.texture.needsUpdate = true;
+      }
+
+      // Dynamic references for each station
+      var bodyRefs = {};
+      var matRefs = {};
+      var gravRefs = {};
+
+      // ============================================================
+      // 4. BUILD STATION 1: 3D HEART & LUNGS LAB
+      // ============================================================
+      function buildBodyStation() {
+        var group = new THREE.Group();
+
+        // Pedestal
+        var baseGeo = new THREE.CylinderGeometry(3.2, 3.5, 0.4, 40);
+        var baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 });
+        var base = new THREE.Mesh(baseGeo, baseMat);
+        base.position.y = -0.2;
+        base.receiveShadow = true;
+        group.add(base);
+
+        var rimGeo = new THREE.TorusGeometry(3.25, 0.06, 12, 48);
+        var rimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        var rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.02;
+        group.add(rim);
+
+        // Trachea (Windpipe) + Bronchi
+        var tracheaGroup = new THREE.Group();
+        var pipeMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.35, metalness: 0.1 });
+        var trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.55, 18), pipeMat);
+        trachea.position.set(0, 3.3, -0.15);
+        tracheaGroup.add(trachea);
+
+        // Cartilage rings on trachea
+        var ringMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.4 });
+        for (var rIdx = 0; rIdx < 6; rIdx++) {
+          var ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 20), ringMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(0, 2.75 + rIdx * 0.21, -0.15);
+          tracheaGroup.add(ring);
+        }
+
+        // Left & Right Bronchi
+        var bronchusL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 1.0, 14), pipeMat);
+        bronchusL.position.set(-0.42, 2.45, -0.15);
+        bronchusL.rotation.z = -0.82;
+        tracheaGroup.add(bronchusL);
+
+        var bronchusR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 1.0, 14), pipeMat);
+        bronchusR.position.set(0.42, 2.45, -0.15);
+        bronchusR.rotation.z = 0.82;
+        tracheaGroup.add(bronchusR);
+        group.add(tracheaGroup);
+
+        // Translucent Lungs
+        var lungMat = new THREE.MeshPhongMaterial({
+          color: 0xfb7185,
+          emissive: 0x881337,
+          emissiveIntensity: 0.15,
+          shininess: 65,
+          transparent: true,
+          opacity: 0.56
+        });
+
+        function createLung(side) {
+          var lungG = new THREE.Group();
+          var upper = new THREE.Mesh(new THREE.SphereGeometry(0.88, 24, 20), lungMat);
+          upper.scale.set(0.82, 1.25, 0.78);
+          upper.position.set(0, 0.35, 0);
+          lungG.add(upper);
+
+          var lower = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 20), lungMat);
+          lower.scale.set(0.9, 0.95, 0.84);
+          lower.position.set(side * 0.14, -0.45, 0);
+          lungG.add(lower);
+
+          // Inner glowing alveoli dots
+          var alvMat = new THREE.MeshBasicMaterial({ color: 0xfecdd3 });
+          for (var a = 0; a < 7; a++) {
+            var dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), alvMat);
+            dot.position.set(
+              (Math.sin(a * 2.1) * 0.35) + side * 0.08,
+              -0.55 + a * 0.22,
+              Math.cos(a * 1.7) * 0.22
+            );
+            lungG.add(dot);
+          }
+          lungG.position.set(side * 1.38, 1.95, -0.2);
+          return lungG;
+        }
+
+        var leftLung = createLung(-1);
+        var rightLung = createLung(1);
+        group.add(leftLung);
+        group.add(rightLung);
+        bodyRefs.leftLung = leftLung;
+        bodyRefs.rightLung = rightLung;
+
+        // 3D Sculpted Pumping Heart (slightly offset towards viewer's right / anatomical left)
+        var heartGroup = new THREE.Group();
+        heartGroup.position.set(0.12, 1.75, 0.42);
+
+        var oxyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28, metalness: 0.12, emissive: 0x7f1d1d, emissiveIntensity: 0.22 });
+        var deoxyMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.3, metalness: 0.12, emissive: 0x1e3a8a, emissiveIntensity: 0.22 });
+
+        // Anatomical Left Side (oxygenated red)
+        var hLeft = new THREE.Mesh(new THREE.SphereGeometry(0.56, 24, 20), oxyMat);
+        hLeft.scale.set(0.88, 1.15, 0.86);
+        hLeft.position.set(0.24, 0.1, 0);
+        hLeft.castShadow = true;
+        heartGroup.add(hLeft);
+
+        // Anatomical Right Side (deoxygenated blue)
+        var hRight = new THREE.Mesh(new THREE.SphereGeometry(0.54, 24, 20), deoxyMat);
+        hRight.scale.set(0.86, 1.1, 0.84);
+        hRight.position.set(-0.24, 0.12, 0.02);
+        hRight.castShadow = true;
+        heartGroup.add(hRight);
+
+        // Heart Apex
+        var apex = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.92, 24), oxyMat);
+        apex.rotation.x = Math.PI;
+        apex.rotation.z = -0.18;
+        apex.position.set(0.08, -0.45, 0);
+        apex.castShadow = true;
+        heartGroup.add(apex);
+
+        // Aortic Arch
+        var aortaCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.16, 0.45, 0),
+          new THREE.Vector3(0.18, 0.96, 0.05),
+          new THREE.Vector3(-0.08, 1.05, -0.05),
+          new THREE.Vector3(-0.18, 0.72, -0.18)
+        ]);
+        var aorta = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 20, 0.12, 12, false), oxyMat);
+        heartGroup.add(aorta);
+
+        // Pulmonary Trunk
+        var pulmCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.2, 0.48, 0.08),
+          new THREE.Vector3(-0.18, 0.84, 0.02),
+          new THREE.Vector3(0.08, 0.86, -0.12)
+        ]);
+        var pulmTrunk = new THREE.Mesh(new THREE.TubeGeometry(pulmCurve, 16, 0.1, 10, false), deoxyMat);
+        heartGroup.add(pulmTrunk);
+
+        group.add(heartGroup);
+        bodyRefs.heartGroup = heartGroup;
+
+        // Animated Blood Circulation Circuits (2 Loops)
+        // Loop 1: Pulmonary Loop (Right Heart -> Left Lung -> Right Lung -> Left Heart)
+        var pulmonaryCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.12, 1.95, 0.45),
+          new THREE.Vector3(-0.85, 2.55, 0.25),
+          new THREE.Vector3(-1.45, 2.15, -0.15),
+          new THREE.Vector3(-1.15, 1.45, -0.18),
+          new THREE.Vector3(0.35, 1.75, 0.42),
+          new THREE.Vector3(1.15, 1.55, -0.18),
+          new THREE.Vector3(1.52, 2.2, -0.15),
+          new THREE.Vector3(0.88, 2.6, 0.22)
+        ], true);
+
+        // Loop 2: Systemic Body Loop (Left Heart -> Body Muscles Ring -> Right Heart)
+        var systemicCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.35, 2.1, 0.45),
+          new THREE.Vector3(1.85, 1.65, 1.15),
+          new THREE.Vector3(1.95, 0.45, 1.25),
+          new THREE.Vector3(0.0, 0.28, 1.65),
+          new THREE.Vector3(-1.95, 0.45, 1.25),
+          new THREE.Vector3(-1.85, 1.65, 1.15),
+          new THREE.Vector3(-0.18, 1.95, 0.45)
+        ], true);
+
+        var vesselMat = new THREE.MeshPhongMaterial({
+          color: 0xe2e8f0,
+          transparent: true,
+          opacity: 0.26,
+          shininess: 80
+        });
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(pulmonaryCurve, 64, 0.085, 10, true), vesselMat));
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(systemicCurve, 64, 0.095, 10, true), vesselMat));
+
+        // Glowing Blood Spheres
+        bodyRefs.bloodCells = [];
+        var sphereGeo = new THREE.SphereGeometry(0.12, 14, 12);
+        var redBloodMat = new THREE.MeshStandardMaterial({ color: 0xff2e4c, emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.2 });
+        var blueBloodMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x2563eb, emissiveIntensity: 0.65, roughness: 0.2 });
+
+        for (var i = 0; i < 12; i++) {
+          var m1 = new THREE.Mesh(sphereGeo, i % 2 === 0 ? redBloodMat : blueBloodMat);
+          group.add(m1);
+          bodyRefs.bloodCells.push({ mesh: m1, curve: pulmonaryCurve, offset: i / 12, loop: 'pulmonary' });
+        }
+        for (var j = 0; j < 14; j++) {
+          var m2 = new THREE.Mesh(sphereGeo, j % 2 === 0 ? redBloodMat : blueBloodMat);
+          group.add(m2);
+          bodyRefs.bloodCells.push({ mesh: m2, curve: systemicCurve, offset: j / 14, loop: 'systemic' });
+        }
+        bodyRefs.redBloodMat = redBloodMat;
+        bodyRefs.blueBloodMat = blueBloodMat;
+
+        // Body Muscle Node Badge at bottom front of systemic loop
+        var musclePad = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 0.26, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.3 })
+        );
+        musclePad.position.set(0, 0.16, 1.65);
+        group.add(musclePad);
+
+        var lblMuscles = createTextSprite('Body Muscles (O₂ ➔ CO₂)', 'rgba(30, 41, 59, 0.9)', '#fde68a', 34);
+        lblMuscles.position.set(0, 0.68, 1.85);
+        lblMuscles.scale.set(2.3, 0.55, 1);
+        group.add(lblMuscles);
+
+        var lblLungs = createTextSprite('Lungs (Gas Exchange)', 'rgba(190, 18, 60, 0.88)', '#ffffff', 36);
+        lblLungs.position.set(-1.65, 3.35, -0.1);
+        lblLungs.scale.set(2.15, 0.52, 1);
+        group.add(lblLungs);
+
+        // Disease Defence Shield Group (toggleable)
+        var defenceGroup = new THREE.Group();
+        defenceGroup.visible = false;
+
+        var shieldMat = new THREE.MeshPhongMaterial({
+          color: 0x34d399,
+          emissive: 0x059669,
+          emissiveIntensity: 0.35,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide
+        });
+        var shieldDome = new THREE.Mesh(new THREE.SphereGeometry(2.85, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.62), shieldMat);
+        shieldDome.position.set(0, 1.25, 0);
+        defenceGroup.add(shieldDome);
+
+        var lblShield = createTextSprite('🛡️ Skin, Mucus & White Blood Cells', 'rgba(6, 95, 70, 0.92)', '#d1fae5', 32);
+        lblShield.position.set(0, 4.3, 0);
+        lblShield.scale.set(2.8, 0.56, 1);
+        defenceGroup.add(lblShield);
+
+        // Invading green microbes bouncing off shield
+        bodyRefs.microbes = [];
+        var microbeMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.5, roughness: 0.4 });
+        for (var gIdx = 0; gIdx < 10; gIdx++) {
+          var germ = new THREE.Group();
+          var gCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), microbeMat);
+          germ.add(gCore);
+          defenceGroup.add(germ);
+          bodyRefs.microbes.push({
+            mesh: germ,
+            angle: (gIdx / 10) * Math.PI * 2,
+            height: 1.4 + (gIdx % 4) * 0.55,
+            phase: gIdx * 0.9
+          });
+        }
+
+        // Orbiting White Blood Cells
+        bodyRefs.wbcs = [];
+        var wbcMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x93c5fd, emissiveIntensity: 0.55, roughness: 0.25 });
+        for (var wIdx = 0; wIdx < 5; wIdx++) {
+          var wbc = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), wbcMat);
+          defenceGroup.add(wbc);
+          bodyRefs.wbcs.push({ mesh: wbc, angle: (wIdx / 5) * Math.PI * 2, y: 2.3 + (wIdx % 2) * 0.6 });
+        }
+
+        group.add(defenceGroup);
+        bodyRefs.defenceGroup = defenceGroup;
+
+        return group;
+      }
+
+      // ============================================================
+      // 5. BUILD STATION 2: 3D THERMAL & ELECTRICAL WORKBENCH
+      // ============================================================
+      function buildMaterialsStation() {
+        var group = new THREE.Group();
+
+        // Lab Bench Top
+        var benchTop = new THREE.Mesh(
+          new THREE.BoxGeometry(7.6, 0.36, 4.4),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.15 })
+        );
+        benchTop.position.set(0, -0.18, 0);
+        benchTop.receiveShadow = true;
+        group.add(benchTop);
+
+        var benchTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(7.72, 0.12, 4.52),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 })
+        );
+        benchTrim.position.set(0, -0.34, 0);
+        group.add(benchTrim);
+
+        // ---- SUB-GROUP A: CONDUCTORS & ELECTRICAL CIRCUIT RIG ----
+        var conductorsGroup = new THREE.Group();
+        group.add(conductorsGroup);
+        matRefs.conductorsGroup = conductorsGroup;
+
+        // Left side: Thermal Heater Block + 4 Rods
+        var thermalGroup = new THREE.Group();
+        thermalGroup.position.set(-1.75, 0, 0);
+        conductorsGroup.add(thermalGroup);
+
+        // Bunsen / Electric Heater Base
+        var burnerBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 0.78, 0.28, 24),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 })
+        );
+        burnerBase.position.set(-0.95, 0.14, 0);
+        thermalGroup.add(burnerBase);
+
+        // Glowing Flame Cone
+        var flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 });
+        var flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 16), flameMat);
+        flame.position.set(-0.95, 0.64, 0);
+        thermalGroup.add(flame);
+        matRefs.flame = flame;
+
+        var innerFlame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.44, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        innerFlame.position.set(-0.95, 0.54, 0);
+        thermalGroup.add(innerFlame);
+        matRefs.innerFlame = innerFlame;
+
+        // Heated Brass Block holding 4 rods
+        var heaterBlockMat = new THREE.MeshStandardMaterial({
+          color: 0xd97706,
+          emissive: 0xea580c,
+          emissiveIntensity: 0.55,
+          metalness: 0.65,
+          roughness: 0.3
+        });
+        var heaterBlock = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 2.75), heaterBlockMat);
+        heaterBlock.position.set(-0.95, 1.25, 0);
+        heaterBlock.castShadow = true;
+        thermalGroup.add(heaterBlock);
+        matRefs.heaterBlockMat = heaterBlockMat;
+
+        // Support Pillars for Heater Block
+        var legMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
+        [-1.1, 1.1].forEach(function (zPos) {
+          var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 12), legMat);
+          leg.position.set(-0.95, 0.5, zPos);
+          thermalGroup.add(leg);
+        });
+
+        // 4 Test Rods + Thermal Glow Rings + Wax Beads
+        var rodOrder = ['copper', 'steel', 'wood', 'plastic'];
+        matRefs.rods = {};
+        rodOrder.forEach(function (key, idx) {
+          var info = MATERIAL_DATA[key];
+          var z = -1.05 + idx * 0.7;
+
+          var rodMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.095, 0.095, 2.25, 16),
+            new THREE.MeshStandardMaterial({
+              color: info.colour,
+              metalness: info.metalness,
+              roughness: info.roughness
+            })
+          );
+          rodMesh.rotation.z = Math.PI / 2;
+          rodMesh.position.set(0.4, 1.25, z);
+          rodMesh.castShadow = true;
+          thermalGroup.add(rodMesh);
+
+          // 8 Heat Indicator Glow Rings along each rod
+          var rings = [];
+          for (var s = 0; s < 8; s++) {
+            var rMat = new THREE.MeshBasicMaterial({
+              color: 0xff5500,
+              transparent: true,
+              opacity: 0.0
+            });
+            var rMesh = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.028, 8, 16), rMat);
+            rMesh.rotation.y = Math.PI / 2;
+            rMesh.position.set(-0.52 + s * 0.26, 1.25, z);
+            thermalGroup.add(rMesh);
+            rings.push(rMesh);
+          }
+
+          // Yellow Wax Bead perched at far end of rod
+          var wax = new THREE.Mesh(
+            new THREE.SphereGeometry(0.13, 14, 12),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 })
+          );
+          wax.position.set(1.42, 1.11, z);
+          wax.castShadow = true;
+          thermalGroup.add(wax);
+
+          // Small label sprite
+          var rLabel = createTextSprite(info.label, 'rgba(15, 23, 42, 0.85)', '#ffffff', 44);
+          rLabel.position.set(1.62, 1.62, z);
+          rLabel.scale.set(1.0, 0.28, 1);
+          thermalGroup.add(rLabel);
+
+          matRefs.rods[key] = {
+            rings: rings,
+            wax: wax,
+            waxStartY: 1.11,
+            waxY: 1.11
+          };
+        });
+
+        // Catch tray under wax beads
+        var catchTray = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 0.08, 2.7),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 })
+        );
+        catchTray.position.set(1.42, 0.04, 0);
+        thermalGroup.add(catchTray);
+
+        var lblHeatTitle = createTextSprite('🔥 Thermal Conduction Stand', 'rgba(194, 65, 12, 0.92)', '#ffedd5', 34);
+        lblHeatTitle.position.set(0.2, 2.45, 0);
+        lblHeatTitle.scale.set(2.4, 0.52, 1);
+        thermalGroup.add(lblHeatTitle);
+
+        // Right side: Electrical Circuit Tester
+        var elecGroup = new THREE.Group();
+        elecGroup.position.set(1.85, 0, 0);
+        conductorsGroup.add(elecGroup);
+
+        // Circuit Board Base
+        var board = new THREE.Mesh(
+          new THREE.BoxGeometry(2.65, 0.14, 3.0),
+          new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.5, metalness: 0.15 })
+        );
+        board.position.set(0, 0.07, 0);
+        board.receiveShadow = true;
+        elecGroup.add(board);
+
+        // Battery Cell
+        var battBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.95, 20),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+        );
+        battBody.rotation.x = Math.PI / 2;
+        battBody.position.set(-0.78, 0.42, 0.65);
+        elecGroup.add(battBody);
+
+        var battCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.285, 0.285, 0.28, 20),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.4, roughness: 0.3 })
+        );
+        battCap.rotation.x = Math.PI / 2;
+        battCap.position.set(-0.78, 0.42, 0.31);
+        elecGroup.add(battCap);
+
+        // Light Bulb Holder & Glass Globe
+        var socket = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.3, 0.32, 20),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
+        );
+        socket.position.set(0.75, 0.3, -0.78);
+        elecGroup.add(socket);
+
+        var bulbMat = new THREE.MeshPhongMaterial({
+          color: 0xfef08a,
+          emissive: 0xfacc15,
+          emissiveIntensity: 0.9,
+          transparent: true,
+          opacity: 0.9,
+          shininess: 100
+        });
+        var bulbGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 20), bulbMat);
+        bulbGlobe.position.set(0.75, 0.82, -0.78);
+        elecGroup.add(bulbGlobe);
+        matRefs.bulbMat = bulbMat;
+
+        // Bulb Glow Halo & PointLight
+        var bulbLight = new THREE.PointLight(0xfde047, 1.8, 5.5);
+        bulbLight.position.set(0.75, 1.0, -0.78);
+        elecGroup.add(bulbLight);
+        matRefs.bulbLight = bulbLight;
+
+        // Test Clip Posts + Active Swappable Test Rod
+        var postMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.25 });
+        var post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 12), postMat);
+        post1.position.set(-0.6, 0.36, -0.78);
+        elecGroup.add(post1);
+        var post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 12), postMat);
+        post2.position.set(0.22, 0.36, -0.78);
+        elecGroup.add(post2);
+
+        var testRodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.25 });
+        var testRod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.95, 16), testRodMat);
+        testRod.rotation.z = Math.PI / 2;
+        testRod.position.set(-0.19, 0.56, -0.78);
+        testRod.castShadow = true;
+        elecGroup.add(testRod);
+        matRefs.testRodMat = testRodMat;
+
+        // Circuit Loop Wire + Flowing Electrons
+        var wireCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.78, 0.42, 0.15),
+          new THREE.Vector3(-0.78, 0.42, -0.78),
+          new THREE.Vector3(0.75, 0.42, -0.78),
+          new THREE.Vector3(0.88, 0.35, 0.2),
+          new THREE.Vector3(0.88, 0.35, 1.18),
+          new THREE.Vector3(-0.78, 0.42, 1.18)
+        ], true);
+        var wireMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(wireCurve, 56, 0.045, 8, true),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 })
+        );
+        elecGroup.add(wireMesh);
+
+        matRefs.electrons = [];
+        var elecSphereGeo = new THREE.SphereGeometry(0.08, 10, 10);
+        var elecSphereMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        for (var eIdx = 0; eIdx < 12; eIdx++) {
+          var eMesh = new THREE.Mesh(elecSphereGeo, elecSphereMat);
+          elecGroup.add(eMesh);
+          matRefs.electrons.push({ mesh: eMesh, curve: wireCurve, offset: eIdx / 12 });
+        }
+
+        var lblElecTitle = createTextSprite('⚡ Electrical Circuit Tester', 'rgba(3, 105, 161, 0.92)', '#e0f2fe', 34);
+        lblElecTitle.position.set(0, 2.45, 0);
+        lblElecTitle.scale.set(2.35, 0.52, 1);
+        elecGroup.add(lblElecTitle);
+
+        // ---- SUB-GROUP B: 0°C - 100°C PARTICLE CHAMBER ----
+        var chamberGroup = new THREE.Group();
+        chamberGroup.visible = false;
+        group.add(chamberGroup);
+        matRefs.chamberGroup = chamberGroup;
+
+        // Digital Hotplate / Chiller Base
+        var plateMat = new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.35,
+          roughness: 0.35,
+          metalness: 0.4
+        });
+        var hotplate = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.42, 32), plateMat);
+        hotplate.position.set(-0.35, 0.21, 0);
+        chamberGroup.add(hotplate);
+        matRefs.plateMat = plateMat;
+
+        // Transparent Glass Beaker Chamber
+        var glassMat = new THREE.MeshPhongMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.24,
+          shininess: 110,
+          side: THREE.DoubleSide
+        });
+        var glassWall = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 3.1, 32, 1, true), glassMat);
+        glassWall.position.set(-0.35, 1.98, 0);
+        chamberGroup.add(glassWall);
+
+        var glassRim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.42, 0.055, 12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.3, roughness: 0.2 })
+        );
+        glassRim.rotation.x = Math.PI / 2;
+        glassRim.position.set(-0.35, 3.53, 0);
+        chamberGroup.add(glassRim);
+
+        // 48 Animated H₂O Particle Spheres
+        matRefs.particles = [];
+        var pGeo = new THREE.SphereGeometry(0.155, 14, 12);
+        var pMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.3,
+          roughness: 0.2,
+          metalness: 0.15
+        });
+        matRefs.particleMat = pMat;
+
+        for (var pIdx = 0; pIdx < 48; pIdx++) {
+          var pm = new THREE.Mesh(pGeo, pMat);
+          var gx = (pIdx % 4) - 1.5;
+          var gy = Math.floor(pIdx / 16);
+          var gz = (Math.floor(pIdx / 4) % 4) - 1.5;
+          var homePos = new THREE.Vector3(-0.35 + gx * 0.38, 0.72 + gy * 0.38, gz * 0.38);
+          pm.position.copy(homePos);
+          chamberGroup.add(pm);
+          matRefs.particles.push({
+            mesh: pm,
+            home: homePos,
+            pos: homePos.clone(),
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 2.2,
+              (Math.random() - 0.5) * 2.2,
+              (Math.random() - 0.5) * 2.2
+            ),
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // Giant 3D Thermometer beside chamber
+        var thermGroup = new THREE.Group();
+        thermGroup.position.set(2.05, 0, 0);
+        chamberGroup.add(thermGroup);
+
+        var thermBack = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 3.3, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+        );
+        thermBack.position.set(0, 1.9, -0.05);
+        thermGroup.add(thermBack);
+
+        var thermBulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 18, 16),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.4 })
+        );
+        thermBulb.position.set(0, 0.42, 0.08);
+        thermGroup.add(thermBulb);
+
+        var thermMercury = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 1.0, 12),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.45 })
+        );
+        thermMercury.position.set(0, 1.0, 0.08);
+        thermGroup.add(thermMercury);
+        matRefs.thermMercury = thermMercury;
+
+        var lblStateSprite = createTextSprite('💧 Liquid Water (25 °C)', 'rgba(2, 132, 199, 0.92)', '#ffffff', 36);
+        lblStateSprite.position.set(-0.35, 4.05, 0);
+        lblStateSprite.scale.set(2.6, 0.55, 1);
+        chamberGroup.add(lblStateSprite);
+        matRefs.lblStateSprite = lblStateSprite;
+
+        return group;
+      }
+
+      // ============================================================
+      // 6. BUILD STATION 3: 3D EARTH VS MOON GRAVITY TOWER
+      // ============================================================
+      function buildGravityStation() {
+        var group = new THREE.Group();
+
+        // Planetary Ground Pad (morphs colour Earth Green <-> Moon Grey)
+        var groundMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.82, metalness: 0.05 });
+        var ground = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 0.4, 48), groundMat);
+        ground.position.y = -0.2;
+        ground.receiveShadow = true;
+        group.add(ground);
+        gravRefs.groundMat = groundMat;
+
+        // Moon Craters (visible only on Moon)
+        var craterGroup = new THREE.Group();
+        craterGroup.visible = false;
+        var craterMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+        var craterCoords = [
+          [-2.3, 1.4, 0.55], [2.4, -1.2, 0.72], [-1.8, -2.1, 0.48], [2.1, 1.9, 0.42], [0.2, 2.7, 0.5]
+        ];
+        craterCoords.forEach(function (c) {
+          var ring = new THREE.Mesh(new THREE.TorusGeometry(c[2], 0.08, 8, 22), craterMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(c[0], 0.03, c[1]);
+          craterGroup.add(ring);
+        });
+        group.add(craterGroup);
+        gravRefs.craterGroup = craterGroup;
+
+        // Lunar Starfield (visible only on Moon)
+        var starPts = [];
+        for (var st = 0; st < 160; st++) {
+          var th = Math.random() * Math.PI * 2;
+          var ph = Math.random() * Math.PI * 0.48;
+          var rr = 14 + Math.random() * 4;
+          starPts.push(rr * Math.sin(ph) * Math.cos(th), rr * Math.cos(ph) + 1.5, rr * Math.sin(ph) * Math.sin(th));
+        }
+        var starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3));
+        var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.16 }));
+        stars.visible = false;
+        group.add(stars);
+        gravRefs.stars = stars;
+
+        // Digital Weighing Scale Pad at centre
+        var scaleBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.35, 1.5, 0.22, 32),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.35 })
+        );
+        scaleBase.position.set(0, 0.11, 0);
+        scaleBase.receiveShadow = true;
+        group.add(scaleBase);
+
+        var scalePlate = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.15, 0.08, 32),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 })
+        );
+        scalePlate.position.set(0, 0.24, 0);
+        scalePlate.receiveShadow = true;
+        group.add(scalePlate);
+
+        // Drop Tower Pillar beside the scale
+        var pillarMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.35 });
+        var pillar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.4, 0.32), pillarMat);
+        pillar.position.set(-1.9, 2.7, -0.35);
+        pillar.castShadow = true;
+        group.add(pillar);
+
+        // Top Release Arm
+        var arm = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.22, 0.28), pillarMat);
+        arm.position.set(-0.92, 5.3, -0.35);
+        group.add(arm);
+
+        var magnet = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.18, 20),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.35 })
+        );
+        magnet.position.set(0, 5.14, 0);
+        group.add(magnet);
+
+        // Height Tick Markers on Tower
+        var tickMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        for (var hIdx = 1; hIdx <= 4; hIdx++) {
+          var tick = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.36), tickMat);
+          tick.position.set(-1.9, hIdx * 1.15, -0.35);
+          group.add(tick);
+        }
+
+        // 3D Science Crate with Dynamic Mass Texture
+        var crateCanvas = document.createElement('canvas');
+        crateCanvas.width = 256;
+        crateCanvas.height = 256;
+        var crateTexture = new THREE.CanvasTexture(crateCanvas);
+
+        function paintCrateTexture(massKg) {
+          var ctx = crateCanvas.getContext('2d');
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 20;
+          ctx.strokeRect(10, 10, 236, 236);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(32, 76, 192, 104);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 58px Fredoka, Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(massKg + ' kg', 128, 128);
+          crateTexture.needsUpdate = true;
+        }
+        paintCrateTexture(state.crateMass);
+        gravRefs.paintCrateTexture = paintCrateTexture;
+
+        var crateGroup = new THREE.Group();
+        crateGroup.position.set(0, state.crateRestY, 0);
+        var crateMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.92, 0.92, 0.92),
+          new THREE.MeshStandardMaterial({ map: crateTexture, roughness: 0.4, metalness: 0.15 })
+        );
+        crateMesh.castShadow = true;
+        crateMesh.receiveShadow = true;
+        crateGroup.add(crateMesh);
+        gravRefs.crateMesh = crateMesh;
+
+        // Parachute Canopy (attached to crate, expands during Earth drop when Air Resistance ON)
+        var chuteGroup = new THREE.Group();
+        chuteGroup.visible = false;
+        chuteGroup.position.set(0, 0.5, 0);
+        var canopy = new THREE.Mesh(
+          new THREE.SphereGeometry(1.05, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, side: THREE.DoubleSide, roughness: 0.5 })
+        );
+        canopy.position.set(0, 1.05, 0);
+        chuteGroup.add(canopy);
+
+        var cordMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 });
+        [[-0.85, 0], [0.85, 0], [0, -0.85], [0, 0.85]].forEach(function (pt) {
+          var lineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(pt[0], 1.15, pt[1])
+          ]);
+          chuteGroup.add(new THREE.Line(lineGeo, cordMat));
+        });
+        crateGroup.add(chuteGroup);
+        gravRefs.chuteGroup = chuteGroup;
+
+        group.add(crateGroup);
+        gravRefs.crateGroup = crateGroup;
+
+        // Helper to build scalable 3D Force Arrows
+        function createForceArrow(colour, pointingDown) {
+          var arrG = new THREE.Group();
+          var mat = new THREE.MeshStandardMaterial({
+            color: colour,
+            emissive: colour,
+            emissiveIntensity: 0.35,
+            roughness: 0.25
+          });
+          var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.0, 14), mat);
+          shaft.position.y = pointingDown ? -0.5 : 0.5;
+          arrG.add(shaft);
+
+          var head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 16), mat);
+          head.position.y = pointingDown ? -1.15 : 1.15;
+          if (pointingDown) head.rotation.x = Math.PI;
+          arrG.add(head);
+
+          arrG.userData.shaft = shaft;
+          arrG.userData.head = head;
+          arrG.userData.pointingDown = pointingDown;
+          return arrG;
+        }
+
+        function setArrowLength(arrG, length) {
+          var len = Math.max(0.28, length);
+          var down = arrG.userData.pointingDown;
+          arrG.userData.shaft.scale.set(1, len, 1);
+          arrG.userData.shaft.position.y = down ? -len * 0.5 : len * 0.5;
+          arrG.userData.head.position.y = down ? -(len + 0.18) : (len + 0.18);
+        }
+        gravRefs.setArrowLength = setArrowLength;
+
+        // Red Downward Gravity/Weight Arrow (placed slightly to the right of crate so never clipped by ground!)
+        var weightArrow = createForceArrow(0xef4444, true);
+        weightArrow.position.set(1.25, 2.3, 0);
+        group.add(weightArrow);
+        gravRefs.weightArrow = weightArrow;
+
+        var lblWeight = createTextSprite('Weight: 100 N', 'rgba(220, 38, 38, 0.92)', '#ffffff', 38);
+        lblWeight.position.set(2.35, 1.5, 0);
+        lblWeight.scale.set(2.05, 0.48, 1);
+        group.add(lblWeight);
+        gravRefs.lblWeight = lblWeight;
+
+        // Green Upward Normal / Air Resistance Arrow (placed on opposite side or aligned upward)
+        var upArrow = createForceArrow(0x10b981, false);
+        upArrow.position.set(1.25, 2.3, 0);
+        group.add(upArrow);
+        gravRefs.upArrow = upArrow;
+
+        var lblUp = createTextSprite('Normal: 100 N', 'rgba(5, 150, 105, 0.92)', '#ffffff', 38);
+        lblUp.position.set(2.35, 3.25, 0);
+        lblUp.scale.set(2.05, 0.48, 1);
+        group.add(lblUp);
+        gravRefs.lblUp = lblUp;
+
+        return group;
+      }
+
+      // ============================================================
+      // 7. INITIALISE THREE.JS WEBGL ENGINE
+      // ============================================================
+      function initThree() {
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js failed to load');
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0f172a);
+
+          var width = stageEl.clientWidth || 640;
+          var height = stageEl.clientHeight || 500;
+          camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(width, height);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.outputEncoding = THREE.sRGBEncoding;
+
+          stageEl.innerHTML = '';
+          stageEl.appendChild(renderer.domElement);
+
+          // Studio Lighting
+          ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
+          scene.add(ambientLight);
+
+          hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.45);
+          scene.add(hemiLight);
+
+          dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
+          dirLight.position.set(6, 11, 8);
+          dirLight.castShadow = true;
+          dirLight.shadow.mapSize.width = 1024;
+          dirLight.shadow.mapSize.height = 1024;
+          scene.add(dirLight);
+
+          var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.38);
+          rimLight.position.set(-7, 5, -6);
+          scene.add(rimLight);
+
+          // Pre-build all 3 interactive stations
+          stationGroups.body = buildBodyStation();
+          stationGroups.materials = buildMaterialsStation();
+          stationGroups.gravity = buildGravityStation();
+
+          stationGroups.body.visible = true;
+          stationGroups.materials.visible = false;
+          stationGroups.gravity.visible = false;
+
+          scene.add(stationGroups.body);
+          scene.add(stationGroups.materials);
+          scene.add(stationGroups.gravity);
+
+          webglReady = true;
+          setupPointerControls();
+          window.addEventListener('resize', handleResize);
+          handleResize();
+          updateCameraImmediate();
+          animate();
+        } catch (err) {
+          console.error('WebGL init error:', err);
+          var fb = document.getElementById('webgl-fallback');
+          if (fb) fb.classList.remove('hidden');
+        }
+      }
+
+      function handleResize() {
+        if (!webglReady || !renderer || !camera || !stageEl) return;
+        var w = stageEl.clientWidth || 640;
+        var h = stageEl.clientHeight || 500;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+      }
+
+      // ============================================================
+      // 8. POINTER ORBIT CONTROLS (WITH setPointerCapture)
+      // ============================================================
+      function setupPointerControls() {
+        var dom = renderer.domElement;
+
+        dom.addEventListener('pointerdown', function (e) {
+          camCtrl.isDragging = true;
+          camCtrl.pointerId = e.pointerId;
+          camCtrl.lastX = e.clientX;
+          camCtrl.lastY = e.clientY;
+          if (dom.setPointerCapture) {
+            try { dom.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+        });
+
+        dom.addEventListener('pointermove', function (e) {
+          if (!camCtrl.isDragging) return;
+          var dx = e.clientX - camCtrl.lastX;
+          var dy = e.clientY - camCtrl.lastY;
+          camCtrl.lastX = e.clientX;
+          camCtrl.lastY = e.clientY;
+          camCtrl.targetTheta -= dx * 0.0085;
+          camCtrl.targetPhi = Math.max(0.28, Math.min(1.48, camCtrl.targetPhi - dy * 0.0085));
+        });
+
+        function endDrag(e) {
+          if (!camCtrl.isDragging) return;
+          camCtrl.isDragging = false;
+          if (dom.releasePointerCapture && camCtrl.pointerId !== null) {
+            try { dom.releasePointerCapture(camCtrl.pointerId); } catch (err) {}
+          }
+          camCtrl.pointerId = null;
+        }
+        dom.addEventListener('pointerup', endDrag);
+        dom.addEventListener('pointercancel', endDrag);
+
+        dom.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          camCtrl.targetRadius = Math.max(5.5, Math.min(14.5, camCtrl.targetRadius + e.deltaY * 0.006));
+        }, { passive: false });
+      }
+
+      function setCameraPreset(preset) {
+        SFX.pop();
+        var isGravity = state.activeStation === 'gravity';
+        var baseY = isGravity ? 2.15 : 1.55;
+        var baseR = isGravity ? 10.6 : 9.2;
+        camCtrl.targetLookAt.set(0, baseY, 0);
+
+        if (preset === 'front') {
+          camCtrl.targetTheta = 0.0;
+          camCtrl.targetPhi = 1.32;
+          camCtrl.targetRadius = baseR;
+        } else if (preset === 'top') {
+          camCtrl.targetTheta = 0.0;
+          camCtrl.targetPhi = 0.34;
+          camCtrl.targetRadius = baseR + 1.0;
+        } else {
+          // 'iso' or 'reset'
+          camCtrl.targetTheta = 0.52;
+          camCtrl.targetPhi = 1.15;
+          camCtrl.targetRadius = baseR;
+        }
+      }
+
+      function updateCameraImmediate() {
+        if (!camera) return;
+        camCtrl.theta = camCtrl.targetTheta;
+        camCtrl.phi = camCtrl.targetPhi;
+        camCtrl.radius = camCtrl.targetRadius;
+        camCtrl.lookAt.copy(camCtrl.targetLookAt);
+        var x = camCtrl.lookAt.x + camCtrl.radius * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+        var y = camCtrl.lookAt.y + camCtrl.radius * Math.cos(camCtrl.phi);
+        var z = camCtrl.lookAt.z + camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+        camera.position.set(x, y, z);
+        camera.lookAt(camCtrl.lookAt);
+      }
+
+      // ============================================================
+      // 9. ANIMATION LOOP (60 FPS PHYSICS & VISUALS)
+      // ============================================================
+      var clock = new THREE.Clock();
+      var elapsed = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!webglReady) return;
+
+        var dt = Math.min(clock.getDelta(), 0.05);
+        elapsed += dt;
+
+        // Smooth camera damping
+        camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * 0.1;
+        camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * 0.1;
+        camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * 0.1;
+        camCtrl.lookAt.lerp(camCtrl.targetLookAt, 0.1);
+
+        var cx = camCtrl.lookAt.x + camCtrl.radius * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+        var cy = camCtrl.lookAt.y + camCtrl.radius * Math.cos(camCtrl.phi);
+        var cz = camCtrl.lookAt.z + camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(camCtrl.lookAt);
+
+        // Animate active station
+        if (state.activeStation === 'body') {
+          animateBodyStation(dt);
+        } else if (state.activeStation === 'materials') {
+          animateMaterialsStation(dt);
+        } else if (state.activeStation === 'gravity') {
+          animateGravityStation(dt);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      function animateBodyStation(dt) {
+        var bps = state.bpm / 60;
+        var beatPhase = (elapsed * bps) % 1;
+
+        // Double "lub-dub" pulse
+        var lub = Math.exp(-Math.pow((beatPhase - 0.12) / 0.06, 2)) * 0.16;
+        var dub = Math.exp(-Math.pow((beatPhase - 0.28) / 0.05, 2)) * 0.09;
+        var s = 1 + lub + dub;
+        if (bodyRefs.heartGroup) {
+          bodyRefs.heartGroup.scale.set(s, s * 0.98, s);
+        }
+
+        // Soft optional heartbeat audio sync (only every few beats so gentle)
+        if (beatPhase < state.lastBeatPhase && soundEnabled && state.bpm >= 115) {
+          // subtle visual-only beat during low bpm, soft pulse during sprint
+        }
+        state.lastBeatPhase = beatPhase;
+
+        // Breathing rate scales smoothly with BPM (14 breaths/min at 70 bpm -> 36 breaths/min at 150 bpm)
+        var breathsPerMin = Math.round(14 + ((state.bpm - 70) / 80) * 22);
+        var breathWave = Math.sin(elapsed * (breathsPerMin / 60) * Math.PI * 2);
+        var lungScaleX = 1 + breathWave * 0.085;
+        var lungScaleY = 1 + breathWave * 0.06;
+        if (bodyRefs.leftLung && bodyRefs.rightLung) {
+          bodyRefs.leftLung.scale.set(lungScaleX, lungScaleY, lungScaleX);
+          bodyRefs.rightLung.scale.set(lungScaleX, lungScaleY, lungScaleX);
+        }
+
+        // Blood sphere circulation speed scales with heart rate
+        var flowSpeed = 0.08 + ((state.bpm - 70) / 80) * 0.22;
+        if (bodyRefs.bloodCells) {
+          bodyRefs.bloodCells.forEach(function (cell) {
+            cell.offset = (cell.offset + dt * flowSpeed) % 1;
+            var pt = cell.curve.getPointAt(cell.offset);
+            cell.mesh.position.copy(pt);
+
+            // Change oxygen colour dynamically based on position in circuit!
+            if (cell.loop === 'pulmonary') {
+              // Entering lungs = blue; returning from lungs = red
+              var isOxy = (cell.offset > 0.28 && cell.offset < 0.55) || (cell.offset > 0.78);
+              cell.mesh.material = isOxy ? bodyRefs.redBloodMat : bodyRefs.blueBloodMat;
+            } else {
+              // Leaving left heart to muscles = red; returning from muscles = blue
+              cell.mesh.material = cell.offset < 0.5 ? bodyRefs.redBloodMat : bodyRefs.blueBloodMat;
+            }
+          });
+        }
+
+        // Disease defence microbes & white blood cells
+        if (state.defenceActive && bodyRefs.defenceGroup) {
+          bodyRefs.microbes.forEach(function (m) {
+            var bounce = Math.abs(Math.sin(elapsed * 2.2 + m.phase));
+            var r = 2.95 + bounce * 0.85;
+            var a = m.angle + elapsed * 0.35;
+            m.mesh.position.set(Math.cos(a) * r, m.height + Math.sin(elapsed * 3 + m.phase) * 0.15, Math.sin(a) * r);
+            m.mesh.rotation.x += dt * 2.5;
+            m.mesh.rotation.y += dt * 1.8;
+          });
+          bodyRefs.wbcs.forEach(function (w) {
+            var a = w.angle - elapsed * 1.45;
+            w.mesh.position.set(Math.cos(a) * 1.95, w.y + Math.sin(elapsed * 2.4 + w.angle) * 0.22, Math.sin(a) * 1.95);
+          });
+        }
+      }
+
+      function animateMaterialsStation(dt) {
+        if (state.materialsMode === 'conductors') {
+          // Burner flame flicker
+          if (matRefs.flame && matRefs.innerFlame) {
+            matRefs.flame.visible = state.burnerOn;
+            matRefs.innerFlame.visible = state.burnerOn;
+            if (state.burnerOn) {
+              var flick = 1 + Math.sin(elapsed * 19) * 0.08;
+              matRefs.flame.scale.set(1, flick, 1);
+              matRefs.heaterBlockMat.emissiveIntensity = 0.55 + Math.sin(elapsed * 8) * 0.12;
+            } else {
+              matRefs.heaterBlockMat.emissiveIntensity = 0.04;
+            }
+          }
+
+          // Thermal conduction progress along 4 rods
+          ['copper', 'steel', 'wood', 'plastic'].forEach(function (key) {
+            var info = MATERIAL_DATA[key];
+            var rodObj = matRefs.rods[key];
+            if (!rodObj) return;
+
+            if (state.burnerOn) {
+              state.heatProgress[key] = Math.min(info.maxHeat, state.heatProgress[key] + dt * info.thermalSpeed);
+            } else {
+              state.heatProgress[key] = Math.max(0, state.heatProgress[key] - dt * 0.18);
+            }
+
+            var prog = state.heatProgress[key];
+            rodObj.rings.forEach(function (ring, idx) {
+              var threshold = (idx + 0.5) / rodObj.rings.length;
+              var glow = Math.max(0, Math.min(1, (prog - threshold + 0.18) * 4.5));
+              ring.material.opacity = glow * 0.85;
+            });
+
+            // Drop wax bead once heat reaches end of conducting rod!
+            if (prog >= 0.96 && !state.waxDropped[key]) {
+              state.waxDropped[key] = true;
+              SFX.waxDrop();
+            }
+            if (state.waxDropped[key] && rodObj.waxY > 0.19) {
+              rodObj.waxY = Math.max(0.19, rodObj.waxY - dt * 2.8);
+              rodObj.wax.position.y = rodObj.waxY;
+              rodObj.wax.scale.set(1.25, 0.65, 1.25);
+            }
+          });
+
+          // Electrical Circuit Electron Flow
+          var activeMat = MATERIAL_DATA[state.selectedMaterial];
+          if (matRefs.electrons) {
+            matRefs.electrons.forEach(function (el) {
+              if (activeMat.conductsElectricity) {
+                el.offset = (el.offset + dt * 0.35) % 1;
+                el.mesh.visible = true;
+              } else {
+                el.mesh.visible = false;
+              }
+              el.mesh.position.copy(el.curve.getPointAt(el.offset));
+            });
+          }
+        } else {
+          // 0°C - 100°C Particle Chamber Physics
+          var temp = state.chamberTemp;
+          var isSolid = temp < 0;
+          var isGas = temp >= 100;
+
+          if (matRefs.particles) {
+            matRefs.particles.forEach(function (p) {
+              if (isSolid) {
+                // Vibrating tightly in fixed crystal lattice
+                var vib = 0.018 + Math.max(0, (temp + 10) / 10) * 0.014;
+                p.pos.lerp(p.home, 0.15);
+                p.mesh.position.set(
+                  p.pos.x + Math.sin(elapsed * 26 + p.phase) * vib,
+                  p.pos.y + Math.cos(elapsed * 24 + p.phase) * vib,
+                  p.pos.z + Math.sin(elapsed * 22 + p.phase * 1.3) * vib
+                );
+              } else if (!isGas) {
+                // Liquid: sliding past each other in lower half of beaker
+                var speed = 0.45 + (temp / 100) * 1.1;
+                p.pos.addScaledVector(p.vel, dt * speed);
+                // Keep within cylinder radius 1.15 around x=-0.35, y in [0.62, 1.88]
+                var dx = p.pos.x - (-0.35);
+                var dz = p.pos.z;
+                var dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > 1.12) {
+                  var nx = dx / dist;
+                  var nz = dz / dist;
+                  p.pos.x = -0.35 + nx * 1.1;
+                  p.pos.z = nz * 1.1;
+                  p.vel.x = -Math.abs(p.vel.x) * Math.sign(nx);
+                  p.vel.z = -Math.abs(p.vel.z) * Math.sign(nz);
+                }
+                if (p.pos.y < 0.62) { p.pos.y = 0.62; p.vel.y = Math.abs(p.vel.y); }
+                if (p.pos.y > 1.85) { p.pos.y = 1.85; p.vel.y = -Math.abs(p.vel.y); }
+                p.mesh.position.copy(p.pos);
+              } else {
+                // Gas / Water Vapour: fast energetic movement filling full chamber & rising
+                var gSpeed = 2.0 + ((temp - 100) / 20) * 1.1;
+                p.pos.addScaledVector(p.vel, dt * gSpeed);
+                var gdx = p.pos.x - (-0.35);
+                var gdz = p.pos.z;
+                var gdist = Math.sqrt(gdx * gdx + gdz * gdz);
+                if (gdist > 1.18) {
+                  var gnx = gdx / gdist;
+                  var gnz = gdz / gdist;
+                  p.pos.x = -0.35 + gnx * 1.15;
+                  p.pos.z = gnz * 1.15;
+                  p.vel.x = -p.vel.x;
+                  p.vel.z = -p.vel.z;
+                }
+                if (p.pos.y < 0.65) { p.pos.y = 0.65; p.vel.y = Math.abs(p.vel.y); }
+                if (p.pos.y > 3.65) { p.pos.y = 3.65; p.vel.y = -Math.abs(p.vel.y); }
+                p.mesh.position.copy(p.pos);
+              }
+            });
+          }
+        }
+      }
+
+      function animateGravityStation(dt) {
+        if (!gravRefs.crateGroup) return;
+
+        var gVal = state.planet === 'earth' ? 10 : 1.6;
+        var hasAirDrag = state.planet === 'earth' && state.airResistanceOn;
+
+        if (state.crateDropping) {
+          // Real proportional acceleration (scaled cleanly for visual clarity)
+          var accel = gVal * 0.85;
+          var drag = hasAirDrag ? state.crateVel * 2.4 : (state.planet === 'earth' ? state.crateVel * 0.12 : 0);
+          state.crateVel += (accel - drag) * dt;
+          state.crateY -= state.crateVel * dt;
+
+          if (state.crateY <= state.crateRestY) {
+            state.crateY = state.crateRestY;
+            state.crateVel = 0;
+            state.crateDropping = false;
+            if (state.planet === 'earth') SFX.earthThud();
+            else SFX.moonBounce();
+            updateGravityVisuals();
+          }
+          gravRefs.crateGroup.position.y = state.crateY;
+          if (gravRefs.chuteGroup) {
+            gravRefs.chuteGroup.visible = state.airResistanceOn && state.crateDropping;
+            // On Moon, chute hangs limp/smaller because there is no air to inflate it!
+            var chuteScale = state.planet === 'earth' ? 1.0 : 0.35;
+            gravRefs.chuteGroup.scale.set(chuteScale, chuteScale, chuteScale);
+          }
+
+          // Keep force arrows anchored next to falling crate
+          var anchorY = Math.max(1.85, state.crateY + 0.15);
+          gravRefs.weightArrow.position.y = anchorY;
+          gravRefs.upArrow.position.y = anchorY;
+          gravRefs.lblWeight.position.y = anchorY - 0.65;
+          gravRefs.lblUp.position.y = anchorY + 0.75;
+        }
+      }
+
+      // ============================================================
+      // 10. UI & STATION SYNC FUNCTIONS
+      // ============================================================
+      function updateLegend(items) {
+        var el = document.getElementById('hud-legend');
+        if (!el) return;
+        el.innerHTML = items.map(function (it) {
+          return '<span class="glass-hud text-white text-[11px] font-bold px-2.5 py-1 rounded-full border border-white/15 flex items-center gap-1.5">' +
+            '<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:' + it.colour + '"></span>' +
+            it.label + '</span>';
+        }).join('');
+      }
+
+      function switchStation(stationKey) {
+        state.activeStation = stationKey;
+        SFX.switchStation();
+
+        // Toggle 3D groups
+        if (webglReady) {
+          stationGroups.body.visible = stationKey === 'body';
+          stationGroups.materials.visible = stationKey === 'materials';
+          stationGroups.gravity.visible = stationKey === 'gravity';
+        }
+
+        // Update station buttons
+        var btns = {
+          body: document.getElementById('btn-station-body'),
+          materials: document.getElementById('btn-station-materials'),
+          gravity: document.getElementById('btn-station-gravity')
+        };
+        Object.keys(btns).forEach(function (k) {
+          var b = btns[k];
+          b.classList.remove('station-active-body', 'station-active-materials', 'station-active-gravity', 'bg-slate-100', 'text-slate-800', 'border-slate-300');
+          if (k === stationKey) {
+            b.classList.add('station-active-' + k);
+          } else {
+            b.classList.add('bg-slate-100', 'text-slate-800', 'border-slate-300');
+          }
+        });
+
+        // Toggle control panels
+        document.getElementById('ctrl-body').classList.toggle('hidden', stationKey !== 'body');
+        document.getElementById('ctrl-materials').classList.toggle('hidden', stationKey !== 'materials');
+        document.getElementById('ctrl-gravity').classList.toggle('hidden', stationKey !== 'gravity');
+
+        // Refresh specific station HUD, background & camera
+        if (stationKey === 'body') {
+          if (scene) scene.background = new THREE.Color(0x0f172a);
+          camCtrl.targetLookAt.set(0, 1.75, 0);
+          camCtrl.targetRadius = 9.0;
+          updateBodyUI();
+        } else if (stationKey === 'materials') {
+          if (scene) scene.background = new THREE.Color(0x1e293b);
+          camCtrl.targetLookAt.set(0, 1.35, 0);
+          camCtrl.targetRadius = 9.8;
+          updateMaterialsUI();
+        } else if (stationKey === 'gravity') {
+          camCtrl.targetLookAt.set(0, 2.2, 0);
+          camCtrl.targetRadius = 10.6;
+          updateGravityVisuals();
+        }
+      }
+
+      // ---- Station 1 UI Sync ----
+      function updateBodyUI() {
+        var bpm = state.bpm;
+        var br = Math.round(14 + ((bpm - 70) / 80) * 22);
+        var mode = bpm < 95 ? '😌 Rest' : (bpm < 130 ? '🚶 Jogging' : '🏃 Sprint');
+        var o2 = bpm < 95 ? 'Normal' : (bpm < 130 ? 'High' : 'Maximum!');
+
+        document.getElementById('val-bpm').textContent = bpm + ' bpm';
+        document.getElementById('readout-hr').textContent = bpm + ' bpm';
+        document.getElementById('readout-br').textContent = br + ' /min';
+        document.getElementById('readout-o2').textContent = o2;
+        document.getElementById('badge-activity').textContent = mode;
+
+        document.getElementById('hud-station-icon').textContent = '🫀';
+        document.getElementById('hud-station-title').textContent = '3D Heart & Lungs Lab';
+        document.getElementById('hud-telemetry').textContent = bpm + ' bpm • ' + br + ' breaths/min • ' + mode;
+
+        var secretText = state.defenceActive
+          ? 'Body Defence Active! Skin blocks germs from entering, sticky mucus traps microbes in the airways, stomach acid destroys swallowed germs, and white blood cells attack invaders.'
+          : (bpm >= 125
+            ? 'Sprinting! Your muscles burn energy rapidly and demand lots of oxygen. Both your heart rate (' + bpm + ' bpm) and breathing rate (' + br + '/min) speed up to deliver O₂ and clear CO₂!'
+            : 'Your heart is a double pump! The right side pumps oxygen-poor blood (blue) to the lungs to collect oxygen, and the left side pumps oxygen-rich blood (red) to your body.');
+        document.getElementById('science-secret-text').textContent = secretText;
+
+        updateLegend([
+          { colour: '#ef4444', label: 'Oxygen-rich blood (Arteries)' },
+          { colour: '#38bdf8', label: 'Oxygen-poor blood (Veins)' },
+          { colour: '#fb7185', label: 'Lungs (O₂ in, CO₂ out)' }
+        ]);
+      }
+
+      // ---- Station 2 UI Sync ----
+      function updateMaterialsUI() {
+        var isCond = state.materialsMode === 'conductors';
+        document.getElementById('subctrl-conductors').classList.toggle('hidden', !isCond);
+        document.getElementById('subctrl-chamber').classList.toggle('hidden', isCond);
+
+        var btnC = document.getElementById('btn-mat-conductors');
+        var btnCh = document.getElementById('btn-mat-chamber');
+        if (isCond) {
+          btnC.className = 'tactile-btn py-2 px-3 rounded-xl bg-amber-500 text-white font-display font-bold text-xs sm:text-sm shadow';
+          btnCh.className = 'tactile-btn py-2 px-3 rounded-xl text-slate-700 hover:bg-white font-display font-bold text-xs sm:text-sm';
+        } else {
+          btnCh.className = 'tactile-btn py-2 px-3 rounded-xl bg-sky-600 text-white font-display font-bold text-xs sm:text-sm shadow';
+          btnC.className = 'tactile-btn py-2 px-3 rounded-xl text-slate-700 hover:bg-white font-display font-bold text-xs sm:text-sm';
+        }
+
+        if (webglReady) {
+          matRefs.conductorsGroup.visible = isCond;
+          matRefs.chamberGroup.visible = !isCond;
+        }
+
+        document.getElementById('hud-station-icon').textContent = isCond ? '🔥' : '🧊';
+        document.getElementById('hud-station-title').textContent = isCond ? 'Thermal & Electrical Workbench' : '0°C–100°C Particle Chamber';
+
+        if (isCond) {
+          var info = MATERIAL_DATA[state.selectedMaterial];
+          document.getElementById('readout-thermal').textContent = info.thermalLabel;
+          document.getElementById('readout-elec').textContent = info.elecLabel;
+          var bulbBadge = document.getElementById('bulb-badge');
+          bulbBadge.textContent = info.conductsElectricity ? '💡 Bulb LIT' : '⚫ Bulb OFF';
+          bulbBadge.className = info.conductsElectricity
+            ? 'text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-300 text-yellow-950'
+            : 'text-xs font-bold px-2 py-0.5 rounded-full bg-slate-300 text-slate-800';
+
+          // Update 3D test rod & bulb glow
+          if (webglReady && matRefs.testRodMat) {
+            matRefs.testRodMat.color.setHex(info.colour);
+            matRefs.testRodMat.metalness = info.metalness;
+            matRefs.testRodMat.roughness = info.roughness;
+
+            if (info.conductsElectricity) {
+              matRefs.bulbMat.color.setHex(0xfef08a);
+              matRefs.bulbMat.emissive.setHex(0xfacc15);
+              matRefs.bulbMat.emissiveIntensity = 0.95;
+              matRefs.bulbLight.intensity = 2.0;
+            } else {
+              matRefs.bulbMat.color.setHex(0x94a3b8);
+              matRefs.bulbMat.emissive.setHex(0x1e293b);
+              matRefs.bulbMat.emissiveIntensity = 0.05;
+              matRefs.bulbLight.intensity = 0;
+            }
+          }
+
+          // Highlight active material button
+          document.querySelectorAll('.mat-pick').forEach(function (b) {
+            var active = b.getAttribute('data-mat') === state.selectedMaterial;
+            b.className = active
+              ? 'mat-pick tactile-btn py-2 px-1 rounded-xl bg-amber-600 text-white border-b-4 border-amber-800 text-xs font-bold shadow'
+              : 'mat-pick tactile-btn py-2 px-1 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 border-b-4 text-xs font-bold';
+          });
+
+          document.getElementById('hud-telemetry').textContent = 'Testing ' + info.label + ' • ' + info.thermalLabel + ' • ' + info.elecLabel;
+          document.getElementById('science-secret-text').textContent = info.secret;
+
+          updateLegend([
+            { colour: '#f97316', label: 'Heat Glow Travelling' },
+            { colour: '#facc15', label: 'Wax Bead / Electrons' },
+            { colour: '#38bdf8', label: 'Insulator Blocks Flow' }
+          ]);
+        } else {
+          var t = state.chamberTemp;
+          var stateName = t < 0 ? 'Solid (Ice)' : (t < 100 ? 'Liquid (Water)' : 'Gas (Steam / Vapour)');
+          var emoji = t < 0 ? '🧊' : (t < 100 ? '💧' : '💨');
+          document.getElementById('val-temp').textContent = t + ' °C';
+          document.getElementById('readout-state').textContent = stateName;
+          document.getElementById('hud-telemetry').textContent = t + ' °C • ' + stateName + ' • Reversible Change';
+
+          if (webglReady && matRefs.particleMat) {
+            if (t < 0) {
+              matRefs.particleMat.color.setHex(0x60a5fa);
+              matRefs.particleMat.emissive.setHex(0x1d4ed8);
+              matRefs.plateMat.color.setHex(0x38bdf8);
+              matRefs.plateMat.emissive.setHex(0x0369a1);
+            } else if (t < 100) {
+              matRefs.particleMat.color.setHex(0x06b6d4);
+              matRefs.particleMat.emissive.setHex(0x0e7490);
+              matRefs.plateMat.color.setHex(0x0ea5e9);
+              matRefs.plateMat.emissive.setHex(0x0284c7);
+            } else {
+              matRefs.particleMat.color.setHex(0xf1f5f9);
+              matRefs.particleMat.emissive.setHex(0x94a3b8);
+              matRefs.plateMat.color.setHex(0xf97316);
+              matRefs.plateMat.emissive.setHex(0xc2410c);
+            }
+
+            // Update thermometer mercury height (-10°C -> 120°C mapped to scale 0.25 -> 2.75)
+            var frac = (t + 10) / 130;
+            var h = 0.25 + frac * 2.55;
+            matRefs.thermMercury.scale.set(1, h, 1);
+            matRefs.thermMercury.position.y = 0.42 + h * 0.5;
+
+            updateTextSprite(
+              matRefs.lblStateSprite,
+              emoji + ' ' + stateName + ' (' + t + ' °C)',
+              t < 0 ? 'rgba(30, 64, 175, 0.92)' : (t < 100 ? 'rgba(2, 132, 199, 0.92)' : 'rgba(194, 65, 12, 0.92)'),
+              '#ffffff',
+              34
+            );
+          }
+
+          var chamberSecret = t < 0
+            ? 'Below 0 °C (the freezing/melting point of pure water), H₂O particles lock tightly into a solid ice crystal and vibrate in place!'
+            : (t < 100
+              ? 'Between 0 °C and 99 °C, ice melts into liquid water. Particles still stay close together, but can slide freely past one another!'
+              : 'At 100 °C (the boiling point of pure water), water boils into water vapour (steam)! Particles gain huge energy and zoom apart — yet cooling reverses it back to liquid!');
+          document.getElementById('science-secret-text').textContent = chamberSecret;
+
+          updateLegend([
+            { colour: '#60a5fa', label: 'Ice (< 0 °C): Fixed Vibration' },
+            { colour: '#06b6d4', label: 'Water (0–99 °C): Sliding' },
+            { colour: '#f1f5f9', label: 'Vapour (100 °C+): Fast Gas' }
+          ]);
+        }
+      }
+
+      // ---- Station 3 UI & 3D Gravity Sync ----
+      function updateGravityVisuals() {
+        var isEarth = state.planet === 'earth';
+        var g = isEarth ? 10 : 1.6;
+        var mass = state.crateMass;
+        var weight = +(mass * g).toFixed(1);
+
+        // Update Buttons & Badges
+        var btnE = document.getElementById('btn-planet-earth');
+        var btnM = document.getElementById('btn-planet-moon');
+        if (isEarth) {
+          btnE.className = 'tactile-btn py-2.5 px-3 rounded-2xl bg-sky-600 text-white border-b-4 border-sky-800 font-display text-sm font-bold shadow';
+          btnM.className = 'tactile-btn py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-b-4 border-slate-300 font-display text-sm font-bold';
+        } else {
+          btnM.className = 'tactile-btn py-2.5 px-3 rounded-2xl bg-indigo-700 text-white border-b-4 border-indigo-950 font-display text-sm font-bold shadow';
+          btnE.className = 'tactile-btn py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-sky-50 text-slate-800 border-b-4 border-slate-300 font-display text-sm font-bold';
+        }
+
+        document.getElementById('badge-planet').textContent = isEarth ? '🌍 10 N/kg' : '🌕 1.6 N/kg';
+        document.getElementById('val-mass').textContent = mass + ' kg';
+        document.getElementById('readout-mass').textContent = mass + ' kg';
+        document.getElementById('readout-weight').textContent = weight + ' N';
+
+        document.getElementById('hud-station-icon').textContent = isEarth ? '🌍' : '🌕';
+        document.getElementById('hud-station-title').textContent = isEarth ? 'Earth Gravity Tower (10 N/kg)' : 'Moon Gravity Tower (1.6 N/kg)';
+        document.getElementById('hud-telemetry').textContent = 'Mass: ' + mass + ' kg • Weight: ' + weight + ' N (' + mass + ' × ' + g + ')';
+
+        if (webglReady && gravRefs.crateGroup) {
+          // Morph sky & surface
+          if (state.activeStation === 'gravity') {
+            scene.background = new THREE.Color(isEarth ? 0x0ea5e9 : 0x090d1a);
+          }
+          gravRefs.groundMat.color.setHex(isEarth ? 0x22c55e : 0x94a3b8);
+          gravRefs.craterGroup.visible = !isEarth;
+          gravRefs.stars.visible = !isEarth;
+
+          // Subtle crate visual scale with mass (0.82 to 1.24) + live canvas badge
+          var sc = 0.8 + ((mass - 2) / 18) * 0.44;
+          gravRefs.crateMesh.scale.set(sc, sc, sc);
+          state.crateRestY = 0.28 + (0.92 * sc) * 0.5;
+          if (!state.crateDropping) {
+            state.crateY = state.crateRestY;
+            gravRefs.crateGroup.position.y = state.crateRestY;
+            gravRefs.chuteGroup.visible = false;
+          }
+          gravRefs.paintCrateTexture(mass);
+
+          // Proportional 3D Force Arrows!
+          // Weight ranges from 3.2 N (2kg Moon) to 200 N (20kg Earth)
+          var arrowLen = 0.32 + Math.min(1.65, (weight / 200) * 1.65);
+          gravRefs.setArrowLength(gravRefs.weightArrow, arrowLen);
+          updateTextSprite(gravRefs.lblWeight, 'Weight: ' + weight + ' N', 'rgba(220, 38, 38, 0.92)', '#ffffff', 38);
+
+          var anchorY = Math.max(1.85, state.crateY + 0.15);
+          gravRefs.weightArrow.position.y = anchorY;
+          gravRefs.upArrow.position.y = anchorY;
+          gravRefs.lblWeight.position.y = anchorY - 0.65;
+          gravRefs.lblUp.position.y = anchorY + 0.75;
+
+          if (!state.crateDropping) {
+            // Resting on scale -> Balanced Normal Force!
+            gravRefs.upArrow.visible = true;
+            gravRefs.lblUp.visible = true;
+            gravRefs.setArrowLength(gravRefs.upArrow, arrowLen);
+            gravRefs.upArrow.userData.shaft.material.color.setHex(0x10b981);
+            gravRefs.upArrow.userData.shaft.material.emissive.setHex(0x10b981);
+            updateTextSprite(gravRefs.lblUp, 'Normal: ' + weight + ' N', 'rgba(5, 150, 105, 0.92)', '#ffffff', 38);
+          } else {
+            // Falling -> Air Resistance on Earth, ZERO in Moon vacuum!
+            if (isEarth) {
+              gravRefs.upArrow.visible = true;
+              gravRefs.lblUp.visible = true;
+              var airLen = state.airResistanceOn ? arrowLen * 0.72 : arrowLen * 0.18;
+              gravRefs.setArrowLength(gravRefs.upArrow, airLen);
+              gravRefs.upArrow.userData.shaft.material.color.setHex(0x38bdf8);
+              gravRefs.upArrow.userData.shaft.material.emissive.setHex(0x0284c7);
+              updateTextSprite(
+                gravRefs.lblUp,
+                state.airResistanceOn ? 'Air Resistance (High)' : 'Air Resistance (Low)',
+                'rgba(2, 132, 199, 0.92)',
+                '#ffffff',
+                34
+              );
+            } else {
+              gravRefs.upArrow.visible = false;
+              gravRefs.lblUp.visible = true;
+              updateTextSprite(gravRefs.lblUp, 'Air Resistance: 0 N (Vacuum)', 'rgba(71, 85, 105, 0.92)', '#e2e8f0', 30);
+            }
+          }
+        }
+
+        var gSecret = isEarth
+          ? 'On Earth (10 N/kg), your ' + mass + ' kg crate has a weight of ' + weight + ' N. When resting on the pad, Weight (' + weight + ' N down) equals Normal force (' + weight + ' N up) — balanced forces!'
+          : 'Look! On the Moon (1.6 N/kg), the crate\'s MASS is still ' + mass + ' kg, but its WEIGHT shrinks to just ' + weight + ' N! Also, with no air on the Moon, a parachute cannot slow it down.';
+        document.getElementById('science-secret-text').textContent = gSecret;
+
+        updateLegend([
+          { colour: '#ef4444', label: 'Gravity / Weight (Down)' },
+          { colour: '#10b981', label: 'Normal Force (Rest)' },
+          { colour: '#38bdf8', label: 'Air Resistance (Earth Drop)' }
+        ]);
+
+        renderGravityCompareTable();
+      }
+
+      function renderGravityCompareTable() {
+        var tbody = document.getElementById('table-gravity-body');
+        if (!tbody) return;
+        var masses = [2, 5, 10, 15, 20];
+        if (masses.indexOf(state.crateMass) === -1) {
+          masses.push(state.crateMass);
+          masses.sort(function (a, b) { return a - b; });
+        }
+        tbody.innerHTML = masses.map(function (m) {
+          var isCur = m === state.crateMass;
+          var cls = isCur ? 'bg-indigo-100/80 font-bold' : 'bg-white hover:bg-slate-50';
+          return '<tr class="' + cls + '">' +
+            '<td class="px-4 py-2.5 text-emerald-800 font-bold">' + m + ' kg' + (isCur ? ' ⭐' : '') + '</td>' +
+            '<td class="px-4 py-2.5 text-slate-800">' + (m * 10) + ' N</td>' +
+            '<td class="px-4 py-2.5 text-indigo-800">' + (m * 1.6).toFixed(1) + ' N</td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      // ============================================================
+      // 11. EVENT LISTENERS FOR CONTROLS & TABS
+      // ============================================================
+      document.getElementById('btn-sound').addEventListener('click', function () {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = soundEnabled ? 'Sound ON' : 'Muted';
+        if (soundEnabled) SFX.pop();
+      });
+
+      document.querySelectorAll('.cam-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setCameraPreset(btn.getAttribute('data-cam'));
+        });
+      });
+
+      document.getElementById('btn-station-body').addEventListener('click', function () { switchStation('body'); });
+      document.getElementById('btn-station-materials').addEventListener('click', function () { switchStation('materials'); });
+      document.getElementById('btn-station-gravity').addEventListener('click', function () { switchStation('gravity'); });
+
+      // Station 1 Controls
+      document.getElementById('slider-bpm').addEventListener('input', function (e) {
+        state.bpm = parseInt(e.target.value, 10);
+        updateBodyUI();
+      });
+
+      document.querySelectorAll('.bpm-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.bpm = parseInt(btn.getAttribute('data-bpm'), 10);
+          document.getElementById('slider-bpm').value = state.bpm;
+          SFX.heartbeat();
+          updateBodyUI();
+        });
+      });
+
+      document.getElementById('btn-defence-toggle').addEventListener('click', function () {
+        state.defenceActive = !state.defenceActive;
+        SFX.pop();
+        if (webglReady && bodyRefs.defenceGroup) {
+          bodyRefs.defenceGroup.visible = state.defenceActive;
+        }
+        var st = document.getElementById('defence-status');
+        st.textContent = state.defenceActive ? 'ACTIVE' : 'OFF';
+        st.className = state.defenceActive
+          ? 'px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-bold'
+          : 'px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold';
+        updateBodyUI();
+      });
+
+      // Station 2 Controls
+      document.getElementById('btn-mat-conductors').addEventListener('click', function () {
+        state.materialsMode = 'conductors';
+        SFX.pop();
+        updateMaterialsUI();
+      });
+      document.getElementById('btn-mat-chamber').addEventListener('click', function () {
+        state.materialsMode = 'chamber';
+        SFX.pop();
+        updateMaterialsUI();
+      });
+
+      document.getElementById('btn-heat-toggle').addEventListener('click', function () {
+        state.burnerOn = !state.burnerOn;
+        SFX.pop();
+        this.textContent = state.burnerOn ? '🔥 Burner: ON' : '❄️ Burner: OFF';
+        this.className = state.burnerOn
+          ? 'tactile-btn py-2 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white border-b-4 border-orange-700 font-display text-xs sm:text-sm font-bold'
+          : 'tactile-btn py-2 px-3 rounded-xl bg-slate-600 hover:bg-slate-700 text-white border-b-4 border-slate-800 font-display text-xs sm:text-sm font-bold';
+        var b = document.getElementById('heat-state-badge');
+        b.textContent = state.burnerOn ? '🔥 Heating' : '❄️ Cooling';
+        b.className = state.burnerOn
+          ? 'text-xs font-bold px-2 py-0.5 rounded-full bg-orange-500 text-white'
+          : 'text-xs font-bold px-2 py-0.5 rounded-full bg-sky-600 text-white';
+      });
+
+      document.getElementById('btn-heat-reset').addEventListener('click', function () {
+        SFX.pop();
+        ['copper', 'steel', 'wood', 'plastic'].forEach(function (k) {
+          state.heatProgress[k] = 0;
+          state.waxDropped[k] = false;
+          if (matRefs.rods && matRefs.rods[k]) {
+            matRefs.rods[k].waxY = matRefs.rods[k].waxStartY;
+            matRefs.rods[k].wax.position.y = matRefs.rods[k].waxStartY;
+            matRefs.rods[k].wax.scale.set(1, 1, 1);
+          }
+        });
+      });
+
+      document.querySelectorAll('.mat-pick').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.selectedMaterial = btn.getAttribute('data-mat');
+          if (MATERIAL_DATA[state.selectedMaterial].conductsElectricity) SFX.bulbOn();
+          else SFX.bulbOff();
+          updateMaterialsUI();
+        });
+      });
+
+      document.getElementById('slider-temp').addEventListener('input', function (e) {
+        state.chamberTemp = parseInt(e.target.value, 10);
+        updateMaterialsUI();
+      });
+
+      document.querySelectorAll('.temp-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.chamberTemp = parseInt(btn.getAttribute('data-temp'), 10);
+          document.getElementById('slider-temp').value = state.chamberTemp;
+          SFX.pop();
+          updateMaterialsUI();
+        });
+      });
+
+      // Station 3 Controls
+      document.getElementById('btn-planet-earth').addEventListener('click', function () {
+        state.planet = 'earth';
+        state.crateDropping = false;
+        SFX.pop();
+        updateGravityVisuals();
+      });
+      document.getElementById('btn-planet-moon').addEventListener('click', function () {
+        state.planet = 'moon';
+        state.crateDropping = false;
+        SFX.pop();
+        updateGravityVisuals();
+      });
+
+      document.getElementById('slider-mass').addEventListener('input', function (e) {
+        state.crateMass = parseInt(e.target.value, 10);
+        updateGravityVisuals();
+      });
+
+      document.getElementById('btn-drop-crate').addEventListener('click', function () {
+        SFX.pop();
+        state.crateY = state.crateDropStartY;
+        state.crateVel = 0;
+        state.crateDropping = true;
+        if (webglReady && gravRefs.crateGroup) {
+          gravRefs.crateGroup.position.y = state.crateY;
+        }
+        updateGravityVisuals();
+      });
+
+      document.getElementById('btn-air-toggle').addEventListener('click', function () {
+        state.airResistanceOn = !state.airResistanceOn;
+        SFX.pop();
+        this.textContent = state.airResistanceOn ? '🪂 Parachute: ON' : '🪂 Parachute: OFF';
+        this.className = state.airResistanceOn
+          ? 'tactile-btn py-2.5 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white border-b-4 border-emerald-700 font-display text-xs sm:text-sm font-bold'
+          : 'tactile-btn py-2.5 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-b-4 border-amber-300 font-display text-xs sm:text-sm font-bold';
+        updateGravityVisuals();
+      });
+
+      // Lower Explorer Tabs
+      document.querySelectorAll('.explorer-tab').forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          var target = tabBtn.getAttribute('data-tab');
+          SFX.pop();
+          document.querySelectorAll('.explorer-tab').forEach(function (b) {
+            b.classList.remove('tab-active');
+            b.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+          });
+          tabBtn.classList.add('tab-active');
+          tabBtn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+
+          document.getElementById('tab-concepts').classList.toggle('hidden', target !== 'concepts');
+          document.getElementById('tab-compare').classList.toggle('hidden', target !== 'compare');
+          document.getElementById('tab-arcade').classList.toggle('hidden', target !== 'arcade');
+        });
+      });
+
+      // ============================================================
+      // 12. 6-QUESTION CHECKPOINT ARCADE QUIZ
+      // ============================================================
+      var QUESTIONS = [
+        {
+          unit: 'Unit 1 • Body Systems',
+          badgeClass: 'bg-rose-100 text-rose-800',
+          q: 'During a 100-metre sprint, why do both your heart rate and breathing rate increase?',
+          options: [
+            'To pump more oxygen-rich blood to working muscles and remove carbon dioxide faster',
+            'To cool the lungs down by freezing water vapour inside them',
+            'Because arteries turn into veins whenever you run quickly',
+            'So the body stops making white blood cells while running'
+          ],
+          correct: 0,
+          explain: 'Spot on! Working muscles need extra oxygen (O₂) for energy and produce extra carbon dioxide (CO₂), so both the heart and lungs work faster.'
+        },
+        {
+          unit: 'Unit 1 • Disease Defence',
+          badgeClass: 'bg-rose-100 text-rose-800',
+          q: 'How does sticky mucus in your nose and windpipe help defend your body against disease?',
+          options: [
+            'It pumps oxygen straight into your bones',
+            'It traps dust and harmful microbes before they reach the lungs',
+            'It turns solid food into electricity',
+            'It increases your weight on Earth'
+          ],
+          correct: 1,
+          explain: 'Brilliant! Mucus acts like a sticky barrier that traps germs and dust in the airways before they can infect your lungs.'
+        },
+        {
+          unit: 'Unit 2 • Materials & Conductors',
+          badgeClass: 'bg-amber-100 text-amber-900',
+          q: 'A pupil tests four rods of the same length in a fair test: copper, steel, wood, and plastic. Which two materials conduct BOTH heat and electricity well?',
+          options: [
+            'Wood and plastic',
+            'Copper and wood',
+            'Copper and steel',
+            'Steel and plastic'
+          ],
+          correct: 2,
+          explain: 'Well done! Metals such as copper and steel are both thermal conductors and electrical conductors, whereas wood and plastic are insulators.'
+        },
+        {
+          unit: 'Unit 2 • Changes of State',
+          badgeClass: 'bg-amber-100 text-amber-900',
+          q: 'Pure water boils at 100 °C to form water vapour (steam). Which statement about this change is true?',
+          options: [
+            'It is an irreversible chemical change that makes a brand-new substance',
+            'It is a reversible physical change — cooling the vapour turns it back into liquid water',
+            'The water particles stop moving completely at 100 °C',
+            'Pure water actually boils at 0 °C and freezes at 100 °C'
+          ],
+          correct: 1,
+          explain: 'Correct! Boiling and condensing are reversible changes of state — the particles are still water (H₂O), just moving much faster as a gas.'
+        },
+        {
+          unit: 'Unit 5 • Mass & Weight',
+          badgeClass: 'bg-indigo-100 text-indigo-900',
+          q: 'An astronaut takes a 10 kg toolbox from Earth (10 N/kg) to the Moon (1.6 N/kg). What happens to its MASS and WEIGHT?',
+          options: [
+            'Mass stays 10 kg, and weight decreases from 100 N to 16 N',
+            'Mass drops to 1.6 kg, and weight stays 100 N',
+            'Both mass and weight become zero on the Moon',
+            'Mass increases to 100 kg, and weight stays 10 N'
+          ],
+          correct: 0,
+          explain: 'Super physics! Mass (kg) is the amount of matter, so it never changes (10 kg). Weight (N) depends on gravity: 10 × 10 = 100 N on Earth, but 10 × 1.6 = 16 N on the Moon!'
+        },
+        {
+          unit: 'Unit 5 • Force Diagrams',
+          badgeClass: 'bg-indigo-100 text-indigo-900',
+          q: 'A 5 kg crate sits completely still on a lab table on Earth. What do the vertical force arrows show?',
+          options: [
+            'Only a downward gravity arrow of 50 N and no upward force',
+            'A downward weight arrow of 50 N balanced by an equal upward normal force arrow of 50 N',
+            'An upward arrow twice as long as the downward arrow',
+            'Zero gravity acting on the crate because it is not falling'
+          ],
+          correct: 1,
+          explain: 'Spot on! When an object stays still, the forces on it are balanced: 50 N downward weight is matched by 50 N upward normal force from the table.'
+        }
+      ];
+
+      var quizIdx = 0;
+      var quizScore = 0;
+      var quizStreak = 0;
+      var quizAnswered = false;
+
+      function renderQuizQuestion() {
+        var qObj = QUESTIONS[quizIdx];
+        quizAnswered = false;
+
+        document.getElementById('quiz-card').classList.remove('hidden');
+        document.getElementById('quiz-results').classList.add('hidden');
+        document.getElementById('quiz-progress-text').textContent = 'Question ' + (quizIdx + 1) + ' of ' + QUESTIONS.length + ' • EOS1 Revision';
+        document.getElementById('quiz-bar').style.width = (((quizIdx + 1) / QUESTIONS.length) * 100) + '%';
+
+        var badge = document.getElementById('quiz-unit-badge');
+        badge.textContent = qObj.unit;
+        badge.className = 'px-3 py-1 rounded-full text-xs font-bold ' + qObj.badgeClass;
+
+        document.getElementById('quiz-question').textContent = qObj.q;
+
+        var fb = document.getElementById('quiz-feedback');
+        fb.classList.add('hidden');
+        document.getElementById('btn-quiz-next').classList.add('hidden');
+
+        var optWrap = document.getElementById('quiz-options');
+        optWrap.innerHTML = '';
+        var letters = ['A', 'B', 'C', 'D'];
+        qObj.options.forEach(function (optText, idx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tactile-btn text-left p-3.5 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-slate-200 border-b-4 text-sm font-semibold text-slate-800 flex items-start gap-3';
+          btn.innerHTML = '<span class="w-7 h-7 shrink-0 rounded-xl bg-slate-100 text-slate-700 font-display font-bold flex items-center justify-center">' + letters[idx] + '</span><span>' + optText + '</span>';
+          btn.addEventListener('click', function () { handleQuizAnswer(idx, btn); });
+          optWrap.appendChild(btn);
+        });
+      }
+
+      function handleQuizAnswer(choiceIdx, clickedBtn) {
+        if (quizAnswered) return;
+        quizAnswered = true;
+        var qObj = QUESTIONS[quizIdx];
+        var isRight = choiceIdx === qObj.correct;
+
+        var allBtns = document.getElementById('quiz-options').querySelectorAll('button');
+        allBtns.forEach(function (b, idx) {
+          b.disabled = true;
+          if (idx === qObj.correct) {
+            b.className = 'text-left p-3.5 rounded-2xl bg-emerald-100 border-2 border-emerald-500 text-sm font-bold text-emerald-950 flex items-start gap-3';
+          } else if (idx === choiceIdx && !isRight) {
+            b.className = 'text-left p-3.5 rounded-2xl bg-rose-100 border-2 border-rose-400 text-sm font-semibold text-rose-950 flex items-start gap-3 opacity-90';
+          } else {
+            b.className += ' opacity-55';
+          }
+        });
+
+        var fb = document.getElementById('quiz-feedback');
+        fb.classList.remove('hidden');
+        if (isRight) {
+          quizScore++;
+          quizStreak++;
+          SFX.correct();
+          fb.className = 'rounded-2xl p-4 text-sm font-semibold border-2 bg-emerald-50 border-emerald-300 text-emerald-950';
+          fb.innerHTML = '✅ <strong>Correct!</strong> ' + qObj.explain;
+        } else {
+          quizStreak = 0;
+          SFX.wrong();
+          fb.className = 'rounded-2xl p-4 text-sm font-semibold border-2 bg-rose-50 border-rose-300 text-rose-950';
+          fb.innerHTML = '💡 <strong>Not quite — great try!</strong> ' + qObj.explain;
+        }
+
+        document.getElementById('quiz-score').textContent = quizScore + ' / ' + QUESTIONS.length;
+        document.getElementById('quiz-streak').textContent = quizStreak + ' 🔥';
+        document.getElementById('arcade-pill-score').textContent = quizScore + '/' + QUESTIONS.length;
+
+        var nextBtn = document.getElementById('btn-quiz-next');
+        nextBtn.textContent = quizIdx < QUESTIONS.length - 1 ? 'Next Question ➔' : 'See My Medal 🏆';
+        nextBtn.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-quiz-next').addEventListener('click', function () {
+        SFX.pop();
+        quizIdx++;
+        if (quizIdx < QUESTIONS.length) {
+          renderQuizQuestion();
+        } else {
+          showQuizResults();
+        }
+      });
+
+      function showQuizResults() {
+        document.getElementById('quiz-card').classList.add('hidden');
+        document.getElementById('quiz-results').classList.remove('hidden');
+
+        var medal = quizScore >= 5 ? '🥇' : (quizScore >= 3 ? '🥈' : '🥉');
+        var title = quizScore === 6
+          ? 'Champion Checkpoint Scientist!'
+          : (quizScore >= 4 ? 'Gold-Level EOS1 Explorer!' : 'Keep Exploring the 3D Stations!');
+        var summary = 'You scored ' + quizScore + ' out of ' + QUESTIONS.length + '! ' +
+          (quizScore >= 5
+            ? 'You are brilliantly prepared for your Grade 5 Science EOS1 Checkpoint exam across Body Systems, Materials, and Gravity!'
+            : 'Hop back into any 3D station above to test the Heart, Conductors, or Earth vs Moon Gravity Tower, then try again!');
+
+        document.getElementById('result-medal').textContent = medal;
+        document.getElementById('result-title').textContent = title;
+        document.getElementById('result-summary').textContent = summary;
+        SFX.correct();
+      }
+
+      document.getElementById('btn-quiz-restart').addEventListener('click', function () {
+        SFX.switchStation();
+        quizIdx = 0;
+        quizScore = 0;
+        quizStreak = 0;
+        document.getElementById('quiz-score').textContent = '0 / ' + QUESTIONS.length;
+        document.getElementById('quiz-streak').textContent = '0 🔥';
+        document.getElementById('arcade-pill-score').textContent = '0/' + QUESTIONS.length;
+        renderQuizQuestion();
+      });
+
+      // ============================================================
+      // 13. BOOTSTRAP
+      // ============================================================
+      initThree();
+      updateBodyUI();
+      renderGravityCompareTable();
+      renderQuizQuestion();
+    })();
+  </script>
+</body>
+</html>
