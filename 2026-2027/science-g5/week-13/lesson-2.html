@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grade 5 Science — Week 13 Lesson 2: Forces on a Ball &amp; 5 Enquiry Types</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
+    * { box-sizing: border-box; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
+    body { background: #f0fdfa; color: #0f172a; margin: 0; overflow-x: hidden; }
+
+    /* Auto-hiding top bar */
+    #top-header {
+      transition: transform 0.3s ease-in-out;
+      z-index: 50;
+    }
+    #top-header.header-hidden {
+      transform: translateY(-100%);
+    }
+
+    /* 3D Flip Cards for Station 1 Flashback 3 */
+    .flip-card { perspective: 1200px; cursor: pointer; }
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+    .flip-front, .flip-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.5rem;
+    }
+    .flip-back { transform: rotateY(180deg); }
+
+    /* Station tabs */
+    .station-tab.active {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);
+    }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* Ball simulator animations */
+    .sim-track-grid {
+      background-image: linear-gradient(to right, rgba(15, 118, 110, 0.08) 1px, transparent 1px);
+      background-size: 40px 100%;
+    }
+    .surface-carpet {
+      background-image: repeating-linear-gradient(45deg, #b45309 0px, #b45309 6px, #d97706 6px, #d97706 12px);
+    }
+    .surface-table {
+      background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+    }
+
+    /* Particle vibration for misconception friction zoom */
+    @keyframes micro-bump {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .bump-anim { animation: micro-bump 0.8s ease-in-out infinite; }
+    .bump-anim-slow { animation: micro-bump 1.5s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- AUTO-HIDING FIXED TOP HEADER -->
+  <header id="top-header" class="fixed top-0 left-0 right-0 bg-teal-900 text-white shadow-lg border-b-4 border-teal-500">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="bg-amber-400 text-teal-950 font-black text-xs px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0">Stage 6 • 5.2 L2</span>
+        <div class="min-w-0">
+          <div class="text-xs text-teal-200 font-semibold truncate">Enquiry: How do unbalanced forces change a ball's motion, and how do scientists choose an enquiry type?</div>
+          <div class="text-sm sm:text-base font-extrabold text-white truncate">LO: Investigate forces on a ball and enquiry types.</div>
+        </div>
+      </div>
+
+      <!-- Scoreboard & Tool Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center bg-teal-950/70 rounded-xl px-2.5 py-1 border border-teal-700 gap-2 text-xs sm:text-sm font-bold">
+          <button onclick="addScore('red', 1)" class="flex items-center gap-1 bg-rose-600 hover:bg-rose-500 px-2 py-0.5 rounded-lg transition" title="Add point to Team Red">
+            <span>RED</span> <span id="score-red" class="bg-rose-950 px-1.5 rounded text-amber-300">0</span>
+          </button>
+          <span class="text-teal-400">vs</span>
+          <button onclick="addScore('blue', 1)" class="flex items-center gap-1 bg-sky-600 hover:bg-sky-500 px-2 py-0.5 rounded-lg transition" title="Add point to Team Blue">
+            <span>BLUE</span> <span id="score-blue" class="bg-sky-950 px-1.5 rounded text-amber-300">0</span>
+          </button>
+          <button onclick="resetScores()" class="text-teal-300 hover:text-white text-xs px-1" title="Reset scores">↺</button>
+        </div>
+
+        <button id="btn-whiteboard" onclick="toggleWhiteboard()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition shadow" title="David's Board (W)">
+          ✏️ Board (W)
+        </button>
+        <button id="btn-teacher" onclick="toggleTeacherDrawer()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition shadow" title="Teacher Prompt Drawer (T)">
+          📋 Teacher (T)
+        </button>
+        <button id="btn-mute" onclick="toggleMute()" class="bg-teal-800 hover:bg-teal-700 text-white font-bold text-xs px-2.5 py-1.5 rounded-lg border border-teal-600 transition" title="Mute / Unmute Audio (M)">
+          🔊 Sound (M)
+        </button>
+      </div>
+    </div>
+
+    <!-- FLEX-WRAP STATION NAVIGATION BAR -->
+    <nav class="bg-white/95 backdrop-blur border-t border-teal-200 px-3 py-1.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-1.5" id="station-nav">
+        <button onclick="goStation(0)" data-station="0" class="station-tab active text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">0. LO &amp; SC</button>
+        <button onclick="goStation(1)" data-station="1" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">1. Flashback 3</button>
+        <button onclick="goStation(2)" data-station="2" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">2. Vocabulary</button>
+        <button onclick="goStation(3)" data-station="3" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">3. Ball Lab &amp; 5 Enquiries</button>
+        <button onclick="goStation(4)" data-station="4" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">4. You Do Guide</button>
+        <button onclick="goStation(5)" data-station="5" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">5. Misconception Clinic</button>
+        <button onclick="goStation(6)" data-station="6" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">6. SC Check</button>
+        <button onclick="goStation(7)" data-station="7" class="station-tab text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-teal-200 text-teal-900 hover:bg-teal-50 transition">7. Quickfire</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 pt-28 pb-12 px-4 max-w-7xl mx-auto w-full">
+
+    <!-- ==================== STATION 0: LO & SC ==================== -->
+    <!-- [SoL: Cognitive Load Management] [SoL: Metacognition] -->
+    <section id="station-0" class="station-section">
+      <div class="flex flex-col gap-6 max-w-5xl mx-auto">
+        <div class="bg-gradient-to-br from-teal-700 to-emerald-800 text-white rounded-3xl p-8 shadow-xl border-4 border-teal-300 text-center">
+          <div class="inline-block bg-amber-400 text-teal-950 font-black text-sm px-4 py-1 rounded-full uppercase tracking-widest mb-4">Unit 5.2 • Lesson 2 • Stage 6 (6Pf.04, 6Pf.03, 6TWSp.02)</div>
+          <h1 class="text-4xl sm:text-6xl font-black tracking-tight leading-tight">Investigate forces on a ball and enquiry types.</h1>
+        </div>
+
+        <!-- 3 Must / Should / Could Criteria -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-emerald-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="bg-emerald-100 text-emerald-800 font-black text-xs px-3 py-1 rounded-full uppercase">MUST</span>
+              <span class="text-2xl">⚽</span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-800 leading-snug">Show how forces start, stop or steer a ball.</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-amber-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="bg-amber-100 text-amber-800 font-black text-xs px-3 py-1 rounded-full uppercase">SHOULD</span>
+              <span class="text-2xl">📏</span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-800 leading-snug">Draw force diagrams for a ball at rest and rolling.</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-indigo-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="bg-indigo-100 text-indigo-800 font-black text-xs px-3 py-1 rounded-full uppercase">COULD</span>
+              <span class="text-2xl">🔬</span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-800 leading-snug">Classify investigations into the 5 Cambridge enquiry types.</p>
+          </div>
+        </div>
+
+        <!-- 3 "I can..." Success Criteria -->
+        <div class="bg-white rounded-2xl p-6 shadow-md border-2 border-teal-200">
+          <h2 class="text-lg font-black text-teal-800 uppercase tracking-wider mb-3">Today's "I can..." Success Criteria</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-teal-50 rounded-xl p-4 border border-teal-200">
+              <div class="font-black text-teal-700 text-sm mb-1">1. Ball Effects</div>
+              <p class="text-slate-700 font-semibold text-base">I can demonstrate all 5 effects of unbalanced forces on a ball (start, speed up, slow down, change direction, change shape).</p>
+            </div>
+            <div class="bg-teal-50 rounded-xl p-4 border border-teal-200">
+              <div class="font-black text-teal-700 text-sm mb-1">2. Friction &amp; Stopping</div>
+              <p class="text-slate-700 font-semibold text-base">I can explain how friction slows a rolling ball to a stop once the forward push stops (not because the push 'runs out').</p>
+            </div>
+            <div class="bg-teal-50 rounded-xl p-4 border border-teal-200">
+              <div class="font-black text-teal-700 text-sm mb-1">3. 5 Enquiry Types</div>
+              <p class="text-slate-700 font-semibold text-base">I can match force investigations to the 5 Cambridge types of scientific enquiry.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 1: FLASHBACK 3 ==================== -->
+    <!-- [SoL: Retrieval Practice] [SoL: Spaced Practice] [SoL: Interleaving] -->
+    <section id="station-1" class="station-section hidden">
+      <div class="flex flex-col gap-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-5 shadow-sm border border-teal-200">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-teal-900">🔄 Spaced Flashback 3</h2>
+            <p class="text-slate-600 font-medium">Write all 3 answers on your mini-whiteboard first, then click each card to flip and check!</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="flipAllCards(true)" class="bg-teal-700 hover:bg-teal-600 text-white font-bold px-4 py-2 rounded-xl text-sm transition">Reveal All 3</button>
+            <button onclick="flipAllCards(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2 rounded-xl text-sm transition">Reset Cards</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Card 1: Unit 2 -->
+          <div class="flip-card h-[360px]" onclick="toggleFlip(this)">
+            <div class="flip-inner">
+              <div class="flip-front bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xl border-4 border-amber-300">
+                <div class="flex items-center justify-between">
+                  <span class="bg-white/25 px-3 py-1 rounded-full text-xs font-black uppercase">Card 1 • Unit 2 (Wk 5)</span>
+                  <span class="text-3xl">🧪</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-2xl sm:text-3xl font-black leading-snug">In vinegar + bicarbonate of soda, what do we call the starting substances and the new substances?</div>
+                </div>
+                <div class="text-center text-amber-100 text-sm font-bold">Tap to flip ↻</div>
+              </div>
+              <div class="flip-back bg-white text-slate-900 shadow-xl border-4 border-amber-500">
+                <div class="flex items-center justify-between">
+                  <span class="bg-amber-100 text-amber-900 px-3 py-1 rounded-full text-xs font-black uppercase">Answer • 6Cc.04</span>
+                  <span class="text-3xl">✅</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-4xl sm:text-5xl font-black text-amber-700 leading-tight mb-3">Reactants ➔ Products</div>
+                  <p class="text-base font-semibold text-slate-600">Starting substances = <strong>reactants</strong>.<br>New substances made = <strong>products</strong> (carbon dioxide gas + new liquid).</p>
+                </div>
+                <div class="text-center text-slate-400 text-xs font-bold">Tap to flip back ↻</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Unit 1 -->
+          <div class="flip-card h-[360px]" onclick="toggleFlip(this)">
+            <div class="flip-inner">
+              <div class="flip-front bg-gradient-to-br from-rose-600 to-pink-700 text-white shadow-xl border-4 border-rose-300">
+                <div class="flex items-center justify-between">
+                  <span class="bg-white/25 px-3 py-1 rounded-full text-xs font-black uppercase">Card 2 • Unit 1 (Wk 10)</span>
+                  <span class="text-3xl">🛡️</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-2xl sm:text-3xl font-black leading-snug">How does sticky mucus in the nose and windpipe defend the body?</div>
+                </div>
+                <div class="text-center text-rose-100 text-sm font-bold">Tap to flip ↻</div>
+              </div>
+              <div class="flip-back bg-white text-slate-900 shadow-xl border-4 border-rose-500">
+                <div class="flex items-center justify-between">
+                  <span class="bg-rose-100 text-rose-900 px-3 py-1 rounded-full text-xs font-black uppercase">Answer • 6Bp.03</span>
+                  <span class="text-3xl">✅</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-4xl sm:text-5xl font-black text-rose-700 leading-tight mb-3">Traps microbes &amp; dust</div>
+                  <p class="text-base font-semibold text-slate-600">Sticky mucus catches germs and dust from breathed-in air before they can reach the lungs.</p>
+                </div>
+                <div class="text-center text-slate-400 text-xs font-bold">Tap to flip back ↻</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Unit 5.2 L1 -->
+          <div class="flip-card h-[360px]" onclick="toggleFlip(this)">
+            <div class="flip-inner">
+              <div class="flip-front bg-gradient-to-br from-teal-600 to-cyan-700 text-white shadow-xl border-4 border-teal-300">
+                <div class="flex items-center justify-between">
+                  <span class="bg-white/25 px-3 py-1 rounded-full text-xs font-black uppercase">Card 3 • Unit 5.2 (L1)</span>
+                  <span class="text-3xl">🚴</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-2xl sm:text-3xl font-black leading-snug">A cyclist cruises at a steady 15 km/h with 40 N forward force. What is total air resistance + friction?</div>
+                </div>
+                <div class="text-center text-teal-100 text-sm font-bold">Tap to flip ↻</div>
+              </div>
+              <div class="flip-back bg-white text-slate-900 shadow-xl border-4 border-teal-500">
+                <div class="flex items-center justify-between">
+                  <span class="bg-teal-100 text-teal-900 px-3 py-1 rounded-full text-xs font-black uppercase">Answer • 6Pf.03</span>
+                  <span class="text-3xl">✅</span>
+                </div>
+                <div class="my-auto text-center">
+                  <div class="text-6xl font-black text-teal-700 leading-tight mb-3">40 N</div>
+                  <p class="text-base font-semibold text-slate-600">Steady speed means <strong>balanced forces</strong>! Backward air resistance + friction must equal the 40 N forward force.</p>
+                </div>
+                <div class="text-center text-slate-400 text-xs font-bold">Tap to flip back ↻</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 2: VOCABULARY ==================== -->
+    <!-- [SoL: Dual Coding] [SoL: Schema Building] -->
+    <section id="station-2" class="station-section hidden">
+      <div class="flex flex-col gap-6">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-teal-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-teal-900">📖 Key Scientific Vocabulary</h2>
+            <p class="text-slate-600 font-medium">Tap any word to open the full-screen visual model and pronunciation guide.</p>
+          </div>
+          <span class="bg-teal-100 text-teal-900 font-bold text-xs px-3 py-1.5 rounded-full">10 Stage 6 Key Terms</span>
+        </div>
+
+        <!-- Two grouped sets: Motion Effects & 5 Enquiry Types -->
+        <div>
+          <h3 class="text-sm font-black uppercase tracking-wider text-teal-700 mb-3">Group A — Effects of Forces on a Ball</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="vocab-grid-a"></div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-black uppercase tracking-wider text-indigo-700 mb-3">Group B — The 5 Cambridge Types of Scientific Enquiry</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="vocab-grid-b"></div>
+        </div>
+
+        <!-- Real-Life Science Relevance Strip (Strictly English) -->
+        <div class="bg-gradient-to-r from-teal-900 via-teal-800 to-emerald-900 text-white rounded-2xl p-5 shadow-lg border-2 border-teal-400">
+          <div class="flex flex-col md:flex-row items-start md:items-center gap-4">
+            <div class="bg-amber-400 text-teal-950 font-black text-xs px-3 py-1.5 rounded-full uppercase tracking-wider shrink-0">🌍 Real-Life Science Link</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm flex-1">
+              <div class="bg-white/10 rounded-xl p-3">
+                <strong class="text-amber-300">⚽ Football in Hanoi:</strong> A pass starts a ball moving, a volley changes its direction, and grass friction slows it down before the touchline!
+              </div>
+              <div class="bg-white/10 rounded-xl p-3">
+                <strong class="text-amber-300">🏺 Clay &amp; Sports Helmets:</strong> Unbalanced forces change shape — potters mould wet clay, while helmet foam squashes to absorb impact safely.
+              </div>
+              <div class="bg-white/10 rounded-xl p-3">
+                <strong class="text-amber-300">🛰️ Choosing an Enquiry:</strong> Space engineers cannot run a fair test on Jupiter's gravity in a classroom, so they use <em>Research</em> and <em>Pattern seeking</em>!
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 3: BALL LAB & 5-ENQUIRY DETECTIVE ==================== -->
+    <!-- [SoL: CPA Progression] [SoL: Worked Examples] [SoL: Immediate Feedback] -->
+    <section id="station-3" class="station-section hidden">
+      <div class="flex flex-col gap-5">
+        <!-- Mode Switcher & Giant Projection Trigger -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-teal-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button id="lab-tab-a" onclick="switchLabPart('a')" class="bg-teal-700 text-white font-extrabold px-4 py-2 rounded-xl text-sm shadow transition">
+              ⚽ Part A: Zero-Buy Ball Motion Simulator
+            </button>
+            <button id="lab-tab-b" onclick="switchLabPart('b')" class="bg-slate-100 text-slate-700 hover:bg-indigo-50 font-extrabold px-4 py-2 rounded-xl text-sm transition">
+              🔍 Part B: 5-Enquiry Force Detective
+            </button>
+          </div>
+          <button onclick="openGiantModal('ball-rules')" class="bg-amber-500 hover:bg-amber-400 text-teal-950 font-black px-4 py-2 rounded-xl text-sm shadow transition">
+            🖥️ Giant Projection Mode
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+          <!-- MAIN INTERACTIVE AREA (3 cols) -->
+          <div class="lg:col-span-3 flex flex-col gap-4">
+
+            <!-- PART A: ZERO-BUY BALL MOTION SIMULATOR -->
+            <div id="lab-part-a" class="flex flex-col gap-4">
+              <div class="bg-white rounded-2xl p-5 shadow-md border-2 border-teal-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h2 class="text-xl font-black text-teal-900">⚽ Interactive Tabletop Ball Simulator</h2>
+                  <span class="text-xs font-bold bg-teal-100 text-teal-800 px-3 py-1 rounded-full">Proportional Touching Force Arrows (6Pf.03 &amp; 6Pf.04)</span>
+                </div>
+
+                <!-- Action Trigger Buttons -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-4">
+                  <button onclick="runBallSim('rest')" data-sim="rest" class="sim-btn bg-teal-700 text-white font-bold text-xs py-2.5 px-2 rounded-xl shadow transition">1. At Rest</button>
+                  <button onclick="runBallSim('start')" data-sim="start" class="sim-btn bg-slate-100 hover:bg-emerald-100 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition">2. Gentle Flick</button>
+                  <button onclick="runBallSim('speedup')" data-sim="speedup" class="sim-btn bg-slate-100 hover:bg-sky-100 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition">3. Tail Push</button>
+                  <button onclick="runBallSim('turn')" data-sim="turn" class="sim-btn bg-slate-100 hover:bg-purple-100 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition">4. Side Tap</button>
+                  <button onclick="runBallSim('slow')" data-sim="slow" class="sim-btn bg-slate-100 hover:bg-amber-100 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition">5. Rough Carpet</button>
+                  <button onclick="runBallSim('shape')" data-sim="shape" class="sim-btn bg-slate-100 hover:bg-rose-100 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition">6. Hand Squeeze</button>
+                </div>
+
+                <!-- Pure Visual Animation SVG Canvas (NO dynamic text dashboard overlaid inside!) -->
+                <div class="rounded-2xl overflow-hidden border-2 border-slate-300 bg-sky-50">
+                  <svg id="ball-sim-svg" viewBox="0 0 760 280" class="w-full h-auto block">
+                    <defs>
+                      <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+                      </marker>
+                      <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+                      </marker>
+                      <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                      </marker>
+                      <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Subtle background grid -->
+                    <rect x="0" y="0" width="760" height="220" fill="#f8fafc"/>
+                    <g stroke="#e2e8f0" stroke-width="1">
+                      <line x1="80" y1="0" x2="80" y2="220"/><line x1="160" y1="0" x2="160" y2="220"/>
+                      <line x1="240" y1="0" x2="240" y2="220"/><line x1="320" y1="0" x2="320" y2="220"/>
+                      <line x1="400" y1="0" x2="400" y2="220"/><line x1="480" y1="0" x2="480" y2="220"/>
+                      <line x1="560" y1="0" x2="560" y2="220"/><line x1="640" y1="0" x2="640" y2="220"/>
+                    </g>
+
+                    <!-- Tabletop surface -->
+                    <rect id="sim-surface" x="0" y="218" width="760" height="62" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+                    <g id="sim-carpet-bristles" opacity="0">
+                      <path d="M0 218 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8" fill="none" stroke="#b45309" stroke-width="3"/>
+                    </g>
+
+                    <!-- Dotted motion trail -->
+                    <path id="sim-trail" d="" fill="none" stroke="#0f766e" stroke-width="3" stroke-dasharray="7 6" opacity="0.5"/>
+
+                    <!-- Ball + Touching Force Arrows Group -->
+                    <g id="sim-ball-group" transform="translate(380, 186)">
+                      <!-- Ball (radius 32, resting on y=218, centre at 186) -->
+                      <ellipse id="sim-ball-body" cx="0" cy="0" rx="32" ry="32" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
+                      <path id="sim-ball-stripe" d="M -22 -12 Q 0 6 22 -12" fill="none" stroke="#fffbeb" stroke-width="3" stroke-linecap="round"/>
+
+                      <!-- Unified Scale: 14 px/N (1 N=14, 2 N=28, 5 N=70, 6 N=84, 8 N=112, 9 N=126) -->
+                      <!-- Normal Force Up (2 N = 28 px, touching top of ball y=-32) -->
+                      <g id="arr-normal">
+                        <line x1="0" y1="-32" x2="0" y2="-60" stroke="#2563eb" stroke-width="5" marker-end="url(#arr-blue)"/>
+                        <text x="10" y="-44" font-size="13" font-weight="800" fill="#1d4ed8">Normal 2 N</text>
+                      </g>
+
+                      <!-- Gravity Down (2 N = 28 px, touching bottom of ball y=32) -->
+                      <g id="arr-gravity">
+                        <line x1="0" y1="32" x2="0" y2="60" stroke="#2563eb" stroke-width="5" marker-end="url(#arr-blue)"/>
+                        <text x="10" y="54" font-size="13" font-weight="800" fill="#1d4ed8">Gravity 2 N</text>
+                      </g>
+
+                      <!-- Horizontal Push Right (touching right edge x=32; 6 N=84 -> 116, 9 N=126 -> 158) -->
+                      <g id="arr-push" opacity="0">
+                        <line id="arr-push-line" x1="32" y1="0" x2="116" y2="0" stroke="#059669" stroke-width="6" marker-end="url(#arr-green)"/>
+                        <text id="arr-push-label" x="42" y="-12" font-size="14" font-weight="800" fill="#047857">Push 6 N</text>
+                      </g>
+
+                      <!-- Friction Left (touching perimeter at x=-28, y=16; 1 N=14 -> -42, 6 N=84 -> -112) -->
+                      <g id="arr-friction" opacity="0">
+                        <line id="arr-friction-line" x1="-28" y1="16" x2="-42" y2="16" stroke="#dc2626" stroke-width="5" marker-end="url(#arr-red)"/>
+                        <text id="arr-friction-label" x="-34" y="38" text-anchor="end" font-size="13" font-weight="800" fill="#b91c1c">Friction 1 N</text>
+                      </g>
+
+                      <!-- Side Tap Arrow (5 N = 70 px, starts at top perimeter y=-32 -> y=-102, never pierces ball) -->
+                      <g id="arr-side" opacity="0">
+                        <line x1="0" y1="-32" x2="0" y2="-102" stroke="#7c3aed" stroke-width="6" marker-end="url(#arr-purple)"/>
+                        <text x="12" y="-68" font-size="14" font-weight="800" fill="#6d28d9">Side Tap 5 N</text>
+                      </g>
+
+                      <!-- Squeeze Arrows (8 N = 112 px each, inward from left & right touching ball perimeter) -->
+                      <g id="arr-squeeze" opacity="0">
+                        <line id="arr-sq-l1" x1="-144" y1="0" x2="-32" y2="0" stroke="#dc2626" stroke-width="6" marker-end="url(#arr-red)"/>
+                        <line id="arr-sq-l2" x1="144" y1="0" x2="32" y2="0" stroke="#dc2626" stroke-width="6" marker-end="url(#arr-red)"/>
+                        <text x="-84" y="-14" text-anchor="middle" font-size="13" font-weight="800" fill="#b91c1c">Hand Push 8 N</text>
+                        <text x="84" y="-14" text-anchor="middle" font-size="13" font-weight="800" fill="#b91c1c">Hand Push 8 N</text>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+
+                <!-- ANCHORED LIVE READOUT DASHBOARD (Strictly below canvas!) -->
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3 bg-teal-50 rounded-xl p-4 border border-teal-200">
+                  <div>
+                    <div class="text-xs font-black uppercase text-teal-700">Selected Trial</div>
+                    <div id="dash-title" class="text-base font-extrabold text-slate-900">1. Ball at Rest</div>
+                  </div>
+                  <div>
+                    <div class="text-xs font-black uppercase text-teal-700">Force Balance</div>
+                    <div id="dash-balance" class="inline-block mt-0.5 text-sm font-black px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">BALANCED</div>
+                  </div>
+                  <div>
+                    <div class="text-xs font-black uppercase text-teal-700">Forces Acting</div>
+                    <div id="dash-forces" class="text-sm font-bold text-slate-800">Gravity 2 N ↓ = Normal 2 N ↑</div>
+                  </div>
+                  <div>
+                    <div class="text-xs font-black uppercase text-teal-700">Effect on Ball</div>
+                    <div id="dash-effect" class="text-sm font-bold text-emerald-800">Stays completely still on the desk.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PART B: 5-ENQUIRY FORCE DETECTIVE -->
+            <div id="lab-part-b" class="hidden flex-col gap-4">
+              <div class="bg-white rounded-2xl p-5 shadow-md border-2 border-indigo-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 class="text-xl font-black text-indigo-950">🔍 5-Enquiry Force Detective (6TWSp.02)</h2>
+                    <p class="text-sm text-slate-600 font-medium">Read each force investigation and click the matching Cambridge enquiry type!</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span id="detective-score" class="bg-indigo-100 text-indigo-900 font-black text-xs px-3 py-1.5 rounded-full">Solved: 0 / 6</span>
+                    <button onclick="resetDetective()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs px-3 py-1.5 rounded-lg">Reset</button>
+                  </div>
+                </div>
+
+                <!-- Quick Feature Strip of the 5 Cambridge Enquiry Types -->
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 text-xs">
+                  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+                    <div class="font-black text-emerald-800">1. Fair testing</div>
+                    <div class="text-slate-600 mt-0.5">Change 1 variable, measure 1, keep others same.</div>
+                  </div>
+                  <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5">
+                    <div class="font-black text-sky-800">2. Pattern seeking</div>
+                    <div class="text-slate-600 mt-0.5">Collect data to look for a link/relationship.</div>
+                  </div>
+                  <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                    <div class="font-black text-amber-800">3. Observing over time</div>
+                    <div class="text-slate-600 mt-0.5">Measure changes over minutes, hours or days.</div>
+                  </div>
+                  <div class="bg-purple-50 border border-purple-200 rounded-xl p-2.5">
+                    <div class="font-black text-purple-800">4. Identifying &amp; classifying</div>
+                    <div class="text-slate-600 mt-0.5">Sort objects or forces into groups by features.</div>
+                  </div>
+                  <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5">
+                    <div class="font-black text-rose-800">5. Research</div>
+                    <div class="text-slate-600 mt-0.5">Use books, experts or websites for answers.</div>
+                  </div>
+                </div>
+
+                <!-- 6 Interactive Force Scenarios -->
+                <div id="detective-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PERMANENT STEPS TO SUCCESS & SAFETY SIDEBAR (1 col) -->
+          <aside class="bg-teal-900 text-white rounded-2xl p-5 shadow-md flex flex-col justify-between gap-4">
+            <div>
+              <h3 class="text-base font-black text-amber-300 uppercase tracking-wider mb-3">✅ Steps to Success</h3>
+              <ol class="space-y-3 text-sm font-medium">
+                <li class="bg-white/10 rounded-xl p-3">
+                  <strong class="text-amber-300">1. Touch the Object:</strong> Every force arrow starts or ends directly on the ball's edge.
+                </li>
+                <li class="bg-white/10 rounded-xl p-3">
+                  <strong class="text-amber-300">2. Length = Size:</strong> Draw a longer arrow for a larger force (e.g. 6 N longer than 2 N).
+                </li>
+                <li class="bg-white/10 rounded-xl p-3">
+                  <strong class="text-amber-300">3. No Ghost Pushes:</strong> Once your finger leaves the ball, remove the push arrow — only friction remains!
+                </li>
+                <li class="bg-white/10 rounded-xl p-3">
+                  <strong class="text-amber-300">4. Pick the Best Enquiry:</strong> Not every science task is a fair test — check if you are sorting, watching over time, or researching!
+                </li>
+              </ol>
+            </div>
+            <div class="bg-amber-400/20 border border-amber-400/60 rounded-xl p-3 text-xs">
+              <div class="font-black text-amber-300 uppercase mb-1">⚠️ Classroom Ball Safety</div>
+              <p class="text-teal-50">Roll ping-pong or scrunched paper balls gently across desks — never throw across the room so nobody trips!</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 4: YOU DO GUIDE ==================== -->
+    <!-- [SoL: Worked Examples] [SoL: Cognitive Load Management] -->
+    <section id="station-4" class="station-section hidden">
+      <div class="flex flex-col gap-5">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-teal-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-teal-900">📝 Independent Practice: Worksheet 2 Guide</h2>
+            <p class="text-slate-600 font-medium">Keep this worked guide on the board while pupils complete Worksheet 2 (20 minutes).</p>
+          </div>
+          <button onclick="openGiantModal('enquiry-tree')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black px-4 py-2 rounded-xl text-sm shadow transition">
+            🖥️ Project 5-Enquiry Decision Guide
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Worked Example: Sliding Hockey Puck Slowing Down (Unified 14 px/N: 4 N=56, 4 N=56, 1 N=14) -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-2 border-emerald-300">
+            <span class="bg-emerald-100 text-emerald-800 font-black text-xs px-3 py-1 rounded-full uppercase">Page 1 Model • Force Diagram</span>
+            <h3 class="text-xl font-black text-slate-900 mt-2 mb-3">Worked Example: Sliding Hockey Puck Slowing Down</h3>
+            <svg viewBox="0 0 420 185" class="w-full h-auto bg-slate-50 rounded-xl border border-slate-200 mb-3">
+              <defs>
+                <marker id="w-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+                </marker>
+                <marker id="w-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+                </marker>
+              </defs>
+              <!-- Smooth ice surface -->
+              <rect x="20" y="112" width="380" height="8" rx="2" fill="#e0f2fe"/>
+              <line x1="20" y1="112" x2="400" y2="112" stroke="#0284c7" stroke-width="2.5"/>
+              <!-- Scale & motion indicator -->
+              <text x="24" y="20" font-size="10.5" font-weight="800" fill="#64748b">Scale: 14 px = 1 N</text>
+              <text x="278" y="34" font-size="12" font-weight="800" fill="#0f766e">Sliding right ➔ (slowing)</text>
+              <!-- Hockey Puck: top y=88, bottom y=112, left x=190, right x=270 -->
+              <rect x="190" y="88" width="80" height="24" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+              <text x="230" y="104" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">PUCK</text>
+              <!-- Normal force: 4 N = 56 px UP (88 -> 32) -->
+              <line x1="230" y1="88" x2="230" y2="32" stroke="#0f172a" stroke-width="3.5" marker-end="url(#w-arr)"/>
+              <text x="142" y="52" font-size="12" font-weight="700" fill="#0f172a">Normal (4 N)</text>
+              <!-- Gravity: 4 N = 56 px DOWN (112 -> 168) -->
+              <line x1="230" y1="112" x2="230" y2="168" stroke="#0f172a" stroke-width="3.5" marker-end="url(#w-arr)"/>
+              <text x="242" y="160" font-size="12" font-weight="700" fill="#0f172a">Gravity (4 N)</text>
+              <!-- Friction only horizontally: 1 N = 14 px LEFT (190 -> 176) -->
+              <line x1="190" y1="104" x2="176" y2="104" stroke="#dc2626" stroke-width="4" marker-end="url(#w-red)"/>
+              <text x="86" y="100" font-size="12.5" font-weight="800" fill="#dc2626">Friction (1 N)</text>
+              <!-- No forward push note -->
+              <text x="280" y="104" font-size="12" font-weight="800" fill="#64748b">(No forward push!)</text>
+            </svg>
+            <ul class="space-y-1.5 text-sm font-semibold text-slate-700">
+              <li>✅ Use a <strong>ruler</strong> for every touching arrow on Worksheet 2.</li>
+              <li>✅ Vertical arrows (Gravity 4 N &amp; Normal 4 N) are <strong>equal length</strong> (56 px each) on flat ice.</li>
+              <li>✅ Unbalanced backward <strong>friction (1 N = 14 px)</strong> causes the sliding puck to decelerate and stop.</li>
+            </ul>
+          </div>
+
+          <!-- 5-Enquiry Decision Checklist -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-2 border-indigo-300">
+            <span class="bg-indigo-100 text-indigo-800 font-black text-xs px-3 py-1 rounded-full uppercase">Page 2 Model • 6TWSp.02</span>
+            <h3 class="text-xl font-black text-slate-900 mt-2 mb-3">Quick Clue Words for the 5 Enquiry Types</h3>
+            <div class="space-y-2.5 text-sm">
+              <div class="flex items-start gap-3 bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+                <span class="font-black text-emerald-700 shrink-0 w-44">Fair testing</span>
+                <span class="text-slate-700 font-medium">Clue: <em>"change ONE thing, keep everything else the same"</em>.</span>
+              </div>
+              <div class="flex items-start gap-3 bg-sky-50 p-3 rounded-xl border border-sky-200">
+                <span class="font-black text-sky-700 shrink-0 w-44">Pattern seeking</span>
+                <span class="text-slate-700 font-medium">Clue: <em>"survey many people/objects to spot a link"</em> (cannot control everything!).</span>
+              </div>
+              <div class="flex items-start gap-3 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                <span class="font-black text-amber-700 shrink-0 w-44">Observing over time</span>
+                <span class="text-slate-700 font-medium">Clue: <em>"measure repeatedly over minutes, hours or days"</em>.</span>
+              </div>
+              <div class="flex items-start gap-3 bg-purple-50 p-3 rounded-xl border border-purple-200">
+                <span class="font-black text-purple-700 shrink-0 w-44">Identifying &amp; classifying</span>
+                <span class="text-slate-700 font-medium">Clue: <em>"sort, group or name using features"</em>.</span>
+              </div>
+              <div class="flex items-start gap-3 bg-rose-50 p-3 rounded-xl border border-rose-200">
+                <span class="font-black text-rose-700 shrink-0 w-44">Research</span>
+                <span class="text-slate-700 font-medium">Clue: <em>"books, websites, videos or asking a scientist"</em>.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 5: MISCONCEPTION CLINIC ==================== -->
+    <!-- [SoL: Misconceptions] [SoL: Elaborative Interrogation] -->
+    <section id="station-5" class="station-section hidden">
+      <div class="flex flex-col gap-6">
+        <div class="bg-gradient-to-r from-rose-700 to-orange-600 text-white rounded-2xl p-6 shadow-lg">
+          <div class="inline-block bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase mb-2">🚨 Misconception Clinic • Turn &amp; Talk Debate</div>
+          <h2 class="text-2xl sm:text-4xl font-black">"A rolling football stops on grass because the kick's push runs out!"</h2>
+          <p class="text-rose-100 font-semibold mt-1">Is this pupil right or wrong? Discuss with your partner for 45 seconds before clicking to inspect the surface zoom!</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Interactive Surface Zoom Explainer -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-2 border-teal-200">
+            <h3 class="text-lg font-black text-teal-900 mb-3">🔬 Click-to-Reveal Microscopic Surface Zoom</h3>
+            <div class="flex gap-2 mb-4">
+              <button onclick="setZoomSurface('ice')" id="zoom-btn-ice" class="flex-1 bg-sky-600 text-white font-bold py-2 px-3 rounded-xl text-sm transition">🧊 Smooth Ice (Low Friction)</button>
+              <button onclick="setZoomSurface('grass')" id="zoom-btn-grass" class="flex-1 bg-slate-100 text-slate-800 font-bold py-2 px-3 rounded-xl text-sm transition">🌿 Rough Grass (High Friction)</button>
+            </div>
+
+            <div class="rounded-xl border-2 border-slate-200 bg-slate-50 p-4">
+              <svg id="zoom-svg" viewBox="0 0 420 180" class="w-full h-auto">
+                <!-- Ball bottom edge zooming in -->
+                <path id="zoom-ball-edge" d="M 30 68 Q 210 100 390 68 L 390 15 L 30 15 Z" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
+                <text x="135" y="48" font-size="14" font-weight="800" fill="#78350f">Bottom of Rolling Ball ➔</text>
+
+                <!-- Surface bumps (dynamic) -->
+                <g id="zoom-ice-layer">
+                  <rect x="20" y="96" width="380" height="65" fill="#bae6fd" stroke="#0284c7" stroke-width="2"/>
+                  <line x1="20" y1="96" x2="400" y2="96" stroke="#0284c7" stroke-width="3"/>
+                  <text x="110" y="135" font-size="14" font-weight="800" fill="#0369a1">Tiny micro-bumps = Very low friction</text>
+                </g>
+
+                <g id="zoom-grass-layer" opacity="0">
+                  <rect x="20" y="112" width="380" height="50" fill="#bbf7d0" stroke="#15803d" stroke-width="2"/>
+                  <path class="bump-anim" d="M25 112 l12 -26 l12 26 l12 -28 l12 28 l12 -24 l12 24 l12 -30 l12 30 l12 -25 l12 25 l12 -29 l12 29 l12 -26 l12 26 l12 -28 l12 28 l12 -25 l12 25 l12 -27 l12 27 l12 -26 l12 26 l12 -28 l12 28 l12 -24 l12 24 l12 -26 l12 26 l12 -24 l12 24" fill="none" stroke="#15803d" stroke-width="4" stroke-linejoin="round"/>
+                  <text x="72" y="145" font-size="14" font-weight="800" fill="#166534">Grass blades catch ball = Strong backward friction!</text>
+                </g>
+              </svg>
+            </div>
+
+            <div id="zoom-caption" class="mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3 text-sm font-semibold text-sky-950">
+              On smooth ice, there is almost no friction, so the ball keeps gliding a huge distance even with ZERO forward push!
+            </div>
+          </div>
+
+          <!-- Reveal Scientific Truth Card -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-2 border-rose-200 flex flex-col justify-between">
+            <div>
+              <h3 class="text-lg font-black text-rose-900 mb-3">🧠 Bust the 2 Big Myths!</h3>
+              <button onclick="revealMyth(1)" class="w-full text-left bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 rounded-xl p-4 mb-3 transition">
+                <div class="font-black text-rose-800 text-base">Myth 1: "A rolling ball stops because its push runs out." (Tap to bust!)</div>
+                <div id="myth-1-ans" class="hidden mt-2 text-sm font-semibold text-slate-800 border-t border-rose-200 pt-2">
+                  ✅ <strong class="text-emerald-700">TRUTH:</strong> A push cannot be "used up"! Once your foot leaves the ball, there is <strong>no forward force left</strong>. An <strong>unbalanced backward force (friction + air resistance)</strong> decelerates the ball to a stop.
+                </div>
+              </button>
+
+              <button onclick="revealMyth(2)" class="w-full text-left bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl p-4 transition">
+                <div class="font-black text-indigo-800 text-base">Myth 2: "Every science investigation is a Fair Test!" (Tap to bust!)</div>
+                <div id="myth-2-ans" class="hidden mt-2 text-sm font-semibold text-slate-800 border-t border-indigo-200 pt-2">
+                  ✅ <strong class="text-emerald-700">TRUTH:</strong> Fair testing ONLY works when you can change 1 variable and control all others. You cannot change the mass of Jupiter in a classroom — scientists choose from all <strong>5 Cambridge enquiry types</strong>!
+                </div>
+              </button>
+            </div>
+            <div class="mt-4 bg-teal-50 rounded-xl p-3 border border-teal-200 text-xs font-bold text-teal-900">
+              💬 Elaborative Interrogation: Ask a pupil — <em>"In deep space where there is no ground friction and no air resistance, what would happen to a kicked ball?"</em> (It would keep moving at a steady speed forever!)
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 6: SUCCESS CRITERIA WHITEBOARD CHECK ==================== -->
+    <!-- [SoL: Metacognition] [SoL: Immediate Feedback] [SoL: Retrieval Practice] -->
+    <section id="station-6" class="station-section hidden">
+      <div class="flex flex-col gap-5">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-teal-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-teal-900">🎯 Success Criteria Mini-Whiteboard Check</h2>
+            <p class="text-slate-600 font-medium">3 fresh hinge questions — one for each Success Criterion. Tick each box once 80%+ of boards are right!</p>
+          </div>
+          <div id="sc-tracker" class="bg-amber-100 text-amber-900 font-black text-lg px-5 py-2 rounded-2xl border-2 border-amber-300">
+            0 / 3 Met
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- SC Check 1 (MUST) -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-emerald-500 flex flex-col justify-between gap-4">
+            <div>
+              <span class="bg-emerald-100 text-emerald-800 font-black text-xs px-3 py-1 rounded-full uppercase">SC 1 • MUST (6Pf.04)</span>
+              <p class="text-xl font-extrabold text-slate-900 mt-3 leading-snug">A table-tennis ball rolls towards a player who taps it from the side with a bat. Name the effect on motion and state if the forces are balanced or unbalanced.</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div id="sc-ans-1" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-3 text-sm font-bold text-emerald-950">
+                ✅ <strong>Changes direction</strong> (and may speed up); caused by <strong>unbalanced forces</strong>.
+              </div>
+              <div class="flex gap-2">
+                <button onclick="revealSC(1)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-xl text-sm">Reveal Answer</button>
+                <button id="sc-met-1" onclick="toggleSCMet(1)" class="bg-slate-100 hover:bg-emerald-100 text-slate-700 font-extrabold px-3 py-2 rounded-xl text-sm border border-slate-300">☐ Mark Met</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SC Check 2 (SHOULD) -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-amber-500 flex flex-col justify-between gap-4">
+            <div>
+              <span class="bg-amber-100 text-amber-800 font-black text-xs px-3 py-1 rounded-full uppercase">SC 2 • SHOULD (6Pf.03)</span>
+              <p class="text-xl font-extrabold text-slate-900 mt-3 leading-snug">A wooden ball rolls to the right across a flat floor after being pushed. Which single horizontal force acts on it now, and which way does its arrow point?</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div id="sc-ans-2" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm font-bold text-amber-950">
+                ✅ <strong>Friction</strong> (plus tiny air resistance), pointing <strong>to the left / backwards</strong> (opposite to motion).
+              </div>
+              <div class="flex gap-2">
+                <button onclick="revealSC(2)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-xl text-sm">Reveal Answer</button>
+                <button id="sc-met-2" onclick="toggleSCMet(2)" class="bg-slate-100 hover:bg-emerald-100 text-slate-700 font-extrabold px-3 py-2 rounded-xl text-sm border border-slate-300">☐ Mark Met</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SC Check 3 (COULD) -->
+          <div class="bg-white rounded-2xl p-6 shadow-md border-t-8 border-indigo-500 flex flex-col justify-between gap-4">
+            <div>
+              <span class="bg-indigo-100 text-indigo-800 font-black text-xs px-3 py-1 rounded-full uppercase">SC 3 • COULD (6TWSp.02)</span>
+              <p class="text-xl font-extrabold text-slate-900 mt-3 leading-snug">Minh uses a science library book to find the top speed and braking force of Japanese high-speed trains. Which Cambridge type of scientific enquiry is this?</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div id="sc-ans-3" class="hidden bg-indigo-50 border border-indigo-300 rounded-xl p-3 text-sm font-bold text-indigo-950">
+                ✅ <strong>Research</strong> (gathering scientific evidence from secondary sources such as books).
+              </div>
+              <div class="flex gap-2">
+                <button onclick="revealSC(3)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-xl text-sm">Reveal Answer</button>
+                <button id="sc-met-3" onclick="toggleSCMet(3)" class="bg-slate-100 hover:bg-emerald-100 text-slate-700 font-extrabold px-3 py-2 rounded-xl text-sm border border-slate-300">☐ Mark Met</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STATION 7: QUICKFIRE ENGINE ==================== -->
+    <!-- [SoL: Automaticity] [SoL: Immediate Feedback] [SoL: Retrieval Practice] -->
+    <section id="station-7" class="station-section hidden">
+      <div class="max-w-4xl mx-auto flex flex-col gap-5">
+        <div class="bg-gradient-to-br from-teal-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-teal-500">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="flex items-center gap-3">
+              <span class="bg-amber-400 text-teal-950 font-black text-xs px-3 py-1 rounded-full uppercase">⚡ Quickfire Engine</span>
+              <span id="qf-counter" class="text-teal-200 font-extrabold text-sm">Question 1 of 10</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div id="qf-timer-badge" class="bg-teal-950 border-2 border-teal-400 text-amber-300 font-black text-2xl px-4 py-1 rounded-xl min-w-[82px] text-center">15s</div>
+              <button onclick="startQFTimer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-sm">▶ Start 15s</button>
+            </div>
+          </div>
+
+          <div id="qf-boards-banner" class="hidden mb-4 bg-amber-400 text-teal-950 font-black text-center text-2xl py-2 rounded-xl animate-bounce">
+            📢 TIME'S UP — BOARDS UP!
+          </div>
+
+          <div class="bg-white/10 rounded-2xl p-6 sm:p-8 min-h-[160px] flex items-center justify-center text-center">
+            <p id="qf-question" class="text-2xl sm:text-4xl font-black leading-snug text-white"></p>
+          </div>
+
+          <div id="qf-answer-box" class="hidden mt-4 bg-emerald-500/20 border-2 border-emerald-400 rounded-2xl p-5 text-center">
+            <div class="text-xs font-black uppercase text-emerald-300 mb-1">Correct Answer</div>
+            <div id="qf-answer" class="text-2xl sm:text-3xl font-black text-amber-300"></div>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-2">
+              <button onclick="prevQF()" class="bg-white/15 hover:bg-white/25 text-white font-bold px-4 py-2.5 rounded-xl text-sm">← Prev</button>
+              <button onclick="revealQF()" class="bg-amber-400 hover:bg-amber-300 text-teal-950 font-black px-5 py-2.5 rounded-xl text-sm shadow">👁️ Reveal Answer</button>
+              <button onclick="nextQF()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm">Next →</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-teal-300 uppercase">Award Point:</span>
+              <button onclick="addScore('red', 1)" class="bg-rose-600 hover:bg-rose-500 text-white font-black px-4 py-2 rounded-xl text-sm shadow">+1 Red</button>
+              <button onclick="addScore('blue', 1)" class="bg-sky-600 hover:bg-sky-500 text-white font-black px-4 py-2 rounded-xl text-sm shadow">+1 Blue</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== VOCABULARY MODAL (SOLE VIETNAMESE EXCEPTION) ==================== -->
+  <div id="vocab-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border-4 border-teal-500 relative max-h-[92vh] overflow-y-auto">
+      <button onclick="closeVocabModal()" class="absolute top-4 right-4 bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-black w-10 h-10 rounded-full text-xl transition">✕</button>
+      <div class="text-xs font-black uppercase tracking-widest text-teal-700 mb-1" id="vm-group">Key Term</div>
+      <div class="flex flex-wrap items-baseline gap-3 mb-2">
+        <h3 id="vm-en" class="text-3xl sm:text-4xl font-black text-slate-900"></h3>
+        <span id="vm-vi" class="text-xl sm:text-2xl font-extrabold text-teal-700"></span>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mb-5">
+        <button onclick="speakVocab('en')" class="bg-teal-700 hover:bg-teal-600 text-white font-bold px-4 py-2 rounded-xl text-sm shadow">🇬🇧 Listen (English)</button>
+        <button onclick="speakVocab('vi')" class="bg-amber-500 hover:bg-amber-400 text-teal-950 font-bold px-4 py-2 rounded-xl text-sm shadow">🇻🇳 Nghe (Tiếng Việt)</button>
+      </div>
+
+      <div id="vm-svg" class="bg-teal-50 border-2 border-teal-200 rounded-2xl p-4 mb-4 flex items-center justify-center"></div>
+
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+        <p class="text-base font-bold text-slate-800"><span class="text-teal-700">🇬🇧 Definition:</span> <span id="vm-def-en"></span></p>
+        <p class="text-base font-semibold text-slate-600"><span class="text-amber-700">🇻🇳 Giải thích:</span> <span id="vm-def-vi"></span></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GIANT PROJECTION MODAL ==================== -->
+  <div id="giant-modal" class="fixed inset-0 bg-teal-950/95 z-[75] hidden items-center justify-center p-6">
+    <div class="max-w-5xl w-full text-white text-center relative">
+      <button onclick="closeGiantModal()" class="fixed top-6 right-6 bg-white/20 hover:bg-rose-600 text-white font-black px-5 py-2.5 rounded-2xl text-lg transition">✕ Close (Esc)</button>
+      <div id="giant-content"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER PROMPT DRAWER (T) ==================== -->
+  <div id="teacher-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-md bg-slate-900 text-white shadow-2xl z-[80] transform translate-x-full transition-transform duration-300 overflow-y-auto p-6 border-l-4 border-amber-400">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-xl font-black text-amber-400">📋 Teacher Prompt Drawer</h3>
+      <button onclick="toggleTeacherDrawer()" class="bg-white/10 hover:bg-rose-600 px-3 py-1 rounded-lg font-bold">✕</button>
+    </div>
+    <div class="space-y-4 text-sm">
+      <div class="bg-white/10 rounded-xl p-4">
+        <div class="font-black text-teal-300 uppercase text-xs mb-1">70-Minute Pacing</div>
+        <ul class="space-y-1 text-slate-200">
+          <li>• <strong>0–8 min:</strong> Stations 0–1 (LO, SC, Flashback 3)</li>
+          <li>• <strong>8–15 min:</strong> Station 2 (10 Vocab Terms + Real-Life Strip)</li>
+          <li>• <strong>15–33 min:</strong> Station 3 (Zero-Buy Ball Demo + Simulator + 5-Enquiry Detective)</li>
+          <li>• <strong>33–53 min:</strong> Station 4 (Worksheet 2 Independent Practice)</li>
+          <li>• <strong>53–63 min:</strong> Stations 5–6 (Misconception Clinic + SC Check)</li>
+          <li>• <strong>63–70 min:</strong> Station 7 (Quickfire Engine)</li>
+        </ul>
+      </div>
+      <div class="bg-rose-950/70 border border-rose-500 rounded-xl p-4">
+        <div class="font-black text-rose-300 uppercase text-xs mb-1">🚨 If They Aren't Getting It</div>
+        <p class="text-slate-200 mb-2"><strong>Red Flag:</strong> Pupils say a rolling ball stops because "its push runs out", or call EVERY enquiry "fair testing".</p>
+        <p class="text-slate-200 mb-2"><strong>Teacher Table Move:</strong> Put 3 cards side by side: testing 3 shoe soles on a ramp (Fair testing) vs looking up Moon gravity in a book (Research) vs sorting contact/non-contact forces (Identifying &amp; classifying).</p>
+        <p class="text-slate-200"><strong>Whole-Class Pivot:</strong> Pause for a 2-min "Hold Up 1–5 Fingers" Enquiry Type rapid drill using Station 3 Part B.</p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-4">
+        <div class="font-black text-amber-300 uppercase text-xs mb-1">⌨️ Keyboard Shortcuts</div>
+        <p class="text-slate-300"><code>← / →</code> Switch stations • <code>W</code> David's Board • <code>T</code> Teacher Drawer • <code>M</code> Mute Audio • <code>Esc</code> Close overlays</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DAVID'S BOARD WHITEBOARD (W) — DPR-SAFE ==================== -->
+  <div id="whiteboard-overlay" class="fixed inset-0 bg-white z-[85] hidden flex-col">
+    <div class="bg-teal-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow">
+      <div class="flex items-center gap-2">
+        <span class="font-black text-amber-300 text-base">✏️ David's Board</span>
+        <span class="text-xs text-teal-200 hidden sm:inline">Sketch force arrows &amp; enquiry plans</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="setPen('#0f172a', 4)" class="w-7 h-7 rounded-full bg-slate-900 border-2 border-white" title="Black"></button>
+        <button onclick="setPen('#dc2626', 4)" class="w-7 h-7 rounded-full bg-red-600 border-2 border-white" title="Red (Friction)"></button>
+        <button onclick="setPen('#059669', 4)" class="w-7 h-7 rounded-full bg-emerald-600 border-2 border-white" title="Green (Push)"></button>
+        <button onclick="setPen('#2563eb', 4)" class="w-7 h-7 rounded-full bg-blue-600 border-2 border-white" title="Blue (Gravity/Normal)"></button>
+        <button id="wb-eraser-btn" onclick="toggleWbEraser()" class="bg-slate-200 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg">Eraser</button>
+        <button onclick="toggleWbGrid()" class="bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg">Toggle Grid</button>
+        <button onclick="clearWhiteboard()" class="bg-amber-500 hover:bg-amber-400 text-teal-950 font-black text-xs px-3 py-1.5 rounded-lg">Clear All</button>
+        <button onclick="toggleWhiteboard()" class="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs px-3 py-1.5 rounded-lg">✕ Close (W/Esc)</button>
+      </div>
+    </div>
+    <div id="wb-wrap" class="flex-1 relative overflow-hidden bg-white">
+      <canvas id="wb-canvas" class="w-full h-full cursor-crosshair touch-none block"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // ==================== AUDIO & CONFETTI ENGINE ====================
+    let isMuted = false;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, dur, type = 'sine', vol = 0.12) {
+      if (isMuted) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function playSuccess() {
+      playTone(523.25, 0.12, 'triangle', 0.14);
+      setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.14), 90);
+      setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 180);
+    }
+
+    function playWrong() {
+      playTone(220, 0.16, 'sawtooth', 0.08);
+      setTimeout(() => playTone(185, 0.2, 'sawtooth', 0.08), 120);
+    }
+
+    function playClick() {
+      playTone(480, 0.06, 'sine', 0.08);
+    }
+
+    function playBoardsUp() {
+      playTone(587.33, 0.15, 'square', 0.1);
+      setTimeout(() => playTone(880, 0.35, 'square', 0.12), 160);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const btn = document.getElementById('btn-mute');
+      btn.textContent = isMuted ? '🔇 Muted (M)' : '🔊 Sound (M)';
+      if (isMuted && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function burstConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colours = ['#0f766e', '#f59e0b', '#e11d48', '#0284c7', '#10b981', '#7c3aed'];
+      const parts = Array.from({ length: 75 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        size: 6 + Math.random() * 7,
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 12,
+        col: colours[Math.floor(Math.random() * colours.length)]
+      }));
+      let frame = 0;
+      function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.rot += p.vrot; p.vy += 0.08;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI / 180);
+          ctx.fillStyle = p.col;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 110) requestAnimationFrame(loop);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      loop();
+    }
+
+    // ==================== SCOREBOARD ====================
+    const scores = { red: 0, blue: 0 };
+    function addScore(team, pts) {
+      scores[team] += pts;
+      document.getElementById('score-' + team).textContent = scores[team];
+      playSuccess();
+      burstConfetti();
+    }
+    function resetScores() {
+      scores.red = 0; scores.blue = 0;
+      document.getElementById('score-red').textContent = '0';
+      document.getElementById('score-blue').textContent = '0';
+      playClick();
+    }
+
+    // ==================== AUTO-HIDING HEADER ====================
+    let lastScroll = 0;
+    window.addEventListener('scroll', () => {
+      const cur = window.scrollY;
+      const hdr = document.getElementById('top-header');
+      if (cur > lastScroll && cur > 60) hdr.classList.add('header-hidden');
+      else hdr.classList.remove('header-hidden');
+      lastScroll = cur;
+    });
+
+    // ==================== STATION NAVIGATION ====================
+    let currentStation = 0;
+    function goStation(idx) {
+      if (idx < 0 || idx > 7) return;
+      currentStation = idx;
+      document.querySelectorAll('.station-section').forEach((sec, i) => {
+        sec.classList.toggle('hidden', i !== idx);
+      });
+      document.querySelectorAll('.station-tab').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.station) === idx);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      playClick();
+    }
+
+    // ==================== STATION 1: FLIP CARDS ====================
+    function toggleFlip(card) {
+      card.classList.toggle('flipped');
+      playClick();
+    }
+    function flipAllCards(show) {
+      document.querySelectorAll('.flip-card').forEach(c => c.classList.toggle('flipped', show));
+      playClick();
+    }
+
+    // ==================== STATION 2: VOCABULARY (SOLE VN EXCEPTION) ====================
+    const vocabData = [
+      {
+        group: 'a', en: 'accelerate', vi: 'tăng tốc',
+        defEn: 'To speed up because an unbalanced force pushes in the direction of movement.',
+        defVi: 'Chuyển động nhanh hơn vì có lực không cân bằng đẩy theo hướng chuyển động.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><circle cx="55" cy="48" r="18" fill="#f59e0b" stroke="#92400e" stroke-width="3"/><line x1="73" y1="48" x2="210" y2="48" stroke="#059669" stroke-width="6"/><polygon points="210,38 232,48 210,58" fill="#059669"/><text x="90" y="34" font-size="13" font-weight="800" fill="#047857">Bigger Push ➔ Faster!</text></svg>'
+      },
+      {
+        group: 'a', en: 'decelerate', vi: 'giảm tốc',
+        defEn: 'To slow down because an unbalanced force such as friction acts opposite to movement.',
+        defVi: 'Chuyển động chậm lại do lực không cân bằng như lực ma sát tác dụng ngược chiều.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><circle cx="195" cy="48" r="18" fill="#f59e0b" stroke="#92400e" stroke-width="3"/><line x1="177" y1="48" x2="60" y2="48" stroke="#dc2626" stroke-width="6"/><polygon points="60,38 38,48 60,58" fill="#dc2626"/><text x="58" y="34" font-size="13" font-weight="800" fill="#b91c1c">← Friction slows ball</text></svg>'
+      },
+      {
+        group: 'a', en: 'change direction', vi: 'đổi hướng',
+        defEn: 'To turn onto a new path when a force hits or pushes a moving object from the side.',
+        defVi: 'Chuyển sang hướng đi mới khi có lực tác động từ bên hông vật đang chuyển động.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><line x1="30" y1="68" x2="120" y2="68" stroke="#64748b" stroke-width="3" stroke-dasharray="6 4"/><circle cx="125" cy="68" r="14" fill="#f59e0b" stroke="#92400e" stroke-width="3"/><line x1="136" y1="58" x2="210" y2="18" stroke="#7c3aed" stroke-width="5"/><polygon points="203,12 222,12 213,28" fill="#7c3aed"/><text x="145" y="75" font-size="12" font-weight="800" fill="#6d28d9">Side tap steers!</text></svg>'
+      },
+      {
+        group: 'a', en: 'change shape', vi: 'thay đổi hình dạng',
+        defEn: 'To squash, stretch, bend or twist an object using forces.',
+        defVi: 'Làm bẹp, kéo giãn, uốn cong hoặc xoắn vật thể bằng lực.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><ellipse cx="130" cy="48" rx="18" ry="30" fill="#fbbf24" stroke="#92400e" stroke-width="3"/><line x1="45" y1="48" x2="100" y2="48" stroke="#dc2626" stroke-width="5"/><polygon points="100,40 114,48 100,56" fill="#dc2626"/><line x1="215" y1="48" x2="160" y2="48" stroke="#dc2626" stroke-width="5"/><polygon points="160,40 146,48 160,56" fill="#dc2626"/></svg>'
+      },
+      {
+        group: 'a', en: 'friction', vi: 'lực ma sát',
+        defEn: 'A contact force between two rubbing surfaces that opposes motion and slows moving objects.',
+        defVi: 'Lực tiếp xúc giữa hai bề mặt cọ xát nhau, cản trở chuyển động và làm vật chậm lại.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><circle cx="130" cy="40" r="20" fill="#f59e0b" stroke="#92400e" stroke-width="3"/><path d="M25 65 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8" fill="none" stroke="#b45309" stroke-width="3"/><line x1="116" y1="54" x2="45" y2="54" stroke="#dc2626" stroke-width="4"/><polygon points="45,48 33,54 45,60" fill="#dc2626"/></svg>'
+      },
+      {
+        group: 'b', en: 'fair testing', vi: 'thí nghiệm công bằng',
+        defEn: 'Changing one independent variable, measuring one dependent variable, and keeping all control variables the same.',
+        defVi: 'Thay đổi một biến độc lập, đo một biến phụ thuộc và giữ nguyên mọi biến kiểm soát.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><rect x="25" y="20" width="60" height="50" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="2.5"/><text x="34" y="49" font-size="11" font-weight="800" fill="#065f46">Change 1</text><rect x="100" y="20" width="60" height="50" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/><text x="105" y="49" font-size="11" font-weight="800" fill="#1e40af">Measure 1</text><rect x="175" y="20" width="65" height="50" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/><text x="183" y="49" font-size="11" font-weight="800" fill="#92400e">Keep Same</text></svg>'
+      },
+      {
+        group: 'b', en: 'pattern seeking', vi: 'tìm kiếm quy luật',
+        defEn: 'Collecting data from many examples to find a link or relationship when variables cannot be fully controlled.',
+        defVi: 'Thu thập dữ liệu từ nhiều đối tượng để tìm mối liên hệ khi không thể kiểm soát hết các biến.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><line x1="35" y1="75" x2="230" y2="75" stroke="#334155" stroke-width="2.5"/><line x1="35" y1="75" x2="35" y2="15" stroke="#334155" stroke-width="2.5"/><circle cx="65" cy="64" r="5" fill="#0284c7"/><circle cx="100" cy="54" r="5" fill="#0284c7"/><circle cx="140" cy="42" r="5" fill="#0284c7"/><circle cx="180" cy="30" r="5" fill="#0284c7"/><circle cx="210" cy="22" r="5" fill="#0284c7"/><line x1="55" y1="68" x2="220" y2="18" stroke="#0284c7" stroke-width="2" stroke-dasharray="5 3"/></svg>'
+      },
+      {
+        group: 'b', en: 'observing over time', vi: 'quan sát theo thời gian',
+        defEn: 'Watching and measuring how something changes over minutes, hours, days or weeks.',
+        defVi: 'Theo dõi và đo đạc sự thay đổi của vật qua nhiều phút, giờ, ngày hoặc tuần.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><circle cx="70" cy="45" r="28" fill="#fef3c7" stroke="#d97706" stroke-width="3"/><line x1="70" y1="45" x2="70" y2="25" stroke="#92400e" stroke-width="3"/><line x1="70" y1="45" x2="86" y2="45" stroke="#92400e" stroke-width="3"/><text x="112" y="42" font-size="13" font-weight="800" fill="#92400e">0 min ➔ 15 min</text><text x="112" y="60" font-size="13" font-weight="800" fill="#92400e">➔ 30 min ➔ 1 hr</text></svg>'
+      },
+      {
+        group: 'b', en: 'identifying and classifying', vi: 'nhận diện và phân loại',
+        defEn: 'Naming and sorting objects, forces or events into clear groups based on shared features.',
+        defVi: 'Gọi tên và sắp xếp các vật, lực hoặc hiện tượng vào từng nhóm dựa trên đặc điểm chung.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><rect x="20" y="18" width="100" height="56" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="2.5"/><text x="40" y="42" font-size="12" font-weight="800" fill="#5b21b6">Contact</text><text x="42" y="60" font-size="11" fill="#6d28d9">Friction, Push</text><rect x="140" y="18" width="100" height="56" rx="10" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5"/><text x="150" y="42" font-size="12" font-weight="800" fill="#3730a3">Non-contact</text><text x="154" y="60" font-size="11" fill="#4338ca">Gravity, Magnet</text></svg>'
+      },
+      {
+        group: 'b', en: 'research', vi: 'nghiên cứu tài liệu',
+        defEn: 'Finding scientific answers using secondary sources such as books, reliable websites or experts.',
+        defVi: 'Tìm câu trả lời khoa học từ nguồn thứ cấp như sách, trang web đáng tin cậy hoặc chuyên gia.',
+        svg: '<svg viewBox="0 0 260 90" class="w-60 h-20"><rect x="45" y="18" width="60" height="54" rx="4" fill="#ffe4e6" stroke="#e11d48" stroke-width="2.5"/><rect x="105" y="18" width="60" height="54" rx="4" fill="#fff1f2" stroke="#e11d48" stroke-width="2.5"/><circle cx="195" cy="42" r="16" fill="#fef3c7" stroke="#0f766e" stroke-width="3"/><line x1="207" y1="54" x2="225" y2="72" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/></svg>'
+      }
+    ];
+
+    let activeVocabIndex = 0;
+
+    function renderVocabCards() {
+      const gridA = document.getElementById('vocab-grid-a');
+      const gridB = document.getElementById('vocab-grid-b');
+      vocabData.forEach((v, idx) => {
+        const btn = document.createElement('button');
+        btn.className = v.group === 'a'
+          ? 'bg-white hover:bg-teal-50 border-2 border-teal-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition flex flex-col items-center justify-center gap-1 min-h-[100px]'
+          : 'bg-white hover:bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition flex flex-col items-center justify-center gap-1 min-h-[100px]';
+        btn.innerHTML = `<span class="text-lg font-black ${v.group === 'a' ? 'text-teal-900' : 'text-indigo-900'} capitalize">${v.en}</span><span class="text-xs font-bold text-slate-400">Tap for model &amp; audio</span>`;
+        btn.onclick = () => openVocabModal(idx);
+        (v.group === 'a' ? gridA : gridB).appendChild(btn);
+      });
+    }
+
+    function openVocabModal(idx) {
+      activeVocabIndex = idx;
+      const v = vocabData[idx];
+      document.getElementById('vm-group').textContent = v.group === 'a' ? 'Effects of Forces (6Pf.04)' : '5 Cambridge Types of Scientific Enquiry (6TWSp.02)';
+      document.getElementById('vm-en').textContent = v.en;
+      document.getElementById('vm-vi').textContent = '• ' + v.vi;
+      document.getElementById('vm-svg').innerHTML = v.svg;
+      document.getElementById('vm-def-en').textContent = v.defEn;
+      document.getElementById('vm-def-vi').textContent = v.defVi;
+      const modal = document.getElementById('vocab-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      playClick();
+    }
+
+    function closeVocabModal() {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      const modal = document.getElementById('vocab-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function speakVocab(lang) {
+      if (isMuted || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const v = vocabData[activeVocabIndex];
+      const u = new SpeechSynthesisUtterance(lang === 'en' ? v.en + '. ' + v.defEn : v.vi + '. ' + v.defVi);
+      u.lang = lang === 'en' ? 'en-GB' : 'vi-VN';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    }
+
+    // ==================== STATION 3 PART A: BALL MOTION SIMULATOR ====================
+    let simAnimId = null;
+
+    function switchLabPart(part) {
+      const pa = document.getElementById('lab-part-a');
+      const pb = document.getElementById('lab-part-b');
+      const ta = document.getElementById('lab-tab-a');
+      const tb = document.getElementById('lab-tab-b');
+      if (part === 'a') {
+        pa.classList.remove('hidden'); pb.classList.add('hidden'); pb.classList.remove('flex');
+        ta.className = 'bg-teal-700 text-white font-extrabold px-4 py-2 rounded-xl text-sm shadow transition';
+        tb.className = 'bg-slate-100 text-slate-700 hover:bg-indigo-50 font-extrabold px-4 py-2 rounded-xl text-sm transition';
+      } else {
+        pa.classList.add('hidden'); pb.classList.remove('hidden'); pb.classList.add('flex');
+        tb.className = 'bg-indigo-700 text-white font-extrabold px-4 py-2 rounded-xl text-sm shadow transition';
+        ta.className = 'bg-slate-100 text-slate-700 hover:bg-teal-50 font-extrabold px-4 py-2 rounded-xl text-sm transition';
+      }
+      playClick();
+    }
+
+    const simConfigs = {
+      rest: {
+        title: '1. Ball at Rest',
+        balance: 'BALANCED',
+        badgeClass: 'bg-blue-100 text-blue-800',
+        forces: 'Gravity 2 N ↓ = Normal 2 N ↑',
+        effect: 'Stays completely still on the desk.'
+      },
+      start: {
+        title: '2. Gentle Flick (Start Moving)',
+        balance: 'UNBALANCED',
+        badgeClass: 'bg-emerald-100 text-emerald-800',
+        forces: 'Push 6 N → > Friction 1 N ←',
+        effect: 'Starts moving from rest to the right!'
+      },
+      speedup: {
+        title: '3. Tail Push (Accelerate)',
+        balance: 'UNBALANCED',
+        badgeClass: 'bg-sky-100 text-sky-800',
+        forces: 'Extra Push 9 N → > Friction 1 N ←',
+        effect: 'Accelerates — speeds up rapidly!'
+      },
+      turn: {
+        title: '4. Side Tap (Change Direction)',
+        balance: 'UNBALANCED',
+        badgeClass: 'bg-purple-100 text-purple-800',
+        forces: 'Side Tap 5 N ↗ deflects rolling path',
+        effect: 'Changes direction onto a new angled path!'
+      },
+      slow: {
+        title: '5. Rough Carpet (Decelerate & Stop)',
+        balance: 'UNBALANCED',
+        badgeClass: 'bg-amber-100 text-amber-900',
+        forces: 'Friction 6 N ← (NO forward push!)',
+        effect: 'Decelerates and rolls smoothly to a stop!'
+      },
+      shape: {
+        title: '6. Hand Squeeze (Change Shape)',
+        balance: 'INWARD SQUEEZE',
+        badgeClass: 'bg-rose-100 text-rose-800',
+        forces: 'Two inward hand pushes (8 N → ← 8 N)',
+        effect: 'Soft foam ball squashes and changes shape!'
+      }
+    };
+
+    function runBallSim(mode) {
+      if (simAnimId) cancelAnimationFrame(simAnimId);
+      playClick();
+
+      // Update active button styling
+      document.querySelectorAll('.sim-btn').forEach(b => {
+        if (b.dataset.sim === mode) {
+          b.className = 'sim-btn bg-teal-700 text-white font-bold text-xs py-2.5 px-2 rounded-xl shadow transition';
+        } else {
+          b.className = 'sim-btn bg-slate-100 hover:bg-teal-50 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition';
+        }
+      });
+
+      // Update dashboard below canvas
+      const cfg = simConfigs[mode];
+      document.getElementById('dash-title').textContent = cfg.title;
+      const balEl = document.getElementById('dash-balance');
+      balEl.textContent = cfg.balance;
+      balEl.className = 'inline-block mt-0.5 text-sm font-black px-2.5 py-0.5 rounded-full ' + cfg.badgeClass;
+      document.getElementById('dash-forces').textContent = cfg.forces;
+      document.getElementById('dash-effect').textContent = cfg.effect;
+
+      // Reset visual elements
+      const grp = document.getElementById('sim-ball-group');
+      const body = document.getElementById('sim-ball-body');
+      const trail = document.getElementById('sim-trail');
+      const bristles = document.getElementById('sim-carpet-bristles');
+      const surf = document.getElementById('sim-surface');
+      const arrPush = document.getElementById('arr-push');
+      const arrPushLine = document.getElementById('arr-push-line');
+      const arrPushLabel = document.getElementById('arr-push-label');
+      const arrFric = document.getElementById('arr-friction');
+      const arrFricLine = document.getElementById('arr-friction-line');
+      const arrFricLabel = document.getElementById('arr-friction-label');
+      const arrSide = document.getElementById('arr-side');
+      const arrSqueeze = document.getElementById('arr-squeeze');
+      const arrNorm = document.getElementById('arr-normal');
+      const arrGrav = document.getElementById('arr-gravity');
+
+      body.setAttribute('rx', '32');
+      body.setAttribute('ry', '32');
+      trail.setAttribute('d', '');
+      bristles.setAttribute('opacity', mode === 'slow' ? '1' : '0');
+      surf.setAttribute('fill', mode === 'slow' ? '#fde68a' : '#cbd5e1');
+      arrPush.setAttribute('opacity', '0');
+      arrFric.setAttribute('opacity', '0');
+      arrSide.setAttribute('opacity', '0');
+      arrSqueeze.setAttribute('opacity', '0');
+      arrNorm.setAttribute('opacity', '1');
+      arrGrav.setAttribute('opacity', '1');
+
+      if (mode === 'rest') {
+        grp.setAttribute('transform', 'translate(380, 186)');
+        return;
+      }
+
+      if (mode === 'shape') {
+        const sqL1 = document.getElementById('arr-sq-l1');
+        const sqL2 = document.getElementById('arr-sq-l2');
+        grp.setAttribute('transform', 'translate(380, 186)');
+        arrNorm.setAttribute('opacity', '0.35');
+        arrGrav.setAttribute('opacity', '0.35');
+        arrSqueeze.setAttribute('opacity', '1');
+        let t = 0;
+        function animSqueeze() {
+          t += 0.08;
+          const sq = Math.sin(Math.min(t, Math.PI / 2));
+          const rx = 32 - sq * 12;
+          body.setAttribute('rx', rx.toFixed(1));
+          body.setAttribute('ry', (32 + sq * 9).toFixed(1));
+          // Exact 112 px (8 N * 14 px/N) touching ball perimeter
+          sqL1.setAttribute('x1', (-(rx + 112)).toFixed(1));
+          sqL1.setAttribute('x2', (-rx).toFixed(1));
+          sqL2.setAttribute('x1', (rx + 112).toFixed(1));
+          sqL2.setAttribute('x2', rx.toFixed(1));
+          if (t < Math.PI / 2) simAnimId = requestAnimationFrame(animSqueeze);
+        }
+        animSqueeze();
+        return;
+      }
+
+      if (mode === 'start') {
+        arrPush.setAttribute('opacity', '1');
+        arrPushLine.setAttribute('x1', '32');
+        arrPushLine.setAttribute('x2', '116'); // 6 N * 14 px/N = 84 px
+        arrPushLabel.textContent = 'Push 6 N';
+        arrFric.setAttribute('opacity', '1');
+        arrFricLine.setAttribute('x1', '-28');
+        arrFricLine.setAttribute('x2', '-42'); // 1 N * 14 px/N = 14 px
+        arrFricLabel.textContent = 'Friction 1 N';
+        let x = 140, v = 0.4;
+        function animStart() {
+          v += 0.14;
+          x += v;
+          grp.setAttribute('transform', `translate(${x.toFixed(1)}, 186)`);
+          trail.setAttribute('d', `M 140 186 L ${x.toFixed(1)} 186`);
+          if (x < 600) simAnimId = requestAnimationFrame(animStart);
+        }
+        animStart();
+        return;
+      }
+
+      if (mode === 'speedup') {
+        arrPush.setAttribute('opacity', '1');
+        arrPushLine.setAttribute('x1', '32');
+        arrPushLine.setAttribute('x2', '158'); // 9 N * 14 px/N = 126 px
+        arrPushLabel.textContent = 'Strong Push 9 N';
+        arrFric.setAttribute('opacity', '1');
+        arrFricLine.setAttribute('x1', '-28');
+        arrFricLine.setAttribute('x2', '-42'); // 1 N * 14 px/N = 14 px
+        arrFricLabel.textContent = 'Friction 1 N';
+        let x = 110, v = 2.8;
+        function animFast() {
+          v += 0.28;
+          x += v;
+          grp.setAttribute('transform', `translate(${x.toFixed(1)}, 186)`);
+          trail.setAttribute('d', `M 110 186 L ${x.toFixed(1)} 186`);
+          if (x < 575) simAnimId = requestAnimationFrame(animFast);
+        }
+        animFast();
+        return;
+      }
+
+      if (mode === 'turn') {
+        let x = 110, y = 186, phase = 0;
+        function animTurn() {
+          if (x < 350) {
+            x += 4.2;
+            trail.setAttribute('d', `M 110 186 L ${x.toFixed(1)} 186`);
+          } else {
+            if (phase === 0) {
+              phase = 1;
+              arrSide.setAttribute('opacity', '1');
+              arrNorm.setAttribute('opacity', '0');
+              arrGrav.setAttribute('opacity', '0');
+            }
+            x += 3.6;
+            y -= 1.5;
+            trail.setAttribute('d', `M 110 186 L 350 186 L ${x.toFixed(1)} ${y.toFixed(1)}`);
+          }
+          grp.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+          if (x < 610 && y > 110) simAnimId = requestAnimationFrame(animTurn);
+        }
+        animTurn();
+        return;
+      }
+
+      if (mode === 'slow') {
+        arrFric.setAttribute('opacity', '1');
+        arrFricLine.setAttribute('x1', '-28');
+        arrFricLine.setAttribute('x2', '-112'); // 6 N * 14 px/N = 84 px
+        arrFricLabel.textContent = 'Strong Friction 6 N';
+        let x = 150, v = 7.4;
+        function animSlow() {
+          x += v;
+          v *= 0.962;
+          grp.setAttribute('transform', `translate(${x.toFixed(1)}, 186)`);
+          trail.setAttribute('d', `M 150 186 L ${x.toFixed(1)} 186`);
+          if (v > 0.15 && x < 620) simAnimId = requestAnimationFrame(animSlow);
+        }
+        animSlow();
+      }
+    }
+
+    // ==================== STATION 3 PART B: 5-ENQUIRY FORCE DETECTIVE ====================
+    const enquiryTypes = [
+      'Fair testing',
+      'Pattern seeking',
+      'Observing over time',
+      'Identifying & classifying',
+      'Research'
+    ];
+
+    const detectiveData = [
+      {
+        text: 'Testing whether a toy car rolls further on tile, wood or felt using the exact same ramp height.',
+        answer: 'Fair testing',
+        why: 'Only 1 variable changes (surface); ramp height and car are kept the same.'
+      },
+      {
+        text: 'Checking whether taller pupils in Grade 5 kick a football further than shorter pupils.',
+        answer: 'Pattern seeking',
+        why: 'We collect measurements across many people to look for a link — we cannot control every human trait.'
+      },
+      {
+        text: 'Measuring how far a rubber band stretches under a hanging stone every 10 minutes for 1 hour.',
+        answer: 'Observing over time',
+        why: 'We take repeated measurements over a period of time to watch gradual change.'
+      },
+      {
+        text: 'Sorting 10 classroom force cards into "Contact forces" and "Non-contact forces".',
+        answer: 'Identifying & classifying',
+        why: 'We group and label forces based on their observable features.'
+      },
+      {
+        text: 'Using a space encyclopaedia to compare gravity on Mars, Venus and Jupiter.',
+        answer: 'Research',
+        why: 'We gather facts from trusted books or websites when direct testing is impossible.'
+      },
+      {
+        text: 'Dropping 3 paper parachutes of different widths with the same clay mass to see which falls slowest.',
+        answer: 'Fair testing',
+        why: 'Change 1 variable (canopy width), measure fall time, control clay mass & drop height.'
+      }
+    ];
+
+    let detectiveSolved = new Set();
+
+    function renderDetective() {
+      const box = document.getElementById('detective-cards');
+      box.innerHTML = '';
+      detectiveData.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3';
+        card.id = 'det-card-' + idx;
+        card.innerHTML = `
+          <div class="text-sm font-extrabold text-slate-900"><span class="text-indigo-700">#${idx + 1}.</span> ${item.text}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${enquiryTypes.map(t => `<button onclick="checkDetective(${idx}, '${t}', this)" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-indigo-50 transition">${t}</button>`).join('')}
+          </div>
+          <div id="det-fb-${idx}" class="hidden text-xs font-bold rounded-lg p-2"></div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    function checkDetective(idx, choice, btn) {
+      const item = detectiveData[idx];
+      const fb = document.getElementById('det-fb-' + idx);
+      fb.classList.remove('hidden');
+      if (choice === item.answer) {
+        fb.className = 'text-xs font-bold rounded-lg p-2 bg-emerald-100 text-emerald-900';
+        fb.textContent = '✅ Spot on! ' + item.why;
+        btn.className = 'text-xs font-black px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white border border-emerald-700';
+        detectiveSolved.add(idx);
+        document.getElementById('detective-score').textContent = `Solved: ${detectiveSolved.size} / ${detectiveData.length}`;
+        playSuccess();
+        if (detectiveSolved.size === detectiveData.length) burstConfetti();
+      } else {
+        fb.className = 'text-xs font-bold rounded-lg p-2 bg-rose-100 text-rose-900';
+        fb.textContent = '❌ Not quite — check what the scientist is actually doing and try again!';
+        playWrong();
+      }
+    }
+
+    function resetDetective() {
+      detectiveSolved.clear();
+      document.getElementById('detective-score').textContent = 'Solved: 0 / 6';
+      renderDetective();
+      playClick();
+    }
+
+    // ==================== STATION 5: MISCONCEPTION ZOOM ====================
+    function setZoomSurface(surf) {
+      const ice = document.getElementById('zoom-ice-layer');
+      const grass = document.getElementById('zoom-grass-layer');
+      const bIce = document.getElementById('zoom-btn-ice');
+      const bGrass = document.getElementById('zoom-btn-grass');
+      const cap = document.getElementById('zoom-caption');
+      if (surf === 'ice') {
+        ice.setAttribute('opacity', '1');
+        grass.setAttribute('opacity', '0');
+        bIce.className = 'flex-1 bg-sky-600 text-white font-bold py-2 px-3 rounded-xl text-sm transition';
+        bGrass.className = 'flex-1 bg-slate-100 text-slate-800 font-bold py-2 px-3 rounded-xl text-sm transition';
+        cap.className = 'mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3 text-sm font-semibold text-sky-950';
+        cap.textContent = 'On smooth ice, there is almost no friction, so the ball keeps gliding a huge distance even with ZERO forward push!';
+      } else {
+        ice.setAttribute('opacity', '0');
+        grass.setAttribute('opacity', '1');
+        bGrass.className = 'flex-1 bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-sm transition';
+        bIce.className = 'flex-1 bg-slate-100 text-slate-800 font-bold py-2 px-3 rounded-xl text-sm transition';
+        cap.className = 'mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-sm font-semibold text-emerald-950';
+        cap.textContent = 'On rough grass, thousands of blades grip the rolling ball, creating a strong unbalanced FRICTION force backwards that slows it to a stop!';
+      }
+      playClick();
+    }
+
+    function revealMyth(n) {
+      document.getElementById('myth-' + n + '-ans').classList.toggle('hidden');
+      playSuccess();
+    }
+
+    // ==================== STATION 6: SC CHECK ====================
+    const scMet = { 1: false, 2: false, 3: false };
+    function revealSC(n) {
+      document.getElementById('sc-ans-' + n).classList.remove('hidden');
+      playClick();
+    }
+    function toggleSCMet(n) {
+      scMet[n] = !scMet[n];
+      const btn = document.getElementById('sc-met-' + n);
+      if (scMet[n]) {
+        btn.textContent = '☑ Met!';
+        btn.className = 'bg-emerald-600 text-white font-extrabold px-3 py-2 rounded-xl text-sm border border-emerald-700';
+      } else {
+        btn.textContent = '☐ Mark Met';
+        btn.className = 'bg-slate-100 hover:bg-emerald-100 text-slate-700 font-extrabold px-3 py-2 rounded-xl text-sm border border-slate-300';
+      }
+      const total = Object.values(scMet).filter(Boolean).length;
+      const tr = document.getElementById('sc-tracker');
+      tr.textContent = `${total} / 3 Met`;
+      if (total === 3) {
+        tr.className = 'bg-emerald-600 text-white font-black text-lg px-5 py-2 rounded-2xl border-2 border-emerald-300';
+        playSuccess();
+        burstConfetti();
+      } else {
+        tr.className = 'bg-amber-100 text-amber-900 font-black text-lg px-5 py-2 rounded-2xl border-2 border-amber-300';
+        playClick();
+      }
+    }
+
+    // ==================== STATION 7: QUICKFIRE ENGINE ====================
+    const qfList = [
+      { q: 'Name any TWO effects an unbalanced force can have on a ball.', a: 'Start moving, speed up (accelerate), slow down (decelerate), change direction, or change shape.' },
+      { q: 'A ball rests still on a desk. Gravity pulls down with 3 N. What size is the normal force up?', a: '3 N (Balanced forces keep it at rest!)' },
+      { q: 'Which force slows a rolling football to a stop across a grassy pitch?', a: 'Friction (plus air resistance).' },
+      { q: 'True or False: A rolling ball needs a continuous forward push arrow after your foot stops touching it.', a: 'FALSE! Once your foot leaves the ball, there is no forward push force.' },
+      { q: 'A tennis player hits a moving ball back over the net. Which effect of a force is shown?', a: 'Changing direction (and changing speed).' },
+      { q: 'Squeezing a soft stress ball between two palms shows which effect of forces?', a: 'Changing shape.' },
+      { q: 'Changing ONE ramp surface while keeping ramp height and ball identical is which enquiry type?', a: 'Fair testing.' },
+      { q: 'Sorting 15 force pictures into "Pushes" and "Pulls" is which enquiry type?', a: 'Identifying and classifying.' },
+      { q: 'Recording how many centimetres a wooden bridge plank bends under a heavy sandbag every hour for 8 hours is which enquiry type?', a: 'Observing over time.' },
+      { q: 'Reading a space book to find gravity on Saturn is which enquiry type?', a: 'Research.' }
+    ];
+
+    let qfIdx = 0;
+    let qfTimer = null;
+    let qfSecs = 15;
+
+    function renderQF() {
+      clearInterval(qfTimer);
+      qfSecs = 15;
+      document.getElementById('qf-timer-badge').textContent = '15s';
+      document.getElementById('qf-boards-banner').classList.add('hidden');
+      document.getElementById('qf-answer-box').classList.add('hidden');
+      document.getElementById('qf-counter').textContent = `Question ${qfIdx + 1} of ${qfList.length}`;
+      document.getElementById('qf-question').textContent = qfList[qfIdx].q;
+      document.getElementById('qf-answer').textContent = qfList[qfIdx].a;
+    }
+
+    function startQFTimer() {
+      clearInterval(qfTimer);
+      qfSecs = 15;
+      document.getElementById('qf-boards-banner').classList.add('hidden');
+      document.getElementById('qf-timer-badge').textContent = qfSecs + 's';
+      playClick();
+      qfTimer = setInterval(() => {
+        qfSecs--;
+        document.getElementById('qf-timer-badge').textContent = qfSecs + 's';
+        if (qfSecs <= 3 && qfSecs > 0) playTone(660, 0.08, 'sine', 0.1);
+        if (qfSecs <= 0) {
+          clearInterval(qfTimer);
+          document.getElementById('qf-boards-banner').classList.remove('hidden');
+          playBoardsUp();
+        }
+      }, 1000);
+    }
+
+    function revealQF() {
+      clearInterval(qfTimer);
+      document.getElementById('qf-answer-box').classList.remove('hidden');
+      playSuccess();
+    }
+
+    function nextQF() { qfIdx = (qfIdx + 1) % qfList.length; renderQF(); playClick(); }
+    function prevQF() { qfIdx = (qfIdx - 1 + qfList.length) % qfList.length; renderQF(); playClick(); }
+
+    // ==================== GIANT PROJECTION MODAL ====================
+    function openGiantModal(kind) {
+      const box = document.getElementById('giant-content');
+      if (kind === 'ball-rules') {
+        box.innerHTML = `
+          <div class="text-amber-400 font-black text-2xl uppercase tracking-widest mb-4">5 Effects of Unbalanced Forces</div>
+          <div class="text-4xl sm:text-6xl font-black space-y-4 leading-tight">
+            <div>1. Start moving</div>
+            <div>2. Speed up (Accelerate)</div>
+            <div>3. Slow down / Stop (Decelerate)</div>
+            <div>4. Change direction</div>
+            <div>5. Change shape</div>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="text-amber-400 font-black text-2xl uppercase tracking-widest mb-4">5 Cambridge Types of Scientific Enquiry</div>
+          <div class="text-3xl sm:text-5xl font-black space-y-4 leading-tight text-left max-w-4xl mx-auto">
+            <div>1. <span class="text-emerald-300">Fair testing</span> — Change 1, keep rest same</div>
+            <div>2. <span class="text-sky-300">Pattern seeking</span> — Spot a link in data</div>
+            <div>3. <span class="text-amber-300">Observing over time</span> — Watch changes over time</div>
+            <div>4. <span class="text-purple-300">Identifying &amp; classifying</span> — Sort into groups</div>
+            <div>5. <span class="text-rose-300">Research</span> — Books, experts, trusted sites</div>
+          </div>`;
+      }
+      const m = document.getElementById('giant-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      playClick();
+    }
+    function closeGiantModal() {
+      const m = document.getElementById('giant-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // ==================== TEACHER DRAWER ====================
+    let drawerOpen = false;
+    function toggleTeacherDrawer() {
+      drawerOpen = !drawerOpen;
+      document.getElementById('teacher-drawer').classList.toggle('translate-x-full', !drawerOpen);
+      playClick();
+    }
+
+    // ==================== DAVID'S BOARD (DPR-SAFE SNAPSHOT & ERASER CANVAS) ====================
+    let wbOpen = false, wbDrawing = false, wbErasing = false, wbHasInit = false, wbColor = '#0f172a', wbWidth = 4, wbGrid = false;
+    const wbCanvas = document.getElementById('wb-canvas');
+    const wbCtx = wbCanvas.getContext('2d');
+
+    function resizeWhiteboard(preserve = true) {
+      const wrap = document.getElementById('wb-wrap');
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+
+      let snapshot = null;
+      if (preserve && wbHasInit && wbCanvas.width > 0 && wbCanvas.height > 0) {
+        snapshot = document.createElement('canvas');
+        snapshot.width = wbCanvas.width;
+        snapshot.height = wbCanvas.height;
+        snapshot.getContext('2d').drawImage(wbCanvas, 0, 0);
+      }
+
+      wbCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+      wbCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+      wbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wbCtx.lineCap = 'round';
+      wbCtx.lineJoin = 'round';
+
+      if (snapshot) {
+        wbCtx.save();
+        wbCtx.globalCompositeOperation = 'source-over';
+        wbCtx.setTransform(1, 0, 0, 1, 0, 0);
+        wbCtx.drawImage(snapshot, 0, 0);
+        wbCtx.restore();
+      }
+      wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+      wbHasInit = true;
+    }
+
+    function toggleWhiteboard() {
+      wbOpen = !wbOpen;
+      if (!wbOpen) wbDrawing = false;
+      const ov = document.getElementById('whiteboard-overlay');
+      ov.classList.toggle('hidden', !wbOpen);
+      ov.classList.toggle('flex', wbOpen);
+      if (wbOpen) requestAnimationFrame(() => resizeWhiteboard(true));
+      playClick();
+    }
+
+    function setPen(col, w) {
+      wbErasing = false;
+      wbColor = col;
+      wbWidth = w;
+      wbCtx.globalCompositeOperation = 'source-over';
+      const eb = document.getElementById('wb-eraser-btn');
+      if (eb) eb.className = 'bg-slate-200 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg';
+    }
+
+    function toggleWbEraser() {
+      wbErasing = !wbErasing;
+      wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+      const eb = document.getElementById('wb-eraser-btn');
+      if (eb) {
+        eb.className = wbErasing
+          ? 'bg-rose-600 text-white font-black text-xs px-3 py-1.5 rounded-lg'
+          : 'bg-slate-200 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg';
+      }
+    }
+
+    function clearWhiteboard() {
+      wbCtx.save();
+      wbCtx.setTransform(1, 0, 0, 1, 0, 0);
+      wbCtx.clearRect(0, 0, wbCanvas.width, wbCanvas.height);
+      wbCtx.restore();
+      wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+    }
+
+    function toggleWbGrid() {
+      wbGrid = !wbGrid;
+      document.getElementById('wb-wrap').style.backgroundImage = wbGrid
+        ? 'radial-gradient(#94a3b8 1px, transparent 1px)'
+        : 'none';
+      document.getElementById('wb-wrap').style.backgroundSize = '24px 24px';
+    }
+
+    function getWbPos(e) {
+      const r = wbCanvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    wbCanvas.addEventListener('pointerdown', e => {
+      wbDrawing = true;
+      wbCanvas.setPointerCapture(e.pointerId);
+      const p = getWbPos(e);
+      wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+      wbCtx.strokeStyle = wbColor;
+      wbCtx.lineWidth = wbErasing ? 26 : wbWidth;
+      wbCtx.beginPath();
+      wbCtx.moveTo(p.x, p.y);
+    });
+    wbCanvas.addEventListener('pointermove', e => {
+      if (!wbDrawing) return;
+      const p = getWbPos(e);
+      wbCtx.lineTo(p.x, p.y);
+      wbCtx.stroke();
+    });
+    function endWbDrawing() {
+      if (!wbDrawing) return;
+      wbDrawing = false;
+      wbCtx.closePath();
+    }
+    wbCanvas.addEventListener('pointerup', endWbDrawing);
+    wbCanvas.addEventListener('pointercancel', endWbDrawing);
+    window.addEventListener('resize', () => {
+      if (wbOpen) resizeWhiteboard(true);
+    });
+
+    // ==================== GUARDED KEYBOARD SHORTCUTS ====================
+    function anyModalOpen() {
+      const vm = !document.getElementById('vocab-modal').classList.contains('hidden');
+      const gm = !document.getElementById('giant-modal').classList.contains('hidden');
+      return vm || gm || wbOpen || drawerOpen;
+    }
+
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'Escape') {
+        closeVocabModal();
+        closeGiantModal();
+        if (wbOpen) toggleWhiteboard();
+        if (drawerOpen) toggleTeacherDrawer();
+        return;
+      }
+      if (e.key.toLowerCase() === 'w' && !drawerOpen) { toggleWhiteboard(); return; }
+      if (e.key.toLowerCase() === 't' && !wbOpen) { toggleTeacherDrawer(); return; }
+      if (e.key.toLowerCase() === 'm') { toggleMute(); return; }
+      if (!anyModalOpen()) {
+        if (e.key === 'ArrowRight') goStation(currentStation + 1);
+        if (e.key === 'ArrowLeft') goStation(currentStation - 1);
+      }
+    });
+
+    // ==================== INIT ====================
+    renderVocabCards();
+    renderDetective();
+    renderQF();
+  </script>
+</body>
+</html>

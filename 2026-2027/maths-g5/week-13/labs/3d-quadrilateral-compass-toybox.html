@@ -1,0 +1,2840 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Quadrilateral &amp; Compass Toybox — Cambridge Stage 6 Maths</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-grad-a: #f0f9ff;
+      --bg-grad-b: #fefce8;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, var(--bg-grad-a) 0%, #f8fafc 48%, var(--bg-grad-b) 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .stage-shell {
+      background: radial-gradient(circle at 30% 20%, #e0f2fe 0%, #cbd5e1 100%);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      cursor: grab;
+    }
+    #canvas-container canvas:active {
+      cursor: grabbing;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+    input[type="range"] {
+      accent-color: #0284c7;
+      cursor: pointer;
+    }
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .badge-pulse {
+      animation: softPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+  </style>
+</head>
+<body class="antialiased pb-12">
+
+  <!-- Top Header Bar -->
+  <header class="bg-white/90 backdrop-blur border-b border-sky-100 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white text-2xl shadow-md">
+          📐
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight tracking-tight">
+            3D Quadrilateral &amp; Compass Toybox
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+            <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Cambridge Stage 6</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">6Gg.01 Quadrilaterals</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">6Gg.02 • 6Gg.11 Circles</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="header-mode-quad" onclick="switchToybox('quad')"
+          class="tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold border-2 flex items-center gap-1.5 shadow-sm">
+          <span>📐</span><span class="hidden sm:inline">Origami Quads</span>
+        </button>
+        <button id="header-mode-compass" onclick="switchToybox('compass')"
+          class="tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold border-2 flex items-center gap-1.5 shadow-sm">
+          <span>🧭</span><span class="hidden sm:inline">Brass Compass</span>
+        </button>
+        <button id="sound-toggle-btn" onclick="toggleSound()"
+          class="tactile-btn px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center gap-1.5"
+          title="Toggle Sound Effects">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden md:inline">Sound On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+    <!-- 12-Column Interactive 3D Workbench -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- LEFT 7 COLS: 3D WebGL Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="stage-shell rounded-3xl border-2 border-sky-200 shadow-xl flex-1 min-h-[430px] sm:min-h-[520px] lg:min-h-[590px] flex flex-col">
+          <!-- Three.js Canvas Mount -->
+          <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+          <!-- Top-Left Live HUD Badge -->
+          <div class="relative z-10 p-3.5 pointer-events-none flex flex-wrap items-start justify-between gap-2">
+            <div class="glass-hud rounded-2xl px-3.5 py-2.5 border border-white/80 shadow-md max-w-xs pointer-events-auto">
+              <div class="flex items-center gap-2">
+                <span id="hud-mode-badge" class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-600 text-white">
+                  6Gg.01 Origami
+                </span>
+                <span id="hud-sub-stat" class="text-xs font-bold text-slate-600">4 Symmetry Lines</span>
+              </div>
+              <div id="hud-title" class="font-display text-lg font-bold text-slate-900 mt-0.5">
+                Square
+              </div>
+              <div id="hud-readout" class="text-xs text-slate-600 font-medium mt-0.5 leading-snug">
+                4 equal sides (6.0 cm) • 2 parallel pairs • 90° diagonals
+              </div>
+            </div>
+
+            <!-- Top-Right Camera View Switcher -->
+            <div class="glass-hud rounded-2xl p-1.5 border border-white/80 shadow-md flex items-center gap-1 pointer-events-auto">
+              <button id="cam-btn-3d" onclick="setCameraView('3d')"
+                class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm">
+                3D View
+              </button>
+              <button id="cam-btn-top" onclick="setCameraView('top')"
+                class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50">
+                Top-Down
+              </button>
+              <button id="cam-btn-side" onclick="setCameraView('side')"
+                class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50">
+                Low Angle
+              </button>
+            </div>
+          </div>
+
+          <!-- Centre-Bottom Fold Verdict / Compass Action Banner -->
+          <div class="mt-auto relative z-10 p-3.5 pointer-events-none flex flex-wrap items-end justify-between gap-2">
+            <div id="stage-verdict-banner"
+              class="hidden glass-hud rounded-2xl px-4 py-2.5 border-2 shadow-lg max-w-md pointer-events-auto badge-pulse">
+              <div id="stage-verdict-title" class="font-display font-bold text-sm"></div>
+              <div id="stage-verdict-text" class="text-xs font-medium mt-0.5"></div>
+            </div>
+
+            <div class="glass-hud rounded-xl px-3 py-1.5 border border-white/80 shadow-sm text-[11px] font-semibold text-slate-600 ml-auto">
+              🖱️ Drag to orbit 3D • Scroll to zoom • 1 square = 1 cm
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Hands-On Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <div class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-xl p-4 sm:p-5 flex-1 flex flex-col gap-4">
+
+          <!-- 2-Toybox Switcher -->
+          <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl">
+            <button id="panel-tab-quad" onclick="switchToybox('quad')"
+              class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 transition">
+              <span>📐</span><span>Origami Folder</span>
+            </button>
+            <button id="panel-tab-compass" onclick="switchToybox('compass')"
+              class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 transition">
+              <span>🧭</span><span>Brass Compass</span>
+            </button>
+          </div>
+
+          <!-- ==================== TOYBOX 1 CONTROLS: QUADRILATERAL FOLDER ==================== -->
+          <div id="controls-quad" class="space-y-4">
+            <!-- Shape Picker -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  1. Pick a Cambridge Quadrilateral
+                </label>
+                <span class="text-xs font-semibold text-sky-600">6 Shapes</span>
+              </div>
+              <div id="quad-selector-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Glowing 3D Overlays -->
+            <div>
+              <label class="text-xs font-extrabold uppercase tracking-wider text-slate-500 block mb-2">
+                2. Inspect Glowing 3D Properties
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="toggle-parallel" onclick="toggleQuadOverlay('parallel')"
+                  class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold border-2 flex items-center justify-between">
+                  <span>🛤️ Parallel Rails</span>
+                  <span class="dot w-2.5 h-2.5 rounded-full"></span>
+                </button>
+                <button id="toggle-ticks" onclick="toggleQuadOverlay('ticks')"
+                  class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold border-2 flex items-center justify-between">
+                  <span>📏 Equal-Side Ticks</span>
+                  <span class="dot w-2.5 h-2.5 rounded-full"></span>
+                </button>
+                <button id="toggle-angles" onclick="toggleQuadOverlay('angles')"
+                  class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold border-2 flex items-center justify-between">
+                  <span>📐 Angle Arcs</span>
+                  <span class="dot w-2.5 h-2.5 rounded-full"></span>
+                </button>
+                <button id="toggle-diagonals" onclick="toggleQuadOverlay('diagonals')"
+                  class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold border-2 flex items-center justify-between">
+                  <span>✨ Diagonals</span>
+                  <span class="dot w-2.5 h-2.5 rounded-full"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 3D Origami Symmetry Folder -->
+            <div class="bg-gradient-to-br from-indigo-50 to-sky-50 rounded-2xl p-3.5 border border-indigo-200/80 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-800">
+                  3. Origami Symmetry Tester
+                </span>
+                <span id="fold-line-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                  Line 1 of 4
+                </span>
+              </div>
+
+              <!-- Fold Line Selector Pills -->
+              <div id="fold-line-buttons" class="flex flex-wrap gap-1.5">
+                <!-- Populated by JS -->
+              </div>
+
+              <!-- Big Action Button -->
+              <button id="fold-action-btn" onclick="triggerOrigamiFold()"
+                class="tactile-btn w-full py-3 px-4 rounded-xl font-display font-bold text-base bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 text-white shadow-md flex items-center justify-center gap-2">
+                <span>📄</span>
+                <span id="fold-action-label">Fold Along Symmetry Line!</span>
+              </button>
+
+              <!-- Manual Fold Angle Slider -->
+              <div class="flex items-center gap-3">
+                <span class="text-[11px] font-bold text-slate-600 whitespace-nowrap">Fold: <span id="fold-deg-readout">0°</span></span>
+                <input id="fold-slider" type="range" min="0" max="180" step="1" value="0"
+                  oninput="setManualFold(this.value)" class="w-full h-2 rounded-lg" />
+                <button onclick="resetFold()" class="text-[11px] font-bold text-indigo-700 hover:underline">Flat</button>
+              </div>
+            </div>
+
+            <!-- Live Shape Telemetry Pills -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Parallel Pairs</div>
+                <div id="stat-parallel" class="font-display font-bold text-lg text-sky-700">2</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Symmetry Lines</div>
+                <div id="stat-symmetry" class="font-display font-bold text-lg text-indigo-700">4</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Diagonals 90°?</div>
+                <div id="stat-diag90" class="font-display font-bold text-lg text-emerald-700">Yes (90°)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== TOYBOX 2 CONTROLS: BRASS COMPASS DRAFTER ==================== -->
+          <div id="controls-compass" class="hidden space-y-4">
+            <!-- Input Mode Toggle: Radius vs Diameter -->
+            <div class="bg-amber-50/80 rounded-2xl p-3.5 border border-amber-200 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  1. Choose Your Measurement
+                </span>
+                <div class="inline-flex rounded-xl bg-amber-200/70 p-0.5 text-xs font-bold">
+                  <button id="cmode-radius" onclick="setCompassInputMode('radius')"
+                    class="px-2.5 py-1 rounded-lg bg-amber-600 text-white shadow-sm">
+                    Radius (r)
+                  </button>
+                  <button id="cmode-diameter" onclick="setCompassInputMode('diameter')"
+                    class="px-2.5 py-1 rounded-lg text-amber-900 hover:bg-amber-100">
+                    Diameter (d)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Radius Slider Box -->
+              <div id="compass-radius-box" class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">Target Radius (r):</span>
+                  <span id="compass-r-display" class="font-display text-lg font-bold text-amber-700">4.0 cm</span>
+                </div>
+                <input id="compass-r-slider" type="range" min="1.5" max="6.5" step="0.5" value="4.0"
+                  oninput="updateCompassRadius(this.value)" class="w-full h-2" />
+                <div class="flex justify-between text-[10px] font-semibold text-slate-500">
+                  <span>1.5 cm</span><span>3.0 cm</span><span>4.5 cm</span><span>6.5 cm</span>
+                </div>
+              </div>
+
+              <!-- Diameter Slider Box -->
+              <div id="compass-diameter-box" class="hidden space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">Target Diameter (d):</span>
+                  <span id="compass-d-display" class="font-display text-lg font-bold text-rose-700">8.0 cm</span>
+                </div>
+                <input id="compass-d-slider" type="range" min="3.0" max="13.0" step="1.0" value="8.0"
+                  oninput="updateCompassDiameter(this.value)" class="w-full h-2" />
+                <div class="flex items-center justify-between gap-2 bg-white rounded-xl p-2 border border-amber-300">
+                  <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-900">
+                    <input id="halve-helper-chk" type="checkbox" checked onchange="toggleHalveHelper()" class="w-4 h-4 accent-amber-600" />
+                    <span>✂️ Remember to Halve! Ruler</span>
+                  </label>
+                  <span id="halve-calc-pill" class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
+                    8.0 ÷ 2 = 4.0 cm
+                  </span>
+                </div>
+              </div>
+
+              <!-- Quick Presets -->
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button onclick="quickSetRadius(2.0)" class="tactile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100">r = 2 cm</button>
+                <button onclick="quickSetRadius(3.5)" class="tactile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100">r = 3.5 cm</button>
+                <button onclick="quickSetRadius(5.5)" class="tactile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100">r = 5.5 cm</button>
+                <button onclick="buildConcentricBullseye()" class="tactile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-500 ml-auto">🎯 3-Ring Bullseye</button>
+              </div>
+            </div>
+
+            <!-- Swing Compass Action Button -->
+            <div class="flex gap-2">
+              <button id="swing-compass-btn" onclick="swingCompass360()"
+                class="tactile-btn flex-1 py-3 px-4 rounded-xl font-display font-bold text-base bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-md flex items-center justify-center gap-2">
+                <span>✏️</span>
+                <span id="swing-btn-label">Swing 3D Compass!</span>
+              </button>
+              <button onclick="clearCompassRings()"
+                class="tactile-btn px-3.5 py-3 rounded-xl font-bold text-xs bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 border border-slate-200">
+                🗑️ Clear
+              </button>
+            </div>
+
+            <!-- Circle Overlay Toggles -->
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="ctog-radius" onclick="toggleCompassOverlay('radius')"
+                class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold border-2">
+                📏 Radius (r)
+              </button>
+              <button id="ctog-diameter" onclick="toggleCompassOverlay('diameter')"
+                class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold border-2">
+                ↔️ Diameter (d)
+              </button>
+              <button id="ctog-gaps" onclick="toggleCompassOverlay('gaps')"
+                class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold border-2">
+                🎯 Ring Gaps
+              </button>
+            </div>
+
+            <!-- Stacked Concentric Rings Telemetry (Up to 3) -->
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Concentric Rings Drawn (<span id="ring-count">0</span>/3)
+                </span>
+                <span id="ring-gap-badge" class="text-[11px] font-bold text-emerald-700">
+                  Draw 2+ rings to see gap!
+                </span>
+              </div>
+              <div id="rings-list" class="space-y-1.5 text-xs">
+                <div class="text-slate-400 italic py-2 text-center">
+                  Press "Swing 3D Compass!" to draw your first glowing neon ring.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic "Maths Secret" Card (Always visible at bottom of right panel) -->
+          <div id="maths-secret-card" class="mt-auto rounded-2xl p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200">
+            <div class="flex items-start gap-2.5">
+              <span class="text-2xl leading-none mt-0.5">💡</span>
+              <div>
+                <div id="secret-title" class="font-display font-bold text-sm text-emerald-900">
+                  Maths Secret: The Super Square!
+                </div>
+                <p id="secret-body" class="text-xs text-emerald-900/90 mt-0.5 leading-relaxed">
+                  A square is a special rectangle AND a special rhombus! Its diagonals are equal in length, bisect each other at the exact midpoint, and cross at a perfect 90° right angle.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-xl overflow-hidden">
+      <!-- Explorer Tabs Header -->
+      <div class="bg-slate-50 border-b border-slate-200 px-4 pt-3 flex flex-wrap gap-2">
+        <button id="exp-tab-quads" onclick="switchExplorerTab('quads')"
+          class="tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm border-t-2 border-x-2 transition">
+          📐 All 6 Quadrilaterals &amp; Diagonals
+        </button>
+        <button id="exp-tab-circles" onclick="switchExplorerTab('circles')"
+          class="tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm border-t-2 border-x-2 transition">
+          🧭 Circle Parts &amp; "Halve the Diameter!"
+        </button>
+        <button id="exp-tab-arcade" onclick="switchExplorerTab('arcade')"
+          class="tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm border-t-2 border-x-2 transition flex items-center gap-1.5">
+          <span>🏆 Shape &amp; Circle Detective Arcade</span>
+          <span id="arcade-pill-score" class="px-2 py-0.5 rounded-full text-[11px] bg-amber-200 text-amber-900">0/8</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: ALL 6 QUADRILATERALS CHEAT CARDS -->
+      <div id="explorer-quads" class="p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="font-display text-xl font-bold text-slate-900">Cambridge Stage 6 Quadrilateral Cheat Cards</h2>
+            <p class="text-sm text-slate-600">Click any card to load that exact shape straight onto the 3D Origami Workbench!</p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-800">
+            All interior angles of any quadrilateral sum to 360°
+          </span>
+        </div>
+        <div id="cheat-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- TAB 2: CIRCLE PARTS & HALVE THE DIAMETER GUIDE -->
+      <div id="explorer-circles" class="hidden p-5 sm:p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <!-- Clean Labelled SVG Diagram -->
+          <div class="lg:col-span-5 bg-gradient-to-br from-sky-50 to-amber-50 rounded-2xl p-4 border-2 border-sky-100 flex flex-col items-center">
+            <svg viewBox="0 0 320 260" class="w-full max-w-[320px] h-auto" aria-label="Labelled Circle Anatomy Diagram">
+              <!-- Outer Concentric Circle -->
+              <circle cx="160" cy="130" r="102" fill="#e0f2fe" fill-opacity="0.45" stroke="#0284c7" stroke-width="3.5" stroke-dasharray="6 4" />
+              <!-- Inner Circle -->
+              <circle cx="160" cy="130" r="76" fill="#fef3c7" fill-opacity="0.7" stroke="#d97706" stroke-width="4" />
+              <!-- Diameter Line -->
+              <line x1="84" y1="130" x2="236" y2="130" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Radius Line -->
+              <line x1="160" y1="130" x2="214" y2="76" stroke="#059669" stroke-width="4" stroke-linecap="round" />
+              <!-- Centre Dot -->
+              <circle cx="160" cy="130" r="6" fill="#be123c" stroke="#ffffff" stroke-width="2" />
+              <!-- Labels -->
+              <rect x="128" y="140" width="64" height="20" rx="6" fill="#ffffff" fill-opacity="0.92" />
+              <text x="160" y="154" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="12" font-weight="700" fill="#be123c">Centre</text>
+
+              <rect x="178" y="83" width="66" height="20" rx="6" fill="#059669" />
+              <text x="211" y="97" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Radius (r)</text>
+
+              <rect x="86" y="104" width="84" height="20" rx="6" fill="#e11d48" />
+              <text x="128" y="118" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Diameter (d)</text>
+
+              <rect x="18" y="14" width="124" height="22" rx="7" fill="#d97706" />
+              <text x="80" y="29" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Circumference (C)</text>
+              <line x1="92" y1="36" x2="112" y2="66" stroke="#d97706" stroke-width="2" />
+
+              <rect x="172" y="224" width="136" height="22" rx="7" fill="#0284c7" />
+              <text x="240" y="239" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Concentric Ring</text>
+            </svg>
+            <div class="flex flex-wrap justify-center gap-2 mt-2">
+              <span class="px-3 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-extrabold text-emerald-800">d = 2 × r</span>
+              <span class="px-3 py-1 rounded-xl bg-white border border-rose-200 text-xs font-extrabold text-rose-800">r = d ÷ 2</span>
+              <span class="px-3 py-1 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-amber-800">C ≈ 3.14 × d</span>
+            </div>
+          </div>
+
+          <!-- Compass Construction & Trap Guide -->
+          <div class="lg:col-span-7 space-y-4">
+            <div>
+              <h2 class="font-display text-xl font-bold text-slate-900">Golden Rule of the Compass: "Halve the Diameter!"</h2>
+              <p class="text-sm text-slate-600 mt-1">
+                A pair of compasses ALWAYS measures the <strong>radius</strong> (from the centre pin to the pencil tip). If a question gives you the <strong>diameter</strong>, you must divide by 2 first!
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="bg-rose-50 rounded-2xl p-3.5 border border-rose-200">
+                <div class="font-display font-bold text-rose-800 text-sm">Step 1: Check r or d</div>
+                <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                  Asked for <strong>d = 10 cm</strong>? Halve it! Set your compass to <strong>r = 10 ÷ 2 = 5 cm</strong>.
+                </p>
+              </div>
+              <div class="bg-amber-50 rounded-2xl p-3.5 border border-amber-200">
+                <div class="font-display font-bold text-amber-800 text-sm">Step 2: Measure on Ruler</div>
+                <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                  Place the needle on <strong>0 cm</strong> and open the pencil tip to your exact radius mark.
+                </p>
+              </div>
+              <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-200">
+                <div class="font-display font-bold text-emerald-800 text-sm">Step 3: Plant &amp; Swing</div>
+                <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                  Hold the top knurled knob, keep the needle planted on the centre dot, and spin 360°!
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-sky-50 rounded-2xl p-4 border border-sky-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-display font-bold text-sky-900 text-sm">Try It Live in the 3D Brass Compass!</div>
+                <div class="text-xs text-sky-800">Test the diameter halving ruler or stack concentric rings straight away.</div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="launchCompassPreset('diam10')"
+                  class="tactile-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-sm">
+                  ✂️ Draw d = 10 cm (r = 5 cm)
+                </button>
+                <button onclick="launchCompassPreset('bullseye')"
+                  class="tactile-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-sm">
+                  🎯 3 Concentric Rings
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SHAPE & CIRCLE DETECTIVE ARCADE -->
+      <div id="explorer-arcade" class="hidden p-5 sm:p-6">
+        <div class="max-w-3xl mx-auto">
+          <!-- Arcade Header Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-display text-xl font-bold text-slate-900">🏆 Shape &amp; Circle Detective Arcade</h2>
+              <p class="text-xs sm:text-sm text-slate-600">Solve 8 randomised Cambridge Stage 6 mysteries about diagonals, symmetry &amp; compass radii!</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs">
+                🔥 Streak: <span id="arcade-streak">0</span>
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-xs">
+                ⭐ Score: <span id="arcade-score">0</span> / 8
+              </div>
+              <button onclick="startNewArcade()"
+                class="tactile-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200">
+                🔄 New Set
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcade-progress" class="flex items-center gap-1.5 mb-5"></div>
+
+          <!-- Active Question Card -->
+          <div id="arcade-question-box" class="bg-gradient-to-br from-slate-50 to-sky-50/70 rounded-2xl p-5 border-2 border-sky-200 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span id="arcade-q-tag" class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-600 text-white">
+                Challenge 1 of 8
+              </span>
+              <span id="arcade-q-topic" class="text-xs font-bold text-slate-500">6Gg.01 Quadrilaterals</span>
+            </div>
+            <h3 id="arcade-q-text" class="font-display text-lg sm:text-xl font-bold text-slate-900 leading-snug"></h3>
+
+            <div id="arcade-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+            <!-- Feedback Box -->
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="arcade-fb-title" class="font-display font-bold text-base"></div>
+                <button id="arcade-inspect-btn" onclick="inspectCurrentQuestionIn3D()"
+                  class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-800 hover:bg-sky-50">
+                  🔍 Prove It in 3D!
+                </button>
+              </div>
+              <p id="arcade-fb-body" class="text-xs sm:text-sm font-medium leading-relaxed"></p>
+              <div class="pt-1">
+                <button id="arcade-next-btn" onclick="nextArcadeQuestion()"
+                  class="tactile-btn px-5 py-2.5 rounded-xl font-display font-bold text-sm bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm">
+                  Next Mystery →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Final Score Summary Card -->
+          <div id="arcade-summary" class="hidden bg-gradient-to-br from-amber-50 via-white to-emerald-50 rounded-2xl p-6 border-2 border-amber-300 text-center space-y-3">
+            <div id="summary-trophy" class="text-5xl">🏆</div>
+            <h3 id="summary-title" class="font-display text-2xl font-bold text-slate-900">Geometry Master!</h3>
+            <p id="summary-desc" class="text-sm text-slate-700 max-w-md mx-auto"></p>
+            <div class="pt-2">
+              <button onclick="startNewArcade()"
+                class="tactile-btn px-6 py-3 rounded-xl font-display font-bold text-base bg-gradient-to-r from-indigo-600 to-sky-600 text-white shadow-md">
+                🎲 Play 8 Fresh Challenges!
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. WEB AUDIO API — OFFLINE SOUND EFFECTS ENGINE
+       ========================================================================= */
+    let audioCtx = null;
+    let soundMuted = false;
+
+    function ensureAudio() {
+      if (soundMuted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, slideTo) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function sfxClick() { playTone(520, 0.07, 'triangle', 0.10, 660); }
+    function sfxFoldWhoosh() { playTone(220, 0.28, 'sine', 0.09, 440); }
+    function sfxMatchChime() {
+      playTone(523.25, 0.16, 'triangle', 0.12);
+      setTimeout(function () { playTone(659.25, 0.16, 'triangle', 0.12); }, 90);
+      setTimeout(function () { playTone(783.99, 0.26, 'triangle', 0.14); }, 180);
+    }
+    function sfxMismatchBoing() {
+      playTone(260, 0.18, 'sawtooth', 0.07, 170);
+      setTimeout(function () { playTone(190, 0.24, 'sawtooth', 0.07, 130); }, 140);
+    }
+    function sfxCompassTick() { playTone(880, 0.035, 'sine', 0.045, 740); }
+    function sfxFanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (n, idx) {
+        setTimeout(function () { playTone(n, 0.25, 'triangle', 0.13); }, idx * 105);
+      });
+    }
+
+    window.toggleSound = function () {
+      soundMuted = !soundMuted;
+      document.getElementById('sound-icon').textContent = soundMuted ? '🔇' : '🔊';
+      document.getElementById('sound-label').textContent = soundMuted ? 'Muted' : 'Sound On';
+      if (!soundMuted) sfxClick();
+    };
+
+    /* =========================================================================
+       2. QUADRILATERAL MATHEMATICS DATA (CAMBRIDGE STAGE 6 — 6Gg.01)
+       Coordinates in cm on 2D (x, y) plane; mapped to 3D (x, Y, -y).
+       ========================================================================= */
+    const QUADS = {
+      square: {
+        id: 'square',
+        name: 'Square',
+        emoji: '🟦',
+        frontHex: 0x38bdf8,
+        backHex: 0x0284c7,
+        accentCss: 'bg-sky-100 text-sky-800 border-sky-300',
+        pts: [[-3, -3], [3, -3], [3, 3], [-3, 3]],
+        parallelPairs: [[0, 2], [1, 3]], // edge indices: 0=AB, 1=BC, 2=CD, 3=DA
+        tickGroups: [1, 1, 1, 1], // all 4 equal
+        angles: [90, 90, 90, 90],
+        angleGroups: [0, 0, 0, 0],
+        symmetryCount: 4,
+        diagEqual: true,
+        diagBisect: 'both',
+        diagPerp: true,
+        hudSummary: '4 equal sides (6.0 cm) • 2 parallel pairs • Equal 90° diagonals',
+        secretTitle: 'Maths Secret: The Super Square!',
+        secretBody: 'A square is both a special rectangle AND a special rhombus. Its diagonals are equal in length, bisect each other at the exact centre, and meet at a crisp 90° right angle!',
+        cheatNotes: '4 equal sides, 4 right angles (90°), 2 parallel pairs. Diagonals are equal, bisect each other & cross at 90°.',
+        foldLines: [
+          { label: 'Vertical Midline', p: [0, 0], dir: [0, 1], isSymmetry: true },
+          { label: 'Horizontal Midline', p: [0, 0], dir: [1, 0], isSymmetry: true },
+          { label: 'Diagonal A–C', p: [0, 0], dir: [Math.SQRT1_2, Math.SQRT1_2], isSymmetry: true },
+          { label: 'Diagonal B–D', p: [0, 0], dir: [-Math.SQRT1_2, Math.SQRT1_2], isSymmetry: true }
+        ]
+      },
+      rectangle: {
+        id: 'rectangle',
+        name: 'Rectangle',
+        emoji: '🟩',
+        frontHex: 0x34d399,
+        backHex: 0x059669,
+        accentCss: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+        pts: [[-4.2, -2.5], [4.2, -2.5], [4.2, 2.5], [-4.2, 2.5]],
+        parallelPairs: [[0, 2], [1, 3]],
+        tickGroups: [1, 2, 1, 2],
+        angles: [90, 90, 90, 90],
+        angleGroups: [0, 0, 0, 0],
+        symmetryCount: 2,
+        diagEqual: true,
+        diagBisect: 'both',
+        diagPerp: false,
+        hudSummary: '2 pairs of equal opposite sides • 4 right angles • Equal diagonals (not 90°)',
+        secretTitle: 'Maths Secret: Watch Out for the Diagonal Fold Trap!',
+        secretBody: 'Many pupils guess a rectangle has 4 lines of symmetry, but try the "Test Diagonal" fold! Because one side is longer than the other, folding on a diagonal misses the corners. Only 2 lines of symmetry!',
+        cheatNotes: '2 pairs of equal parallel sides, 4 right angles (90°). Diagonals are equal and bisect each other, but do NOT cross at 90°.',
+        foldLines: [
+          { label: 'Vertical Midline', p: [0, 0], dir: [0, 1], isSymmetry: true },
+          { label: 'Horizontal Midline', p: [0, 0], dir: [1, 0], isSymmetry: true },
+          { label: '⚠️ Test Diagonal (Trap!)', p: [0, 0], dir: [0.859, 0.511], isSymmetry: false }
+        ]
+      },
+      parallelogram: {
+        id: 'parallelogram',
+        name: 'Parallelogram',
+        emoji: '🟧',
+        frontHex: 0xfb923c,
+        backHex: 0xea580c,
+        accentCss: 'bg-orange-100 text-orange-800 border-orange-300',
+        pts: [[-4.2, -2.3], [2.2, -2.3], [4.2, 2.3], [-2.2, 2.3]],
+        parallelPairs: [[0, 2], [1, 3]],
+        tickGroups: [1, 2, 1, 2],
+        angles: [67, 113, 67, 113],
+        angleGroups: [1, 2, 1, 2],
+        symmetryCount: 0,
+        diagEqual: false,
+        diagBisect: 'both',
+        diagPerp: false,
+        hudSummary: '2 parallel pairs • Opposite sides & angles equal • 0 lines of symmetry!',
+        secretTitle: 'Maths Secret: Zero Lines of Symmetry!',
+        secretBody: 'Hit "Fold Along Line" to prove it with your own eyes! Because the sides slant opposite ways, NO fold makes the two halves match. A parallelogram has 0 lines of symmetry, though its diagonals still bisect each other!',
+        cheatNotes: '2 pairs of equal parallel sides, opposite angles equal. Diagonals are UNEQUAL, bisect each other, not 90°. 0 lines of symmetry!',
+        foldLines: [
+          { label: '⚠️ Test Vertical Fold', p: [0, 0], dir: [0, 1], isSymmetry: false },
+          { label: '⚠️ Test Diagonal A–C', p: [0, 0], dir: [0.876, 0.482], isSymmetry: false }
+        ]
+      },
+      rhombus: {
+        id: 'rhombus',
+        name: 'Rhombus',
+        emoji: '🟪',
+        frontHex: 0xc084fc,
+        backHex: 0x9333ea,
+        accentCss: 'bg-purple-100 text-purple-800 border-purple-300',
+        // Clearly elongated diamond: horizontal diagonal 9.6 cm, vertical diagonal 5.2 cm
+        pts: [[0, -2.6], [4.8, 0], [0, 2.6], [-4.8, 0]],
+        parallelPairs: [[0, 2], [1, 3]],
+        tickGroups: [1, 1, 1, 1],
+        angles: [123, 57, 123, 57],
+        angleGroups: [1, 2, 1, 2],
+        symmetryCount: 2,
+        diagEqual: false,
+        diagBisect: 'both',
+        diagPerp: true,
+        hudSummary: '4 equal sides (5.5 cm) • Elongated diamond • Unequal diagonals cross at 90°!',
+        secretTitle: 'Maths Secret: Why Does a Rhombus Fold Along Both Diagonals?',
+        secretBody: 'Unlike a general parallelogram, ALL 4 sides of a rhombus are equal! That means both diagonals act as perfect mirrors (2 lines of symmetry) AND cross at a sharp 90° right angle!',
+        cheatNotes: '4 equal sides, 2 parallel pairs, opposite angles equal. Diagonals are UNEQUAL, bisect each other & cross at 90°.',
+        foldLines: [
+          { label: 'Long Diagonal (Horizontal)', p: [0, 0], dir: [1, 0], isSymmetry: true },
+          { label: 'Short Diagonal (Vertical)', p: [0, 0], dir: [0, 1], isSymmetry: true }
+        ]
+      },
+      kite: {
+        id: 'kite',
+        name: 'Kite',
+        emoji: '🪁',
+        frontHex: 0xf472b6,
+        backHex: 0xdb2777,
+        accentCss: 'bg-pink-100 text-pink-800 border-pink-300',
+        pts: [[0, -4.4], [3.0, 1.0], [0, 3.8], [-3.0, 1.0]],
+        parallelPairs: [],
+        tickGroups: [2, 1, 1, 2], // AB=DA (bottom pair), BC=CD (top pair)
+        angles: [58, 104, 94, 104],
+        angleGroups: [3, 1, 4, 1],
+        symmetryCount: 1,
+        diagEqual: false,
+        diagBisect: 'one',
+        diagPerp: true,
+        hudSummary: '0 parallel pairs • 2 adjacent equal pairs • 90° diagonals (1 bisected)',
+        secretTitle: 'Maths Secret: Adjacent Pairs & One Bisected Diagonal!',
+        secretBody: 'A kite has NO parallel sides, but 2 pairs of touching (adjacent) equal sides. Its long main diagonal is its ONLY line of symmetry and cuts the short diagonal cleanly in half at 90°!',
+        cheatNotes: '0 parallel pairs, 2 pairs of adjacent equal sides, 1 pair of equal opposite angles. Diagonals cross at 90°; only 1 is bisected.',
+        foldLines: [
+          { label: 'Main Spine Diagonal', p: [0, 0], dir: [0, 1], isSymmetry: true },
+          { label: '⚠️ Test Cross Diagonal', p: [0, 1.0], dir: [1, 0], isSymmetry: false }
+        ]
+      },
+      trapezium: {
+        id: 'trapezium',
+        name: 'Isosceles Trapezium',
+        emoji: '🟨',
+        frontHex: 0xfacc15,
+        backHex: 0xca8a04,
+        accentCss: 'bg-amber-100 text-amber-900 border-amber-300',
+        pts: [[-4.4, -2.4], [4.4, -2.4], [2.2, 2.4], [-2.2, 2.4]],
+        parallelPairs: [[0, 2]], // AB || CD
+        tickGroups: [0, 1, 0, 1], // BC = DA
+        angles: [65, 65, 115, 115],
+        angleGroups: [1, 1, 2, 2],
+        symmetryCount: 1,
+        diagEqual: true,
+        diagBisect: 'none',
+        diagPerp: false,
+        hudSummary: 'Exactly 1 parallel pair • Equal slanted sides • Equal diagonals (no bisect)',
+        secretTitle: 'Maths Secret: Equal Diagonals That Do NOT Bisect!',
+        secretBody: 'An isosceles trapezium has exactly 1 pair of parallel sides and 1 vertical line of symmetry. Its two diagonals are equal in length, yet they cross closer to the shorter top edge — so they do NOT bisect each other!',
+        cheatNotes: 'Exactly 1 parallel pair, equal slanted legs, 2 pairs of equal adjacent angles. Diagonals are equal, do NOT bisect, not 90°.',
+        foldLines: [
+          { label: 'Vertical Midline', p: [0, 0], dir: [0, 1], isSymmetry: true },
+          { label: '⚠️ Test Horizontal Fold', p: [0, 0], dir: [1, 0], isSymmetry: false }
+        ]
+      }
+    };
+
+    const QUAD_ORDER = ['square', 'rectangle', 'parallelogram', 'rhombus', 'kite', 'trapezium'];
+
+    /* =========================================================================
+       3. APP STATE
+       ========================================================================= */
+    const state = {
+      toybox: 'quad', // 'quad' | 'compass'
+      quadId: 'square',
+      foldLineIdx: 0,
+      foldAngle: 0,         // 0 to Math.PI
+      foldTarget: 0,
+      foldAnimating: false,
+      overlays: {
+        parallel: true,
+        ticks: true,
+        angles: true,
+        diagonals: true
+      },
+      // Compass state
+      compassInputMode: 'radius', // 'radius' | 'diameter'
+      compassRadius: 4.0,
+      halveHelper: true,
+      compassOverlays: {
+        radius: true,
+        diameter: true,
+        gaps: true
+      },
+      compassSweeping: false,
+      compassSweepAngle: 0,
+      compassLastTickDeg: 0,
+      rings: [], // [{ radius, colorHex, cssColor, name }] max 3
+      // Camera spherical orbit state
+      camView: '3d',
+      camSpherical: { theta: 0.42, phi: 0.88, radius: 15.5 },
+      camTargetSpherical: { theta: 0.42, phi: 0.88, radius: 15.5 },
+      camLerpActive: false
+    };
+
+    const RING_PALETTE = [
+      { hex: 0x06b6d4, emissive: 0x0891b2, css: '#06b6d4', badge: 'bg-cyan-100 text-cyan-900 border-cyan-300', name: 'Ring 1 (Cyan)' },
+      { hex: 0xf43f5e, emissive: 0xe11d48, css: '#f43f5e', badge: 'bg-rose-100 text-rose-900 border-rose-300', name: 'Ring 2 (Coral)' },
+      { hex: 0x84cc16, emissive: 0x65a30d, css: '#84cc16', badge: 'bg-lime-100 text-lime-900 border-lime-300', name: 'Ring 3 (Lime)' }
+    ];
+
+    /* =========================================================================
+       4. THREE.JS SCENE SETUP & WORKBENCH
+       ========================================================================= */
+    let scene, camera, renderer, container;
+    let quadRootGroup, origamiFixedGroup, origamiPivotGroup, origamiOverlayGroup;
+    let compassRootGroup, compassArmGroup, compassPencilLegPivot, compassNeedleLegMesh;
+    let compassRingsGroup, compassLiveArcMesh, compassOverlayGroup, compassRulerGroup;
+    let matGridGroup;
+
+    function makeTextSprite(text, bgColor, textColor, fontSize) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const size = fontSize || 34;
+      ctx.font = '700 ' + size + 'px Fredoka, Inter, sans-serif';
+      const metrics = ctx.measureText(text);
+      const padX = 22;
+      const padY = 14;
+      canvas.width = Math.ceil(metrics.width + padX * 2);
+      canvas.height = Math.ceil(size + padY * 2);
+
+      // Draw pill background
+      const w = canvas.width;
+      const h = canvas.height;
+      const r = h * 0.42;
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(r, 2);
+      ctx.lineTo(w - r, 2);
+      ctx.quadraticCurveTo(w - 2, 2, w - 2, r);
+      ctx.lineTo(w - 2, h - r);
+      ctx.quadraticCurveTo(w - 2, h - 2, w - r, h - 2);
+      ctx.lineTo(r, h - 2);
+      ctx.quadraticCurveTo(2, h - 2, 2, h - r);
+      ctx.lineTo(2, r);
+      ctx.quadraticCurveTo(2, 2, r, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.stroke();
+
+      ctx.font = '700 ' + size + 'px Fredoka, Inter, sans-serif';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 1);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      const scaleFactor = 0.017;
+      sprite.scale.set(w * scaleFactor, h * scaleFactor, 1);
+      sprite.renderOrder = 50;
+      return sprite;
+    }
+
+    function disposeGroup(group) {
+      if (!group) return;
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        if (child.traverse) {
+          child.traverse(function (obj) {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+              if (Array.isArray(obj.material)) {
+                obj.material.forEach(function (m) {
+                  if (m.map) m.map.dispose();
+                  m.dispose();
+                });
+              } else {
+                if (obj.material.map) obj.material.map.dispose();
+                obj.material.dispose();
+              }
+            }
+          });
+        }
+      }
+    }
+
+    function buildWorkbenchMat() {
+      matGridGroup = new THREE.Group();
+
+      // Warm oak wooden workbench desk slab
+      const deskGeo = new THREE.BoxGeometry(17.2, 0.7, 17.2);
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.65, metalness: 0.05 });
+      const desk = new THREE.Mesh(deskGeo, deskMat);
+      desk.position.y = -0.45;
+      desk.receiveShadow = true;
+      matGridGroup.add(desk);
+
+      // 14 cm x 14 cm Drafting Cutting Mat texture via Canvas
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 1024;
+      const ctx = c.getContext('2d');
+      // Soft teal-slate drafting mat colour
+      ctx.fillStyle = '#0f4c5c';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      const pad = 42;
+      const inner = 1024 - pad * 2;
+      const step = inner / 14; // 14 cm across (-7 to +7)
+
+      // Subtle half-cm lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 28; i++) {
+        const pos = pad + i * (step / 2);
+        ctx.beginPath(); ctx.moveTo(pos, pad); ctx.lineTo(pos, 1024 - pad); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pad, pos); ctx.lineTo(1024 - pad, pos); ctx.stroke();
+      }
+
+      // Crisp 1 cm lines
+      for (let i = 0; i <= 14; i++) {
+        const pos = pad + i * step;
+        const isAxis = (i === 7);
+        ctx.strokeStyle = isAxis ? 'rgba(253, 224, 71, 0.52)' : 'rgba(186, 230, 253, 0.28)';
+        ctx.lineWidth = isAxis ? 3.5 : 1.8;
+        ctx.beginPath(); ctx.moveTo(pos, pad); ctx.lineTo(pos, 1024 - pad); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pad, pos); ctx.lineTo(1024 - pad, pos); ctx.stroke();
+      }
+
+      // Outer white drafting border
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(pad, pad, inner, inner);
+
+      // Centimetre scale labels along edges
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
+      ctx.font = '700 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let cm = -6; cm <= 6; cm++) {
+        const xPos = pad + (cm + 7) * step;
+        const label = cm === 0 ? '0' : String(Math.abs(cm));
+        ctx.fillText(label, xPos, 1024 - pad / 2);
+        ctx.fillText(label, xPos, pad / 2);
+      }
+      ctx.font = '700 18px Fredoka, sans-serif';
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.fillText('14 cm DRAFTING MAT (1 square = 1 cm)', 512, 1024 - 11);
+
+      const matTex = new THREE.CanvasTexture(c);
+      matTex.anisotropy = 4;
+      const matGeo = new THREE.BoxGeometry(15.2, 0.12, 15.2);
+      const topMat = new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.78, metalness: 0.04 });
+      const edgeMat = new THREE.MeshStandardMaterial({ color: 0x0a3642, roughness: 0.8 });
+      const matMesh = new THREE.Mesh(matGeo, [edgeMat, edgeMat, topMat, edgeMat, edgeMat, edgeMat]);
+      matMesh.position.y = -0.05;
+      matMesh.receiveShadow = true;
+      matGridGroup.add(matMesh);
+
+      scene.add(matGridGroup);
+    }
+
+    /* =========================================================================
+       5. 2D POLYGON HALF-PLANE CLIPPING & 3D ORIGAMI BUILDER (TOYBOX 1)
+       ========================================================================= */
+    function clipPolygonHalfPlane(pts, p0, normal, keepPositive) {
+      const out = [];
+      const n = pts.length;
+      if (n < 3) return out;
+      const eps = 1e-6;
+
+      function signedDist(pt) {
+        const d = (pt[0] - p0[0]) * normal[0] + (pt[1] - p0[1]) * normal[1];
+        return keepPositive ? d : -d;
+      }
+
+      for (let i = 0; i < n; i++) {
+        const A = pts[i];
+        const B = pts[(i + 1) % n];
+        const dA = signedDist(A);
+        const dB = signedDist(B);
+        const inA = dA >= -eps;
+        const inB = dB >= -eps;
+
+        if (inA && inB) {
+          out.push(B);
+        } else if (inA && !inB) {
+          const t = dA / (dA - dB);
+          out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]);
+        } else if (!inA && inB) {
+          const t = dA / (dA - dB);
+          out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]);
+          out.push(B);
+        }
+      }
+
+      // Deduplicate near-identical consecutive points
+      const cleaned = [];
+      for (let i = 0; i < out.length; i++) {
+        const prev = cleaned[cleaned.length - 1];
+        if (!prev || Math.hypot(out[i][0] - prev[0], out[i][1] - prev[1]) > 1e-4) {
+          cleaned.push(out[i]);
+        }
+      }
+      if (cleaned.length > 1) {
+        const first = cleaned[0];
+        const last = cleaned[cleaned.length - 1];
+        if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-4) {
+          cleaned.pop();
+        }
+      }
+      return cleaned;
+    }
+
+    function createOrigamiPlateMesh(poly2D, frontHex, backHex, isFoldFlap) {
+      if (!poly2D || poly2D.length < 3) return null;
+      const shape = new THREE.Shape();
+      shape.moveTo(poly2D[0][0], poly2D[0][1]);
+      for (let i = 1; i < poly2D.length; i++) {
+        shape.lineTo(poly2D[i][0], poly2D[i][1]);
+      }
+      shape.closePath();
+
+      const depth = 0.055;
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: depth,
+        bevelEnabled: false
+      });
+      // Rotate so Shape(x,y) lies on XZ plane with +y -> -Z and extrusion along +Y
+      geo.rotateX(-Math.PI / 2);
+
+      // Front face (top when flat) and Back face (visible when folded over!)
+      // ExtrudeGeometry uses material index 0 for caps and 1 for sides;
+      // let's layer a crisp cream/tinted backing sheet on the underside so folding reveals the underside colour!
+      const group = new THREE.Group();
+
+      const mainMat = new THREE.MeshStandardMaterial({
+        color: frontHex,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const mainMesh = new THREE.Mesh(geo, mainMat);
+      mainMesh.castShadow = true;
+      mainMesh.receiveShadow = true;
+      group.add(mainMesh);
+
+      // Underside paper layer (distinct warm paper-cream tint so the flipped flap stands out cleanly!)
+      const underGeo = new THREE.ShapeGeometry(shape);
+      underGeo.rotateX(-Math.PI / 2); // exact same (x, 0, -y) footprint; BackSide faces -Y when flat, +Y when folded 180 deg!
+      const underMat = new THREE.MeshStandardMaterial({
+        color: isFoldFlap ? 0xfef3c7 : backHex,
+        roughness: 0.5,
+        metalness: 0.04,
+        side: THREE.BackSide
+      });
+      const underMesh = new THREE.Mesh(underGeo, underMat);
+      underMesh.position.y = -0.004;
+      group.add(underMesh);
+
+      // Crisp outline border
+      const edgeGeo = new THREE.EdgesGeometry(geo, 15);
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 2 });
+      const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+      group.add(edgeLines);
+
+      return group;
+    }
+
+    function lineIntersect2D(A, B, C, D) {
+      const a1 = B[1] - A[1], b1 = A[0] - B[0], c1 = a1 * A[0] + b1 * A[1];
+      const a2 = D[1] - C[1], b2 = C[0] - D[0], c2 = a2 * C[0] + b2 * C[1];
+      const det = a1 * b2 - a2 * b1;
+      if (Math.abs(det) < 1e-6) return [0, 0];
+      return [(b2 * c1 - b1 * c2) / det, (a1 * c2 - a2 * c1) / det];
+    }
+
+    function createGlowingTube(p1, p2, radius, colorHex, yLevel) {
+      const v1 = new THREE.Vector3(p1[0], yLevel, -p1[1]);
+      const v2 = new THREE.Vector3(p2[0], yLevel, -p2[1]);
+      const dir = new THREE.Vector3().subVectors(v2, v1);
+      const len = dir.length();
+      if (len < 1e-4) return new THREE.Group();
+      const geo = new THREE.CylinderGeometry(radius, radius, len, 14);
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.5,
+        roughness: 0.25
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(v1).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return mesh;
+    }
+
+    function buildQuadScene() {
+      disposeGroup(origamiFixedGroup);
+      disposeGroup(origamiPivotGroup);
+      disposeGroup(origamiOverlayGroup);
+
+      const q = QUADS[state.quadId];
+      const foldLine = q.foldLines[state.foldLineIdx] || q.foldLines[0];
+      const p0 = foldLine.p;
+      const d = foldLine.dir;
+      const dLen = Math.hypot(d[0], d[1]) || 1;
+      const ux = d[0] / dLen;
+      const uy = d[1] / dLen;
+      const normal = [-uy, ux];
+
+      // Split polygon into fixed half (<=0) and folding half (>=0)
+      const fixedPoly = clipPolygonHalfPlane(q.pts, p0, normal, false);
+      const foldPoly = clipPolygonHalfPlane(q.pts, p0, normal, true);
+
+      // Fixed half sits at Y = 0.06
+      const fixedMesh = createOrigamiPlateMesh(fixedPoly, q.frontHex, q.backHex, false);
+      if (fixedMesh) {
+        fixedMesh.position.y = 0.06;
+        origamiFixedGroup.add(fixedMesh);
+      }
+
+      // Folding half needs to be transformed into local hinge coordinates where hinge axis = local +X
+      // World hinge point: (p0[0], 0.09, -p0[1])
+      // In 2D (x,y), axis direction is (ux, uy). In 3D (X, Z) where Z = -y, axis vector is (ux, 0, -uy).
+      // Rotating local +X by angle phi around +Y gives (cos(phi), 0, -sin(phi)).
+      // So phi = atan2(uy, ux)!
+      const hingeAngleY = Math.atan2(uy, ux);
+      origamiPivotGroup.position.set(p0[0], 0.115, -p0[1]);
+      origamiPivotGroup.rotation.set(0, hingeAngleY, 0);
+
+      // Transform foldPoly into local 2D coordinates along (ux, uy) and (-uy, ux)
+      const localFoldPoly = foldPoly.map(function (pt) {
+        const dx = pt[0] - p0[0];
+        const dy = pt[1] - p0[1];
+        const lx = dx * ux + dy * uy;
+        const ly = dx * (-uy) + dy * ux;
+        return [lx, ly];
+      });
+
+      const hingeInner = new THREE.Group();
+      hingeInner.name = 'hingeInner';
+      const foldMesh = createOrigamiPlateMesh(localFoldPoly, q.frontHex, q.backHex, true);
+      if (foldMesh) {
+        foldMesh.position.y = -0.055; // aligns flush with fixed plate at foldAngle = 0
+        hingeInner.add(foldMesh);
+      }
+      origamiPivotGroup.add(hingeInner);
+
+      // Dashed glowing fold crease rod right on the hinge line
+      const creaseLen = 10.2;
+      const dashCount = 16;
+      const segLen = creaseLen / dashCount;
+      const creaseColor = foldLine.isSymmetry ? 0x10b981 : 0xf43f5e;
+      for (let i = 0; i < dashCount; i += 2) {
+        const t1 = -creaseLen / 2 + i * segLen;
+        const t2 = t1 + segLen * 0.65;
+        const dp1 = [p0[0] + ux * t1, p0[1] + uy * t1];
+        const dp2 = [p0[0] + ux * t2, p0[1] + uy * t2];
+        origamiOverlayGroup.add(createGlowingTube(dp1, dp2, 0.045, creaseColor, 0.17));
+      }
+
+      // Apply current fold rotation
+      applyFoldAngleVisual();
+
+      // Build glowing overlays (hidden gently when folded past 25 deg so origami paper stays crystal clear)
+      buildQuadOverlays(q);
+    }
+
+    function buildQuadOverlays(q) {
+      const pts = q.pts;
+      const yBase = 0.19;
+
+      // Compute centroid for outward offset directions
+      let cx = 0, cy = 0;
+      pts.forEach(function (p) { cx += p[0]; cy += p[1]; });
+      cx /= pts.length; cy /= pts.length;
+
+      // 1. PARALLEL RAIL BARS
+      if (state.overlays.parallel && q.parallelPairs.length > 0) {
+        const pairColors = [0x06b6d4, 0xd946ef];
+        q.parallelPairs.forEach(function (pair, pIdx) {
+          const col = pairColors[pIdx % pairColors.length];
+          pair.forEach(function (edgeIdx) {
+            const A = pts[edgeIdx];
+            const B = pts[(edgeIdx + 1) % 4];
+            const mx = (A[0] + B[0]) / 2;
+            const my = (A[1] + B[1]) / 2;
+            const dx = B[0] - A[0];
+            const dy = B[1] - A[1];
+            const len = Math.hypot(dx, dy);
+            const ex = dx / len, ey = dy / len;
+            // Outward normal
+            let nx = dy / len, ny = -dx / len;
+            if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+
+            const off = 0.28;
+            const r1 = [A[0] + nx * off, A[1] + ny * off];
+            const r2 = [B[0] + nx * off, B[1] + ny * off];
+            origamiOverlayGroup.add(createGlowingTube(r1, r2, 0.05, col, yBase));
+
+            // Glowing direction chevrons (1 cone for pair 1, 2 cones for pair 2)
+            // Keep consistent arrow orientation for the parallel pair (pointing toward positive X or positive Y)
+            let ax = ex, ay = ey;
+            if (Math.abs(ax) > 0.1 ? ax < 0 : ay < 0) { ax = -ax; ay = -ay; }
+            const chevronOffsets = pIdx === 0 ? [0] : [-0.26, 0.26];
+            chevronOffsets.forEach(function (co) {
+              const cone = new THREE.Mesh(
+                new THREE.ConeGeometry(0.16, 0.36, 12),
+                new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.6 })
+              );
+              cone.position.set(mx + nx * off + ax * co, yBase, -(my + ny * off + ay * co));
+              cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ax, 0, -ay));
+              origamiOverlayGroup.add(cone);
+            });
+          });
+        });
+      }
+
+      // 2. EQUAL-SIDE TICKS & LENGTH LABELS
+      if (state.overlays.ticks) {
+        const tickColor = 0xfef08a;
+        for (let i = 0; i < 4; i++) {
+          const A = pts[i];
+          const B = pts[(i + 1) % 4];
+          const mx = (A[0] + B[0]) / 2;
+          const my = (A[1] + B[1]) / 2;
+          const dx = B[0] - A[0];
+          const dy = B[1] - A[1];
+          const len = Math.hypot(dx, dy);
+          const ex = dx / len, ey = dy / len;
+          let nx = dy / len, ny = -dx / len;
+          if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+
+          const count = q.tickGroups[i];
+          if (count > 0) {
+            const offsets = count === 1 ? [0] : [-0.14, 0.14];
+            offsets.forEach(function (to) {
+              const t1 = [mx + ex * to - nx * 0.24, my + ey * to - ny * 0.24];
+              const t2 = [mx + ex * to + nx * 0.24, my + ey * to + ny * 0.24];
+              origamiOverlayGroup.add(createGlowingTube(t1, t2, 0.042, tickColor, yBase + 0.04));
+            });
+          }
+
+          // Floating side length badge
+          const lbl = makeTextSprite(len.toFixed(1) + ' cm', 'rgba(15,23,42,0.85)', '#fde047', 26);
+          lbl.position.set(mx + nx * 0.78, yBase + 0.42, -(my + ny * 0.78));
+          origamiOverlayGroup.add(lbl);
+        }
+      }
+
+      // 3. ANGLE PROTRACTOR ARCS
+      if (state.overlays.angles) {
+        const angleColors = [0x22c55e, 0xf97316, 0x3b82f6, 0xec4899, 0x8b5cf6];
+        for (let i = 0; i < 4; i++) {
+          const prev = pts[(i + 3) % 4];
+          const curr = pts[i];
+          const next = pts[(i + 1) % 4];
+          const v1 = [prev[0] - curr[0], prev[1] - curr[1]];
+          const v2 = [next[0] - curr[0], next[1] - curr[1]];
+          const l1 = Math.hypot(v1[0], v1[1]);
+          const l2 = Math.hypot(v2[0], v2[1]);
+          const u1 = [v1[0] / l1, v1[1] / l1];
+          const u2 = [v2[0] / l2, v2[1] / l2];
+          const deg = q.angles[i];
+          const col = angleColors[q.angleGroups[i] % angleColors.length];
+
+          if (deg === 90) {
+            // Crisp 3D 90° right-angle L-square corner
+            const s = 0.65;
+            const c1 = [curr[0] + u1[0] * s, curr[1] + u1[1] * s];
+            const c2 = [curr[0] + (u1[0] + u2[0]) * s, curr[1] + (u1[1] + u2[1]) * s];
+            const c3 = [curr[0] + u2[0] * s, curr[1] + u2[1] * s];
+            origamiOverlayGroup.add(createGlowingTube(c1, c2, 0.04, col, yBase + 0.05));
+            origamiOverlayGroup.add(createGlowingTube(c2, c3, 0.04, col, yBase + 0.05));
+          } else {
+            // Smooth glowing arc from u1 to u2
+            let a1 = Math.atan2(u1[1], u1[0]);
+            let a2 = Math.atan2(u2[1], u2[0]);
+            let diff = a2 - a1;
+            while (diff <= -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            // Ensure interior angle (choose shorter sweep)
+            const segs = 14;
+            const rad = 0.78;
+            for (let s = 0; s < segs; s++) {
+              const tA = a1 + (diff * s) / segs;
+              const tB = a1 + (diff * (s + 1)) / segs;
+              const pA = [curr[0] + Math.cos(tA) * rad, curr[1] + Math.sin(tA) * rad];
+              const pB = [curr[0] + Math.cos(tB) * rad, curr[1] + Math.sin(tB) * rad];
+              origamiOverlayGroup.add(createGlowingTube(pA, pB, 0.038, col, yBase + 0.05));
+            }
+          }
+
+          // Floating degree label inside corner
+          const bisX = u1[0] + u2[0];
+          const bisY = u1[1] + u2[1];
+          const bLen = Math.hypot(bisX, bisY) || 1;
+          const lbl = makeTextSprite(deg + '°', 'rgba(255,255,255,0.92)', '#0f172a', 24);
+          lbl.position.set(curr[0] + (bisX / bLen) * 1.15, yBase + 0.32, -(curr[1] + (bisY / bLen) * 1.15));
+          origamiOverlayGroup.add(lbl);
+        }
+      }
+
+      // 4. INTERSECTING GLOWING DIAGONALS
+      if (state.overlays.diagonals) {
+        const A = pts[0], B = pts[1], C = pts[2], D = pts[3];
+        const yDiag = yBase + 0.08;
+        origamiOverlayGroup.add(createGlowingTube(A, C, 0.055, 0xf43f5e, yDiag));
+        origamiOverlayGroup.add(createGlowingTube(B, D, 0.055, 0x3b82f6, yDiag));
+
+        const inter = lineIntersect2D(A, C, B, D);
+
+        // Glowing intersection orb
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 18, 18),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.7 })
+        );
+        orb.position.set(inter[0], yDiag, -inter[1]);
+        origamiOverlayGroup.add(orb);
+
+        // 90° Right-Angle Cube/Square Marker at Diagonal Intersection!
+        if (q.diagPerp) {
+          const vAC = [C[0] - A[0], C[1] - A[1]];
+          const lAC = Math.hypot(vAC[0], vAC[1]);
+          const uAC = [vAC[0] / lAC, vAC[1] / lAC];
+          const vBD = [D[0] - B[0], D[1] - B[1]];
+          const lBD = Math.hypot(vBD[0], vBD[1]);
+          const uBD = [vBD[0] / lBD, vBD[1] / lBD];
+
+          const s = 0.55;
+          const m1 = [inter[0] + uAC[0] * s, inter[1] + uAC[1] * s];
+          const m2 = [inter[0] + (uAC[0] + uBD[0]) * s, inter[1] + (uAC[1] + uBD[1]) * s];
+          const m3 = [inter[0] + uBD[0] * s, inter[1] + uBD[1] * s];
+          origamiOverlayGroup.add(createGlowingTube(m1, m2, 0.048, 0x10b981, yDiag + 0.02));
+          origamiOverlayGroup.add(createGlowingTube(m2, m3, 0.048, 0x10b981, yDiag + 0.02));
+
+          // Translucent emerald 90° cube marker
+          const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.22, 0.45),
+            new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 })
+          );
+          cube.position.set(inter[0] + (uAC[0] + uBD[0]) * 0.28, yDiag + 0.1, -(inter[1] + (uAC[1] + uBD[1]) * 0.28));
+          cube.rotation.y = Math.atan2(uAC[1], uAC[0]);
+          origamiOverlayGroup.add(cube);
+
+          const tag90 = makeTextSprite('90°', '#059669', '#ffffff', 26);
+          tag90.position.set(inter[0] + (uAC[0] + uBD[0]) * 0.72, yDiag + 0.55, -(inter[1] + (uAC[1] + uBD[1]) * 0.72));
+          origamiOverlayGroup.add(tag90);
+        }
+
+        // Bisection midpoint orbs on bisected diagonal halves
+        function addBisectBead(P1, P2, colHex) {
+          const mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2];
+          const bead = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 14, 14),
+            new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.65 })
+          );
+          bead.position.set(mid[0], yDiag + 0.02, -mid[1]);
+          origamiOverlayGroup.add(bead);
+        }
+
+        if (q.diagBisect === 'both') {
+          addBisectBead(A, inter, 0xfda4af);
+          addBisectBead(inter, C, 0xfda4af);
+          addBisectBead(B, inter, 0x93c5fd);
+          addBisectBead(inter, D, 0x93c5fd);
+        } else if (q.diagBisect === 'one') {
+          // On Kite, BD is bisected by AC
+          addBisectBead(B, inter, 0x93c5fd);
+          addBisectBead(inter, D, 0x93c5fd);
+        }
+      }
+    }
+
+    function applyFoldAngleVisual() {
+      if (!origamiPivotGroup) return;
+      const hingeInner = origamiPivotGroup.getObjectByName('hingeInner');
+      if (hingeInner) {
+        // Rotate around local +X so the fold half (at local -Z) lifts up (+Y) and arcs over onto +Z!
+        // Wait: Shape(x,y) rotated -PI/2 around X maps +y to -Z.
+        // Rotating around +X by +theta moves (0, 0, -r) -> (0, r*sin(theta), -r*cos(theta))!
+        // At theta = PI*0.975 it lifts cleanly up (+Y) and settles right on top of the fixed half (+Z)!
+        const clamped = Math.min(state.foldAngle, Math.PI * 0.975);
+        hingeInner.rotation.x = clamped;
+      }
+      // Fade/hide overlays while folded so the physical origami match/mismatch is unobstructed
+      if (origamiOverlayGroup) {
+        origamiOverlayGroup.visible = state.foldAngle < 0.25;
+      }
+    }
+
+    /* =========================================================================
+       6. 3D BRASS COMPASS & CONCENTRIC RING DRAFTER (TOYBOX 2)
+       ========================================================================= */
+    function buildBrassCompassRig() {
+      disposeGroup(compassRootGroup);
+
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        metalness: 0.76,
+        roughness: 0.24
+      });
+      const darkBrassMat = new THREE.MeshStandardMaterial({
+        color: 0xb45309,
+        metalness: 0.68,
+        roughness: 0.34
+      });
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.85,
+        roughness: 0.18
+      });
+
+      // Glowing Ruby Centre Pin planted at (0, 0)
+      const pinBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.32, 0.08, 24),
+        brassMat
+      );
+      pinBase.position.y = 0.05;
+      compassRootGroup.add(pinBase);
+
+      const pinRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.04, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.7 })
+      );
+      pinRing.rotation.x = Math.PI / 2;
+      pinRing.position.y = 0.08;
+      compassRootGroup.add(pinRing);
+
+      // Rotating Compass Assembly (spins around Y axis at Centre Pin!)
+      compassArmGroup = new THREE.Group();
+      compassRootGroup.add(compassArmGroup);
+
+      // Hinged Top Crown & Knurled Handle (positioned dynamically via updateCompassPose)
+      const hingeJoint = new THREE.Group();
+      hingeJoint.name = 'hingeJoint';
+      compassArmGroup.add(hingeJoint);
+
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 24), darkBrassMat);
+      disc.rotation.x = Math.PI / 2;
+      hingeJoint.add(disc);
+
+      const handleStem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.05, 16), brassMat);
+      handleStem.position.y = 0.65;
+      hingeJoint.add(handleStem);
+
+      const handleCap = new THREE.Mesh(new THREE.SphereGeometry(0.20, 16, 16), darkBrassMat);
+      handleCap.position.y = 1.18;
+      hingeJoint.add(handleCap);
+
+      // Needle Leg (from hingeJoint down to Centre Pin (0, 0.08, 0))
+      const needleLegGroup = new THREE.Group();
+      needleLegGroup.name = 'needleLegGroup';
+      compassArmGroup.add(needleLegGroup);
+
+      const needleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 1, 14), brassMat);
+      needleShaft.name = 'needleShaft';
+      needleShaft.castShadow = true;
+      needleLegGroup.add(needleShaft);
+
+      const steelTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.55, 12), steelMat);
+      steelTip.rotation.x = Math.PI;
+      steelTip.position.set(0, 0.28, 0);
+      compassArmGroup.add(steelTip);
+
+      // Pencil Leg (from hingeJoint down to pencil tip at (r, 0.08, 0))
+      const pencilLegGroup = new THREE.Group();
+      pencilLegGroup.name = 'pencilLegGroup';
+      compassArmGroup.add(pencilLegGroup);
+
+      const pencilArmShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 1, 14), brassMat);
+      pencilArmShaft.name = 'pencilArmShaft';
+      pencilArmShaft.castShadow = true;
+      pencilLegGroup.add(pencilArmShaft);
+
+      // Brass Clamp & Bright Yellow 3D Pencil at outer end
+      const pencilAssembly = new THREE.Group();
+      pencilAssembly.name = 'pencilAssembly';
+      compassArmGroup.add(pencilAssembly);
+
+      const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.42, 16), darkBrassMat);
+      clamp.position.y = 1.45;
+      pencilAssembly.add(clamp);
+
+      const yellowWood = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, 2.3, 6),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      );
+      yellowWood.position.y = 1.6;
+      yellowWood.castShadow = true;
+      pencilAssembly.add(yellowWood);
+
+      const woodCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.13, 0.42, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 })
+      );
+      woodCone.rotation.x = Math.PI;
+      woodCone.position.y = 0.26;
+      pencilAssembly.add(woodCone);
+
+      const graphiteLead = new THREE.Mesh(
+        new THREE.ConeGeometry(0.045, 0.14, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 })
+      );
+      graphiteLead.rotation.x = Math.PI;
+      graphiteLead.position.y = 0.07;
+      pencilAssembly.add(graphiteLead);
+
+      // Eraser top
+      const eraser = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, 0.25, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.7 })
+      );
+      eraser.position.y = 2.86;
+      pencilAssembly.add(eraser);
+
+      // Subgroups for Drawn Rings, Live Sweep Arc, Overlays, and Compass-Width Ruler
+      compassRingsGroup = new THREE.Group();
+      compassRootGroup.add(compassRingsGroup);
+
+      compassOverlayGroup = new THREE.Group();
+      compassRootGroup.add(compassOverlayGroup);
+
+      compassRulerGroup = new THREE.Group();
+      compassRootGroup.add(compassRulerGroup);
+
+      updateCompassGeometry();
+    }
+
+    function updateCompassGeometry() {
+      if (!compassArmGroup) return;
+      const r = state.compassRadius;
+
+      // Exact leg kinematics: two legs of length L = 7.4 cm meeting at hinge above midpoint (r/2, h, 0)
+      const legLen = 7.4;
+      const halfR = r / 2;
+      const hingeY = Math.sqrt(Math.max(4.0, legLen * legLen - halfR * halfR));
+
+      const hingeJoint = compassArmGroup.getObjectByName('hingeJoint');
+      if (hingeJoint) {
+        hingeJoint.position.set(halfR, hingeY, 0);
+      }
+
+      // Position Needle Shaft from (0, 0.35, 0) to (halfR, hingeY, 0)
+      const needleLegGroup = compassArmGroup.getObjectByName('needleLegGroup');
+      if (needleLegGroup) {
+        const pStart = new THREE.Vector3(0, 0.45, 0);
+        const pEnd = new THREE.Vector3(halfR, hingeY, 0);
+        const dir = new THREE.Vector3().subVectors(pEnd, pStart);
+        const shaft = needleLegGroup.getObjectByName('needleShaft');
+        shaft.scale.set(1, dir.length(), 1);
+        shaft.position.copy(pStart).addScaledVector(dir, 0.5);
+        shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      }
+
+      // Position Pencil Arm Shaft from (r, 1.45, 0) to (halfR, hingeY, 0)
+      const pencilLegGroup = compassArmGroup.getObjectByName('pencilLegGroup');
+      if (pencilLegGroup) {
+        const pStart = new THREE.Vector3(r, 1.45, 0);
+        const pEnd = new THREE.Vector3(halfR, hingeY, 0);
+        const dir = new THREE.Vector3().subVectors(pEnd, pStart);
+        const shaft = pencilLegGroup.getObjectByName('pencilArmShaft');
+        shaft.scale.set(1, dir.length(), 1);
+        shaft.position.copy(pStart).addScaledVector(dir, 0.5);
+        shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      }
+
+      // Position Vertical Pencil Assembly right at (r, 0.08, 0)
+      const pencilAssembly = compassArmGroup.getObjectByName('pencilAssembly');
+      if (pencilAssembly) {
+        pencilAssembly.position.set(r, 0.08, 0);
+      }
+
+      // Compass-width Ruler & "Remember to Halve!" visual guide
+      rebuildCompassRulerAndOverlays();
+    }
+
+    function rebuildCompassRulerAndOverlays() {
+      disposeGroup(compassRulerGroup);
+      disposeGroup(compassOverlayGroup);
+
+      const r = state.compassRadius;
+      const d = r * 2;
+      const yBar = 0.14;
+
+      // Glowing Brass/Emerald Compass-Opening Bar (0 to r along current compass angle or +X)
+      if (state.compassOverlays.radius) {
+        const rTube = createGlowingTube([0, 0], [r, 0], 0.055, 0x10b981, yBar);
+        compassRulerGroup.add(rTube);
+        const rTag = makeTextSprite('r = ' + r.toFixed(1) + ' cm', '#059669', '#ffffff', 28);
+        rTag.position.set(r / 2, yBar + 0.55, 0.42);
+        compassRulerGroup.add(rTag);
+      }
+
+      // Full Diameter Beam (-r to +r)
+      if (state.compassOverlays.diameter || (state.compassInputMode === 'diameter' && state.halveHelper)) {
+        const zOff = state.compassInputMode === 'diameter' ? -0.25 : 0;
+        const dTube = createGlowingTube([-r, zOff], [r, zOff], 0.048, 0xf43f5e, yBar - 0.02);
+        compassOverlayGroup.add(dTube);
+
+        // End caps for diameter
+        [-r, r].forEach(function (xEnd) {
+          const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 12, 12),
+            new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.6 })
+          );
+          cap.position.set(xEnd, yBar - 0.02, -zOff);
+          compassOverlayGroup.add(cap);
+        });
+
+        const dText = (state.compassInputMode === 'diameter' && state.halveHelper)
+          ? 'd = ' + d.toFixed(1) + ' cm  →  Halve: r = ' + r.toFixed(1) + ' cm'
+          : 'd = ' + d.toFixed(1) + ' cm';
+        const dTag = makeTextSprite(dText, '#e11d48', '#ffffff', 25);
+        dTag.position.set(-r * 0.45, yBar + 0.62, 0.55);
+        compassOverlayGroup.add(dTag);
+      }
+
+      // Centre Pin Label
+      const cTag = makeTextSprite('Centre', '#be123c', '#ffffff', 22);
+      cTag.position.set(0, 0.65, -0.58);
+      compassOverlayGroup.add(cTag);
+
+      // Ring-Gap Calliper Readouts when 2+ concentric rings exist
+      if (state.compassOverlays.gaps && state.rings.length >= 2) {
+        const sorted = state.rings.slice().sort(function (a, b) { return a.radius - b.radius; });
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const r1 = sorted[i].radius;
+          const r2 = sorted[i + 1].radius;
+          const gap = r2 - r1;
+          if (gap > 0.05) {
+            // Place gap indicator along +Y (which maps to -Z) so it doesn't collide with +X radius bar
+            const angle = Math.PI * 0.5 + i * 0.45;
+            const p1 = [Math.cos(angle) * r1, Math.sin(angle) * r1];
+            const p2 = [Math.cos(angle) * r2, Math.sin(angle) * r2];
+            compassOverlayGroup.add(createGlowingTube(p1, p2, 0.055, 0xfacc15, 0.22));
+            const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+            const gTag = makeTextSprite('Gap: ' + gap.toFixed(1) + ' cm', '#ca8a04', '#ffffff', 24);
+            gTag.position.set(mid[0], 0.72, -mid[1]);
+            compassOverlayGroup.add(gTag);
+          }
+        }
+      }
+    }
+
+    function rebuildDrawnRings() {
+      disposeGroup(compassRingsGroup);
+      state.rings.forEach(function (ring, idx) {
+        const geo = new THREE.TorusGeometry(ring.radius, 0.095, 16, 96);
+        geo.rotateX(Math.PI / 2);
+        const mat = new THREE.MeshStandardMaterial({
+          color: ring.colorHex,
+          emissive: ring.emissiveHex,
+          emissiveIntensity: 0.65,
+          roughness: 0.22,
+          metalness: 0.15
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 0.12 + idx * 0.02;
+        mesh.castShadow = true;
+        compassRingsGroup.add(mesh);
+
+        // Subtle translucent glowing disc fill
+        const discGeo = new THREE.RingGeometry(Math.max(0.05, ring.radius - 0.12), ring.radius, 64);
+        discGeo.rotateX(-Math.PI / 2);
+        const discMat = new THREE.MeshBasicMaterial({
+          color: ring.colorHex,
+          transparent: true,
+          opacity: 0.18,
+          side: THREE.DoubleSide
+        });
+        const disc = new THREE.Mesh(discGeo, discMat);
+        disc.position.y = 0.04 + idx * 0.005;
+        compassRingsGroup.add(disc);
+      });
+      rebuildCompassRulerAndOverlays();
+    }
+
+    function updateLiveSweepArc(angleRad) {
+      if (compassLiveArcMesh) {
+        compassRootGroup.remove(compassLiveArcMesh);
+        if (compassLiveArcMesh.geometry) compassLiveArcMesh.geometry.dispose();
+        if (compassLiveArcMesh.material) compassLiveArcMesh.material.dispose();
+        compassLiveArcMesh = null;
+      }
+      if (angleRad <= 0.03) return;
+      const slotIdx = state.rings.length < 3 ? state.rings.length : 2;
+      const pal = RING_PALETTE[slotIdx];
+      const geo = new THREE.TorusGeometry(state.compassRadius, 0.10, 14, Math.max(12, Math.floor(angleRad * 22)), Math.min(angleRad, Math.PI * 2));
+      // Torus lies in XY plane starting from +X going CCW (+Y). Rotating -PI/2 around X maps +Y to -Z (matches compassArmGroup.rotation.y!)
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({
+        color: pal.hex,
+        emissive: pal.emissive,
+        emissiveIntensity: 0.85,
+        roughness: 0.2
+      });
+      compassLiveArcMesh = new THREE.Mesh(geo, mat);
+      compassLiveArcMesh.position.y = 0.15;
+      compassRootGroup.add(compassLiveArcMesh);
+    }
+
+    /* =========================================================================
+       7. POINTER ORBIT CONTROLS & CAMERA VIEWS
+       ========================================================================= */
+    function updateCameraFromSpherical() {
+      const s = state.camSpherical;
+      const sinPhi = Math.sin(s.phi);
+      camera.position.set(
+        s.radius * sinPhi * Math.sin(s.theta),
+        s.radius * Math.cos(s.phi),
+        s.radius * sinPhi * Math.cos(s.theta)
+      );
+      camera.lookAt(0, 0.2, 0);
+    }
+
+    function setupPointerControls(domEl) {
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+
+      domEl.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        state.camLerpActive = false;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        state.camSpherical.theta -= dx * 0.008;
+        state.camSpherical.phi = Math.max(0.08, Math.min(1.42, state.camSpherical.phi - dy * 0.008));
+        updateCameraFromSpherical();
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        if (domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
+      }
+      domEl.addEventListener('pointerup', endDrag);
+      domEl.addEventListener('pointercancel', endDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        state.camLerpActive = false;
+        state.camSpherical.radius = Math.max(8.5, Math.min(24.0, state.camSpherical.radius + e.deltaY * 0.01));
+        updateCameraFromSpherical();
+      }, { passive: false });
+    }
+
+    window.setCameraView = function (viewName) {
+      sfxClick();
+      state.camView = viewName;
+      if (viewName === '3d') {
+        state.camTargetSpherical = { theta: 0.42, phi: 0.86, radius: 15.6 };
+      } else if (viewName === 'top') {
+        state.camTargetSpherical = { theta: 0.0, phi: 0.06, radius: 16.2 };
+      } else if (viewName === 'side') {
+        state.camTargetSpherical = { theta: 0.15, phi: 1.24, radius: 15.0 };
+      }
+      state.camLerpActive = true;
+
+      ['3d', 'top', 'side'].forEach(function (v) {
+        const btn = document.getElementById('cam-btn-' + v);
+        if (!btn) return;
+        if (v === viewName) {
+          btn.className = 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm';
+        } else {
+          btn.className = 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50';
+        }
+      });
+    };
+
+    /* =========================================================================
+       8. INTERACTIVE UI HANDLERS — TOYBOX 1 & TOYBOX 2
+       ========================================================================= */
+    window.switchToybox = function (mode) {
+      sfxClick();
+      state.toybox = mode;
+      const isQuad = (mode === 'quad');
+
+      if (quadRootGroup) quadRootGroup.visible = isQuad;
+      if (compassRootGroup) compassRootGroup.visible = !isQuad;
+
+      document.getElementById('controls-quad').classList.toggle('hidden', !isQuad);
+      document.getElementById('controls-compass').classList.toggle('hidden', isQuad);
+
+      // Style header buttons
+      const hQ = document.getElementById('header-mode-quad');
+      const hC = document.getElementById('header-mode-compass');
+      hQ.className = 'tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold border-2 flex items-center gap-1.5 shadow-sm ' +
+        (isQuad ? 'bg-sky-600 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-sky-50');
+      hC.className = 'tactile-btn px-3.5 py-2 rounded-xl text-sm font-bold border-2 flex items-center gap-1.5 shadow-sm ' +
+        (!isQuad ? 'bg-amber-500 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50');
+
+      // Style panel tabs
+      const pQ = document.getElementById('panel-tab-quad');
+      const pC = document.getElementById('panel-tab-compass');
+      pQ.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 transition ' +
+        (isQuad ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+      pC.className = 'tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 transition ' +
+        (!isQuad ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+
+      hideStageVerdict();
+      refreshHUDAndSecret();
+    };
+
+    window.selectQuad = function (id) {
+      sfxClick();
+      state.quadId = id;
+      state.foldLineIdx = 0;
+      state.foldAngle = 0;
+      state.foldTarget = 0;
+      state.foldAnimating = false;
+      document.getElementById('fold-slider').value = 0;
+      document.getElementById('fold-deg-readout').textContent = '0°';
+      hideStageVerdict();
+      renderQuadControlButtons();
+      buildQuadScene();
+      refreshHUDAndSecret();
+    };
+
+    window.selectFoldLine = function (idx) {
+      sfxClick();
+      state.foldLineIdx = idx;
+      state.foldAngle = 0;
+      state.foldTarget = 0;
+      state.foldAnimating = false;
+      document.getElementById('fold-slider').value = 0;
+      document.getElementById('fold-deg-readout').textContent = '0°';
+      hideStageVerdict();
+      renderFoldLineButtons();
+      buildQuadScene();
+    };
+
+    window.toggleQuadOverlay = function (key) {
+      sfxClick();
+      state.overlays[key] = !state.overlays[key];
+      renderOverlayToggleButtons();
+      buildQuadScene();
+    };
+
+    window.triggerOrigamiFold = function () {
+      if (state.foldAngle > Math.PI * 0.5) {
+        // Unfold back flat
+        sfxFoldWhoosh();
+        state.foldTarget = 0;
+        state.foldAnimating = true;
+        hideStageVerdict();
+      } else {
+        // Fold to 180°
+        sfxFoldWhoosh();
+        state.foldTarget = Math.PI;
+        state.foldAnimating = true;
+      }
+    };
+
+    window.setManualFold = function (degStr) {
+      const deg = parseFloat(degStr) || 0;
+      state.foldAnimating = false;
+      state.foldAngle = (deg * Math.PI) / 180;
+      state.foldTarget = state.foldAngle;
+      document.getElementById('fold-deg-readout').textContent = Math.round(deg) + '°';
+      applyFoldAngleVisual();
+      updateFoldActionLabel();
+      if (deg >= 175) {
+        showFoldVerdict(false);
+      } else {
+        hideStageVerdict();
+      }
+    };
+
+    window.resetFold = function () {
+      sfxClick();
+      state.foldAnimating = false;
+      state.foldAngle = 0;
+      state.foldTarget = 0;
+      document.getElementById('fold-slider').value = 0;
+      document.getElementById('fold-deg-readout').textContent = '0°';
+      applyFoldAngleVisual();
+      updateFoldActionLabel();
+      hideStageVerdict();
+    };
+
+    function updateFoldActionLabel() {
+      const lbl = document.getElementById('fold-action-label');
+      const q = QUADS[state.quadId];
+      const fl = q.foldLines[state.foldLineIdx] || q.foldLines[0];
+      if (state.foldAngle > Math.PI * 0.5) {
+        lbl.textContent = 'Unfold Sheet Flat';
+      } else {
+        lbl.textContent = fl.isSymmetry ? 'Fold Along Symmetry Line!' : 'Test Fold This Line!';
+      }
+    }
+
+    function showFoldVerdict(withAudio) {
+      const q = QUADS[state.quadId];
+      const fl = q.foldLines[state.foldLineIdx] || q.foldLines[0];
+      const banner = document.getElementById('stage-verdict-banner');
+      const title = document.getElementById('stage-verdict-title');
+      const text = document.getElementById('stage-verdict-text');
+
+      banner.classList.remove('hidden', 'border-emerald-400', 'bg-emerald-50/95', 'text-emerald-900', 'border-rose-400', 'bg-rose-50/95', 'text-rose-900');
+
+      if (fl.isSymmetry) {
+        banner.classList.add('border-emerald-400', 'bg-emerald-50/95', 'text-emerald-900');
+        title.textContent = '✅ Exact Match! True Line of Symmetry!';
+        text.textContent = 'Both halves of the ' + q.name + ' line up edge-to-edge along the ' + fl.label + '.';
+        if (withAudio) sfxMatchChime();
+      } else {
+        banner.classList.add('border-rose-400', 'bg-rose-50/95', 'text-rose-900');
+        title.textContent = '❌ Mismatch! NOT a Line of Symmetry!';
+        text.textContent = 'Look at the sticking-out corners! The ' + q.name + ' does NOT align along this fold (' + q.symmetryCount + ' true symmetry ' + (q.symmetryCount === 1 ? 'line' : 'lines') + ').';
+        if (withAudio) sfxMismatchBoing();
+      }
+    }
+
+    function hideStageVerdict() {
+      const banner = document.getElementById('stage-verdict-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    /* ==================== COMPASS HANDLERS ==================== */
+    window.setCompassInputMode = function (mode) {
+      sfxClick();
+      state.compassInputMode = mode;
+      const isR = (mode === 'radius');
+      document.getElementById('compass-radius-box').classList.toggle('hidden', !isR);
+      document.getElementById('compass-diameter-box').classList.toggle('hidden', isR);
+
+      document.getElementById('cmode-radius').className = 'px-2.5 py-1 rounded-lg ' +
+        (isR ? 'bg-amber-600 text-white shadow-sm' : 'text-amber-900 hover:bg-amber-100');
+      document.getElementById('cmode-diameter').className = 'px-2.5 py-1 rounded-lg ' +
+        (!isR ? 'bg-rose-600 text-white shadow-sm' : 'text-amber-900 hover:bg-amber-100');
+
+      // Sync slider values
+      document.getElementById('compass-r-slider').value = state.compassRadius;
+      document.getElementById('compass-d-slider').value = (state.compassRadius * 2).toFixed(1);
+      syncCompassReadouts();
+      updateCompassGeometry();
+      refreshHUDAndSecret();
+    };
+
+    window.updateCompassRadius = function (valStr) {
+      const r = parseFloat(valStr);
+      state.compassRadius = Math.max(1.5, Math.min(6.5, r));
+      document.getElementById('compass-d-slider').value = (state.compassRadius * 2).toFixed(1);
+      syncCompassReadouts();
+      updateCompassGeometry();
+      refreshHUDAndSecret();
+    };
+
+    window.updateCompassDiameter = function (valStr) {
+      const d = parseFloat(valStr);
+      state.compassRadius = Math.max(1.5, Math.min(6.5, d / 2));
+      document.getElementById('compass-r-slider').value = state.compassRadius;
+      syncCompassReadouts();
+      updateCompassGeometry();
+      refreshHUDAndSecret();
+    };
+
+    window.toggleHalveHelper = function () {
+      sfxClick();
+      state.halveHelper = document.getElementById('halve-helper-chk').checked;
+      rebuildCompassRulerAndOverlays();
+    };
+
+    window.quickSetRadius = function (r) {
+      sfxClick();
+      state.compassRadius = r;
+      document.getElementById('compass-r-slider').value = r;
+      document.getElementById('compass-d-slider').value = (r * 2).toFixed(1);
+      syncCompassReadouts();
+      updateCompassGeometry();
+      refreshHUDAndSecret();
+    };
+
+    window.toggleCompassOverlay = function (key) {
+      sfxClick();
+      state.compassOverlays[key] = !state.compassOverlays[key];
+      renderCompassOverlayButtons();
+      rebuildCompassRulerAndOverlays();
+    };
+
+    window.swingCompass360 = function () {
+      if (state.compassSweeping) return;
+      sfxClick();
+      state.compassSweeping = true;
+      state.compassSweepAngle = 0;
+      state.compassLastTickDeg = 0;
+      document.getElementById('swing-btn-label').textContent = 'Swinging 360°...';
+      hideStageVerdict();
+    };
+
+    window.clearCompassRings = function () {
+      sfxClick();
+      state.compassSweeping = false;
+      state.compassSweepAngle = 0;
+      if (compassArmGroup) compassArmGroup.rotation.y = 0;
+      updateLiveSweepArc(0);
+      state.rings = [];
+      rebuildDrawnRings();
+      renderRingsList();
+      document.getElementById('swing-btn-label').textContent = 'Swing 3D Compass!';
+      hideStageVerdict();
+      refreshHUDAndSecret();
+    };
+
+    window.buildConcentricBullseye = function () {
+      sfxFanfare();
+      state.compassSweeping = false;
+      state.compassSweepAngle = 0;
+      if (compassArmGroup) compassArmGroup.rotation.y = 0;
+      updateLiveSweepArc(0);
+      state.rings = [
+        { radius: 2.0, colorHex: RING_PALETTE[0].hex, emissiveHex: RING_PALETTE[0].emissive, css: RING_PALETTE[0].css, badge: RING_PALETTE[0].badge, name: RING_PALETTE[0].name },
+        { radius: 4.0, colorHex: RING_PALETTE[1].hex, emissiveHex: RING_PALETTE[1].emissive, css: RING_PALETTE[1].css, badge: RING_PALETTE[1].badge, name: RING_PALETTE[1].name },
+        { radius: 6.0, colorHex: RING_PALETTE[2].hex, emissiveHex: RING_PALETTE[2].emissive, css: RING_PALETTE[2].css, badge: RING_PALETTE[2].badge, name: RING_PALETTE[2].name }
+      ];
+      state.compassRadius = 6.0;
+      document.getElementById('compass-r-slider').value = 6.0;
+      document.getElementById('compass-d-slider').value = 12.0;
+      syncCompassReadouts();
+      updateCompassGeometry();
+      rebuildDrawnRings();
+      renderRingsList();
+      refreshHUDAndSecret();
+
+      const banner = document.getElementById('stage-verdict-banner');
+      banner.className = 'glass-hud rounded-2xl px-4 py-2.5 border-2 border-emerald-400 bg-emerald-50/95 text-emerald-900 shadow-lg max-w-md pointer-events-auto badge-pulse';
+      document.getElementById('stage-verdict-title').textContent = '🎯 Concentric Bullseye Complete!';
+      document.getElementById('stage-verdict-text').textContent = '3 concentric circles share the exact same Centre Pin, with equal 2.0 cm ring gaps!';
+    };
+
+    window.launchCompassPreset = function (type) {
+      switchToybox('compass');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (type === 'diam10') {
+        clearCompassRings();
+        setCompassInputMode('diameter');
+        updateCompassDiameter(10.0);
+        setTimeout(function () { swingCompass360(); }, 250);
+      } else {
+        buildConcentricBullseye();
+      }
+    };
+
+    function syncCompassReadouts() {
+      const r = state.compassRadius;
+      const d = r * 2;
+      document.getElementById('compass-r-display').textContent = r.toFixed(1) + ' cm';
+      document.getElementById('compass-d-display').textContent = d.toFixed(1) + ' cm';
+      document.getElementById('halve-calc-pill').textContent = d.toFixed(1) + ' ÷ 2 = ' + r.toFixed(1) + ' cm';
+    }
+
+    function renderRingsList() {
+      const list = document.getElementById('rings-list');
+      document.getElementById('ring-count').textContent = state.rings.length;
+
+      if (state.rings.length === 0) {
+        list.innerHTML = '<div class="text-slate-400 italic py-2 text-center">Press "Swing 3D Compass!" to draw your first glowing neon ring.</div>';
+        document.getElementById('ring-gap-badge').textContent = 'Draw 2+ rings to see gap!';
+        return;
+      }
+
+      list.innerHTML = state.rings.map(function (ring, idx) {
+        const d = ring.radius * 2;
+        const c = 2 * Math.PI * ring.radius;
+        return '<div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border ' + ring.badge + '">' +
+          '<span class="font-bold">Ring ' + (idx + 1) + '</span>' +
+          '<span class="font-semibold">r = ' + ring.radius.toFixed(1) + ' cm</span>' +
+          '<span class="font-semibold">d = ' + d.toFixed(1) + ' cm</span>' +
+          '<span class="font-semibold">C ≈ ' + c.toFixed(1) + ' cm</span>' +
+          '</div>';
+      }).join('');
+
+      if (state.rings.length >= 2) {
+        const sorted = state.rings.slice().sort(function (a, b) { return a.radius - b.radius; });
+        const gaps = [];
+        for (let i = 0; i < sorted.length - 1; i++) {
+          gaps.push((sorted[i + 1].radius - sorted[i].radius).toFixed(1) + ' cm');
+        }
+        document.getElementById('ring-gap-badge').textContent = 'Ring Gap: ' + gaps.join(' • ');
+      } else {
+        document.getElementById('ring-gap-badge').textContent = 'Add another ring to compare gap!';
+      }
+    }
+
+    /* =========================================================================
+       9. RENDER DYNAMIC CONTROLS & HUD
+       ========================================================================= */
+    function renderQuadControlButtons() {
+      const grid = document.getElementById('quad-selector-grid');
+      grid.innerHTML = QUAD_ORDER.map(function (id) {
+        const q = QUADS[id];
+        const active = (id === state.quadId);
+        return '<button onclick="selectQuad(\'' + id + '\')" class="tactile-btn px-2.5 py-2 rounded-xl text-xs font-bold border-2 flex items-center gap-1.5 text-left ' +
+          (active
+            ? 'bg-sky-600 text-white border-sky-700 shadow-md'
+            : 'bg-slate-50 hover:bg-sky-50 text-slate-800 border-slate-200') + '">' +
+          '<span class="text-base">' + q.emoji + '</span>' +
+          '<span class="leading-tight">' + q.name + '</span>' +
+          '</button>';
+      }).join('');
+      renderFoldLineButtons();
+    }
+
+    function renderFoldLineButtons() {
+      const q = QUADS[state.quadId];
+      const box = document.getElementById('fold-line-buttons');
+      const symText = q.symmetryCount === 0
+        ? '0 True Lines (Test Traps!)'
+        : q.symmetryCount + ' True ' + (q.symmetryCount === 1 ? 'Line' : 'Lines');
+      document.getElementById('fold-line-badge').textContent = symText;
+
+      box.innerHTML = q.foldLines.map(function (fl, idx) {
+        const active = (idx === state.foldLineIdx);
+        return '<button onclick="selectFoldLine(' + idx + ')" class="tactile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border ' +
+          (active
+            ? (fl.isSymmetry ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-rose-600 text-white border-rose-700')
+            : 'bg-white text-slate-700 border-indigo-200 hover:bg-indigo-100') + '">' +
+          fl.label +
+          '</button>';
+      }).join('');
+      updateFoldActionLabel();
+    }
+
+    function renderOverlayToggleButtons() {
+      const map = [
+        { key: 'parallel', el: 'toggle-parallel', activeCls: 'bg-cyan-50 text-cyan-900 border-cyan-400', dotCls: 'bg-cyan-500' },
+        { key: 'ticks', el: 'toggle-ticks', activeCls: 'bg-amber-50 text-amber-900 border-amber-400', dotCls: 'bg-amber-500' },
+        { key: 'angles', el: 'toggle-angles', activeCls: 'bg-emerald-50 text-emerald-900 border-emerald-400', dotCls: 'bg-emerald-500' },
+        { key: 'diagonals', el: 'toggle-diagonals', activeCls: 'bg-rose-50 text-rose-900 border-rose-400', dotCls: 'bg-rose-500' }
+      ];
+      map.forEach(function (item) {
+        const btn = document.getElementById(item.el);
+        const on = state.overlays[item.key];
+        btn.className = 'tactile-btn px-3 py-2 rounded-xl text-xs font-bold border-2 flex items-center justify-between ' +
+          (on ? item.activeCls : 'bg-slate-50 text-slate-400 border-slate-200');
+        const dot = btn.querySelector('.dot');
+        if (dot) dot.className = 'dot w-2.5 h-2.5 rounded-full ' + (on ? item.dotCls : 'bg-slate-300');
+      });
+    }
+
+    function renderCompassOverlayButtons() {
+      const items = [
+        { key: 'radius', el: 'ctog-radius', activeCls: 'bg-emerald-50 text-emerald-900 border-emerald-400' },
+        { key: 'diameter', el: 'ctog-diameter', activeCls: 'bg-rose-50 text-rose-900 border-rose-400' },
+        { key: 'gaps', el: 'ctog-gaps', activeCls: 'bg-amber-50 text-amber-900 border-amber-400' }
+      ];
+      items.forEach(function (it) {
+        const btn = document.getElementById(it.el);
+        const on = state.compassOverlays[it.key];
+        btn.className = 'tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold border-2 ' +
+          (on ? it.activeCls : 'bg-slate-50 text-slate-400 border-slate-200');
+      });
+    }
+
+    function refreshHUDAndSecret() {
+      if (state.toybox === 'quad') {
+        const q = QUADS[state.quadId];
+        document.getElementById('hud-mode-badge').textContent = '6Gg.01 Origami';
+        document.getElementById('hud-mode-badge').className = 'text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-600 text-white';
+        document.getElementById('hud-sub-stat').textContent = q.symmetryCount + ' Symmetry ' + (q.symmetryCount === 1 ? 'Line' : 'Lines');
+        document.getElementById('hud-title').textContent = q.emoji + ' ' + q.name;
+        document.getElementById('hud-readout').textContent = q.hudSummary;
+
+        document.getElementById('stat-parallel').textContent = q.parallelPairs.length;
+        document.getElementById('stat-symmetry').textContent = q.symmetryCount;
+        document.getElementById('stat-diag90').textContent = q.diagPerp ? 'Yes (90°)' : 'No';
+        document.getElementById('stat-diag90').className = 'font-display font-bold text-lg ' + (q.diagPerp ? 'text-emerald-700' : 'text-slate-500');
+
+        document.getElementById('secret-title').textContent = q.secretTitle;
+        document.getElementById('secret-body').textContent = q.secretBody;
+      } else {
+        const r = state.compassRadius;
+        const d = r * 2;
+        const c = 2 * Math.PI * r;
+        document.getElementById('hud-mode-badge').textContent = '6Gg.02 • 6Gg.11 Compass';
+        document.getElementById('hud-mode-badge').className = 'text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-600 text-white';
+        document.getElementById('hud-sub-stat').textContent = state.rings.length + '/3 Concentric Rings';
+        document.getElementById('hud-title').textContent = '🧭 Brass Compass: r = ' + r.toFixed(1) + ' cm';
+        document.getElementById('hud-readout').textContent = 'Diameter d = ' + d.toFixed(1) + ' cm • Circumference C ≈ ' + c.toFixed(1) + ' cm';
+
+        if (state.compassInputMode === 'diameter') {
+          document.getElementById('secret-title').textContent = 'Maths Secret: Always Halve the Diameter!';
+          document.getElementById('secret-body').textContent = 'To draw a circle with diameter ' + d.toFixed(1) + ' cm, open your brass compass to the radius: ' + d.toFixed(1) + ' ÷ 2 = ' + r.toFixed(1) + ' cm. Otherwise your circle would be twice as wide!';
+        } else if (state.rings.length >= 2) {
+          document.getElementById('secret-title').textContent = 'Maths Secret: Concentric Circles & Ring Gaps!';
+          document.getElementById('secret-body').textContent = 'Concentric circles share the exact same centre pin. The gap between two rings is simply the outer radius minus the inner radius (r₂ − r₁)!';
+        } else {
+          document.getElementById('secret-title').textContent = 'Maths Secret: Every Point Is Equally Far!';
+          document.getElementById('secret-body').textContent = 'Because the brass compass keeps a fixed distance (' + r.toFixed(1) + ' cm) from the centre pin, every single point on the glowing circumference is exactly ' + r.toFixed(1) + ' cm from the centre!';
+        }
+      }
+    }
+
+    /* =========================================================================
+       10. LOWER EXPLORER TABS & CHEAT CARDS
+       ========================================================================= */
+    window.switchExplorerTab = function (tab) {
+      sfxClick();
+      ['quads', 'circles', 'arcade'].forEach(function (t) {
+        const panel = document.getElementById('explorer-' + t);
+        const btn = document.getElementById('exp-tab-' + t);
+        const active = (t === tab);
+        panel.classList.toggle('hidden', !active);
+        btn.className = 'tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm border-t-2 border-x-2 transition flex items-center gap-1.5 ' +
+          (active
+            ? 'bg-white text-sky-700 border-slate-200 -mb-px'
+            : 'bg-slate-100 text-slate-500 border-transparent hover:text-slate-800');
+      });
+    };
+
+    function buildMiniQuadSVG(q) {
+      // Normalise pts to 0..100 x 0..72 box
+      let minX = 99, maxX = -99, minY = 99, maxY = -99;
+      q.pts.forEach(function (p) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      });
+      const w = maxX - minX, h = maxY - minY;
+      const scale = Math.min(76 / w, 54 / h);
+      const ptsSvg = q.pts.map(function (p) {
+        const sx = 50 + (p[0] - (minX + maxX) / 2) * scale;
+        const sy = 36 - (p[1] - (minY + maxY) / 2) * scale;
+        return sx.toFixed(1) + ',' + sy.toFixed(1);
+      });
+      const hexStr = '#' + q.frontHex.toString(16).padStart(6, '0');
+      return '<svg viewBox="0 0 100 72" class="w-20 h-14 flex-shrink-0">' +
+        '<polygon points="' + ptsSvg.join(' ') + '" fill="' + hexStr + '" fill-opacity="0.35" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" />' +
+        '<line x1="' + ptsSvg[0].split(',')[0] + '" y1="' + ptsSvg[0].split(',')[1] + '" x2="' + ptsSvg[2].split(',')[0] + '" y2="' + ptsSvg[2].split(',')[1] + '" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="3 2" />' +
+        '<line x1="' + ptsSvg[1].split(',')[0] + '" y1="' + ptsSvg[1].split(',')[1] + '" x2="' + ptsSvg[3].split(',')[0] + '" y2="' + ptsSvg[3].split(',')[1] + '" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="3 2" />' +
+        '</svg>';
+    }
+
+    function renderCheatCards() {
+      const grid = document.getElementById('cheat-cards-grid');
+      grid.innerHTML = QUAD_ORDER.map(function (id) {
+        const q = QUADS[id];
+        const bisectTxt = q.diagBisect === 'both' ? 'Both bisect' : (q.diagBisect === 'one' ? '1 bisected' : 'Do not bisect');
+        return '<div class="rounded-2xl border-2 border-slate-200 hover:border-sky-400 p-4 bg-slate-50/60 hover:bg-white transition shadow-sm flex flex-col justify-between gap-3">' +
+          '<div class="flex items-start justify-between gap-3">' +
+            '<div>' +
+              '<div class="font-display font-bold text-base text-slate-900">' + q.emoji + ' ' + q.name + '</div>' +
+              '<div class="flex flex-wrap gap-1 mt-1.5">' +
+                '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">' + q.parallelPairs.length + ' Parallel</span>' +
+                '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800">' + q.symmetryCount + ' Symmetry</span>' +
+                '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ' + (q.diagPerp ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600') + '">' + (q.diagPerp ? '90° Diags' : 'Not 90°') + '</span>' +
+              '</div>' +
+            '</div>' +
+            buildMiniQuadSVG(q) +
+          '</div>' +
+          '<p class="text-xs text-slate-600 leading-relaxed">' + q.cheatNotes + '</p>' +
+          '<div class="flex items-center justify-between pt-2 border-t border-slate-200/80">' +
+            '<span class="text-[11px] font-bold text-slate-500">Diagonals: ' + (q.diagEqual ? 'Equal' : 'Unequal') + ' • ' + bisectTxt + '</span>' +
+            '<button onclick="loadQuadFromCard(\'' + id + '\')" class="tactile-btn px-3 py-1 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Load 3D →</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    window.loadQuadFromCard = function (id) {
+      switchToybox('quad');
+      selectQuad(id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    /* =========================================================================
+       11. SHAPE & CIRCLE DETECTIVE ARCADE (8 RANDOMISED CHALLENGES)
+       ========================================================================= */
+    const QUESTION_BANK = [
+      {
+        topic: '6Gg.01 Diagonals',
+        q: 'My diagonals are UNEQUAL in length, bisect each other, and cross at a perfect 90° right angle. Which quadrilateral am I?',
+        options: ['Rhombus', 'Rectangle', 'Parallelogram', 'Isosceles Trapezium'],
+        answer: 0,
+        explain: 'A Rhombus has 4 equal sides! Its long and short diagonals are unequal, bisect each other at the centre, and cross at 90°.',
+        inspect: { toybox: 'quad', quadId: 'rhombus' }
+      },
+      {
+        topic: '6Gg.01 Symmetry Trap',
+        q: 'Maya tries folding a Parallelogram in half so all corners line up exactly. How many lines of symmetry does a parallelogram have?',
+        options: ['0 lines of symmetry', '1 line of symmetry', '2 lines of symmetry', '4 lines of symmetry'],
+        answer: 0,
+        explain: 'Zero! Even though opposite sides are equal and parallel, folding a parallelogram always leaves corners sticking out.',
+        inspect: { toybox: 'quad', quadId: 'parallelogram' }
+      },
+      {
+        topic: '6Gg.11 Compass Trap',
+        q: 'You need to draw a circle with a DIAMETER of 11 cm using a pair of compasses. What distance must you set between the needle and pencil tip?',
+        options: ['5.5 cm', '11 cm', '22 cm', '6.5 cm'],
+        answer: 0,
+        explain: 'Always halve the diameter! The compass opens to the radius: r = 11 ÷ 2 = 5.5 cm.',
+        inspect: { toybox: 'compass', mode: 'diameter', radius: 5.5 }
+      },
+      {
+        topic: '6Gg.01 Symmetry Trap',
+        q: 'How many lines of symmetry does a non-square Rectangle have?',
+        options: ['2 lines of symmetry', '4 lines of symmetry', '1 line of symmetry', '0 lines of symmetry'],
+        answer: 0,
+        explain: 'Only 2 (vertical and horizontal midlines)! Folding a rectangle along its diagonal does NOT match the corners.',
+        inspect: { toybox: 'quad', quadId: 'rectangle' }
+      },
+      {
+        topic: '6Gg.01 Quadrilaterals',
+        q: 'I have NO parallel sides, 2 pairs of adjacent equal sides, and diagonals that cross at 90° (with only one bisected). Who am I?',
+        options: ['Kite', 'Rhombus', 'Isosceles Trapezium', 'Parallelogram'],
+        answer: 0,
+        explain: 'A Kite has 0 parallel pairs, 2 pairs of touching equal sides, 1 line of symmetry, and perpendicular diagonals.',
+        inspect: { toybox: 'quad', quadId: 'kite' }
+      },
+      {
+        topic: '6Gg.02 Circles',
+        q: 'You draw two concentric circles with radii 2.5 cm and 6.0 cm from the same centre pin. What is the width of the ring gap between them?',
+        options: ['3.5 cm', '8.5 cm', '4.5 cm', '3.0 cm'],
+        answer: 0,
+        explain: 'Subtract the inner radius from the outer radius: 6.0 cm − 2.5 cm = 3.5 cm!',
+        inspect: { toybox: 'compass', mode: 'bullseye' }
+      },
+      {
+        topic: '6Gg.01 Quadrilaterals',
+        q: 'I have EXACTLY 1 pair of parallel sides, 1 vertical line of symmetry, and equal diagonals that do NOT bisect each other. Who am I?',
+        options: ['Isosceles Trapezium', 'Rectangle', 'Kite', 'Parallelogram'],
+        answer: 0,
+        explain: 'An Isosceles Trapezium has exactly 1 parallel pair and equal diagonals that cross closer to the shorter parallel edge.',
+        inspect: { toybox: 'quad', quadId: 'trapezium' }
+      },
+      {
+        topic: '6Gg.02 Circle Parts',
+        q: 'A brass compass is opened to a radius of 4.5 cm and spun 360°. What is the DIAMETER of the circle drawn?',
+        options: ['9.0 cm', '2.25 cm', '4.5 cm', '13.5 cm'],
+        answer: 0,
+        explain: 'Diameter is always double the radius: d = 2 × 4.5 cm = 9.0 cm.',
+        inspect: { toybox: 'compass', mode: 'radius', radius: 4.5 }
+      },
+      {
+        topic: '6Gg.01 Diagonals',
+        q: 'Which TWO Cambridge quadrilaterals have diagonals that are EQUAL in length AND bisect each other?',
+        options: ['Square and Rectangle', 'Square and Rhombus', 'Rhombus and Kite', 'Rectangle and Isosceles Trapezium'],
+        answer: 0,
+        explain: 'Both a Square and a Rectangle have equal diagonals that bisect each other at the exact centre!',
+        inspect: { toybox: 'quad', quadId: 'square' }
+      },
+      {
+        topic: '6Gg.01 Diagonals',
+        q: 'Which THREE quadrilaterals ALWAYS have perpendicular (90°) diagonals?',
+        options: ['Square, Rhombus and Kite', 'Square, Rectangle and Rhombus', 'Rectangle, Kite and Trapezium', 'Square, Parallelogram and Kite'],
+        answer: 0,
+        explain: 'Square, Rhombus, and Kite all have diagonals crossing at a 90° right angle!',
+        inspect: { toybox: 'quad', quadId: 'rhombus' }
+      },
+      {
+        topic: '6Gg.11 Compass Trap',
+        q: 'Leo wants a circle with diameter 7 cm, so he opens his compass to 7 cm by mistake! What diameter will his circle actually have?',
+        options: ['14 cm (twice as wide!)', '7 cm (just right)', '3.5 cm (half as wide)', '10.5 cm'],
+        answer: 0,
+        explain: 'Setting the compass to 7 cm gives a radius of 7 cm, which draws a diameter of 2 × 7 = 14 cm! Always halve first (3.5 cm).',
+        inspect: { toybox: 'compass', mode: 'diameter', radius: 3.5 }
+      },
+      {
+        topic: '6Gg.02 Concentric Circles',
+        q: 'What makes two or more circles "concentric"?',
+        options: ['They share the exact same centre point', 'They have the exact same radius', 'They touch at only one point', 'They are drawn inside a square'],
+        answer: 0,
+        explain: 'Concentric circles share the same centre pin (like a bullseye target), with different radii!',
+        inspect: { toybox: 'compass', mode: 'bullseye' }
+      }
+    ];
+
+    let arcadeQuestions = [];
+    let arcadeIdx = 0;
+    let arcadeScore = 0;
+    let arcadeStreak = 0;
+    let arcadeAnswered = false;
+    let arcadeResults = []; // 'correct' | 'wrong' | null
+
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    window.startNewArcade = function () {
+      sfxClick();
+      arcadeQuestions = shuffleArray(QUESTION_BANK).slice(0, 8).map(function (item) {
+        const correctText = item.options[item.answer];
+        const shuffledOpts = shuffleArray(item.options);
+        return {
+          topic: item.topic,
+          q: item.q,
+          options: shuffledOpts,
+          answer: shuffledOpts.indexOf(correctText),
+          explain: item.explain,
+          inspect: item.inspect
+        };
+      });
+      arcadeIdx = 0;
+      arcadeScore = 0;
+      arcadeStreak = 0;
+      arcadeAnswered = false;
+      arcadeResults = new Array(8).fill(null);
+      document.getElementById('arcade-summary').classList.add('hidden');
+      document.getElementById('arcade-question-box').classList.remove('hidden');
+      renderArcadeQuestion();
+    };
+
+    function renderArcadeProgress() {
+      const bar = document.getElementById('arcade-progress');
+      bar.innerHTML = arcadeResults.map(function (res, i) {
+        let cls = 'bg-slate-200';
+        if (res === 'correct') cls = 'bg-emerald-500';
+        else if (res === 'wrong') cls = 'bg-rose-400';
+        else if (i === arcadeIdx) cls = 'bg-sky-500 ring-2 ring-sky-200';
+        return '<div class="h-2.5 flex-1 rounded-full transition ' + cls + '"></div>';
+      }).join('');
+      document.getElementById('arcade-score').textContent = arcadeScore;
+      document.getElementById('arcade-streak').textContent = arcadeStreak;
+      document.getElementById('arcade-pill-score').textContent = arcadeScore + '/8';
+    }
+
+    function renderArcadeQuestion() {
+      arcadeAnswered = false;
+      const item = arcadeQuestions[arcadeIdx];
+      document.getElementById('arcade-q-tag').textContent = 'Mystery ' + (arcadeIdx + 1) + ' of 8';
+      document.getElementById('arcade-q-topic').textContent = item.topic;
+      document.getElementById('arcade-q-text').textContent = item.q;
+      document.getElementById('arcade-feedback').classList.add('hidden');
+
+      const optsBox = document.getElementById('arcade-options');
+      const letters = ['A', 'B', 'C', 'D'];
+      optsBox.innerHTML = item.options.map(function (opt, idx) {
+        return '<button id="arc-opt-' + idx + '" onclick="answerArcade(' + idx + ')" ' +
+          'class="tactile-btn p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-sky-400 hover:bg-sky-50 text-left font-semibold text-sm text-slate-800 flex items-center gap-3 shadow-sm">' +
+          '<span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-display font-bold text-xs flex items-center justify-center flex-shrink-0">' + letters[idx] + '</span>' +
+          '<span>' + opt + '</span>' +
+          '</button>';
+      }).join('');
+      renderArcadeProgress();
+    }
+
+    window.answerArcade = function (chosenIdx) {
+      if (arcadeAnswered) return;
+      arcadeAnswered = true;
+      const item = arcadeQuestions[arcadeIdx];
+      const isRight = (chosenIdx === item.answer);
+
+      if (isRight) {
+        arcadeScore++;
+        arcadeStreak++;
+        arcadeResults[arcadeIdx] = 'correct';
+        sfxMatchChime();
+      } else {
+        arcadeStreak = 0;
+        arcadeResults[arcadeIdx] = 'wrong';
+        sfxMismatchBoing();
+      }
+
+      // Highlight options
+      item.options.forEach(function (_, idx) {
+        const btn = document.getElementById('arc-opt-' + idx);
+        if (!btn) return;
+        btn.disabled = true;
+        if (idx === item.answer) {
+          btn.className = 'p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-left font-bold text-sm text-emerald-900 flex items-center gap-3';
+        } else if (idx === chosenIdx) {
+          btn.className = 'p-3.5 rounded-xl border-2 border-rose-400 bg-rose-50 text-left font-semibold text-sm text-rose-800 flex items-center gap-3';
+        } else {
+          btn.className = 'p-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-left text-sm text-slate-400 flex items-center gap-3';
+        }
+      });
+
+      const fb = document.getElementById('arcade-feedback');
+      fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+      if (isRight) {
+        fb.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        document.getElementById('arcade-fb-title').textContent = '🎉 Spot On! Great Detective Work!';
+      } else {
+        fb.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+        document.getElementById('arcade-fb-title').textContent = '💡 Not Quite — Check the Geometry Clue!';
+      }
+      document.getElementById('arcade-fb-body').textContent = item.explain;
+      document.getElementById('arcade-next-btn').textContent = (arcadeIdx === 7) ? 'See Final Trophy 🏆' : 'Next Mystery →';
+      renderArcadeProgress();
+    };
+
+    window.nextArcadeQuestion = function () {
+      sfxClick();
+      if (arcadeIdx < 7) {
+        arcadeIdx++;
+        renderArcadeQuestion();
+      } else {
+        document.getElementById('arcade-question-box').classList.add('hidden');
+        document.getElementById('arcade-summary').classList.remove('hidden');
+        const pct = Math.round((arcadeScore / 8) * 100);
+        if (arcadeScore >= 7) {
+          sfxFanfare();
+          document.getElementById('summary-trophy').textContent = '🏆';
+          document.getElementById('summary-title').textContent = 'Brilliant Geometry Master! (' + arcadeScore + '/8)';
+          document.getElementById('summary-desc').textContent = 'You scored ' + pct + '%! You have mastered Cambridge Stage 6 quadrilateral diagonals, symmetry folds, and compass radius/diameter traps.';
+        } else if (arcadeScore >= 5) {
+          sfxMatchChime();
+          document.getElementById('summary-trophy').textContent = '🌟';
+          document.getElementById('summary-title').textContent = 'Super Shape Detective! (' + arcadeScore + '/8)';
+          document.getElementById('summary-desc').textContent = 'You scored ' + pct + '%! Try folding the tricky shapes in 3D and play another fresh round to aim for 8/8!';
+        } else {
+          document.getElementById('summary-trophy').textContent = '🧭';
+          document.getElementById('summary-title').textContent = 'Keep Exploring! (' + arcadeScore + '/8)';
+          document.getElementById('summary-desc').textContent = 'You scored ' + pct + '%. Use the 3D Origami Folder and Brass Compass above to test every shape, then try again!';
+        }
+      }
+    };
+
+    window.inspectCurrentQuestionIn3D = function () {
+      const item = arcadeQuestions[arcadeIdx];
+      if (!item || !item.inspect) return;
+      const ins = item.inspect;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (ins.toybox === 'quad') {
+        switchToybox('quad');
+        selectQuad(ins.quadId);
+      } else if (ins.toybox === 'compass') {
+        switchToybox('compass');
+        if (ins.mode === 'bullseye') {
+          buildConcentricBullseye();
+        } else if (ins.mode === 'diameter') {
+          setCompassInputMode('diameter');
+          updateCompassDiameter(ins.radius * 2);
+        } else {
+          setCompassInputMode('radius');
+          updateCompassRadius(ins.radius);
+        }
+      }
+    };
+
+    /* =========================================================================
+       12. ANIMATION LOOP & RESPONSIVE RESIZE
+       ========================================================================= */
+    function handleResize() {
+      if (!renderer || !camera || !container) return;
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+    }
+
+    let lastTime = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+
+      // Smooth Camera View Lerp
+      if (state.camLerpActive) {
+        const s = state.camSpherical;
+        const t = state.camTargetSpherical;
+        const k = Math.min(1, dt * 6.5);
+        s.theta += (t.theta - s.theta) * k;
+        s.phi += (t.phi - s.phi) * k;
+        s.radius += (t.radius - s.radius) * k;
+        updateCameraFromSpherical();
+        if (Math.abs(s.theta - t.theta) < 0.002 && Math.abs(s.phi - t.phi) < 0.002 && Math.abs(s.radius - t.radius) < 0.01) {
+          state.camLerpActive = false;
+        }
+      }
+
+      // Origami 3D Fold Animation
+      if (state.foldAnimating && state.toybox === 'quad') {
+        const speed = 3.2; // rad/sec
+        const diff = state.foldTarget - state.foldAngle;
+        if (Math.abs(diff) <= speed * dt) {
+          state.foldAngle = state.foldTarget;
+          state.foldAnimating = false;
+          if (state.foldAngle > Math.PI * 0.9) {
+            showFoldVerdict(true);
+          }
+        } else {
+          state.foldAngle += Math.sign(diff) * speed * dt;
+        }
+        const deg = Math.round((state.foldAngle * 180) / Math.PI);
+        document.getElementById('fold-slider').value = deg;
+        document.getElementById('fold-deg-readout').textContent = deg + '°';
+        applyFoldAngleVisual();
+        updateFoldActionLabel();
+      }
+
+      // Brass Compass 360° Sweep Animation
+      if (state.compassSweeping && state.toybox === 'compass') {
+        const angularSpeed = 3.4; // rad/sec (~1.85s for full 360 deg)
+        state.compassSweepAngle += angularSpeed * dt;
+        const curDeg = (state.compassSweepAngle * 180) / Math.PI;
+        if (curDeg - state.compassLastTickDeg >= 24) {
+          state.compassLastTickDeg = curDeg;
+          sfxCompassTick();
+        }
+
+        if (state.compassSweepAngle >= Math.PI * 2) {
+          state.compassSweeping = false;
+          state.compassSweepAngle = 0;
+          if (compassArmGroup) compassArmGroup.rotation.y = 0;
+          updateLiveSweepArc(0);
+
+          // Commit glowing neon ring (up to 3 stacked concentric rings)
+          const r = state.compassRadius;
+          const slot = state.rings.length < 3 ? state.rings.length : 2;
+          const pal = RING_PALETTE[slot];
+          const ringObj = {
+            radius: r,
+            colorHex: pal.hex,
+            emissiveHex: pal.emissive,
+            css: pal.css,
+            badge: pal.badge,
+            name: pal.name
+          };
+          if (state.rings.length < 3) {
+            state.rings.push(ringObj);
+          } else {
+            state.rings.shift();
+            state.rings.push(ringObj);
+            // Re-assign crisp distinct colours across the 3 slots
+            state.rings.forEach(function (rg, i) {
+              rg.colorHex = RING_PALETTE[i].hex;
+              rg.emissiveHex = RING_PALETTE[i].emissive;
+              rg.css = RING_PALETTE[i].css;
+              rg.badge = RING_PALETTE[i].badge;
+            });
+          }
+
+          rebuildDrawnRings();
+          renderRingsList();
+          refreshHUDAndSecret();
+          document.getElementById('swing-btn-label').textContent = 'Swing 3D Compass!';
+          sfxMatchChime();
+
+          const banner = document.getElementById('stage-verdict-banner');
+          banner.className = 'glass-hud rounded-2xl px-4 py-2.5 border-2 border-emerald-400 bg-emerald-50/95 text-emerald-900 shadow-lg max-w-md pointer-events-auto badge-pulse';
+          document.getElementById('stage-verdict-title').textContent = '✨ Glowing 3D Ring Drawn!';
+          document.getElementById('stage-verdict-text').textContent = 'Radius r = ' + r.toFixed(1) + ' cm • Diameter d = ' + (r * 2).toFixed(1) + ' cm • Circumference C ≈ ' + (2 * Math.PI * r).toFixed(1) + ' cm.';
+        } else {
+          if (compassArmGroup) compassArmGroup.rotation.y = state.compassSweepAngle;
+          updateLiveSweepArc(state.compassSweepAngle);
+        }
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    /* =========================================================================
+       13. BOOTSTRAP APPLICATION
+       ========================================================================= */
+    function init() {
+      container = document.getElementById('canvas-container');
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xdbeafe);
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 480;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        updateCameraFromSpherical();
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Bright Daylight Studio Lighting
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.85);
+        scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        dirLight.position.set(9, 16, 11);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 36;
+        const dCam = 10;
+        dirLight.shadow.camera.left = -dCam;
+        dirLight.shadow.camera.right = dCam;
+        dirLight.shadow.camera.top = dCam;
+        dirLight.shadow.camera.bottom = -dCam;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.42);
+        fillLight.position.set(-10, 8, -8);
+        scene.add(fillLight);
+
+        // Build Workbench Drafting Mat
+        buildWorkbenchMat();
+
+        // Build Toybox 1 Group (Origami Quadrilateral Folder)
+        quadRootGroup = new THREE.Group();
+        origamiFixedGroup = new THREE.Group();
+        origamiPivotGroup = new THREE.Group();
+        origamiOverlayGroup = new THREE.Group();
+        quadRootGroup.add(origamiFixedGroup);
+        quadRootGroup.add(origamiPivotGroup);
+        quadRootGroup.add(origamiOverlayGroup);
+        scene.add(quadRootGroup);
+
+        // Build Toybox 2 Group (Brass Compass Drafter)
+        compassRootGroup = new THREE.Group();
+        compassRootGroup.visible = false;
+        scene.add(compassRootGroup);
+        buildBrassCompassRig();
+
+        // Pointer Controls & Resize
+        setupPointerControls(renderer.domElement);
+        window.addEventListener('resize', handleResize);
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(handleResize);
+          ro.observe(container);
+        }
+
+        // Initial UI Render
+        renderQuadControlButtons();
+        renderOverlayToggleButtons();
+        renderCompassOverlayButtons();
+        syncCompassReadouts();
+        renderRingsList();
+        renderCheatCards();
+        buildQuadScene();
+        switchToybox('quad');
+        switchExplorerTab('quads');
+        startNewArcade();
+
+        requestAnimationFrame(animate);
+      } catch (err) {
+        container.innerHTML =
+          '<div class="flex items-center justify-center h-full p-6 text-center">' +
+          '<div class="bg-white rounded-2xl p-6 shadow-md max-w-md border border-rose-200">' +
+          '<div class="text-3xl mb-2">⚠️</div>' +
+          '<h3 class="font-display font-bold text-lg text-slate-900">3D WebGL Unavailable</h3>' +
+          '<p class="text-sm text-slate-600 mt-1">Your browser could not start the 3D scene (' + String(err.message || err) + '). You can still explore the Cheat Cards, Circle Guide, and Detective Arcade below!</p>' +
+          '</div></div>';
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>

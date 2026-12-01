@@ -1,0 +1,2632 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Force-Cannon &amp; Hover-Puck Arena — Cambridge Grade 5 Science</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 50%, #f5f3ff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+    .tactile-btn {
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+    /* Custom Force Slider */
+    input[type="range"].force-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e2e8f0 0%, #10b981 50%, #059669 100%);
+      outline: none;
+    }
+    input[type="range"].force-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #10b981;
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.45);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].force-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].force-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.05);
+    }
+    input[type="range"].force-slider::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #10b981;
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.45);
+      cursor: grab;
+    }
+    /* Floating 3D Arrow Label */
+    .force-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      white-space: nowrap;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.15s ease;
+      z-index: 15;
+    }
+    #arena-stage canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+      cursor: grab;
+    }
+    #arena-stage canvas:active {
+      cursor: grabbing;
+    }
+    .surface-card.active-surface {
+      ring: 3px;
+      transform: translateY(-2px);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+    }
+    .mission-glow {
+      animation: pulseGlow 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-sky-500 to-emerald-400 flex items-center justify-center text-white text-2xl shadow-md">
+          🚀
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight tracking-tight">
+            3D Force-Cannon &amp; Hover-Puck Arena
+          </h1>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500 mt-0.5">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Cambridge Grade 5 Science</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Unit 5.2 Effects of Forces</span>
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">6Pf.03 • 6Pf.04 • 6TWSp.02</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-jump-arcade" class="tactile-btn px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-display font-semibold text-sm shadow-sm flex items-center gap-1.5 border border-amber-500/40">
+          <span>🎯</span>
+          <span>Target Challenge</span>
+          <span id="header-score-pill" class="px-1.5 py-0.5 rounded-full bg-slate-900 text-amber-300 text-xs font-bold">0 pts</span>
+        </button>
+        <button id="btn-mute" aria-label="Toggle sound effects" class="tactile-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-300 flex items-center gap-1.5">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-text" class="hidden sm:inline">Sound On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 12-Column Interactive Arena & Controls -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLS: 3D Interactive Tabletop Physics Arena -->
+      <section class="lg:col-span-7 flex flex-col gap-3">
+        <div class="relative rounded-3xl overflow-hidden bg-slate-950 border-2 border-slate-800 shadow-2xl">
+
+          <!-- Top Stage Overlay Controls -->
+          <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <!-- Camera View Switcher -->
+            <div class="flex items-center gap-1 bg-slate-900/85 backdrop-blur-md p-1 rounded-2xl border border-slate-700/80 shadow-lg pointer-events-auto">
+              <button data-cam="3d" class="cam-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-sky-500 text-white shadow">
+                🎥 3D Orbit
+              </button>
+              <button data-cam="side" class="cam-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+                ↔️ Side View
+              </button>
+              <button data-cam="top" class="cam-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-semibold text-slate-300 hover:text-white hover:bg-slate-800">
+                ⬇️ Top View
+              </button>
+            </div>
+
+            <!-- Surface & Arrows Mini Pill -->
+            <div class="flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-slate-700/80 text-xs font-semibold text-slate-200 pointer-events-auto">
+              <span id="stage-surface-pill">🪵 Polished Wood (24 N Friction)</span>
+            </div>
+          </div>
+
+          <!-- Active Arcade Mission Banner (Hidden unless Mission Active) -->
+          <div id="mission-hud-banner" class="hidden absolute top-14 left-3 right-3 z-20 bg-slate-900/92 backdrop-blur-md border-2 border-amber-400/90 rounded-2xl px-4 py-2.5 shadow-xl text-white">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">🎯</span>
+                <div>
+                  <div id="mission-hud-title" class="font-display font-bold text-sm text-amber-300 leading-tight">Mission 1</div>
+                  <div id="mission-hud-desc" class="text-xs text-slate-200">Land inside the gold Target Zone!</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div id="balance-hold-wrap" class="hidden items-center gap-2 bg-slate-800 px-3 py-1 rounded-xl border border-emerald-400/60">
+                  <span class="text-xs font-bold text-emerald-300">Balance Hold:</span>
+                  <div class="w-24 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="balance-hold-bar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-75" style="width:0%"></div>
+                  </div>
+                  <span id="balance-hold-time" class="text-xs font-mono font-bold text-white">0.0s / 3.0s</span>
+                </div>
+                <button id="btn-exit-mission" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200">
+                  Exit
+                </button>
+              </div>
+            </div>
+            <div id="mission-hud-feedback" class="hidden mt-2 px-3 py-1.5 rounded-xl text-xs font-bold"></div>
+          </div>
+
+          <!-- WebGL 3D Stage Container -->
+          <div id="arena-stage" class="relative w-full h-[460px] sm:h-[530px] select-none">
+            <!-- WebGL Fallback Message -->
+            <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-900">
+              <div class="text-4xl mb-2">⚠️</div>
+              <h2 class="font-display text-xl font-bold mb-1">3D WebGL Renderer Unavailable</h2>
+              <p class="text-sm text-slate-300 max-w-md">Your browser could not start WebGL. Try refreshing or enabling hardware acceleration to explore the 3D Arena.</p>
+            </div>
+
+            <!-- Floating Proportional Force Arrow Labels -->
+            <div id="tag-gravity" class="force-tag bg-rose-600/90 text-white hidden">⬇ Gravity: 40 N</div>
+            <div id="tag-normal" class="force-tag bg-sky-500/90 text-white hidden">⬆ Normal: 40 N</div>
+            <div id="tag-push" class="force-tag bg-emerald-500/90 text-white hidden">➡ Push: 0 N</div>
+            <div id="tag-friction" class="force-tag bg-orange-500/90 text-white hidden">⬅ Friction: 0 N</div>
+            <div id="tag-side" class="force-tag bg-fuchsia-600/90 text-white hidden">↔ Side Push: 36 N</div>
+            <div id="tag-squeeze" class="force-tag bg-violet-600/90 text-white hidden">🖐 Squeeze: 30 N</div>
+          </div>
+
+          <!-- Bottom Live Telemetry HUD Strip -->
+          <div class="bg-slate-900/95 border-t border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-center min-w-[78px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Distance</div>
+                <div id="hud-pos" class="font-display font-bold text-base text-cyan-300">0.0 m</div>
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-center min-w-[82px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Speed</div>
+                <div id="hud-speed" class="font-display font-bold text-base text-sky-300">0.0 m/s</div>
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-center min-w-[92px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Net Force</div>
+                <div id="hud-netforce" class="font-display font-bold text-base text-emerald-300">0 N</div>
+              </div>
+            </div>
+
+            <!-- Balanced / Unbalanced Live Status Pill -->
+            <div id="hud-state-pill" class="px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-slate-700 text-slate-100 border border-slate-500 shadow flex items-center gap-1.5">
+              <span>⚖️</span>
+              <span>BALANCED • STATIONARY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Legend & Orbit Hint -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 text-xs font-medium text-slate-600">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>Applied Push</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span>Friction</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>Normal Force (40 N)</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>Gravity (40 N)</span>
+          </div>
+          <span class="text-slate-500">🖱️ Drag 3D arena to orbit • Scroll to zoom</span>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLS: Hands-On Force Control Deck -->
+      <aside class="lg:col-span-5 bg-white rounded-3xl shadow-xl border border-slate-200/90 p-5 flex flex-col gap-4">
+
+        <!-- 1. Surface Track Switcher -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-display font-bold text-base text-slate-800 flex items-center gap-1.5">
+              <span>🛣️</span> 1. Choose Arena Surface
+            </h2>
+            <span class="text-xs font-semibold text-slate-400">Changes Friction!</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-surface="ice" class="surface-btn tactile-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-sky-50/60 hover:bg-sky-100/80 text-center flex flex-col items-center gap-0.5">
+              <span class="text-2xl">🧊</span>
+              <span class="font-display font-bold text-xs text-slate-800">Smooth Ice</span>
+              <span class="text-[11px] font-bold text-sky-600">Low • 8 N</span>
+            </button>
+            <button data-surface="wood" class="surface-btn tactile-btn p-2.5 rounded-2xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100/80 text-center flex flex-col items-center gap-0.5 shadow-sm ring-2 ring-amber-300/60">
+              <span class="text-2xl">🪵</span>
+              <span class="font-display font-bold text-xs text-slate-800">Polished Wood</span>
+              <span class="text-[11px] font-bold text-amber-700">Medium • 24 N</span>
+            </button>
+            <button data-surface="grass" class="surface-btn tactile-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-emerald-50/60 hover:bg-emerald-100/80 text-center flex flex-col items-center gap-0.5">
+              <span class="text-2xl">🌿</span>
+              <span class="font-display font-bold text-xs text-slate-800">Thick Grass</span>
+              <span class="text-[11px] font-bold text-emerald-700">High • 48 N</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Forward Push Force Slider + Cannon Pulse -->
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="slider-push" class="font-display font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <span>🚀</span> 2. Forward Push Force
+            </label>
+            <span id="push-val-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white font-display font-bold text-sm shadow-sm">
+              0 N
+            </span>
+          </div>
+
+          <input id="slider-push" type="range" min="0" max="80" step="2" value="0" class="force-slider w-full my-2">
+
+          <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-3">
+            <span>0 N (Off)</span>
+            <span id="friction-match-hint" class="text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">⚖️ Matches Wood Friction at 24 N</span>
+            <span>80 N (Max)</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-cannon-pulse" class="tactile-btn py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-display font-bold text-sm shadow-md flex items-center justify-center gap-1.5">
+              <span>🚀</span>
+              <span>Fire 1s Pulse</span>
+            </button>
+            <button id="btn-steady-speed" class="tactile-btn py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display font-bold text-sm shadow-md flex items-center justify-center gap-1.5">
+              <span>⚖️</span>
+              <span>Balanced Steady</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Change Direction & Change Shape Controls -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-display font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <span>⚡</span> 3. Test Other Unbalanced Effects
+            </h2>
+            <button id="btn-reset" class="tactile-btn text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg border border-slate-300">
+              ↺ Reset Puck
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btn-tap-left" class="tactile-btn py-2.5 px-2 rounded-2xl bg-fuchsia-50 hover:bg-fuchsia-100 border-2 border-fuchsia-300 text-fuchsia-800 font-display font-bold text-xs sm:text-sm flex flex-col items-center gap-0.5">
+              <span class="text-lg">⬅️</span>
+              <span>Tap Left</span>
+              <span class="text-[10px] font-sans font-semibold text-fuchsia-600">Direction!</span>
+            </button>
+            <button id="btn-tap-right" class="tactile-btn py-2.5 px-2 rounded-2xl bg-fuchsia-50 hover:bg-fuchsia-100 border-2 border-fuchsia-300 text-fuchsia-800 font-display font-bold text-xs sm:text-sm flex flex-col items-center gap-0.5">
+              <span class="text-lg">➡️</span>
+              <span>Tap Right</span>
+              <span class="text-[10px] font-sans font-semibold text-fuchsia-600">Direction!</span>
+            </button>
+            <button id="btn-squash" class="tactile-btn py-2.5 px-2 rounded-2xl bg-violet-50 hover:bg-violet-100 border-2 border-violet-300 text-violet-800 font-display font-bold text-xs sm:text-sm flex flex-col items-center gap-0.5">
+              <span class="text-lg">🖐️</span>
+              <span>Squeeze!</span>
+              <span class="text-[10px] font-sans font-semibold text-violet-600">Shape!</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Object Skin & Force Arrows Toggle Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button data-skin="puck" class="skin-btn tactile-btn px-2.5 py-1 rounded-lg text-xs font-display font-semibold bg-white text-indigo-700 shadow-sm">
+              🛸 Hover-Puck
+            </button>
+            <button data-skin="ball" class="skin-btn tactile-btn px-2.5 py-1 rounded-lg text-xs font-display font-semibold text-slate-600 hover:text-slate-900">
+              ⚽ Football
+            </button>
+          </div>
+
+          <button id="btn-toggle-arrows" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-indigo-600 text-white shadow-sm flex items-center gap-1.5">
+            <span>🏹</span>
+            <span id="arrows-toggle-label">Force Arrows: ON</span>
+          </button>
+        </div>
+
+        <!-- 5. Dynamic "Science Secret" Live Card -->
+        <div id="science-secret-card" class="rounded-2xl p-3.5 bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-50 border-2 border-indigo-200/80 shadow-inner">
+          <div class="flex items-start gap-2.5">
+            <div id="secret-icon" class="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl shrink-0 border border-indigo-100">
+              💡
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Science Secret</div>
+              <h3 id="secret-title" class="font-display font-bold text-sm text-slate-900 leading-snug">
+                Balanced Forces Keep Still Objects Still
+              </h3>
+              <p id="secret-body" class="text-xs text-slate-700 leading-relaxed mt-1">
+                Right now, Gravity (40 N down) and Normal Force (40 N up) are equal and opposite. Drag the Push slider past 24 N to beat Polished Wood friction!
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section id="explorer-section" class="mt-6 bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden">
+      <!-- Tab Bar -->
+      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/90 px-3 pt-3 gap-2">
+        <button data-tab="effects" class="tab-btn tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm bg-white text-indigo-700 border-t-2 border-x-2 border-slate-200 -mb-px flex items-center gap-1.5">
+          <span>⚡</span>
+          <span>5 Effects of Forces</span>
+        </button>
+        <button data-tab="enquiry" class="tab-btn tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-1.5">
+          <span>🔬</span>
+          <span>5 Types of Scientific Enquiry</span>
+        </button>
+        <button data-tab="arcade" class="tab-btn tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-1.5">
+          <span>🎯</span>
+          <span>Target-Zone Force Challenge</span>
+          <span id="tab-arcade-badge" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-bold">Play!</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: The 5 Effects of Unbalanced Forces -->
+      <div id="panel-effects" class="tab-panel p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display font-bold text-xl text-slate-900">The 5 Effects of Unbalanced Forces</h2>
+            <p class="text-sm text-slate-600">Click <strong>Try in 3D</strong> on any card to watch the proportional force arrows demonstrate that exact effect live!</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 max-w-md">
+            📏 <strong>Force Diagram Rule (6Pf.03):</strong> Arrows must <strong>touch</strong> the object, point in the direction of the force, and have <strong>longer arrows for bigger forces</strong>!
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <!-- Card 1 -->
+          <div class="rounded-2xl p-4 bg-emerald-50/70 border-2 border-emerald-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-3xl mb-1.5">🟢</div>
+              <h3 class="font-display font-bold text-base text-emerald-900">1. Start Moving</h3>
+              <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                When your forward push beats static friction, the forces become unbalanced and a stationary puck starts moving!
+              </p>
+            </div>
+            <button data-demo="start" class="demo-btn tactile-btn w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs shadow">
+              ▶ Try in 3D
+            </button>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="rounded-2xl p-4 bg-sky-50/70 border-2 border-sky-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-3xl mb-1.5">💨</div>
+              <h3 class="font-display font-bold text-base text-sky-900">2. Speed Up</h3>
+              <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                A bigger forward push than friction creates a forward net force, making a moving puck accelerate faster and faster.
+              </p>
+            </div>
+            <button data-demo="speedup" class="demo-btn tactile-btn w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs shadow">
+              ▶ Try in 3D
+            </button>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="rounded-2xl p-4 bg-orange-50/70 border-2 border-orange-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-3xl mb-1.5">🛑</div>
+              <h3 class="font-display font-bold text-base text-orange-900">3. Slow Down &amp; Stop</h3>
+              <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                When friction is larger than your forward push, the backward net force slows the puck down until it stops.
+              </p>
+            </div>
+            <button data-demo="slowdown" class="demo-btn tactile-btn w-full py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white font-display font-bold text-xs shadow">
+              ▶ Try in 3D
+            </button>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="rounded-2xl p-4 bg-fuchsia-50/70 border-2 border-fuchsia-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-3xl mb-1.5">↩️</div>
+              <h3 class="font-display font-bold text-base text-fuchsia-900">4. Change Direction</h3>
+              <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                A sideways kick or deflector tap applies an unbalanced force from the side, curving the puck's path!
+              </p>
+            </div>
+            <button data-demo="direction" class="demo-btn tactile-btn w-full py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-display font-bold text-xs shadow">
+              ▶ Try in 3D
+            </button>
+          </div>
+
+          <!-- Card 5 -->
+          <div class="rounded-2xl p-4 bg-violet-50/70 border-2 border-violet-200 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-3xl mb-1.5">🖐️</div>
+              <h3 class="font-display font-bold text-base text-violet-900">5. Change Shape</h3>
+              <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+                Squeezing a football or soft puck from opposite sides squashes and stretches its shape before it springs back!
+              </p>
+            </div>
+            <button data-demo="shape" class="demo-btn tactile-btn w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-display font-bold text-xs shadow">
+              ▶ Try in 3D
+            </button>
+          </div>
+        </div>
+
+        <!-- Balanced Steady Speed Myth-Buster Strip -->
+        <div class="mt-4 rounded-2xl p-4 bg-gradient-to-r from-cyan-50 via-blue-50 to-indigo-50 border-2 border-cyan-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3 max-w-3xl">
+            <span class="text-2xl">⚖️</span>
+            <div>
+              <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">Super Scientist Myth-Buster: Can a MOVING puck have BALANCED forces?</h3>
+              <p class="text-xs sm:text-sm text-slate-700 mt-0.5">
+                <strong>YES!</strong> If forward push equals friction (for example, 24 N forward and 24 N backward on Polished Wood), the Net Force is <strong>0 N</strong>. The puck does not speed up or slow down — it keeps gliding at a <strong>steady speed</strong>!
+              </p>
+            </div>
+          </div>
+          <button data-demo="balanced-move" class="demo-btn tactile-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-display font-bold text-xs sm:text-sm shadow">
+            ⚖️ Prove It in 3D!
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: 5 Types of Scientific Enquiry Matcher (6TWSp.02) -->
+      <div id="panel-enquiry" class="tab-panel hidden p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display font-bold text-xl text-slate-900">5 Types of Scientific Enquiry Matcher (6TWSp.02)</h2>
+            <p class="text-sm text-slate-600">Read each real force investigation below and choose which Cambridge enquiry type scientists would use!</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="enquiry-score-badge" class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-display font-bold text-sm">
+              Score: 0 / 5
+            </span>
+            <button id="btn-check-enquiry" class="tactile-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-sm shadow">
+              ✔ Check Matches
+            </button>
+            <button id="btn-reset-enquiry" class="tactile-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-sm border border-slate-300">
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+
+        <div id="enquiry-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- Populated cleanly via JS -->
+        </div>
+      </div>
+
+      <!-- TAB 3: Target-Zone Force Challenge Arcade -->
+      <div id="panel-arcade" class="tab-panel hidden p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="font-display font-bold text-xl text-slate-900 flex items-center gap-2">
+              <span>🎯</span> Target-Zone Force Challenge Arcade
+            </h2>
+            <p class="text-sm text-slate-600">Use your knowledge of friction and balanced forces to beat all 6 Arena Missions!</p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="px-4 py-2 rounded-2xl bg-amber-50 border-2 border-amber-300 text-center">
+              <div class="text-[10px] uppercase font-bold text-amber-700">Arcade Score</div>
+              <div id="arcade-total-score" class="font-display font-bold text-lg text-slate-900">0 pts</div>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-center">
+              <div class="text-[10px] uppercase font-bold text-emerald-700">Cleared</div>
+              <div id="arcade-cleared-count" class="font-display font-bold text-lg text-emerald-800">0 / 6</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mission Selector Cards -->
+        <div id="arcade-missions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- Populated cleanly via JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. WEB AUDIO SYNTHESISER (100% OFFLINE SFX)
+      // ============================================================
+      var audioCtx = null;
+      var isMuted = false;
+
+      function ensureAudio() {
+        if (isMuted) return null;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          return null;
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, endFreq, duration, type, volume, delay) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        var t0 = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        if (endFreq && endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + duration);
+        }
+        gain.gain.setValueAtTime(volume || 0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      }
+
+      var sfx = {
+        click: function () { playTone(520, 680, 0.06, 'triangle', 0.09); },
+        cannon: function () {
+          playTone(130, 55, 0.25, 'sawtooth', 0.18, 0);
+          playTone(280, 640, 0.22, 'triangle', 0.14, 0.02);
+        },
+        deflect: function () {
+          playTone(620, 980, 0.12, 'sine', 0.15, 0);
+          playTone(980, 440, 0.14, 'triangle', 0.1, 0.08);
+        },
+        squash: function () {
+          playTone(300, 120, 0.22, 'sine', 0.18, 0);
+          playTone(140, 420, 0.24, 'triangle', 0.15, 0.24);
+        },
+        balanceLock: function () {
+          playTone(440, 440, 0.25, 'sine', 0.11, 0);
+          playTone(554.37, 554.37, 0.25, 'sine', 0.11, 0.06);
+          playTone(659.25, 659.25, 0.32, 'triangle', 0.12, 0.12);
+        },
+        surface: function (key) {
+          if (key === 'ice') {
+            playTone(1100, 1550, 0.16, 'sine', 0.1, 0);
+            playTone(1400, 1800, 0.14, 'sine', 0.08, 0.05);
+          } else if (key === 'wood') {
+            playTone(260, 170, 0.1, 'triangle', 0.16, 0);
+          } else {
+            playTone(150, 90, 0.14, 'sawtooth', 0.09, 0);
+          }
+        },
+        success: function () {
+          var notes = [523.25, 659.25, 783.99, 1046.5];
+          for (var i = 0; i < notes.length; i++) {
+            playTone(notes[i], notes[i], 0.22, 'triangle', 0.15, i * 0.09);
+          }
+        },
+        tryAgain: function () {
+          playTone(320, 260, 0.16, 'triangle', 0.13, 0);
+          playTone(240, 190, 0.22, 'triangle', 0.13, 0.14);
+        }
+      };
+
+      // ============================================================
+      // 2. PHYSICS CONSTANTS & SIMULATION STATE
+      // ============================================================
+      var MASS_KG = 4.0;
+      var GRAVITY_N = 40;
+      var NORMAL_N = 40;
+      var LAUNCH_X = -5.5;        // Corresponds to 0.0 m on the track ruler
+      var TRACK_MIN_X = -6.4;
+      var TRACK_MAX_X = 6.7;      // Corresponds to 12.2 m
+      var TRACK_HALF_Z = 2.05;
+
+      var SURFACES = {
+        ice: {
+          key: 'ice',
+          name: 'Smooth Ice',
+          icon: '🧊',
+          frictionMax: 8,
+          desc: 'Low Friction — glides almost forever!',
+          sparkColor: 0x67e8f9,
+          ringColor: 0x38bdf8,
+          roughness: 0.12,
+          metalness: 0.22
+        },
+        wood: {
+          key: 'wood',
+          name: 'Polished Wood',
+          icon: '🪵',
+          frictionMax: 24,
+          desc: 'Medium Friction — smooth, controlled slide',
+          sparkColor: 0xfbbf24,
+          ringColor: 0xf59e0b,
+          roughness: 0.42,
+          metalness: 0.08
+        },
+        grass: {
+          key: 'grass',
+          name: 'Thick Grass',
+          icon: '🌿',
+          frictionMax: 48,
+          desc: 'High Friction — stops quickly!',
+          sparkColor: 0x4ade80,
+          ringColor: 0x22c55e,
+          roughness: 0.92,
+          metalness: 0.0
+        }
+      };
+
+      var state = {
+        surface: 'wood',
+        skin: 'puck',        // 'puck' or 'ball'
+        showArrows: true,
+        pushSliderN: 0,      // User slider 0..80 N
+        activePushN: 0,      // Actual current push force
+        frictionN: 0,        // Actual friction force magnitude (acts opposite motion / push)
+        frictionDir: -1,     // -1 points left (-X), +1 points right (+X)
+        netForceX: 0,
+        posX: LAUNCH_X,
+        posZ: 0,
+        velX: 0,
+        velZ: 0,
+        steadyLocked: false,
+        pulseTimer: 0,       // > 0 during 1.0s Cannon Pulse
+        pulseForceN: 0,
+        pulseAwaitingStop: false,
+        sideTimer: 0,
+        sideDir: 0,          // -1 = Left (-Z in side/3D view), +1 = Right (+Z)
+        squashTimer: 0,
+        treadmillOffset: 0,
+        // Arcade state
+        activeMission: null,
+        clearedMissions: {},
+        arcadeScore: 0,
+        balanceHoldSec: 0,
+        missionEvaluated: false
+      };
+
+      // ============================================================
+      // 3. ARCADE MISSIONS & ENQUIRY MATCHER DATA
+      // ============================================================
+      var MISSIONS = [
+        {
+          id: 'm1',
+          num: 1,
+          type: 'target',
+          title: 'Wood Track Precision',
+          surfaceLock: 'wood',
+          targetMin: 6.5,
+          targetMax: 9.0,
+          points: 100,
+          brief: 'On Polished Wood (24 N friction), adjust Push Force and press "Fire 1s Pulse" so the puck stops inside the 6.5 m – 9.0 m gold zone!',
+          hint: 'Wood friction is 24 N. Try a Push Force between 50 N and 56 N!'
+        },
+        {
+          id: 'm2',
+          num: 2,
+          type: 'target',
+          title: 'Icy Glide Finesse',
+          surfaceLock: 'ice',
+          targetMin: 7.5,
+          targetMax: 10.0,
+          points: 120,
+          brief: 'On Smooth Ice (8 N friction), land inside the 7.5 m – 10.0 m gold zone with a gentle cannon pulse!',
+          hint: 'Low friction means a small push goes far! Try around 26 N to 30 N.'
+        },
+        {
+          id: 'm3',
+          num: 3,
+          type: 'balance',
+          title: 'Steady Speed Pilot (Wood)',
+          surfaceLock: 'wood',
+          holdGoal: 3.0,
+          points: 150,
+          brief: 'The puck is gliding on Polished Wood! Slide Push Force to match Friction so Net Force = 0 N, and hold Balanced Steady Speed for 3.0 seconds!',
+          hint: 'Match the Push Force slider to Polished Wood friction (24 N)!'
+        },
+        {
+          id: 'm4',
+          num: 4,
+          type: 'target',
+          title: 'Thick Grass Power Shot',
+          surfaceLock: 'grass',
+          targetMin: 4.0,
+          targetMax: 6.5,
+          points: 140,
+          brief: 'Thick Grass has huge friction (48 N)! Fire a powerful 1s Cannon Pulse to land inside the 4.0 m – 6.5 m gold zone.',
+          hint: 'You must beat 48 N first! Try a strong push between 70 N and 78 N.'
+        },
+        {
+          id: 'm5',
+          num: 5,
+          type: 'balance',
+          title: 'Steady Speed Pilot (Grass)',
+          surfaceLock: 'grass',
+          holdGoal: 3.0,
+          points: 160,
+          brief: 'Keep the puck cruising at Steady Speed across Thick Grass! Balance Forward Push against Grass Friction for 3.0 seconds.',
+          hint: 'Thick Grass friction is 48 N — set Push Force to 48 N!'
+        },
+        {
+          id: 'm6',
+          num: 6,
+          type: 'target',
+          title: 'Master Engineer Bullseye',
+          surfaceLock: null,
+          targetMin: 8.8,
+          targetMax: 10.4,
+          points: 200,
+          brief: 'Free choice! Pick ANY surface and ANY Push Force, then fire a 1s Pulse to stop inside the narrow 8.8 m – 10.4 m gold bullseye!',
+          hint: 'Both Smooth Ice (~28–30 N) and Polished Wood (~56–58 N) can hit this bullseye!'
+        }
+      ];
+
+      var ENQUIRY_TYPES = [
+        'Fair Testing',
+        'Observing Over Time',
+        'Identifying & Classifying',
+        'Pattern Seeking',
+        'Research'
+      ];
+
+      var ENQUIRY_ITEMS = [
+        {
+          id: 'e1',
+          icon: '🧪',
+          title: 'Surface Slide Distance Test',
+          prompt: 'Launching the same hover-puck with the exact same 50 N push on Ice, Wood, and Grass to measure how far it slides on each surface.',
+          answer: 'Fair Testing',
+          explain: 'We change only ONE variable (surface) and keep push force and puck mass the same — a classic Fair Test!'
+        },
+        {
+          id: 'e2',
+          icon: '⏱️',
+          title: 'Rolling Football Slowdown',
+          prompt: 'Recording a kicked football\'s speed every second for 8 seconds to watch how friction gradually slows it to a stop.',
+          answer: 'Observing Over Time',
+          explain: 'Measuring how speed changes second by second tracks a change happening over time!'
+        },
+        {
+          id: 'e3',
+          icon: '🗂️',
+          title: 'Sorting Sports Surfaces',
+          prompt: 'Grouping ice rinks, wooden gym floors, gravel paths, and rubber running tracks into low-friction, medium-friction, and high-friction sets.',
+          answer: 'Identifying & Classifying',
+          explain: 'Sorting and grouping materials by their shared friction properties is Identifying & Classifying!'
+        },
+        {
+          id: 'e4',
+          icon: '📈',
+          title: 'Mass vs Push Force Survey',
+          prompt: 'Testing 10 different sports balls of different masses to see if heavier balls always require a bigger force to reach the same speed.',
+          answer: 'Pattern Seeking',
+          explain: 'Looking for a link or trend between two measurements (mass and needed push force) is Pattern Seeking!'
+        },
+        {
+          id: 'e5',
+          icon: '📚',
+          title: 'Racing Tyres & Ice Skates',
+          prompt: 'Using science books and trusted websites to find out how Formula 1 tyres increase grip while ice skates minimise friction.',
+          answer: 'Research',
+          explain: 'Finding answers from secondary sources (books, experts, websites) that we cannot test in class is Research!'
+        }
+      ];
+
+      var enquirySelections = {};
+
+      // ============================================================
+      // 4. THREE.JS 3D SCENE SETUP (CLAY BOAT LAB STANDARD)
+      // ============================================================
+      var stageEl = document.getElementById('arena-stage');
+      var scene, camera, renderer;
+      var trackMesh, trackSurfaceTextures = {};
+      var puckGroup, puckModel, ballModel, puckGlowRing, puckCoreMesh;
+      var cannonGroup, cannonGlowRing, cannonCoilMat;
+      var leftEmitterRing, rightEmitterRing;
+      var squeezeClampFront, squeezeClampBack;
+      var targetZoneGroup, targetZoneMat;
+      var rulerTicksGroup;
+      var arrowsGroup;
+      var arrowGravity, arrowNormal, arrowPush, arrowFriction, arrowSide, arrowSqueezeLeft, arrowSqueezeRight;
+      var particles = [];
+      var particleGroup;
+      var trailDots = [];
+      var trailTimer = 0;
+
+      // Orbit Camera Spherical Rig
+      var orbit = {
+        theta: -0.32,       // Horizontal angle
+        phi: 1.06,          // Polar angle from +Y
+        radius: 14.5,
+        target: new THREE.Vector3(0.2, 0.5, 0),
+        goalTheta: -0.32,
+        goalPhi: 1.06,
+        goalRadius: 14.5,
+        goalTarget: new THREE.Vector3(0.2, 0.5, 0),
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pointerId: null
+      };
+
+      function createSurfaceTexture(type) {
+        var canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        var ctx = canvas.getContext('2d');
+
+        if (type === 'ice') {
+          var grad = ctx.createLinearGradient(0, 0, 512, 256);
+          grad.addColorStop(0, '#bae6fd');
+          grad.addColorStop(0.5, '#e0f2fe');
+          grad.addColorStop(1, '#7dd3fc');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 512, 256);
+          // Crystalline streaks
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 3;
+          for (var i = 0; i < 24; i++) {
+            ctx.beginPath();
+            var x0 = (i * 37) % 512;
+            ctx.moveTo(x0, 0);
+            ctx.lineTo(x0 + 85, 256);
+            ctx.stroke();
+          }
+          // Subtle lane grid
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.35)';
+          ctx.lineWidth = 2;
+          for (var gx = 0; gx < 512; gx += 64) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, 256);
+            ctx.stroke();
+          }
+        } else if (type === 'wood') {
+          ctx.fillStyle = '#d99b52';
+          ctx.fillRect(0, 0, 512, 256);
+          var plankColors = ['#d99b52', '#cf8e42', '#e1a862', '#c78338'];
+          var plankH = 32;
+          for (var row = 0; row < 8; row++) {
+            ctx.fillStyle = plankColors[row % plankColors.length];
+            ctx.fillRect(0, row * plankH, 512, plankH);
+            // Wood grain streaks
+            ctx.strokeStyle = 'rgba(120, 62, 16, 0.16)';
+            ctx.lineWidth = 1.5;
+            for (var g = 0; g < 6; g++) {
+              ctx.beginPath();
+              var gy = row * plankH + 4 + g * 5;
+              ctx.moveTo(0, gy);
+              ctx.bezierCurveTo(170, gy + 2, 340, gy - 2, 512, gy);
+              ctx.stroke();
+            }
+            // Plank seam
+            ctx.strokeStyle = 'rgba(92, 46, 12, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, row * plankH);
+            ctx.lineTo(512, row * plankH);
+            ctx.stroke();
+            // Vertical joint
+            var jx = ((row * 137) + 90) % 512;
+            ctx.beginPath();
+            ctx.moveTo(jx, row * plankH);
+            ctx.lineTo(jx, (row + 1) * plankH);
+            ctx.stroke();
+          }
+        } else {
+          // Thick Grass / Carpet
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(0, 0, 512, 256);
+          // Mow stripes
+          for (var sx = 0; sx < 512; sx += 64) {
+            ctx.fillStyle = (sx / 64) % 2 === 0 ? 'rgba(34, 197, 94, 0.28)' : 'rgba(20, 83, 45, 0.25)';
+            ctx.fillRect(sx, 0, 64, 256);
+          }
+          // Fibrous turf speckles
+          for (var b = 0; b < 2200; b++) {
+            var bx = (b * 73) % 512;
+            var by = (b * 131 + (b % 7) * 19) % 256;
+            ctx.fillStyle = b % 3 === 0 ? '#4ade80' : (b % 3 === 1 ? '#166534' : '#86efac');
+            ctx.fillRect(bx, by, 3, 2);
+          }
+        }
+
+        // Centre guide line
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.setLineDash([12, 10]);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 128);
+        ctx.lineTo(512, 128);
+        ctx.stroke();
+
+        var tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3.5, 1.2);
+        return tex;
+      }
+
+      function createFootballTexture() {
+        var canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Bold classic football pentagon patches
+        var patches = [
+          [64, 64], [192, 64], [320, 64], [448, 64],
+          [128, 128], [256, 128], [384, 128], [0, 128], [512, 128],
+          [64, 192], [192, 192], [320, 192], [448, 192]
+        ];
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 3;
+        for (var i = 0; i < patches.length; i++) {
+          var cx = patches[i][0];
+          var cy = patches[i][1];
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          for (var p = 0; p < 5; p++) {
+            var ang = (p * 2 * Math.PI) / 5 - Math.PI / 2;
+            var px = cx + Math.cos(ang) * 26;
+            var py = cy + Math.sin(ang) * 24;
+            if (p === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        // Bright neon seam band so rolling spin is unmistakably visible
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, 128);
+        ctx.lineTo(512, 128);
+        ctx.stroke();
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createRulerTexture() {
+        var canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 64;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 1024, 64);
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(1, 1, 1022, 62);
+
+        // Map -7.0 to +7.0 (14 units) across 1024 px; LAUNCH_X = -5.5 is 0 m
+        for (var m = 0; m <= 12; m++) {
+          var worldX = LAUNCH_X + m;
+          var u = (worldX - (-7.2)) / 14.4;
+          var px = u * 1024;
+          ctx.fillStyle = m === 0 ? '#34d399' : '#e2e8f0';
+          ctx.fillRect(px - 2, 0, 4, 22);
+          ctx.font = 'bold 24px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(m + 'm', px, 50);
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createForceArrow(colorHex) {
+        var group = new THREE.Group();
+
+        var shaftMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.45,
+          roughness: 0.25,
+          metalness: 0.2
+        });
+
+        var shaftGeo = new THREE.CylinderGeometry(0.085, 0.085, 1, 16);
+        var shaft = new THREE.Mesh(shaftGeo, shaftMat);
+        shaft.position.y = 0.5;
+        group.add(shaft);
+
+        var headGeo = new THREE.ConeGeometry(0.21, 0.42, 18);
+        var head = new THREE.Mesh(headGeo, shaftMat);
+        head.position.y = 1.0;
+        group.add(head);
+
+        // Touching contact collar sphere at local origin (0,0,0)
+        var dotGeo = new THREE.SphereGeometry(0.11, 12, 12);
+        var dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        var dot = new THREE.Mesh(dotGeo, dotMat);
+        group.add(dot);
+
+        group.userData = {
+          shaft: shaft,
+          head: head,
+          tipLocal: new THREE.Vector3(0, 1, 0)
+        };
+        return group;
+      }
+
+      function setArrowNewtons(arrow, newtons) {
+        if (!state.showArrows || newtons < 0.5) {
+          arrow.visible = false;
+          return;
+        }
+        arrow.visible = true;
+        // Strictly proportional total length: 0.048 world units per Newton
+        var totalLen = newtons * 0.048;
+        var headLen = Math.min(0.42, totalLen * 0.46);
+        var shaftLen = Math.max(0.04, totalLen - headLen);
+
+        var ud = arrow.userData;
+        ud.shaft.scale.set(1, shaftLen, 1);
+        ud.shaft.position.y = shaftLen * 0.5;
+
+        var headScale = headLen / 0.42;
+        ud.head.scale.set(Math.max(0.65, headScale), headScale, Math.max(0.65, headScale));
+        ud.head.position.y = shaftLen + headLen * 0.5;
+        ud.tipLocal.set(0, totalLen + 0.22, 0);
+      }
+
+      function initThree() {
+        try {
+          if (typeof THREE === 'undefined') {
+            throw new Error('Three.js failed to load');
+          }
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0b1120);
+          scene.fog = new THREE.FogExp2(0x0b1120, 0.018);
+
+          var w = stageEl.clientWidth || 640;
+          var h = stageEl.clientHeight || 480;
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          stageEl.appendChild(renderer.domElement);
+
+          // Studio + Neon Arena Lighting
+          var hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.85);
+          scene.add(hemi);
+
+          var dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+          dirLight.position.set(6, 13, 8);
+          dirLight.castShadow = true;
+          dirLight.shadow.mapSize.width = 1024;
+          dirLight.shadow.mapSize.height = 1024;
+          dirLight.shadow.camera.left = -10;
+          dirLight.shadow.camera.right = 10;
+          dirLight.shadow.camera.top = 6;
+          dirLight.shadow.camera.bottom = -6;
+          scene.add(dirLight);
+
+          var rimLight = new THREE.PointLight(0x38bdf8, 0.9, 25);
+          rimLight.position.set(-7, 4, -5);
+          scene.add(rimLight);
+
+          var warmFill = new THREE.PointLight(0x10b981, 0.6, 22);
+          warmFill.position.set(7, 3, 5);
+          scene.add(warmFill);
+
+          // Lower Lab Grid Floor (gives clear depth below the elevated glass arena so Gravity arrow shines!)
+          var gridHelper = new THREE.GridHelper(34, 34, 0x1e3a5f, 0x172554);
+          gridHelper.position.y = -2.4;
+          scene.add(gridHelper);
+
+          // Build Elevated Neon-Trimmed Tabletop Arena
+          buildArenaTable();
+
+          // Build Force-Cannon Launcher & Side Emitters
+          buildCannonAndEmitters();
+
+          // Build Hover-Puck & Football Actor
+          buildPuckAndBall();
+
+          // Build Squeeze Force Clamps
+          buildSqueezeClamps();
+
+          // Build Target Zone Overlay (hidden until Target Mission active)
+          buildTargetZone();
+
+          // Build 3D Proportional Touching Force Arrows
+          arrowsGroup = new THREE.Group();
+          scene.add(arrowsGroup);
+
+          arrowGravity = createForceArrow(0xf43f5e);
+          arrowGravity.rotation.z = Math.PI; // Points straight DOWN (-Y)
+          arrowsGroup.add(arrowGravity);
+
+          arrowNormal = createForceArrow(0x38bdf8);
+          // Default points straight UP (+Y)
+          arrowsGroup.add(arrowNormal);
+
+          arrowPush = createForceArrow(0x10b981);
+          arrowPush.rotation.z = -Math.PI / 2; // Points FORWARD (+X)
+          arrowsGroup.add(arrowPush);
+
+          arrowFriction = createForceArrow(0xf97316);
+          arrowFriction.rotation.z = Math.PI / 2; // Points BACKWARD (-X)
+          arrowsGroup.add(arrowFriction);
+
+          arrowSide = createForceArrow(0xe879f9);
+          arrowSide.visible = false;
+          arrowsGroup.add(arrowSide);
+
+          arrowSqueezeLeft = createForceArrow(0x8b5cf6);
+          arrowSqueezeLeft.rotation.x = Math.PI / 2; // Points +Z
+          arrowSqueezeLeft.visible = false;
+          arrowsGroup.add(arrowSqueezeLeft);
+
+          arrowSqueezeRight = createForceArrow(0x8b5cf6);
+          arrowSqueezeRight.rotation.x = -Math.PI / 2; // Points -Z
+          arrowSqueezeRight.visible = false;
+          arrowsGroup.add(arrowSqueezeRight);
+
+          // Particles & Motion Trail Group
+          particleGroup = new THREE.Group();
+          scene.add(particleGroup);
+
+          // Pointer Controls (setPointerCapture Drag-to-Orbit + Zoom)
+          setupOrbitControls(renderer.domElement);
+
+          // Resize Listener
+          window.addEventListener('resize', handleResize);
+          handleResize();
+
+          // Initial camera update
+          updateCameraPosition(true);
+
+          // Start Render Loop
+          lastFrameTime = performance.now();
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('3D Init Error:', err);
+          var fb = document.getElementById('webgl-fallback');
+          if (fb) fb.classList.remove('hidden');
+        }
+      }
+
+      function buildArenaTable() {
+        trackSurfaceTextures.ice = createSurfaceTexture('ice');
+        trackSurfaceTextures.wood = createSurfaceTexture('wood');
+        trackSurfaceTextures.grass = createSurfaceTexture('grass');
+
+        // Translucent Track Surface Slab (lets downward Gravity arrow show through clearly!)
+        var trackGeo = new THREE.BoxGeometry(14.4, 0.16, 4.6);
+        var trackMat = new THREE.MeshStandardMaterial({
+          map: trackSurfaceTextures.wood,
+          roughness: 0.42,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 0.84
+        });
+        trackMesh = new THREE.Mesh(trackGeo, trackMat);
+        trackMesh.position.set(0, -0.08, 0);
+        trackMesh.receiveShadow = true;
+        scene.add(trackMesh);
+
+        // Glowing Neon Outer Frame Rails
+        var railMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.3,
+          metalness: 0.75
+        });
+        var neonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+        // Back & Front Bumper Rails
+        var sideRailGeo = new THREE.BoxGeometry(14.6, 0.36, 0.22);
+        var backRail = new THREE.Mesh(sideRailGeo, railMat);
+        backRail.position.set(0, 0.08, -2.41);
+        scene.add(backRail);
+
+        var frontRail = new THREE.Mesh(sideRailGeo, railMat);
+        frontRail.position.set(0, 0.08, 2.41);
+        scene.add(frontRail);
+
+        // Neon Trim Strips along rails
+        var trimGeo = new THREE.BoxGeometry(14.5, 0.06, 0.06);
+        var trimBack = new THREE.Mesh(trimGeo, neonMat);
+        trimBack.position.set(0, 0.28, -2.35);
+        scene.add(trimBack);
+
+        var trimFront = new THREE.Mesh(trimGeo, neonMat);
+        trimFront.position.set(0, 0.28, 2.35);
+        scene.add(trimFront);
+
+        // Right End-Bumper
+        var endRailGeo = new THREE.BoxGeometry(0.24, 0.42, 5.04);
+        var rightRail = new THREE.Mesh(endRailGeo, railMat);
+        rightRail.position.set(7.22, 0.1, 0);
+        scene.add(rightRail);
+
+        var rightNeon = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 4.7), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+        rightNeon.position.set(7.08, 0.2, 0);
+        scene.add(rightNeon);
+
+        // Left Backstop behind Cannon
+        var leftRail = new THREE.Mesh(endRailGeo, railMat);
+        leftRail.position.set(-7.22, 0.1, 0);
+        scene.add(leftRail);
+
+        // Metre Ruler Strip on Front Edge
+        var rulerTex = createRulerTexture();
+        var rulerGeo = new THREE.PlaneGeometry(14.4, 0.56);
+        var rulerMat = new THREE.MeshBasicMaterial({ map: rulerTex });
+        var rulerMesh = new THREE.Mesh(rulerGeo, rulerMat);
+        rulerMesh.position.set(0, -0.02, 2.54);
+        rulerMesh.rotation.x = -0.25;
+        scene.add(rulerMesh);
+
+        // 0 m Start Line Glowing Bar on Surface
+        var startLine = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.12, 4.5),
+          new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85 })
+        );
+        startLine.rotation.x = -Math.PI / 2;
+        startLine.position.set(LAUNCH_X, 0.012, 0);
+        scene.add(startLine);
+
+        // 4 Sleek Arena Support Legs
+        var legGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.3, 12);
+        var legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 });
+        var legPos = [[-6.5, -1.25, -2.1], [6.5, -1.25, -2.1], [-6.5, -1.25, 2.1], [6.5, -1.25, 2.1]];
+        for (var i = 0; i < legPos.length; i++) {
+          var leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(legPos[i][0], legPos[i][1], legPos[i][2]);
+          scene.add(leg);
+        }
+      }
+
+      function buildCannonAndEmitters() {
+        cannonGroup = new THREE.Group();
+        cannonGroup.position.set(-6.75, 0.45, 0);
+
+        var bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.25 });
+        cannonCoilMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x10b981,
+          emissiveIntensity: 0.35,
+          roughness: 0.2
+        });
+
+        var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.95, 20), bodyMat);
+        barrel.rotation.z = -Math.PI / 2;
+        cannonGroup.add(barrel);
+
+        cannonGlowRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 24), cannonCoilMat);
+        cannonGlowRing.rotation.y = Math.PI / 2;
+        cannonGlowRing.position.x = 0.46;
+        cannonGroup.add(cannonGlowRing);
+
+        var base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 1.1), bodyMat);
+        base.position.y = -0.22;
+        cannonGroup.add(base);
+
+        scene.add(cannonGroup);
+
+        // Side Deflector Wave Rings (flash when Tap Left / Tap Right clicked)
+        var ringMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+        leftEmitterRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), ringMat.clone());
+        leftEmitterRing.position.set(0, 0.45, -2.2);
+        scene.add(leftEmitterRing);
+
+        rightEmitterRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), ringMat.clone());
+        rightEmitterRing.position.set(0, 0.45, 2.2);
+        scene.add(rightEmitterRing);
+      }
+
+      function buildPuckAndBall() {
+        puckGroup = new THREE.Group();
+        puckGroup.position.set(LAUNCH_X, 0, 0);
+        scene.add(puckGroup);
+
+        // --- HOVER-PUCK MODEL ---
+        puckModel = new THREE.Group();
+
+        var puckBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.62, 0.68, 0.30, 32),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.22 })
+        );
+        puckBody.position.y = 0.22;
+        puckBody.castShadow = true;
+        puckModel.add(puckBody);
+
+        var puckCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.52, 0.12, 24),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.2 })
+        );
+        puckCap.position.y = 0.40;
+        puckModel.add(puckCap);
+
+        puckGlowRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.63, 0.055, 14, 32),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        puckGlowRing.rotation.x = Math.PI / 2;
+        puckGlowRing.position.y = 0.23;
+        puckModel.add(puckGlowRing);
+
+        // Rotating Neon Gyro Core on top
+        puckCoreMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.08, 6),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.7 })
+        );
+        puckCoreMesh.position.y = 0.46;
+        puckModel.add(puckCoreMesh);
+
+        // Soft hover under-glow disc
+        var underGlow = new THREE.Mesh(
+          new THREE.CircleGeometry(0.75, 28),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32 })
+        );
+        underGlow.rotation.x = -Math.PI / 2;
+        underGlow.position.y = 0.02;
+        puckModel.add(underGlow);
+
+        puckGroup.add(puckModel);
+
+        // --- FOOTBALL MODEL ---
+        var ballTex = createFootballTexture();
+        ballModel = new THREE.Mesh(
+          new THREE.SphereGeometry(0.56, 32, 24),
+          new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.42, metalness: 0.05 })
+        );
+        ballModel.position.y = 0.56;
+        ballModel.castShadow = true;
+        ballModel.visible = false;
+        puckGroup.add(ballModel);
+      }
+
+      function buildSqueezeClamps() {
+        var clampMat = new THREE.MeshStandardMaterial({
+          color: 0x8b5cf6,
+          emissive: 0x7c3aed,
+          emissiveIntensity: 0.55,
+          transparent: true,
+          opacity: 0.85,
+          roughness: 0.2
+        });
+        var clampGeo = new THREE.BoxGeometry(0.95, 0.55, 0.16);
+        squeezeClampFront = new THREE.Mesh(clampGeo, clampMat);
+        squeezeClampFront.visible = false;
+        scene.add(squeezeClampFront);
+
+        squeezeClampBack = new THREE.Mesh(clampGeo, clampMat);
+        squeezeClampBack.visible = false;
+        scene.add(squeezeClampBack);
+      }
+
+      function buildTargetZone() {
+        targetZoneGroup = new THREE.Group();
+        targetZoneMat = new THREE.MeshBasicMaterial({
+          color: 0xfacc15,
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide
+        });
+        var pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 4.35), targetZoneMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.y = 0.025;
+        targetZoneGroup.add(pad);
+
+        // Glowing gold border bars
+        var barMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+        var leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 4.4), barMat);
+        leftBar.position.set(-0.5, 0.07, 0);
+        targetZoneGroup.add(leftBar);
+
+        var rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 4.4), barMat);
+        rightBar.position.set(0.5, 0.07, 0);
+        targetZoneGroup.add(rightBar);
+
+        targetZoneGroup.visible = false;
+        scene.add(targetZoneGroup);
+      }
+
+      function updateTargetZoneVisual(mission) {
+        if (!targetZoneGroup) return;
+        if (!mission || mission.type !== 'target') {
+          targetZoneGroup.visible = false;
+          return;
+        }
+        var width = mission.targetMax - mission.targetMin;
+        var centreM = (mission.targetMin + mission.targetMax) * 0.5;
+        targetZoneGroup.position.set(LAUNCH_X + centreM, 0, 0);
+        targetZoneGroup.scale.set(width, 1, 1);
+        targetZoneGroup.visible = true;
+      }
+
+      // ============================================================
+      // 5. ORBIT CONTROLS (setPointerCapture + Wheel Zoom + Presets)
+      // ============================================================
+      function setupOrbitControls(domEl) {
+        domEl.addEventListener('pointerdown', function (e) {
+          orbit.dragging = true;
+          orbit.pointerId = e.pointerId;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+          ensureAudio();
+        });
+
+        domEl.addEventListener('pointermove', function (e) {
+          if (!orbit.dragging || e.pointerId !== orbit.pointerId) return;
+          var dx = e.clientX - orbit.lastX;
+          var dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+
+          orbit.goalTheta -= dx * 0.0075;
+          orbit.goalPhi = Math.max(0.18, Math.min(1.48, orbit.goalPhi - dy * 0.0065));
+        });
+
+        function endDrag(e) {
+          if (orbit.dragging && e.pointerId === orbit.pointerId) {
+            orbit.dragging = false;
+            try { domEl.releasePointerCapture(e.pointerId); } catch (err) {}
+          }
+        }
+        domEl.addEventListener('pointerup', endDrag);
+        domEl.addEventListener('pointercancel', endDrag);
+
+        domEl.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          orbit.goalRadius = Math.max(7.5, Math.min(23.5, orbit.goalRadius + e.deltaY * 0.01));
+        }, { passive: false });
+      }
+
+      function setCameraPreset(preset) {
+        sfx.click();
+        if (preset === '3d') {
+          orbit.goalTheta = -0.32;
+          orbit.goalPhi = 1.06;
+          orbit.goalRadius = 14.5;
+          orbit.goalTarget.set(0.2, 0.5, 0);
+        } else if (preset === 'side') {
+          orbit.goalTheta = 0;
+          orbit.goalPhi = 1.44;
+          orbit.goalRadius = 15.2;
+          orbit.goalTarget.set(0.2, 0.45, 0);
+        } else if (preset === 'top') {
+          orbit.goalTheta = 0;
+          orbit.goalPhi = 0.16;
+          orbit.goalRadius = 16.5;
+          orbit.goalTarget.set(0.2, 0, 0);
+        }
+        var btns = document.querySelectorAll('.cam-btn');
+        for (var i = 0; i < btns.length; i++) {
+          var active = btns[i].getAttribute('data-cam') === preset;
+          btns[i].className = active
+            ? 'cam-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-sky-500 text-white shadow'
+            : 'cam-btn tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-semibold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      }
+
+      function updateCameraPosition(instant) {
+        var lerp = instant ? 1 : 0.12;
+        orbit.theta += (orbit.goalTheta - orbit.theta) * lerp;
+        orbit.phi += (orbit.goalPhi - orbit.phi) * lerp;
+        orbit.radius += (orbit.goalRadius - orbit.radius) * lerp;
+        orbit.target.lerp(orbit.goalTarget, lerp);
+
+        var sinP = Math.sin(orbit.phi);
+        var x = orbit.target.x + orbit.radius * sinP * Math.sin(orbit.theta);
+        var y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        var z = orbit.target.z + orbit.radius * sinP * Math.cos(orbit.theta);
+        camera.position.set(x, y, z);
+        camera.lookAt(orbit.target);
+      }
+
+      function handleResize() {
+        if (!renderer || !camera || !stageEl) return;
+        var w = stageEl.clientWidth || 640;
+        var h = stageEl.clientHeight || 480;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+      }
+
+      // ============================================================
+      // 6. PARTICLES & MOTION TRAIL
+      // ============================================================
+      function spawnFrictionSparks(speed, surfaceObj) {
+        if (particles.length > 75) return;
+        var count = surfaceObj.key === 'grass' ? 3 : (surfaceObj.key === 'wood' ? 2 : 1);
+        for (var i = 0; i < count; i++) {
+          var size = surfaceObj.key === 'grass' ? 0.08 : 0.06;
+          var mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(size, size, size),
+            new THREE.MeshBasicMaterial({ color: surfaceObj.sparkColor, transparent: true, opacity: 0.95 })
+          );
+          mesh.position.set(
+            state.posX - 0.55 + (Math.random() - 0.5) * 0.2,
+            0.12 + Math.random() * 0.12,
+            state.posZ + (Math.random() - 0.5) * 0.55
+          );
+          particleGroup.add(mesh);
+          particles.push({
+            mesh: mesh,
+            vx: -Math.sign(state.velX || 1) * (1.2 + Math.random() * 2.2),
+            vy: 0.8 + Math.random() * 1.8,
+            vz: (Math.random() - 0.5) * 1.6,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.55
+          });
+        }
+      }
+
+      function spawnTrailDot() {
+        if (trailDots.length > 42) {
+          var oldest = trailDots.shift();
+          particleGroup.remove(oldest.mesh);
+        }
+        var dot = new THREE.Mesh(
+          new THREE.CircleGeometry(0.11, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+        );
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set(state.posX, 0.03, state.posZ);
+        particleGroup.add(dot);
+        trailDots.push({ mesh: dot, life: 1.6, maxLife: 1.6 });
+      }
+
+      function clearTrailAndParticles() {
+        for (var i = 0; i < particles.length; i++) particleGroup.remove(particles[i].mesh);
+        for (var j = 0; j < trailDots.length; j++) particleGroup.remove(trailDots[j].mesh);
+        particles = [];
+        trailDots = [];
+      }
+
+      // ============================================================
+      // 7. PHYSICS STEP & REAL-TIME FORCE ENGINE
+      // ============================================================
+      var lastFrameTime = 0;
+
+      function stepPhysics(dt) {
+        var surf = SURFACES[state.surface];
+        var fMax = surf.frictionMax;
+
+        // 1. Determine current Forward Push Force
+        if (state.pulseTimer > 0) {
+          state.pulseTimer = Math.max(0, state.pulseTimer - dt);
+          state.activePushN = state.pulseForceN;
+          if (state.pulseTimer === 0) {
+            state.activePushN = 0;
+            state.pushSliderN = 0;
+            document.getElementById('slider-push').value = 0;
+            document.getElementById('push-val-badge').textContent = '0 N';
+          }
+        } else {
+          state.activePushN = state.pushSliderN;
+        }
+
+        // 2. Side Deflector Timer
+        var fSideZ = 0;
+        if (state.sideTimer > 0) {
+          state.sideTimer = Math.max(0, state.sideTimer - dt);
+          fSideZ = state.sideDir * 36;
+        }
+
+        // 3. Squash Timer
+        if (state.squashTimer > 0) {
+          state.squashTimer = Math.max(0, state.squashTimer - dt);
+        }
+
+        // 4. Longitudinal Friction & Net Force (6Pf.03 / 6Pf.04 accurate!)
+        var speedX = Math.abs(state.velX);
+        var moving = speedX > 0.04;
+
+        if (!moving) {
+          // Stationary: static friction matches Push up to fMax
+          if (state.activePushN <= fMax) {
+            state.frictionN = state.activePushN;
+            state.frictionDir = -1;
+            state.netForceX = 0;
+            state.velX = 0;
+          } else {
+            state.frictionN = fMax;
+            state.frictionDir = -1;
+            state.netForceX = state.activePushN - fMax;
+          }
+        } else {
+          // Moving: kinetic friction equals fMax opposing velocity
+          state.frictionN = fMax;
+          state.frictionDir = state.velX > 0 ? -1 : 1;
+          state.netForceX = state.activePushN + state.frictionDir * fMax;
+        }
+
+        // Integrate X velocity
+        var prevVelX = state.velX;
+        var accelX = state.netForceX / MASS_KG;
+        state.velX += accelX * dt;
+
+        // Prevent friction from reversing direction when stopping from a slide
+        if (state.activePushN === 0 && prevVelX > 0 && state.velX < 0) {
+          state.velX = 0;
+        }
+        if (state.activePushN === 0 && prevVelX < 0 && state.velX > 0) {
+          state.velX = 0;
+        }
+
+        // Clamp top speed for visual clarity
+        state.velX = Math.max(-12, Math.min(12, state.velX));
+
+        // Integrate Z velocity (Side Deflector motion + transverse friction)
+        var accelZ = fSideZ / MASS_KG;
+        if (Math.abs(state.velZ) > 0.03) {
+          var fzDrag = -Math.sign(state.velZ) * (fMax * 0.45) / MASS_KG;
+          var nextVz = state.velZ + (accelZ + fzDrag) * dt;
+          if (fSideZ === 0 && Math.sign(nextVz) !== Math.sign(state.velZ)) {
+            state.velZ = 0;
+          } else {
+            state.velZ = nextVz;
+          }
+        } else {
+          state.velZ += accelZ * dt;
+        }
+
+        // Treadmill Mode: When Balanced Steady Speed is locked OR during a Balance Hold Mission,
+        // keep puck near centre of track and scroll floor texture so it cruises seamlessly forever!
+        var isBalanceMission = state.activeMission && state.activeMission.type === 'balance';
+        var useTreadmill = (state.steadyLocked || isBalanceMission) && Math.abs(state.velX) > 0.1;
+
+        if (useTreadmill) {
+          // Smoothly centre puck around x = 0 while scrolling the floor texture beneath it!
+          state.posX += (0 - state.posX) * Math.min(1, dt * 3.5);
+          state.treadmillOffset += state.velX * dt * 0.24;
+          var tex = trackSurfaceTextures[state.surface];
+          if (tex) tex.offset.x = state.treadmillOffset;
+        } else {
+          state.posX += state.velX * dt;
+        }
+
+        state.posZ += state.velZ * dt;
+
+        // Arena Side Rail Bounce
+        if (state.posZ > TRACK_HALF_Z - 0.65) {
+          state.posZ = TRACK_HALF_Z - 0.65;
+          state.velZ = -Math.abs(state.velZ) * 0.6;
+          sfx.click();
+        } else if (state.posZ < -(TRACK_HALF_Z - 0.65)) {
+          state.posZ = -(TRACK_HALF_Z - 0.65);
+          state.velZ = Math.abs(state.velZ) * 0.6;
+          sfx.click();
+        }
+
+        // Right End-Bumper Handling
+        if (state.posX > TRACK_MAX_X) {
+          state.posX = TRACK_MAX_X;
+          if (state.pulseAwaitingStop) {
+            state.velX = 0; // Stopped by bumper -> overshoot evaluated!
+          } else if (state.activePushN > fMax) {
+            // In Sandbox continuous push, scroll texture at end bumper so acceleration still feels alive
+            state.treadmillOffset += state.velX * dt * 0.24;
+            var texR = trackSurfaceTextures[state.surface];
+            if (texR) texR.offset.x = state.treadmillOffset;
+          } else {
+            state.velX = -Math.abs(state.velX) * 0.35;
+          }
+        }
+        if (state.posX < TRACK_MIN_X) {
+          state.posX = TRACK_MIN_X;
+          state.velX = Math.max(0, state.velX);
+        }
+
+        // Evaluate Target-Zone Landing Mission when Cannon Pulse finishes sliding
+        if (state.pulseAwaitingStop && state.pulseTimer === 0 && Math.abs(state.velX) < 0.04) {
+          state.pulseAwaitingStop = false;
+          evaluateTargetMission();
+        }
+
+        // Evaluate Balanced Steady Speed Hold Mission
+        if (isBalanceMission && !state.missionEvaluated) {
+          var balancedAndMoving = Math.abs(state.netForceX) < 0.5 && Math.abs(state.velX) > 0.5;
+          if (balancedAndMoving) {
+            state.balanceHoldSec = Math.min(state.activeMission.holdGoal, state.balanceHoldSec + dt);
+            if (state.balanceHoldSec >= state.activeMission.holdGoal) {
+              state.missionEvaluated = true;
+              completeMission(state.activeMission, 'Awesome! Forward Push (' + state.activePushN + ' N) equalled Friction (' + fMax + ' N) — Balanced Steady Speed held for 3.0 s!');
+            }
+          } else {
+            state.balanceHoldSec = Math.max(0, state.balanceHoldSec - dt * 1.4);
+            // Keep a gentle baseline glide if student dropped push to 0 so they can recover!
+            if (Math.abs(state.velX) < 0.4) {
+              state.velX = 2.8;
+            }
+          }
+          updateBalanceHoldUI();
+        }
+
+        // Spawn Sparks & Trail Dots when sliding
+        var totalSpeed = Math.hypot(state.velX, state.velZ);
+        if (totalSpeed > 0.5) {
+          if (Math.random() < Math.min(0.85, totalSpeed * 0.14)) {
+            spawnFrictionSparks(totalSpeed, surf);
+          }
+          trailTimer += dt;
+          if (trailTimer > 0.06 && !useTreadmill) {
+            trailTimer = 0;
+            spawnTrailDot();
+          }
+        }
+
+        // Update Particles
+        for (var i = particles.length - 1; i >= 0; i--) {
+          var p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            particleGroup.remove(p.mesh);
+            particles.splice(i, 1);
+          } else {
+            p.vy -= 5.8 * dt;
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y = Math.max(0.04, p.mesh.position.y + p.vy * dt);
+            p.mesh.position.z += p.vz * dt;
+            p.mesh.material.opacity = p.life / p.maxLife;
+          }
+        }
+        for (var j = trailDots.length - 1; j >= 0; j--) {
+          var td = trailDots[j];
+          td.life -= dt;
+          if (td.life <= 0) {
+            particleGroup.remove(td.mesh);
+            trailDots.splice(j, 1);
+          } else {
+            td.mesh.material.opacity = (td.life / td.maxLife) * 0.5;
+          }
+        }
+      }
+
+      // ============================================================
+      // 8. VISUAL UPDATES (3D MESHES, ARROWS, LABELS & HUD)
+      // ============================================================
+      function updateVisuals(dt, elapsed) {
+        // Position Puck/Football
+        puckGroup.position.set(state.posX, 0, state.posZ);
+
+        // Squash & Stretch Deformation when Squeeze Button active
+        var sx = 1, sy = 1, sz = 1;
+        if (state.squashTimer > 0) {
+          var phase = 1 - (state.squashTimer / 1.7); // 0..1
+          var squeezeAmt = 0;
+          if (phase < 0.65) {
+            squeezeAmt = Math.sin((phase / 0.65) * Math.PI * 0.5);
+          } else {
+            // Springy wobble release!
+            var rel = (phase - 0.65) / 0.35;
+            squeezeAmt = Math.cos(rel * Math.PI * 2.5) * (1 - rel);
+          }
+          sz = 1 - 0.36 * squeezeAmt;
+          sx = 1 + 0.24 * squeezeAmt;
+          sy = 1 + 0.28 * squeezeAmt;
+
+          squeezeClampFront.visible = phase < 0.72;
+          squeezeClampBack.visible = phase < 0.72;
+          var clampDist = 1.25 - 0.68 * Math.max(0, squeezeAmt);
+          squeezeClampFront.position.set(state.posX, 0.42, state.posZ + clampDist);
+          squeezeClampBack.position.set(state.posX, 0.42, state.posZ - clampDist);
+        } else {
+          squeezeClampFront.visible = false;
+          squeezeClampBack.visible = false;
+        }
+        puckGroup.scale.set(sx, sy, sz);
+
+        // Hover-Puck subtle bob & gyro spin vs Football rolling rotation
+        if (state.skin === 'puck') {
+          puckModel.position.y = Math.sin(elapsed * 4.5) * 0.025;
+          puckCoreMesh.rotation.y += dt * (1.2 + Math.abs(state.velX) * 1.4);
+        } else {
+          ballModel.rotation.z -= (state.velX * dt) / 0.56;
+          ballModel.rotation.x += (state.velZ * dt) / 0.56;
+        }
+
+        // Glow ring colour reflects Balanced / Accelerating / Braking
+        var ringHex = 0x94a3b8;
+        if (state.squashTimer > 0) ringHex = 0xa855f7;
+        else if (state.sideTimer > 0) ringHex = 0xe879f9;
+        else if (Math.abs(state.netForceX) < 0.5 && Math.abs(state.velX) > 0.1) ringHex = 0x22d3ee;
+        else if (state.netForceX > 0.5) ringHex = 0x10b981;
+        else if (state.netForceX < -0.5) ringHex = 0xf97316;
+        puckGlowRing.material.color.setHex(ringHex);
+
+        // Force-Cannon visual recoil & glow
+        if (cannonCoilMat) {
+          var boost = state.activePushN / 80;
+          cannonCoilMat.emissiveIntensity = 0.25 + boost * 1.35;
+          cannonGlowRing.scale.setScalar(1 + boost * 0.18 + (state.pulseTimer > 0 ? Math.sin(elapsed * 28) * 0.06 : 0));
+        }
+
+        // Side Deflector Emitter Rings fade
+        if (state.sideTimer > 0) {
+          var ringOpacity = Math.min(0.9, state.sideTimer * 2.5);
+          if (state.sideDir > 0) {
+            leftEmitterRing.material.opacity = ringOpacity;
+            leftEmitterRing.position.x = state.posX;
+            leftEmitterRing.scale.setScalar(1 + (0.45 - state.sideTimer) * 2.4);
+          } else {
+            rightEmitterRing.material.opacity = ringOpacity;
+            rightEmitterRing.position.x = state.posX;
+            rightEmitterRing.scale.setScalar(1 + (0.45 - state.sideTimer) * 2.4);
+          }
+        } else {
+          leftEmitterRing.material.opacity = 0;
+          rightEmitterRing.material.opacity = 0;
+        }
+
+        // Target Zone gentle pulse
+        if (targetZoneGroup && targetZoneGroup.visible) {
+          targetZoneMat.opacity = 0.28 + Math.sin(elapsed * 4) * 0.10;
+        }
+
+        // --- UPDATE 4+ PROPORTIONAL TOUCHING 3D FORCE ARROWS ---
+        var radius = (state.skin === 'puck' ? 0.66 : 0.56) * sx;
+        var centerY = (state.skin === 'puck' ? 0.28 : 0.56) * sy;
+        var topY = (state.skin === 'puck' ? 0.50 : 1.12) * sy;
+
+        // Gravity (touches bottom edge, points straight DOWN)
+        arrowGravity.position.set(state.posX, 0.04, state.posZ);
+        setArrowNewtons(arrowGravity, GRAVITY_N);
+
+        // Normal Force (touches top edge, points straight UP)
+        arrowNormal.position.set(state.posX, topY, state.posZ);
+        setArrowNewtons(arrowNormal, NORMAL_N);
+
+        // Applied Push (touches right edge, points FORWARD +X)
+        arrowPush.position.set(state.posX + radius, centerY, state.posZ);
+        setArrowNewtons(arrowPush, state.activePushN);
+
+        // Friction (touches left/trailing edge, points opposite motion/push)
+        if (state.frictionDir < 0) {
+          arrowFriction.position.set(state.posX - radius, centerY, state.posZ);
+          arrowFriction.rotation.z = Math.PI / 2;
+        } else {
+          arrowFriction.position.set(state.posX + radius, centerY, state.posZ);
+          arrowFriction.rotation.z = -Math.PI / 2;
+        }
+        setArrowNewtons(arrowFriction, state.frictionN);
+
+        // Temporary Side Deflector Arrow
+        if (state.sideTimer > 0 && state.showArrows) {
+          arrowSide.position.set(state.posX, centerY, state.posZ + state.sideDir * radius);
+          arrowSide.rotation.set(state.sideDir > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0);
+          setArrowNewtons(arrowSide, 36);
+        } else {
+          arrowSide.visible = false;
+        }
+
+        // Temporary Opposing Squeeze Arrows (tips touch puck edges cleanly!)
+        if (state.squashTimer > 0.45 && state.showArrows) {
+          var zEdge = (state.skin === 'puck' ? 0.66 : 0.56) * sz;
+          var sqLen = 30 * 0.048;
+          arrowSqueezeLeft.position.set(state.posX, centerY, state.posZ - zEdge - sqLen);
+          setArrowNewtons(arrowSqueezeLeft, 30);
+          arrowSqueezeRight.position.set(state.posX, centerY, state.posZ + zEdge + sqLen);
+          setArrowNewtons(arrowSqueezeRight, 30);
+        } else {
+          arrowSqueezeLeft.visible = false;
+          arrowSqueezeRight.visible = false;
+        }
+
+        // Project 3D Arrow Tips to 2D Floating Labels
+        updateFloatingTag('tag-gravity', arrowGravity, '⬇ Gravity: ' + GRAVITY_N + ' N');
+        updateFloatingTag('tag-normal', arrowNormal, '⬆ Normal: ' + NORMAL_N + ' N');
+        updateFloatingTag('tag-push', arrowPush, '➡ Push: ' + Math.round(state.activePushN) + ' N');
+        updateFloatingTag('tag-friction', arrowFriction, '⬅ Friction: ' + Math.round(state.frictionN) + ' N');
+        updateFloatingTag('tag-side', arrowSide, '↔ Side Push: 36 N');
+        updateFloatingTag('tag-squeeze', arrowSqueezeRight, '🖐 Squeeze: 30 N');
+
+        // Update Live HUD & Science Secret
+        updateTelemetryHUD();
+      }
+
+      var tempVec = new THREE.Vector3();
+      function updateFloatingTag(domId, arrowObj, text) {
+        var el = document.getElementById(domId);
+        if (!el) return;
+        if (!arrowObj || !arrowObj.visible || !state.showArrows) {
+          el.classList.add('hidden');
+          return;
+        }
+        tempVec.copy(arrowObj.userData.tipLocal);
+        arrowObj.localToWorld(tempVec);
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          el.classList.add('hidden');
+          return;
+        }
+        var w = stageEl.clientWidth;
+        var h = stageEl.clientHeight;
+        var sx = (tempVec.x * 0.5 + 0.5) * w;
+        var sy = (-tempVec.y * 0.5 + 0.5) * h;
+
+        if (sx < 24 || sx > w - 24 || sy < 24 || sy > h - 24) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = text;
+        el.style.left = sx + 'px';
+        el.style.top = sy + 'px';
+        el.classList.remove('hidden');
+      }
+
+      var lastSecretKey = '';
+      function updateTelemetryHUD() {
+        var distM = Math.max(0, state.posX - LAUNCH_X);
+        var speed = Math.hypot(state.velX, state.velZ);
+        var netX = Math.round(state.netForceX);
+
+        document.getElementById('hud-pos').textContent = distM.toFixed(1) + ' m';
+        document.getElementById('hud-speed').textContent = speed.toFixed(1) + ' m/s';
+        document.getElementById('hud-netforce').textContent = (netX > 0 ? '+' : '') + netX + ' N';
+
+        var pill = document.getElementById('hud-state-pill');
+        var secretKey = '';
+        var sTitle = '';
+        var sBody = '';
+        var sIcon = '💡';
+        var surf = SURFACES[state.surface];
+
+        if (state.squashTimer > 0.2) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-violet-600 text-white border border-violet-400 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>🖐️</span><span>FORCE • CHANGING SHAPE</span>';
+          secretKey = 'squash';
+          sIcon = '🖐️';
+          sTitle = 'Forces Can Change an Object\'s Shape!';
+          sBody = 'Two opposing 30 N forces squeeze the ' + (state.skin === 'puck' ? 'puck' : 'football') + ' inwards, flattening it before it springs back to its original shape.';
+        } else if (state.sideTimer > 0) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-fuchsia-600 text-white border border-fuchsia-400 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>↩️</span><span>UNBALANCED • CHANGING DIRECTION</span>';
+          secretKey = 'side';
+          sIcon = '↩️';
+          sTitle = 'Sideways Unbalanced Force Changes Direction!';
+          sBody = 'The 36 N Side Deflector push acts sideways with no equal opposite push, curving the path across the arena!';
+        } else if (Math.abs(state.netForceX) < 0.5 && speed > 0.15) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white border border-cyan-300 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>⚖️</span><span>BALANCED • STEADY SPEED</span>';
+          secretKey = 'balanced-moving-' + surf.key;
+          sIcon = '⚖️';
+          sTitle = 'Balanced Forces = Steady Speed!';
+          sBody = 'Look at the equal arrows! Forward Push (' + Math.round(state.activePushN) + ' N) equals ' + surf.name + ' Friction (' + surf.frictionMax + ' N). Net Force is 0 N, so speed stays completely steady!';
+        } else if (state.netForceX > 0.5) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-emerald-600 text-white border border-emerald-300 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>🚀</span><span>UNBALANCED • SPEEDING UP</span>';
+          secretKey = 'accel-' + surf.key;
+          sIcon = '🚀';
+          sTitle = 'Unbalanced Forward Force Speeds Up the Puck!';
+          sBody = 'Your Forward Push (' + Math.round(state.activePushN) + ' N) beats ' + surf.name + ' Friction (' + surf.frictionMax + ' N), leaving a +' + netX + ' N Net Force that accelerates it forward!';
+        } else if (state.netForceX < -0.5 && speed > 0.08) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-orange-500 text-white border border-orange-300 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>🛑</span><span>UNBALANCED • SLOWING DOWN</span>';
+          secretKey = 'brake-' + surf.key;
+          sIcon = '🛑';
+          sTitle = 'Friction Slows Moving Objects Down!';
+          sBody = surf.name + ' Friction (' + surf.frictionMax + ' N) is stronger than your Forward Push (' + Math.round(state.activePushN) + ' N). The backward net force slows the puck down!';
+        } else if (state.activePushN > 0 && state.activePushN <= surf.frictionMax) {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-amber-500 text-slate-950 border border-amber-300 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>⚖️</span><span>BALANCED • STATIC FRICTION HOLDS</span>';
+          secretKey = 'static-' + surf.key;
+          sIcon = '🧱';
+          sTitle = 'Push Is Too Small to Beat Friction!';
+          sBody = 'You pushed with ' + Math.round(state.activePushN) + ' N, and ' + surf.name + ' pushed right back with ' + Math.round(state.frictionN) + ' N of static friction! Push above ' + surf.frictionMax + ' N to start moving.';
+        } else {
+          pill.className = 'px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-slate-700 text-slate-100 border border-slate-500 shadow flex items-center gap-1.5';
+          pill.innerHTML = '<span>⚖️</span><span>BALANCED • STATIONARY</span>';
+          secretKey = 'rest-' + surf.key;
+          sIcon = '💡';
+          sTitle = 'Balanced Forces Keep Still Objects Still';
+          sBody = 'Gravity (40 N down) and Normal Force (40 N up) are balanced. Slide Push Force past ' + surf.frictionMax + ' N on ' + surf.name + ' to make forces unbalanced!';
+        }
+
+        if (secretKey !== lastSecretKey || secretKey.indexOf('accel') === 0 || secretKey.indexOf('static') === 0) {
+          lastSecretKey = secretKey;
+          document.getElementById('secret-icon').textContent = sIcon;
+          document.getElementById('secret-title').textContent = sTitle;
+          document.getElementById('secret-body').textContent = sBody;
+        }
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        var dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+        var elapsed = now * 0.001;
+
+        stepPhysics(dt);
+        updateCameraPosition(false);
+        updateVisuals(dt, elapsed);
+
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+      }
+
+      // ============================================================
+      // 9. USER ACTIONS & CONTROLS
+      // ============================================================
+      function selectSurface(key, silent) {
+        if (!SURFACES[key]) return;
+        state.surface = key;
+        var surf = SURFACES[key];
+        if (!silent) sfx.surface(key);
+
+        if (trackMesh && trackSurfaceTextures[key]) {
+          trackMesh.material.map = trackSurfaceTextures[key];
+          trackMesh.material.roughness = surf.roughness;
+          trackMesh.material.metalness = surf.metalness;
+          trackMesh.material.needsUpdate = true;
+        }
+
+        // Update steady speed lock automatically if active
+        if (state.steadyLocked) {
+          setPushSlider(surf.frictionMax);
+        }
+
+        // Update Surface Buttons styling
+        var btns = document.querySelectorAll('.surface-btn');
+        for (var i = 0; i < btns.length; i++) {
+          var isSel = btns[i].getAttribute('data-surface') === key;
+          var k = btns[i].getAttribute('data-surface');
+          var baseBg = k === 'ice' ? 'bg-sky-50' : (k === 'wood' ? 'bg-amber-50' : 'bg-emerald-50');
+          var activeBorder = k === 'ice' ? 'border-sky-400 ring-2 ring-sky-300/60 shadow-sm' :
+                             (k === 'wood' ? 'border-amber-400 ring-2 ring-amber-300/60 shadow-sm' :
+                             'border-emerald-500 ring-2 ring-emerald-300/60 shadow-sm');
+          btns[i].className = 'surface-btn tactile-btn p-2.5 rounded-2xl border-2 text-center flex flex-col items-center gap-0.5 ' +
+            baseBg + ' ' + (isSel ? activeBorder : 'border-slate-200 opacity-80 hover:opacity-100');
+        }
+
+        document.getElementById('stage-surface-pill').textContent = surf.icon + ' ' + surf.name + ' (' + surf.frictionMax + ' N Friction)';
+        document.getElementById('friction-match-hint').textContent = '⚖️ Matches ' + surf.name + ' Friction at ' + surf.frictionMax + ' N';
+      }
+
+      function setPushSlider(val) {
+        var clamped = Math.max(0, Math.min(80, Math.round(val / 2) * 2));
+        state.pushSliderN = clamped;
+        document.getElementById('slider-push').value = clamped;
+        document.getElementById('push-val-badge').textContent = clamped + ' N';
+      }
+
+      function resetPuck(keepMission) {
+        state.posX = LAUNCH_X;
+        state.posZ = 0;
+        state.velX = 0;
+        state.velZ = 0;
+        state.steadyLocked = false;
+        state.pulseTimer = 0;
+        state.pulseAwaitingStop = false;
+        state.sideTimer = 0;
+        state.squashTimer = 0;
+        if (!keepMission) {
+          setPushSlider(0);
+        }
+        clearTrailAndParticles();
+      }
+
+      function fireCannonPulse() {
+        var force = state.pushSliderN;
+        if (force === 0) {
+          // Helpful default if student clicks Fire while slider is at 0
+          force = SURFACES[state.surface].frictionMax + 24;
+          setPushSlider(force);
+        }
+        sfx.cannon();
+        state.steadyLocked = false;
+        state.posX = LAUNCH_X;
+        state.posZ = 0;
+        state.velX = 0;
+        state.velZ = 0;
+        state.sideTimer = 0;
+        state.squashTimer = 0;
+        clearTrailAndParticles();
+
+        state.pulseForceN = force;
+        state.pulseTimer = 1.0; // Exact 1.0 s acceleration pulse!
+        state.pulseAwaitingStop = Boolean(state.activeMission && state.activeMission.type === 'target');
+        hideMissionFeedback();
+      }
+
+      function lockBalancedSteadySpeed() {
+        if (state.activeMission && state.activeMission.type === 'balance' && !state.missionEvaluated) {
+          sfx.tryAgain();
+          showMissionFeedback(false, 'Pilot Challenge! Drag the Push Force slider yourself to match Friction (' + SURFACES[state.surface].frictionMax + ' N)!');
+          return;
+        }
+        sfx.balanceLock();
+        var surf = SURFACES[state.surface];
+        state.pulseTimer = 0;
+        state.pulseAwaitingStop = false;
+        state.steadyLocked = true;
+        state.velX = 4.2;
+        state.velZ = 0;
+        state.posZ = 0;
+        setPushSlider(surf.frictionMax);
+      }
+
+      function triggerSideTap(dir) {
+        sfx.deflect();
+        state.steadyLocked = false;
+        if (Math.abs(state.velX) < 0.8) {
+          state.velX = 3.2; // Give gentle forward roll so curved path is dramatic!
+        }
+        state.sideDir = dir;
+        state.sideTimer = 0.45;
+      }
+
+      function triggerSquash() {
+        sfx.squash();
+        state.squashTimer = 1.7;
+      }
+
+      function setSkin(skin) {
+        sfx.click();
+        state.skin = skin;
+        if (puckModel && ballModel) {
+          puckModel.visible = skin === 'puck';
+          ballModel.visible = skin === 'ball';
+        }
+        var btns = document.querySelectorAll('.skin-btn');
+        for (var i = 0; i < btns.length; i++) {
+          var active = btns[i].getAttribute('data-skin') === skin;
+          btns[i].className = active
+            ? 'skin-btn tactile-btn px-2.5 py-1 rounded-lg text-xs font-display font-semibold bg-white text-indigo-700 shadow-sm'
+            : 'skin-btn tactile-btn px-2.5 py-1 rounded-lg text-xs font-display font-semibold text-slate-600 hover:text-slate-900';
+        }
+      }
+
+      // ============================================================
+      // 10. ARCADE CHALLENGE ENGINE
+      // ============================================================
+      function startMission(missionId) {
+        var mission = null;
+        for (var i = 0; i < MISSIONS.length; i++) {
+          if (MISSIONS[i].id === missionId) { mission = MISSIONS[i]; break; }
+        }
+        if (!mission) return;
+
+        sfx.click();
+        state.activeMission = mission;
+        state.missionEvaluated = false;
+        state.balanceHoldSec = 0;
+
+        if (mission.surfaceLock) {
+          selectSurface(mission.surfaceLock, true);
+        }
+
+        // Update Top Mission HUD Banner
+        var banner = document.getElementById('mission-hud-banner');
+        banner.classList.remove('hidden');
+        document.getElementById('mission-hud-title').textContent = 'Mission ' + mission.num + ': ' + mission.title + ' (+' + mission.points + ' pts)';
+        document.getElementById('mission-hud-desc').textContent = mission.brief;
+        hideMissionFeedback();
+
+        var holdWrap = document.getElementById('balance-hold-wrap');
+        if (mission.type === 'balance') {
+          holdWrap.classList.remove('hidden');
+          holdWrap.classList.add('flex');
+          updateTargetZoneVisual(null);
+          // Start puck already moving, with slider intentionally off so player must balance it!
+          resetPuck(true);
+          state.velX = 3.8;
+          state.posX = 0;
+          setPushSlider(mission.surfaceLock === 'wood' ? 8 : 16);
+          updateBalanceHoldUI();
+        } else {
+          holdWrap.classList.add('hidden');
+          holdWrap.classList.remove('flex');
+          updateTargetZoneVisual(mission);
+          resetPuck(true);
+          setPushSlider(0);
+        }
+
+        renderArcadeMissions();
+        // Smooth scroll back up to 3D stage on smaller screens
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function exitMission() {
+        sfx.click();
+        state.activeMission = null;
+        state.pulseAwaitingStop = false;
+        state.balanceHoldSec = 0;
+        document.getElementById('mission-hud-banner').classList.add('hidden');
+        updateTargetZoneVisual(null);
+        renderArcadeMissions();
+      }
+
+      function hideMissionFeedback() {
+        var fb = document.getElementById('mission-hud-feedback');
+        fb.classList.add('hidden');
+      }
+
+      function showMissionFeedback(ok, msg) {
+        var fb = document.getElementById('mission-hud-feedback');
+        fb.classList.remove('hidden');
+        fb.className = ok
+          ? 'mt-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/25 border border-emerald-400 text-emerald-200'
+          : 'mt-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/25 border border-rose-400 text-rose-200';
+        fb.textContent = msg;
+      }
+
+      function updateBalanceHoldUI() {
+        if (!state.activeMission || state.activeMission.type !== 'balance') return;
+        var pct = Math.min(100, (state.balanceHoldSec / state.activeMission.holdGoal) * 100);
+        document.getElementById('balance-hold-bar').style.width = pct + '%';
+        document.getElementById('balance-hold-time').textContent = state.balanceHoldSec.toFixed(1) + 's / ' + state.activeMission.holdGoal.toFixed(1) + 's';
+      }
+
+      function evaluateTargetMission() {
+        var m = state.activeMission;
+        if (!m || m.type !== 'target') return;
+
+        // Enforce locked surface if specified
+        if (m.surfaceLock && state.surface !== m.surfaceLock) {
+          sfx.tryAgain();
+          showMissionFeedback(false, 'Switch back to ' + SURFACES[m.surfaceLock].name + ' for this mission and fire again!');
+          return;
+        }
+
+        var distM = Math.max(0, state.posX - LAUNCH_X);
+        if (distM >= m.targetMin && distM <= m.targetMax) {
+          completeMission(m, 'BULLSEYE! Stopped at ' + distM.toFixed(1) + ' m inside the ' + m.targetMin + ' m – ' + m.targetMax + ' m Target Zone!');
+        } else if (distM < m.targetMin) {
+          sfx.tryAgain();
+          showMissionFeedback(false, 'Stopped short at ' + distM.toFixed(1) + ' m! Increase your Push Force (or check friction) and fire again!');
+        } else {
+          sfx.tryAgain();
+          showMissionFeedback(false, 'Overshot to ' + distM.toFixed(1) + ' m! Reduce your Push Force slightly and fire again!');
+        }
+      }
+
+      function completeMission(mission, msg) {
+        sfx.success();
+        showMissionFeedback(true, '🏆 ' + msg);
+        if (!state.clearedMissions[mission.id]) {
+          state.clearedMissions[mission.id] = true;
+          state.arcadeScore += mission.points;
+        }
+        updateScoreDisplays();
+        renderArcadeMissions();
+      }
+
+      function updateScoreDisplays() {
+        var clearedCount = Object.keys(state.clearedMissions).length;
+        document.getElementById('header-score-pill').textContent = state.arcadeScore + ' pts';
+        document.getElementById('arcade-total-score').textContent = state.arcadeScore + ' pts';
+        document.getElementById('arcade-cleared-count').textContent = clearedCount + ' / ' + MISSIONS.length;
+        document.getElementById('tab-arcade-badge').textContent = clearedCount === MISSIONS.length ? '🏆 All Clear!' : state.arcadeScore + ' pts';
+      }
+
+      function renderArcadeMissions() {
+        var grid = document.getElementById('arcade-missions-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        for (var i = 0; i < MISSIONS.length; i++) {
+          var m = MISSIONS[i];
+          var cleared = Boolean(state.clearedMissions[m.id]);
+          var isActive = state.activeMission && state.activeMission.id === m.id;
+
+          var card = document.createElement('div');
+          card.className = 'rounded-2xl p-4 border-2 flex flex-col justify-between gap-3 transition-all ' +
+            (isActive ? 'bg-amber-50 border-amber-400 shadow-md mission-glow' :
+            (cleared ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-indigo-300'));
+
+          var badgeText = m.type === 'target'
+            ? '🎯 Target: ' + m.targetMin + '–' + m.targetMax + ' m'
+            : '⚖️ Hold Steady 3.0s';
+
+          var surfLabel = m.surfaceLock ? (SURFACES[m.surfaceLock].icon + ' ' + SURFACES[m.surfaceLock].name) : '✨ Any Surface';
+
+          card.innerHTML =
+            '<div>' +
+              '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+                '<span class="text-xs font-bold px-2.5 py-0.5 rounded-full ' + (m.type === 'target' ? 'bg-amber-200/80 text-amber-900' : 'bg-cyan-200/80 text-cyan-900') + '">' + badgeText + '</span>' +
+                '<span class="text-xs font-display font-bold ' + (cleared ? 'text-emerald-700' : 'text-slate-500') + '">' + (cleared ? '✅ Cleared!' : '+' + m.points + ' pts') + '</span>' +
+              '</div>' +
+              '<h3 class="font-display font-bold text-base text-slate-900">Mission ' + m.num + ': ' + m.title + '</h3>' +
+              '<div class="text-[11px] font-semibold text-indigo-700 mt-0.5">' + surfLabel + '</div>' +
+              '<p class="text-xs text-slate-600 mt-1.5 leading-relaxed">' + m.brief + '</p>' +
+              '<div class="mt-2 text-[11px] bg-white/80 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-600">💡 <strong>Hint:</strong> ' + m.hint + '</div>' +
+            '</div>' +
+            '<button data-start-mission="' + m.id + '" class="start-mission-btn tactile-btn w-full py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm shadow ' +
+              (isActive ? 'bg-amber-400 hover:bg-amber-300 text-slate-900' : 'bg-indigo-600 hover:bg-indigo-500 text-white') + '">' +
+              (isActive ? '🔄 Restart Active Mission' : (cleared ? '▶ Play Again' : '🚀 Launch Mission ' + m.num)) +
+            '</button>';
+
+          grid.appendChild(card);
+        }
+
+        var launchBtns = grid.querySelectorAll('.start-mission-btn');
+        for (var j = 0; j < launchBtns.length; j++) {
+          launchBtns[j].addEventListener('click', function () {
+            startMission(this.getAttribute('data-start-mission'));
+          });
+        }
+      }
+
+      // ============================================================
+      // 11. 5 TYPES OF SCIENTIFIC ENQUIRY INTERACTIVE MATCHER (6TWSp.02)
+      // ============================================================
+      function renderEnquiryMatcher(checked) {
+        var grid = document.getElementById('enquiry-cards-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        var correctCount = 0;
+
+        for (var i = 0; i < ENQUIRY_ITEMS.length; i++) {
+          var item = ENQUIRY_ITEMS[i];
+          var chosen = enquirySelections[item.id] || '';
+          var isCorrect = chosen === item.answer;
+          if (checked && isCorrect) correctCount++;
+
+          var cardBorder = !checked ? 'border-slate-200 bg-slate-50/70' :
+            (isCorrect ? 'border-emerald-400 bg-emerald-50/70' : 'border-rose-400 bg-rose-50/70');
+
+          var card = document.createElement('div');
+          card.className = 'rounded-2xl p-4 border-2 flex flex-col justify-between gap-3 ' + cardBorder;
+
+          var pillsHtml = '';
+          for (var t = 0; t < ENQUIRY_TYPES.length; t++) {
+            var typeName = ENQUIRY_TYPES[t];
+            var selected = chosen === typeName;
+            var pillCls = selected
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+              : 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400';
+            pillsHtml += '<button type="button" data-eid="' + item.id + '" data-etype="' + typeName + '" class="enquiry-pill tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold border ' + pillCls + '">' + typeName + '</button>';
+          }
+
+          var feedbackHtml = '';
+          if (checked) {
+            if (isCorrect) {
+              feedbackHtml = '<div class="text-xs font-semibold text-emerald-800 bg-emerald-100/90 border border-emerald-300 rounded-xl p-2.5">✅ <strong>Spot on!</strong> ' + item.explain + '</div>';
+            } else {
+              feedbackHtml = '<div class="text-xs font-semibold text-rose-800 bg-rose-100/90 border border-rose-300 rounded-xl p-2.5">❌ <strong>Not quite!</strong> Best match: <strong>' + item.answer + '</strong>. ' + item.explain + '</div>';
+            }
+          }
+
+          card.innerHTML =
+            '<div>' +
+              '<div class="flex items-center gap-2 mb-1">' +
+                '<span class="text-2xl">' + item.icon + '</span>' +
+                '<h3 class="font-display font-bold text-sm text-slate-900">' + item.title + '</h3>' +
+              '</div>' +
+              '<p class="text-xs text-slate-700 leading-relaxed mb-3">' + item.prompt + '</p>' +
+              '<div class="flex flex-wrap gap-1.5">' + pillsHtml + '</div>' +
+            '</div>' +
+            feedbackHtml;
+
+          grid.appendChild(card);
+        }
+
+        if (checked) {
+          document.getElementById('enquiry-score-badge').textContent = 'Score: ' + correctCount + ' / ' + ENQUIRY_ITEMS.length;
+          if (correctCount === ENQUIRY_ITEMS.length) sfx.success();
+          else sfx.click();
+        }
+
+        var pills = grid.querySelectorAll('.enquiry-pill');
+        for (var k = 0; k < pills.length; k++) {
+          pills[k].addEventListener('click', function () {
+            sfx.click();
+            var eid = this.getAttribute('data-eid');
+            var etype = this.getAttribute('data-etype');
+            enquirySelections[eid] = etype;
+            renderEnquiryMatcher(false);
+          });
+        }
+      }
+
+      // ============================================================
+      // 12. 5 EFFECTS "TRY IN 3D" LIVE DEMOS
+      // ============================================================
+      function runLiveEffectDemo(demoKey) {
+        if (state.activeMission) exitMission();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        if (demoKey === 'start') {
+          selectSurface('wood', true);
+          resetPuck(true);
+          setPushSlider(46);
+          sfx.cannon();
+        } else if (demoKey === 'speedup') {
+          selectSurface('ice', true);
+          resetPuck(true);
+          state.velX = 2.0;
+          setPushSlider(42);
+          sfx.cannon();
+        } else if (demoKey === 'slowdown') {
+          selectSurface('grass', true);
+          resetPuck(true);
+          state.velX = 8.5;
+          setPushSlider(0);
+          sfx.cannon();
+        } else if (demoKey === 'direction') {
+          selectSurface('ice', true);
+          resetPuck(true);
+          state.velX = 5.0;
+          setPushSlider(8);
+          setTimeout(function () { triggerSideTap(1); }, 350);
+        } else if (demoKey === 'shape') {
+          setSkin('ball');
+          resetPuck(true);
+          state.posX = 0;
+          triggerSquash();
+        } else if (demoKey === 'balanced-move') {
+          selectSurface('wood', true);
+          lockBalancedSteadySpeed();
+        }
+      }
+
+      // ============================================================
+      // 13. UI EVENT BINDINGS
+      // ============================================================
+      function switchTab(tabKey) {
+        sfx.click();
+        var btns = document.querySelectorAll('.tab-btn');
+        var panels = document.querySelectorAll('.tab-panel');
+        for (var i = 0; i < btns.length; i++) {
+          var active = btns[i].getAttribute('data-tab') === tabKey;
+          btns[i].className = active
+            ? 'tab-btn tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm bg-white text-indigo-700 border-t-2 border-x-2 border-slate-200 -mb-px flex items-center gap-1.5'
+            : 'tab-btn tactile-btn px-4 py-2.5 rounded-t-2xl font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-1.5';
+        }
+        for (var j = 0; j < panels.length; j++) {
+          panels[j].classList.toggle('hidden', panels[j].id !== 'panel-' + tabKey);
+        }
+      }
+
+      function bindUI() {
+        // Camera presets
+        var camBtns = document.querySelectorAll('.cam-btn');
+        for (var i = 0; i < camBtns.length; i++) {
+          camBtns[i].addEventListener('click', function () {
+            setCameraPreset(this.getAttribute('data-cam'));
+          });
+        }
+
+        // Surface Switcher
+        var surfBtns = document.querySelectorAll('.surface-btn');
+        for (var j = 0; j < surfBtns.length; j++) {
+          surfBtns[j].addEventListener('click', function () {
+            selectSurface(this.getAttribute('data-surface'), false);
+          });
+        }
+
+        // Push Force Slider
+        var pushSlider = document.getElementById('slider-push');
+        pushSlider.addEventListener('input', function () {
+          var v = parseInt(this.value, 10) || 0;
+          state.pushSliderN = v;
+          state.pulseTimer = 0;
+          state.steadyLocked = false;
+          document.getElementById('push-val-badge').textContent = v + ' N';
+        });
+
+        // Primary Force Action Buttons
+        document.getElementById('btn-cannon-pulse').addEventListener('click', fireCannonPulse);
+        document.getElementById('btn-steady-speed').addEventListener('click', lockBalancedSteadySpeed);
+        document.getElementById('btn-tap-left').addEventListener('click', function () { triggerSideTap(-1); });
+        document.getElementById('btn-tap-right').addEventListener('click', function () { triggerSideTap(1); });
+        document.getElementById('btn-squash').addEventListener('click', triggerSquash);
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          sfx.click();
+          resetPuck(false);
+        });
+
+        // Skin Switcher
+        var skinBtns = document.querySelectorAll('.skin-btn');
+        for (var s = 0; s < skinBtns.length; s++) {
+          skinBtns[s].addEventListener('click', function () {
+            setSkin(this.getAttribute('data-skin'));
+          });
+        }
+
+        // Arrows Toggle
+        document.getElementById('btn-toggle-arrows').addEventListener('click', function () {
+          sfx.click();
+          state.showArrows = !state.showArrows;
+          document.getElementById('arrows-toggle-label').textContent = state.showArrows ? 'Force Arrows: ON' : 'Force Arrows: OFF';
+          this.className = state.showArrows
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-indigo-600 text-white shadow-sm flex items-center gap-1.5'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-slate-200 text-slate-700 shadow-sm flex items-center gap-1.5';
+        });
+
+        // Sound Mute Toggle
+        document.getElementById('btn-mute').addEventListener('click', function () {
+          isMuted = !isMuted;
+          document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+          document.getElementById('mute-text').textContent = isMuted ? 'Muted' : 'Sound On';
+          if (!isMuted) sfx.click();
+        });
+
+        // Jump to Arcade Header Button
+        document.getElementById('btn-jump-arcade').addEventListener('click', function () {
+          switchTab('arcade');
+          document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        // Exit Mission Button
+        document.getElementById('btn-exit-mission').addEventListener('click', exitMission);
+
+        // Lower Explorer Tabs
+        var tabBtns = document.querySelectorAll('.tab-btn');
+        for (var t = 0; t < tabBtns.length; t++) {
+          tabBtns[t].addEventListener('click', function () {
+            switchTab(this.getAttribute('data-tab'));
+          });
+        }
+
+        // 5 Effects Live Demo Buttons
+        var demoBtns = document.querySelectorAll('.demo-btn');
+        for (var d = 0; d < demoBtns.length; d++) {
+          demoBtns[d].addEventListener('click', function () {
+            runLiveEffectDemo(this.getAttribute('data-demo'));
+          });
+        }
+
+        // Enquiry Matcher Check & Reset
+        document.getElementById('btn-check-enquiry').addEventListener('click', function () {
+          renderEnquiryMatcher(true);
+        });
+        document.getElementById('btn-reset-enquiry').addEventListener('click', function () {
+          sfx.click();
+          enquirySelections = {};
+          document.getElementById('enquiry-score-badge').textContent = 'Score: 0 / ' + ENQUIRY_ITEMS.length;
+          renderEnquiryMatcher(false);
+        });
+      }
+
+      // ============================================================
+      // 14. BOOTSTRAP
+      // ============================================================
+      document.addEventListener('DOMContentLoaded', function () {
+        bindUI();
+        renderEnquiryMatcher(false);
+        renderArcadeMissions();
+        initThree();
+        selectSurface('wood', true);
+      });
+    })();
+  </script>
+</body>
+</html>

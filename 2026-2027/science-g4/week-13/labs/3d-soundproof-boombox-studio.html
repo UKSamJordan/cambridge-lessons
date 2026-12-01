@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Soundproof Boombox Studio — Cambridge Stage 5 Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, -apple-system, sans-serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(145deg, #eef2ff 0%, #f0fdfa 50%, #fefce8 100%);
+      color: #1e293b;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+    #studioCanvasWrap {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    #studioCanvasWrap:active {
+      cursor: grabbing;
+    }
+    .studio-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 10px 28px -8px rgba(30, 41, 59, 0.10);
+    }
+    .chunky-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .chunky-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.985);
+    }
+    .attach-btn {
+      transition: all 0.16s ease;
+    }
+    .attach-btn.active {
+      border-color: #4f46e5;
+      background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18), 0 6px 14px -4px rgba(79, 70, 229, 0.25);
+      transform: translateY(-1px);
+    }
+    .attach-btn.active-amp {
+      border-color: #ea580c;
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18), 0 6px 14px -4px rgba(234, 88, 12, 0.25);
+      transform: translateY(-1px);
+    }
+    input[type="range"].studio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].studio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].studio-range::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].studio-range:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    input[type="range"].studio-range:disabled::-webkit-slider-thumb {
+      background: #64748b;
+      cursor: not-allowed;
+    }
+    .tab-pill {
+      transition: all 0.16s ease;
+    }
+    .tab-pill.active {
+      background: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+    }
+    .sort-card {
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .sort-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.15);
+    }
+    .sort-card.selected-card {
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28);
+      background: #eef2ff;
+    }
+    .drop-tray {
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+    .drop-tray.drag-over {
+      transform: scale(1.015);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    }
+    .danger-pulse {
+      animation: pulseGlow 1.3s infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.22s ease-out;
+    }
+  </style>
+</head>
+<body class="pb-12">
+  <!-- Top Studio Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-2 border-indigo-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-teal-500 flex items-center justify-center text-2xl shadow-md text-white">
+          📻
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight tracking-tight">
+            3D Soundproof Boombox Studio
+          </h1>
+          <p class="text-xs sm:text-sm font-medium text-slate-500">
+            Cambridge Stage 5 Science • Unit 2.3 Changing Volume of Sound • Fair-Test Lab
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="headerStarsBadge" class="px-3 py-1.5 rounded-full bg-amber-50 border-2 border-amber-300 text-amber-800 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+          <span>⭐</span>
+          <span id="starsCountText">0 / 5 Missions</span>
+        </div>
+
+        <button id="muteBtn" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">Sound On</span>
+        </button>
+
+        <button id="resetStudioBtn" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 text-indigo-700 font-bold text-xs sm:text-sm">
+          ↺ Reset Lab
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <!-- Active Mission Banner (shows when user launches from Arcade) -->
+    <div id="activeMissionBanner" class="hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 text-white px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3 pop-in">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">🎯</span>
+        <div>
+          <div class="text-xs uppercase tracking-wider font-bold text-indigo-100" id="bannerMissionLabel">Active Mission</div>
+          <div class="text-sm sm:text-base font-bold" id="bannerMissionText"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="bannerCheckBtn" type="button" class="chunky-btn px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow">
+          ✓ Check Mission!
+        </button>
+        <button id="bannerJumpBtn" type="button" class="chunky-btn px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-semibold text-xs">
+          View Arcade ↓
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 12-Column Interactive Studio Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- LEFT 7 COLUMNS: 3D Acoustic Test Studio -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="studio-card rounded-3xl overflow-hidden relative">
+          <!-- 3D Viewport Container -->
+          <div id="studioCanvasWrap" class="relative w-full h-[430px] sm:h-[500px] lg:h-[540px] bg-gradient-to-b from-slate-900 to-indigo-950">
+            <canvas id="studioCanvas" class="w-full h-full block"></canvas>
+
+            <!-- Top-Left Camera View Pills -->
+            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
+              <button data-cam="iso" type="button" class="cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow border border-indigo-400">
+                🎥 3D View
+              </button>
+              <button data-cam="side" type="button" class="cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 hover:bg-white text-slate-700 shadow border border-slate-200">
+                📏 Side View
+              </button>
+              <button data-cam="top" type="button" class="cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 hover:bg-white text-slate-700 shadow border border-slate-200">
+                🧭 Top View
+              </button>
+            </div>
+
+            <!-- Top-Right Live Digital dB & Ear Safety HUD -->
+            <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 pointer-events-none">
+              <div id="hudDbBox" class="px-4 py-2 rounded-2xl bg-slate-900/90 border-2 border-emerald-400 text-white shadow-xl backdrop-blur-sm text-right">
+                <div class="text-[10px] uppercase tracking-widest font-bold text-slate-300">Sound Level Meter</div>
+                <div class="flex items-baseline justify-end gap-1.5">
+                  <span id="hudDbValue" class="font-display text-3xl sm:text-4xl font-bold text-emerald-400 leading-none">70</span>
+                  <span class="text-sm font-bold text-slate-300">dB</span>
+                </div>
+              </div>
+
+              <div id="hudSafetyPill" class="px-3 py-1 rounded-full text-xs font-extrabold shadow-md bg-emerald-500 text-white border border-white/40 flex items-center gap-1.5">
+                <span id="hudSafetyIcon">✅</span>
+                <span id="hudSafetyText">Safe Zone (&lt; 75 dB)</span>
+              </div>
+            </div>
+
+            <!-- Bottom-Left Fair Test & Orbit Hint -->
+            <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
+              <div id="hudFairPill" class="px-3 py-1.5 rounded-xl bg-white/90 text-slate-700 text-xs font-bold shadow border border-slate-200 flex items-center gap-1.5">
+                <span>🔓</span>
+                <span>Free Explore Mode</span>
+              </div>
+              <div class="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-slate-900/75 text-slate-200 text-[11px] font-semibold backdrop-blur-sm">
+                🖱️ Drag to orbit • Scroll to zoom
+              </div>
+            </div>
+
+            <!-- Bottom-Right Live Variable Readout -->
+            <div class="absolute bottom-3 right-3 z-10 pointer-events-none">
+              <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 text-white text-xs font-semibold backdrop-blur-sm border border-white/15 flex items-center gap-2.5">
+                <span>📏 <strong id="hudDistText">60 cm</strong></span>
+                <span class="text-slate-400">|</span>
+                <span>💥 <strong id="hudPowerText">70 dB</strong></span>
+                <span class="text-slate-400">|</span>
+                <span id="hudAttachText" class="text-amber-300 font-bold">Control</span>
+              </div>
+            </div>
+
+            <!-- WebGL Fallback Notice -->
+            <div id="webglFallback" class="hidden absolute inset-0 bg-slate-900 text-white flex flex-col items-center justify-center p-6 text-center z-20">
+              <div class="text-4xl mb-2">📻</div>
+              <h3 class="font-display text-xl font-bold mb-1">3D Studio View Unavailable</h3>
+              <p class="text-sm text-slate-300 max-w-md">Your browser could not start WebGL, but all sound controls, decibel readings, charts, and Fair-Test challenges still work!</p>
+            </div>
+          </div>
+
+          <!-- Compact Bottom Strip: Visual Vibration Meter & Recorded Comparison Mini-Bars -->
+          <div class="p-4 bg-white border-t-2 border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="font-display text-base font-bold text-slate-800">📊 Recorded Comparison Mini-Bars</h2>
+                <span id="fairChartBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  Press "Test Sound!" to log readings
+                </span>
+              </div>
+              <button id="clearBarsBtn" type="button" class="text-xs font-bold text-slate-500 hover:text-rose-600 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+                🗑️ Clear Chart
+              </button>
+            </div>
+
+            <div id="comparisonBarsList" class="space-y-2 min-h-[72px]">
+              <div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3 text-center">
+                No measurements logged yet! Pick an attachment and click <strong>🔊 Test Sound &amp; Measure!</strong> to compare volumes side by side.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: Hands-On Acoustic Controls & Science Secret -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="studio-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <!-- Primary Action Button + Continuous Wave Toggle -->
+          <div class="flex gap-2.5">
+            <button id="testSoundBtn" type="button" class="chunky-btn flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 hover:from-indigo-500 hover:to-violet-500 text-white font-display text-lg font-bold shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2">
+              <span class="text-xl">🔊</span>
+              <span>Test Sound &amp; Measure!</span>
+            </button>
+          </div>
+
+          <!-- Fair-Test Lock Toggle Card -->
+          <div id="fairLockCard" class="rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 transition-all flex items-center justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <span id="fairLockIcon" class="text-xl mt-0.5">🔓</span>
+              <div>
+                <div class="text-sm font-extrabold text-slate-800">Lock Control Variables (Fair Test Mode)</div>
+                <div id="fairLockDesc" class="text-xs text-slate-600 leading-snug">
+                  Free explore: you can adjust everything. Turn ON to lock Distance &amp; Power!
+                </div>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="fairLockToggle" type="checkbox" class="sr-only peer" />
+              <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:bg-emerald-500 shadow-inner"></div>
+            </label>
+          </div>
+
+          <!-- Attachment Selector (Independent Variable) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                <span>🧪 Attachment / Material</span>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px]">Change (IV)</span>
+              </label>
+              <span id="attachEffectBadge" class="text-xs font-bold text-slate-600">Effect: 0 dB</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2" id="attachmentGrid">
+              <button type="button" data-attach="none" class="attach-btn active text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">📻</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">None (Control)</div>
+                <div class="text-[10px] text-slate-500">Uncovered boombox</div>
+              </button>
+
+              <button type="button" data-attach="megaphone" class="attach-btn text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-orange-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">📣</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">+10 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">Megaphone Cone</div>
+                <div class="text-[10px] text-orange-600 font-semibold">Amplify (funnels waves)</div>
+              </button>
+
+              <button type="button" data-attach="foil" class="attach-btn text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">🪞</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">−5 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">Aluminium Foil Box</div>
+                <div class="text-[10px] text-slate-500">Weak muffle</div>
+              </button>
+
+              <button type="button" data-attach="cardboard" class="attach-btn text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">📦</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">−14 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">Cardboard Box</div>
+                <div class="text-[10px] text-slate-500">Medium muffle</div>
+              </button>
+
+              <button type="button" data-attach="blanket" class="attach-btn text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">🧶</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">−24 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">Cotton Blanket</div>
+                <div class="text-[10px] text-slate-500">Good muffle</div>
+              </button>
+
+              <button type="button" data-attach="foam" class="attach-btn text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg">🧽</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">−34 dB</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">Acoustic Foam Booth</div>
+                <div class="text-[10px] text-emerald-700 font-semibold">Best muffle (airy pores)</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Hit / Power Slider (Vibration Size) -->
+          <div class="space-y-2 pt-1 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label for="powerSlider" class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <span>💥 Hit / Power (Vibration Size)</span>
+                <span id="powerLockTag" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">🔒 Control</span>
+              </label>
+              <span id="powerReadout" class="text-sm font-extrabold text-indigo-700">Medium (70 dB)</span>
+            </div>
+
+            <input id="powerSlider" type="range" min="45" max="95" step="5" value="70" class="studio-range w-full" />
+
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-power="45" class="power-preset chunky-btn py-1 px-2 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 border border-slate-200">
+                🪶 Gentle (45 dB)
+              </button>
+              <button type="button" data-power="70" class="power-preset chunky-btn py-1 px-2 rounded-xl text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300">
+                🥁 Medium (70 dB)
+              </button>
+              <button type="button" data-power="95" class="power-preset chunky-btn py-1 px-2 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-rose-100 text-slate-700 border border-slate-200">
+                ⚡ Maximum (95 dB)
+              </button>
+            </div>
+          </div>
+
+          <!-- Distance Slider (30 cm to 150 cm) -->
+          <div class="space-y-2 pt-1 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label for="distanceSlider" class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <span>📏 Meter Distance</span>
+                <span id="distLockTag" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">🔒 Control</span>
+              </label>
+              <span id="distanceReadout" class="text-sm font-extrabold text-teal-700">60 cm (Baseline)</span>
+            </div>
+
+            <input id="distanceSlider" type="range" min="30" max="150" step="10" value="60" class="studio-range w-full" />
+
+            <div class="flex justify-between text-[11px] font-semibold text-slate-500 px-0.5">
+              <span>30 cm (Close +6 dB)</span>
+              <span>60 cm (0 dB)</span>
+              <span>150 cm (Far −8 dB)</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Science Secret Card -->
+          <div id="scienceSecretCard" class="rounded-2xl p-3.5 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-200">
+            <div class="flex items-start gap-2.5">
+              <span class="text-2xl leading-none">💡</span>
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Science Secret</div>
+                <p id="scienceSecretText" class="text-xs sm:text-sm text-slate-700 font-medium mt-0.5 leading-relaxed">
+                  Bigger vibrations carry more energy and make louder sounds! Try snapping on the megaphone cone or muffling materials to watch how the 3D sound rings change.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM TABBED EXPLORER -->
+    <section id="bottomExplorer" class="studio-card rounded-3xl overflow-hidden">
+      <!-- Tab Navigation -->
+      <div class="bg-slate-50/90 border-b-2 border-slate-100 px-4 py-3 flex flex-wrap gap-2">
+        <button type="button" data-tab="guide" class="tab-pill active px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 flex items-center gap-2">
+          <span>📣</span>
+          <span>Amplify, Muffle &amp; Ear Safety</span>
+        </button>
+        <button type="button" data-tab="sorter" class="tab-pill px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 flex items-center gap-2">
+          <span>🧪</span>
+          <span>IV / DV / Control Variable Sorter</span>
+        </button>
+        <button type="button" data-tab="arcade" class="tab-pill px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 flex items-center gap-2">
+          <span>🎧</span>
+          <span>Quiet-Zone Fair-Test Challenge</span>
+          <span id="tabArcadeBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">0/5</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: Amplify vs Muffle & Ear Safety Guide -->
+      <div id="tab-guide" class="tab-panel p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl p-4 bg-indigo-50/80 border-2 border-indigo-100">
+            <div class="text-2xl mb-1.5">💥</div>
+            <h3 class="font-display text-lg font-bold text-indigo-900">Size of Vibrations</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              Volume is how <strong>loud</strong> or <strong>quiet</strong> a sound is. A gentle hit makes <strong>small vibrations</strong> (quiet sound). A hard hit makes <strong>big vibrations</strong> (loud sound). We measure volume in <strong>decibels (dB)</strong>.
+            </p>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-orange-50/80 border-2 border-orange-100">
+            <div class="text-2xl mb-1.5">📣</div>
+            <h3 class="font-display text-lg font-bold text-orange-900">Amplifying Sound</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              To <strong>amplify</strong> means to make a sound louder. A cardboard megaphone cone stops sound waves spreading sideways and <strong>funnels</strong> them straight forward towards the sound level meter!
+            </p>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-emerald-50/80 border-2 border-emerald-100">
+            <div class="text-2xl mb-1.5">🧽</div>
+            <h3 class="font-display text-lg font-bold text-emerald-900">Muffling Sound</h3>
+            <p class="text-xs sm:text-sm text-slate-700 mt-1 leading-relaxed">
+              To <strong>muffle</strong> means to make a sound quieter. Soft, fluffy, airy materials (like cotton blankets and acoustic foam) <strong>trap and absorb</strong> vibrations inside tiny air pockets.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Everyday Decibel & Ear Safety Scale -->
+        <div class="rounded-2xl p-4 sm:p-5 bg-slate-50 border-2 border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg font-bold text-slate-800">🛡️ Interactive Decibel (dB) &amp; Ear Safety Scale</h3>
+              <p class="text-xs text-slate-600">Click any sound card to see its ear safety zone and hear a safe volume preview!</p>
+            </div>
+            <span id="scalePreviewReadout" class="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-bold text-indigo-700">
+              Tap a sound below!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <button type="button" data-sample-db="30" data-sample-label="Library Whisper — 30 dB (Very Safe)" class="db-sample chunky-btn p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-left">
+              <div class="text-xl">🤫</div>
+              <div class="font-display font-bold text-emerald-800 text-base">30 dB</div>
+              <div class="text-xs font-bold text-slate-700">Whisper</div>
+              <div class="text-[10px] font-semibold text-emerald-700 mt-0.5">Safe Zone</div>
+            </button>
+
+            <button type="button" data-sample-db="50" data-sample-label="Quiet Classroom — 50 dB (Safe)" class="db-sample chunky-btn p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-left">
+              <div class="text-xl">📚</div>
+              <div class="font-display font-bold text-emerald-800 text-base">50 dB</div>
+              <div class="text-xs font-bold text-slate-700">Quiet Room</div>
+              <div class="text-[10px] font-semibold text-emerald-700 mt-0.5">Safe Zone</div>
+            </button>
+
+            <button type="button" data-sample-db="65" data-sample-label="Friendly Conversation — 65 dB (Safe)" class="db-sample chunky-btn p-3 rounded-2xl bg-teal-50 hover:bg-teal-100 border-2 border-teal-200 text-left">
+              <div class="text-xl">🗣️</div>
+              <div class="font-display font-bold text-teal-800 text-base">65 dB</div>
+              <div class="text-xs font-bold text-slate-700">Talking</div>
+              <div class="text-[10px] font-semibold text-teal-700 mt-0.5">Safe Zone</div>
+            </button>
+
+            <button type="button" data-sample-db="78" data-sample-label="Vacuum Cleaner — 78 dB (Loud — Take Breaks)" class="db-sample chunky-btn p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-left">
+              <div class="text-xl">🧹</div>
+              <div class="font-display font-bold text-amber-800 text-base">78 dB</div>
+              <div class="text-xs font-bold text-slate-700">Vacuum</div>
+              <div class="text-[10px] font-semibold text-amber-700 mt-0.5">Loud Zone</div>
+            </button>
+
+            <button type="button" data-sample-db="90" data-sample-label="Lawnmower / Busy Traffic — 90 dB (Wear Ear Defenders!)" class="db-sample chunky-btn p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-300 text-left">
+              <div class="text-xl">🚜</div>
+              <div class="font-display font-bold text-rose-700 text-base">90 dB</div>
+              <div class="text-xs font-bold text-slate-700">Lawnmower</div>
+              <div class="text-[10px] font-semibold text-rose-700 mt-0.5">🎧 Ear Defenders!</div>
+            </button>
+
+            <button type="button" data-sample-db="105" data-sample-label="Loud Rock Concert / Drill — 105 dB (Danger — Ear Defenders Essential!)" class="db-sample chunky-btn p-3 rounded-2xl bg-red-50 hover:bg-red-100 border-2 border-red-400 text-left">
+              <div class="text-xl">🎸</div>
+              <div class="font-display font-bold text-red-700 text-base">105 dB</div>
+              <div class="text-xs font-bold text-slate-700">Loud Concert</div>
+              <div class="text-[10px] font-semibold text-red-700 mt-0.5">🎧 Ear Defenders!</div>
+            </button>
+          </div>
+
+          <div class="text-xs text-slate-600 bg-white rounded-xl p-3 border border-slate-200 flex items-center gap-2">
+            <span class="text-lg">🎧</span>
+            <span><strong>Ear Safety Rule:</strong> Sounds at <strong>85 dB or above</strong> can damage the delicate parts inside our ears over time. Move further away, muffle the source, or wear <strong>ear defenders</strong>!</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Interactive IV / DV / Control Variable Sorter -->
+      <div id="tab-sorter" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-indigo-50 border-2 border-indigo-100 rounded-2xl p-4">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Fair-Test Investigation</div>
+            <h3 class="font-display text-lg sm:text-xl font-bold text-slate-900">
+              "Which wrapping material muffles our boombox the best?"
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Drag each variable card into the right tray — or <strong>click a card, then click a tray</strong>!
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="checkSorterBtn" type="button" class="chunky-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow">
+              ✓ Check My Trays
+            </button>
+            <button id="resetSorterBtn" type="button" class="chunky-btn px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border-2 border-slate-200 font-bold text-sm">
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Unsorted Variable Bank -->
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Variable Cards Bank</div>
+          <div id="sorterBank" data-tray="bank" class="drop-tray min-h-[78px] p-3 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-wrap gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Three Fair-Test Trays -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Independent Variable Tray -->
+          <div data-tray="iv" class="drop-tray rounded-2xl p-4 bg-emerald-50/70 border-2 border-emerald-300 flex flex-col gap-2 min-h-[190px] cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">CHANGE (IV)</span>
+              <span class="text-xs font-bold text-emerald-800">Only 1 thing!</span>
+            </div>
+            <div class="text-sm font-extrabold text-emerald-950">Independent Variable</div>
+            <div class="text-[11px] text-emerald-800">The one thing we deliberately change to test.</div>
+            <div id="tray-iv" class="flex-1 flex flex-col gap-2 mt-1"></div>
+          </div>
+
+          <!-- Dependent Variable Tray -->
+          <div data-tray="dv" class="drop-tray rounded-2xl p-4 bg-sky-50/70 border-2 border-sky-300 flex flex-col gap-2 min-h-[190px] cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full bg-sky-600 text-white text-xs font-extrabold">MEASURE (DV)</span>
+              <span class="text-xs font-bold text-sky-800">Result!</span>
+            </div>
+            <div class="text-sm font-extrabold text-sky-950">Dependent Variable</div>
+            <div class="text-[11px] text-sky-800">What we observe or measure with our meter.</div>
+            <div id="tray-dv" class="flex-1 flex flex-col gap-2 mt-1"></div>
+          </div>
+
+          <!-- Control Variables Tray -->
+          <div data-tray="cv" class="drop-tray rounded-2xl p-4 bg-violet-50/70 border-2 border-violet-300 flex flex-col gap-2 min-h-[190px] cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full bg-violet-600 text-white text-xs font-extrabold">KEEP THE SAME (Control)</span>
+              <span class="text-xs font-bold text-violet-800">Fair test!</span>
+            </div>
+            <div class="text-sm font-extrabold text-violet-950">Control Variables</div>
+            <div class="text-[11px] text-violet-800">Everything kept identical so the test is fair.</div>
+            <div id="tray-cv" class="flex-1 flex flex-col gap-2 mt-1"></div>
+          </div>
+        </div>
+
+        <div id="sorterFeedback" class="hidden rounded-2xl p-4 text-sm font-bold"></div>
+      </div>
+
+      <!-- TAB 3: Quiet-Zone Fair-Test Challenge Arcade (5 Missions) -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display text-xl font-bold text-slate-900">🎧 Quiet-Zone Fair-Test Challenge Arcade</h3>
+            <p class="text-xs sm:text-sm text-slate-600">
+              Complete all 5 hands-on missions using the 3D Boombox Studio above to earn your <strong>Acoustic Scientist Trophy</strong>!
+            </p>
+          </div>
+          <div id="arcadeScorePill" class="px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-900 font-display font-bold text-base">
+            ⭐ Score: 0 / 5
+          </div>
+        </div>
+
+        <!-- Mission Selector Pills -->
+        <div id="missionPillsRow" class="flex flex-wrap gap-2"></div>
+
+        <!-- Active Mission Card -->
+        <div id="missionCardBody" class="rounded-3xl p-5 bg-gradient-to-br from-slate-50 to-indigo-50/60 border-2 border-indigo-200 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="missionTag" class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-extrabold">Mission 1 of 5</span>
+                <span id="missionStatusTag" class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">In Progress</span>
+              </div>
+              <h4 id="missionTitle" class="font-display text-xl font-bold text-slate-900 mt-1.5"></h4>
+            </div>
+            <button id="missionHintBtn" type="button" class="chunky-btn px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold border border-amber-300">
+              💡 Need a Hint?
+            </button>
+          </div>
+
+          <p id="missionPrompt" class="text-sm sm:text-base text-slate-700 font-medium leading-relaxed"></p>
+
+          <!-- Optional Choice Container (for Detective / Safety Choice Missions) -->
+          <div id="missionChoicesWrap" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+          <!-- Hint Box -->
+          <div id="missionHintBox" class="hidden rounded-2xl p-3 bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-900 font-medium"></div>
+
+          <!-- Feedback Box -->
+          <div id="missionFeedbackBox" class="hidden rounded-2xl p-3.5 text-sm font-bold"></div>
+
+          <!-- Mission Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-indigo-100">
+            <div class="flex flex-wrap gap-2">
+              <button id="checkMissionBtn" type="button" class="chunky-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-display font-bold text-base shadow-md">
+                ✓ Check Mission!
+              </button>
+              <button id="loadMissionPresetBtn" type="button" class="chunky-btn px-4 py-2.5 rounded-2xl bg-white hover:bg-indigo-50 text-indigo-700 border-2 border-indigo-200 font-bold text-xs sm:text-sm">
+                🎛️ Set Up Lab for This Mission
+              </button>
+            </div>
+            <button id="nextMissionBtn" type="button" class="chunky-btn px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow">
+              Next Mission →
+            </button>
+          </div>
+        </div>
+
+        <!-- Trophy Banner when 5/5 complete -->
+        <div id="trophyBanner" class="hidden rounded-3xl p-5 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 border-2 border-amber-500 text-slate-900 shadow-lg flex flex-wrap items-center justify-between gap-4 pop-in">
+          <div class="flex items-center gap-3">
+            <span class="text-4xl">🏆</span>
+            <div>
+              <h4 class="font-display text-xl font-bold">Master Acoustic Fair-Test Scientist!</h4>
+              <p class="text-sm font-semibold text-slate-800">Brilliant work! You mastered vibration size, amplifying, muffling, decibels, ear safety, and fair testing!</p>
+            </div>
+          </div>
+          <button id="replayArcadeBtn" type="button" class="chunky-btn px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-sm">
+            ↺ Replay Missions
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         1. SCIENTIFIC DATA & STUDIO STATE
+         (Cambridge Stage 5 Science — Unit 2.3 Changing Volume ONLY)
+         ========================================================= */
+      const ATTACHMENTS = {
+        none: {
+          id: 'none',
+          name: 'None (Control)',
+          shortName: 'Control',
+          emoji: '📻',
+          deltaDb: 0,
+          filterHz: 4200,
+          barColor: '#6366f1',
+          type: 'control',
+          secret: 'Control setup (0 dB change): The uncovered boombox radiates sound waves in every direction. Use this baseline to fairly compare amplifying and muffling!'
+        },
+        megaphone: {
+          id: 'megaphone',
+          name: 'Megaphone Cone',
+          shortName: 'Megaphone',
+          emoji: '📣',
+          deltaDb: 10,
+          filterHz: 4800,
+          barColor: '#ea580c',
+          type: 'amplify',
+          secret: 'Amplified (+10 dB)! The giant cardboard cone stops sound waves spreading sideways and funnels their energy straight towards the sound level meter.'
+        },
+        foil: {
+          id: 'foil',
+          name: 'Aluminium Foil Box',
+          shortName: 'Aluminium Foil',
+          emoji: '🪞',
+          deltaDb: -5,
+          filterHz: 3200,
+          barColor: '#0284c7',
+          type: 'muffle',
+          secret: 'Weak muffle (−5 dB): Thin, smooth aluminium foil has no soft air pockets to trap vibrations, so most sound energy vibrates right through it.'
+        },
+        cardboard: {
+          id: 'cardboard',
+          name: 'Cardboard Box',
+          shortName: 'Cardboard',
+          emoji: '📦',
+          deltaDb: -14,
+          filterHz: 1900,
+          barColor: '#d97706',
+          type: 'muffle',
+          secret: 'Medium muffle (−14 dB): Corrugated cardboard has tiny wavy air channels between layers that block and absorb some of the sound vibrations.'
+        },
+        blanket: {
+          id: 'blanket',
+          name: 'Cotton Blanket',
+          shortName: 'Cotton Blanket',
+          emoji: '🧶',
+          deltaDb: -24,
+          filterHz: 950,
+          barColor: '#0d9488',
+          type: 'muffle',
+          secret: 'Good muffle (−24 dB): Thick, soft cotton fibres trap lots of tiny air spaces, soaking up vibration energy so much smaller sound waves escape!'
+        },
+        foam: {
+          id: 'foam',
+          name: 'Acoustic Foam Booth',
+          shortName: 'Acoustic Foam',
+          emoji: '🧽',
+          deltaDb: -34,
+          filterHz: 520,
+          barColor: '#059669',
+          type: 'muffle',
+          secret: 'Best muffle (−34 dB)! Spongy acoustic foam wedges are packed with open airy pores that trap sound vibrations and turn them into tiny amounts of warmth.'
+        }
+      };
+
+      const state = {
+        attachment: 'none',
+        powerDb: 70,          // 45 to 95 dB base at 60 cm
+        distanceCm: 60,       // 30 to 150 cm
+        fairLocked: false,
+        muted: false,
+        burstTimer: 0,        // seconds remaining of active sound test pulse
+        recordedBars: [],     // { id, attachment, name, emoji, db, powerDb, distanceCm, color }
+        activeTab: 'guide',
+        completedMissions: {},
+        currentMissionIdx: 0,
+        selectedMissionChoice: null
+      };
+
+      function getDistanceDelta(distCm) {
+        // Real acoustic inverse-square spreading relative to 60 cm reference:
+        // 30cm -> +6 dB, 60cm -> 0 dB, 90cm -> -4 dB, 120cm -> -6 dB, 150cm -> -8 dB
+        return Math.round(20 * Math.log10(60 / distCm));
+      }
+
+      function computeMeasuredDb(powerDb, attachId, distCm) {
+        const att = ATTACHMENTS[attachId] || ATTACHMENTS.none;
+        const distDelta = getDistanceDelta(distCm);
+        const raw = powerDb + att.deltaDb + distDelta;
+        return Math.max(20, Math.min(115, Math.round(raw)));
+      }
+
+      function getSafetyInfo(db) {
+        if (db >= 85) {
+          return {
+            zone: 'danger',
+            label: 'Wear Ear Defenders! (85+ dB)',
+            shortLabel: 'Ear Defenders!',
+            icon: '🎧',
+            pillClass: 'bg-rose-600 text-white border-rose-300 danger-pulse',
+            hex: '#fb7185',
+            borderClass: 'border-rose-400',
+            textClass: 'text-rose-400'
+          };
+        }
+        if (db >= 75) {
+          return {
+            zone: 'loud',
+            label: 'Loud Zone (75–84 dB)',
+            shortLabel: 'Loud Zone',
+            icon: '⚠️',
+            pillClass: 'bg-amber-500 text-slate-950 border-amber-200',
+            hex: '#fbbf24',
+            borderClass: 'border-amber-400',
+            textClass: 'text-amber-400'
+          };
+        }
+        return {
+          zone: 'safe',
+          label: 'Safe Zone (< 75 dB)',
+          shortLabel: 'Safe Zone',
+          icon: '✅',
+          pillClass: 'bg-emerald-500 text-white border-emerald-200',
+          hex: '#34d399',
+          borderClass: 'border-emerald-400',
+          textClass: 'text-emerald-400'
+        };
+      }
+
+      function getPowerLabel(db) {
+        if (db <= 55) return 'Gentle (' + db + ' dB)';
+        if (db <= 80) return 'Medium (' + db + ' dB)';
+        return 'Maximum (' + db + ' dB)';
+      }
+
+      /* =========================================================
+         2. OFFLINE WEB AUDIO API ENGINE
+         (Volume & Muffling ONLY — Fixed Pitch, No Pitch Shifting!)
+         ========================================================= */
+      const SoundFX = {
+        ctx: null,
+        ensureCtx: function () {
+          if (state.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return this.ctx;
+          } catch (e) {
+            return null;
+          }
+        },
+        playBoomboxBeat: function (measuredDb, filterHz) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          // Safe logarithmic gain mapping so kids hear clear quiet vs loud without ear strain
+          const norm = Math.max(0, Math.min(1, (measuredDb - 20) / 90));
+          const masterGainVal = 0.018 + Math.pow(norm, 1.65) * 0.38;
+          const now = ctx.currentTime;
+
+          // 3 rhythmic drum-box pulses at a FIXED pitch (170 Hz resonant body + gentle noise tap)
+          const beatOffsets = [0, 0.32, 0.64, 1.05];
+          beatOffsets.forEach(function (offset, idx) {
+            const t = now + offset;
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            // Constant fixed frequency for every volume level — strictly NO pitch-changing!
+            osc.frequency.setValueAtTime(175, t);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(filterHz || 3000, t);
+            filter.Q.setValueAtTime(1.2, t);
+
+            const accent = idx === 3 ? 1.15 : 0.92;
+            const peak = Math.min(0.45, masterGainVal * accent);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(peak, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(t);
+            osc.stop(t + 0.26);
+
+            // Soft percussive membrane click (fixed bandpass 750 Hz, muffled by filterHz)
+            const overtone = ctx.createOscillator();
+            const oFilter = ctx.createBiquadFilter();
+            const oGain = ctx.createGain();
+            overtone.type = 'sine';
+            overtone.frequency.setValueAtTime(350, t);
+            oFilter.type = 'lowpass';
+            oFilter.frequency.setValueAtTime(filterHz || 3000, t);
+            oGain.gain.setValueAtTime(0.0001, t);
+            oGain.gain.linearRampToValueAtTime(peak * 0.35, t + 0.008);
+            oGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+            overtone.connect(oFilter);
+            oFilter.connect(oGain);
+            oGain.connect(ctx.destination);
+            overtone.start(t);
+            overtone.stop(t + 0.12);
+          });
+        },
+        playClick: function () {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const t = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, t);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.065);
+        },
+        playSuccess: function () {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          const now = ctx.currentTime;
+          notes.forEach(function (freq, i) {
+            const t = now + i * 0.09;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.27);
+          });
+        },
+        playTryAgain: function () {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [240, 195].forEach(function (freq, i) {
+            const t = now + i * 0.13;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.06, t);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          });
+        }
+      };
+
+      /* =========================================================
+         3. THREE.JS r128 3D ACOUSTIC TEST STUDIO
+         ========================================================= */
+      let scene, camera, renderer;
+      let studioReady = false;
+      let boomboxGroup, wooferConeL, wooferConeR, wooferGlowRing, ledBars = [];
+      let attachmentGroups = {};
+      let meterGroup, meterScreenCanvas, meterScreenCtx, meterScreenTex, meterWarningLamp;
+      let soundRings = [];
+      let safetyBeaconMesh, safetyBeaconLight;
+
+      // Orbit camera state
+      const orbit = {
+        theta: 0.42,
+        phi: 1.12,
+        radius: 8.6,
+        targetTheta: 0.42,
+        targetPhi: 1.12,
+        targetRadius: 8.6,
+        lookAt: new THREE.Vector3(0.15, 0.9, 0),
+        dragging: false,
+        pointerId: null,
+        lastX: 0,
+        lastY: 0
+      };
+
+      // Distance mapping: boombox front is around x = -2.2, ruler 0 cm at x = -2.2, 150 cm at x = +3.2
+      function distanceCmToX(cm) {
+        const t = (cm - 30) / (150 - 30); // 0 to 1
+        return -0.75 + t * 3.85; // 30cm -> -0.75, 60cm -> 0.21, 150cm -> 3.10
+      }
+
+      function createRulerTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 160;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Border stripes
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(0, 0, c.width, 10);
+        ctx.fillRect(0, c.height - 10, c.width, 10);
+
+        // Ticks from 0 cm to 160 cm
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#1e293b';
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.textAlign = 'center';
+
+        for (let cm = 0; cm <= 160; cm += 5) {
+          const x = 32 + (cm / 160) * (c.width - 64);
+          const isMajor = cm % 30 === 0;
+          const isMed = cm % 10 === 0;
+          const h = isMajor ? 56 : (isMed ? 36 : 20);
+          ctx.lineWidth = isMajor ? 5 : 3;
+          ctx.beginPath();
+          ctx.moveTo(x, 10);
+          ctx.lineTo(x, 10 + h);
+          ctx.stroke();
+
+          if (isMajor && cm > 0 && cm <= 150) {
+            ctx.fillText(cm + ' cm', x, 118);
+          }
+        }
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillStyle = '#713f12';
+        ctx.fillText('0', 32, 115);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createCottonTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(0, 0, 256, 256);
+        // Quilted diamond blanket weave
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 5;
+        for (let i = -256; i < 512; i += 32) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 256, 256);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i, 256);
+          ctx.lineTo(i + 256, 0);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.25)';
+        for (let y = 16; y < 256; y += 32) {
+          for (let x = 16; x < 256; x += 32) {
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        return tex;
+      }
+
+      function createCardboardTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#c28b52';
+        ctx.fillRect(0, 0, 256, 256);
+        // Corrugation lines
+        ctx.fillStyle = 'rgba(120, 72, 30, 0.14)';
+        for (let y = 0; y < 256; y += 8) {
+          ctx.fillRect(0, y, 256, 3);
+        }
+        // Packing tape strip
+        ctx.fillStyle = '#e6c89c';
+        ctx.fillRect(108, 0, 40, 256);
+        const tex = new THREE.CanvasTexture(c);
+        return tex;
+      }
+
+      function createStudioWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 512, 256);
+        // Acoustic studio wall tiles
+        for (let x = 16; x < 512; x += 64) {
+          for (let y = 16; y < 256; y += 64) {
+            ctx.fillStyle = ((x + y) / 64) % 2 === 0 ? '#312e81' : '#1e3a5f';
+            ctx.fillRect(x, y, 52, 52);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 6, y + 6, 40, 40);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 1);
+        return tex;
+      }
+
+      function updateMeterScreenCanvas(db) {
+        if (!meterScreenCtx || !meterScreenTex) return;
+        const safety = getSafetyInfo(db);
+        const ctx = meterScreenCtx;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 256, 160);
+
+        // Bezel border
+        ctx.strokeStyle = safety.hex;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(6, 6, 244, 148);
+
+        // Header
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SOUND METER', 128, 34);
+
+        // Big dB number
+        ctx.fillStyle = safety.hex;
+        ctx.font = 'bold 62px Inter, sans-serif';
+        ctx.fillText(db + ' dB', 128, 98);
+
+        // Level bar
+        const pct = Math.max(0.08, Math.min(1, (db - 20) / 90));
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(24, 118, 208, 22);
+        ctx.fillStyle = safety.hex;
+        ctx.fillRect(24, 118, Math.round(208 * pct), 22);
+
+        meterScreenTex.needsUpdate = true;
+      }
+
+      function buildBoombox() {
+        boomboxGroup = new THREE.Group();
+        boomboxGroup.position.set(-2.3, 0.72, 0);
+
+        // Main chunky retro boombox body facing +X (towards the sound meter!)
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.35, metalness: 0.12 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 });
+        const coralMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35, metalness: 0.1 });
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.65 });
+
+        // Body (width along Z, depth along X so front faces +X)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 1.85), bodyMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        boomboxGroup.add(body);
+
+        // Front dark faceplate (+X face)
+        const face = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 1.72), trimMat);
+        face.position.set(0.47, 0, 0);
+        boomboxGroup.add(face);
+
+        // Carry handle on top
+        const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 1.25), silverMat);
+        handleBar.position.set(0, 0.74, 0);
+        handleBar.castShadow = true;
+        boomboxGroup.add(handleBar);
+
+        [-0.56, 0.56].forEach(function (zPos) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.12), silverMat);
+          post.position.set(0, 0.62, zPos);
+          boomboxGroup.add(post);
+        });
+
+        // Two vibrating speaker cones on +X front face (left & right along Z)
+        function makeSpeakerCone(zOffset) {
+          const spGroup = new THREE.Group();
+          spGroup.position.set(0.51, -0.02, zOffset);
+
+          // Outer bright ring
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.32, 0.045, 12, 28),
+            coralMat
+          );
+          ring.rotation.y = Math.PI / 2;
+          spGroup.add(ring);
+
+          // Cone dish
+          const cone = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.29, 0.14, 24),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+          );
+          cone.rotation.z = -Math.PI / 2;
+          cone.position.x = 0.01;
+          spGroup.add(cone);
+
+          // Centre dust cap
+          const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 18, 12),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.35 })
+          );
+          cap.scale.set(0.55, 1, 1);
+          cap.position.x = 0.06;
+          spGroup.add(cap);
+
+          return spGroup;
+        }
+
+        wooferConeL = makeSpeakerCone(-0.46);
+        wooferConeR = makeSpeakerCone(0.46);
+        boomboxGroup.add(wooferConeL);
+        boomboxGroup.add(wooferConeR);
+
+        // Glowing centre vibration ring
+        wooferGlowRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.36, 0.02, 10, 28),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+        );
+        wooferGlowRing.rotation.y = Math.PI / 2;
+        wooferGlowRing.position.set(0.54, -0.02, 0.46);
+        boomboxGroup.add(wooferGlowRing);
+
+        // Centre mini LED volume ladder on front faceplate
+        ledBars = [];
+        for (let i = 0; i < 5; i++) {
+          const col = i < 2 ? 0x22c55e : (i < 4 ? 0xfbbf24 : 0xef4444);
+          const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.06, 0.2),
+            new THREE.MeshBasicMaterial({ color: col })
+          );
+          bar.position.set(0.505, -0.25 + i * 0.12, 0);
+          boomboxGroup.add(bar);
+          ledBars.push(bar);
+        }
+
+        // Rubber feet
+        [[-0.32, -0.72], [-0.32, 0.72], [0.32, -0.72], [0.32, 0.72]].forEach(function (p) {
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.12, 12), trimMat);
+          foot.position.set(p[0], -0.56, p[1]);
+          boomboxGroup.add(foot);
+        });
+
+        scene.add(boomboxGroup);
+      }
+
+      function buildAttachments() {
+        const anchorX = -2.3;
+        const anchorY = 0.72;
+
+        // 1. Giant Cardboard Megaphone Cone (snaps onto +X front of boombox)
+        const megaGroup = new THREE.Group();
+        megaGroup.position.set(anchorX, anchorY, 0);
+        const kraftMat = new THREE.MeshStandardMaterial({
+          color: 0xd99b56,
+          roughness: 0.85,
+          side: THREE.DoubleSide
+        });
+        const megaCone = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 0.48, 1.35, 28, 1, true),
+          kraftMat
+        );
+        megaCone.rotation.z = -Math.PI / 2;
+        megaCone.position.set(1.15, 0, 0);
+        megaCone.castShadow = true;
+        megaGroup.add(megaCone);
+
+        // Bright orange megaphone rim
+        const megaRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.95, 0.045, 12, 32),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+        );
+        megaRim.rotation.y = Math.PI / 2;
+        megaRim.position.set(1.82, 0, 0);
+        megaGroup.add(megaRim);
+
+        // Mounting collar around boombox front
+        const collar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 1.08, 1.15),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 })
+        );
+        collar.position.set(0.45, 0, 0);
+        megaGroup.add(collar);
+
+        megaGroup.visible = false;
+        scene.add(megaGroup);
+        attachmentGroups.megaphone = megaGroup;
+
+        // 2. Aluminium Foil Box (shiny metallic silver box covering boombox)
+        const foilGroup = new THREE.Group();
+        foilGroup.position.set(anchorX, anchorY + 0.04, 0);
+        const foilMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.88,
+          roughness: 0.22,
+          transparent: true,
+          opacity: 0.90
+        });
+        const foilBox = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.5, 2.22), foilMat);
+        foilBox.castShadow = true;
+        foilBox.receiveShadow = true;
+        foilGroup.add(foilBox);
+
+        // Metallic tape seams
+        const seamMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.95, roughness: 0.15 });
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(1.41, 0.09, 2.25), seamMat);
+        seam.position.y = 0.48;
+        foilGroup.add(seam);
+
+        foilGroup.visible = false;
+        scene.add(foilGroup);
+        attachmentGroups.foil = foilGroup;
+
+        // 3. Corrugated Cardboard Box
+        const cardGroup = new THREE.Group();
+        cardGroup.position.set(anchorX, anchorY + 0.05, 0);
+        const cardMat = new THREE.MeshStandardMaterial({
+          map: createCardboardTexture(),
+          roughness: 0.88
+        });
+        const cardBox = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.56, 2.34), cardMat);
+        cardBox.castShadow = true;
+        cardBox.receiveShadow = true;
+        cardGroup.add(cardBox);
+
+        // Slightly angled top cardboard flaps for charming handmade lab feel
+        const flapL = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.05, 0.55), cardMat);
+        flapL.position.set(0, 0.82, -0.88);
+        flapL.rotation.x = -0.18;
+        cardGroup.add(flapL);
+
+        const flapR = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.05, 0.55), cardMat);
+        flapR.position.set(0, 0.82, 0.88);
+        flapR.rotation.x = 0.18;
+        cardGroup.add(flapR);
+
+        cardGroup.visible = false;
+        scene.add(cardGroup);
+        attachmentGroups.cardboard = cardGroup;
+
+        // 4. Cotton Blanket Wrap (cosy quilted blue blanket draped softly)
+        const blankGroup = new THREE.Group();
+        blankGroup.position.set(anchorX, anchorY + 0.06, 0);
+        const cottonMat = new THREE.MeshStandardMaterial({
+          map: createCottonTexture(),
+          roughness: 0.96,
+          metalness: 0.0
+        });
+        const blankCore = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.56, 2.42), cottonMat);
+        blankCore.castShadow = true;
+        blankCore.receiveShadow = true;
+        blankGroup.add(blankCore);
+
+        // Soft puffy blanket rolls around edges
+        const rollTop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.46, 16), cottonMat);
+        rollTop.rotation.x = Math.PI / 2;
+        rollTop.position.set(0, 0.72, 0);
+        blankGroup.add(rollTop);
+
+        const trimRibbon = new THREE.Mesh(
+          new THREE.BoxGeometry(1.62, 0.14, 2.48),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85 })
+        );
+        trimRibbon.position.set(0, -0.58, 0);
+        blankGroup.add(trimRibbon);
+
+        blankGroup.visible = false;
+        scene.add(blankGroup);
+        attachmentGroups.blanket = blankGroup;
+
+        // 5. Acoustic Foam Booth (charcoal + studio purple pyramid foam wedges!)
+        const foamGroup = new THREE.Group();
+        foamGroup.position.set(anchorX, anchorY + 0.08, 0);
+        const foamBaseMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.95 });
+        const wedgeMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.98 });
+        const wedgeAltMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.98 });
+
+        const foamBox = new THREE.Mesh(new THREE.BoxGeometry(1.58, 1.62, 2.46), foamBaseMat);
+        foamBox.castShadow = true;
+        foamBox.receiveShadow = true;
+        foamGroup.add(foamBox);
+
+        // Add pyramid acoustic wedges on the front (+X) and top (+Y) faces!
+        const pyrGeo = new THREE.ConeGeometry(0.16, 0.24, 4);
+        for (let row = -2; row <= 2; row++) {
+          for (let col = -3; col <= 3; col++) {
+            const w = new THREE.Mesh(pyrGeo, (row + col) % 2 === 0 ? wedgeMat : wedgeAltMat);
+            w.rotation.z = -Math.PI / 2;
+            w.rotation.x = Math.PI / 4;
+            w.position.set(0.88, row * 0.28, col * 0.32);
+            foamGroup.add(w);
+          }
+        }
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -3; c <= 3; c++) {
+            const wt = new THREE.Mesh(pyrGeo, (r + c) % 2 === 0 ? wedgeAltMat : wedgeMat);
+            wt.rotation.y = Math.PI / 4;
+            wt.position.set(r * 0.28, 0.92, c * 0.32);
+            foamGroup.add(wt);
+          }
+        }
+
+        // Cute green "SOUNDPROOF STUDIO" top trim bar
+        const badgeBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.12, 1.4),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35 })
+        );
+        badgeBar.position.set(0.84, 0.85, 0);
+        foamGroup.add(badgeBar);
+
+        foamGroup.visible = false;
+        scene.add(foamGroup);
+        attachmentGroups.foam = foamGroup;
+      }
+
+      function buildSoundMeter() {
+        meterGroup = new THREE.Group();
+        meterGroup.position.set(distanceCmToX(state.distanceCm), 0.14, 0);
+
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.1 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+
+        // 3 Tripod legs
+        for (let i = 0; i < 3; i++) {
+          const angle = (i / 3) * Math.PI * 2 + 0.4;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.025, 0.72, 10), legMat);
+          leg.position.set(Math.cos(angle) * 0.2, 0.32, Math.sin(angle) * 0.2);
+          leg.rotation.z = Math.cos(angle) * 0.34;
+          leg.rotation.x = -Math.sin(angle) * 0.34;
+          leg.castShadow = true;
+          meterGroup.add(leg);
+        }
+
+        // Centre tripod pole
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 12), legMat);
+        pole.position.y = 0.68;
+        meterGroup.add(pole);
+
+        // Handheld yellow digital sound level meter housing
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.48), bodyMat);
+        housing.position.set(0.06, 1.08, 0);
+        housing.castShadow = true;
+        meterGroup.add(housing);
+
+        // Live LCD canvas screen facing the viewer (+Z side and slightly angled)
+        meterScreenCanvas = document.createElement('canvas');
+        meterScreenCanvas.width = 256;
+        meterScreenCanvas.height = 160;
+        meterScreenCtx = meterScreenCanvas.getContext('2d');
+        meterScreenTex = new THREE.CanvasTexture(meterScreenCanvas);
+        const screenMat = new THREE.MeshBasicMaterial({ map: meterScreenTex });
+        const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), screenMat);
+        screenPlane.position.set(0.06, 1.16, 0.245);
+        meterGroup.add(screenPlane);
+
+        // Second copy of screen on top-front angled panel for Top View readability
+        const topScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.24), screenMat);
+        topScreen.rotation.x = -Math.PI / 2;
+        topScreen.position.set(0.06, 1.475, 0);
+        meterGroup.add(topScreen);
+
+        // Microphone boom arm pointing left (-X) directly towards the boombox!
+        const micNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.42, 12), darkMat);
+        micNeck.rotation.z = Math.PI / 2;
+        micNeck.position.set(-0.28, 1.25, 0);
+        meterGroup.add(micNeck);
+
+        // Foam microphone windscreen ball
+        const micBall = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 18, 16),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 })
+        );
+        micBall.position.set(-0.52, 1.25, 0);
+        micBall.castShadow = true;
+        meterGroup.add(micBall);
+
+        // Glowing warning LED dome on top of meter
+        meterWarningLamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 14, 12),
+          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        meterWarningLamp.position.set(0.06, 1.54, 0.16);
+        meterGroup.add(meterWarningLamp);
+
+        scene.add(meterGroup);
+      }
+
+      function buildSoundWaves() {
+        soundRings = [];
+        const ringCount = 9;
+        for (let i = 0; i < ringCount; i++) {
+          const geo = new THREE.TorusGeometry(0.55, 0.038, 12, 36);
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.0
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.rotation.y = Math.PI / 2;
+          mesh.userData = { phase: i / ringCount };
+          scene.add(mesh);
+          soundRings.push(mesh);
+        }
+      }
+
+      function buildLabEnvironment() {
+        // Warm studio floor
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(24, 18),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -1.65;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Acoustic Studio Back Wall
+        const backWall = new THREE.Mesh(
+          new THREE.PlaneGeometry(18, 8.5),
+          new THREE.MeshStandardMaterial({ map: createStudioWallTexture(), roughness: 0.9 })
+        );
+        backWall.position.set(0.2, 2.3, -3.5);
+        scene.add(backWall);
+
+        // Wooden Science Lab Table
+        const tableTop = new THREE.Mesh(
+          new THREE.BoxGeometry(8.6, 0.26, 3.6),
+          new THREE.MeshStandardMaterial({ color: 0xe2b887, roughness: 0.65 })
+        );
+        tableTop.position.set(0.25, 0.0, 0);
+        tableTop.receiveShadow = true;
+        tableTop.castShadow = true;
+        scene.add(tableTop);
+
+        // Table front edge trim
+        const tableEdge = new THREE.Mesh(
+          new THREE.BoxGeometry(8.64, 0.08, 3.64),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.3 })
+        );
+        tableEdge.position.set(0.25, -0.14, 0);
+        scene.add(tableEdge);
+
+        // Table legs
+        const legGeo = new THREE.BoxGeometry(0.2, 1.55, 0.2);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 });
+        [[-3.6, -1.4], [-3.6, 1.4], [4.1, -1.4], [4.1, 1.4]].forEach(function (pos) {
+          const leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(pos[0], -0.88, pos[1]);
+          leg.castShadow = true;
+          scene.add(leg);
+        });
+
+        // Centimetre Measuring Ruler right on the lab bench!
+        const ruler = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 0.03, 0.56),
+          new THREE.MeshStandardMaterial({ map: createRulerTexture(), roughness: 0.45 })
+        );
+        ruler.position.set(0.55, 0.145, 1.05);
+        ruler.receiveShadow = true;
+        scene.add(ruler);
+
+        // Lab Bench Ear Safety Beacon Tower at back-right of table
+        const stand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.24, 0.28, 16),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+        );
+        stand.position.set(3.75, 0.26, -1.15);
+        scene.add(stand);
+
+        safetyBeaconMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.15, 0.36, 18),
+          new THREE.MeshStandardMaterial({
+            color: 0x22c55e,
+            emissive: 0x22c55e,
+            emissiveIntensity: 0.5,
+            roughness: 0.25
+          })
+        );
+        safetyBeaconMesh.position.set(3.75, 0.55, -1.15);
+        scene.add(safetyBeaconMesh);
+
+        safetyBeaconLight = new THREE.PointLight(0x22c55e, 0.6, 4.5);
+        safetyBeaconLight.position.set(3.75, 0.9, -1.15);
+        scene.add(safetyBeaconLight);
+      }
+
+      function initThreeStudio() {
+        const wrap = document.getElementById('studioCanvasWrap');
+        const canvas = document.getElementById('studioCanvas');
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js missing');
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0f172a);
+          scene.fog = new THREE.Fog(0x0f172a, 14, 28);
+
+          const w = wrap.clientWidth || 640;
+          const h = wrap.clientHeight || 480;
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
+
+          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h, false);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          // Bright studio lighting
+          const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9);
+          scene.add(hemi);
+
+          const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+          dir.position.set(4.5, 8.5, 6.0);
+          dir.castShadow = true;
+          dir.shadow.mapSize.width = 1024;
+          dir.shadow.mapSize.height = 1024;
+          dir.shadow.camera.near = 1;
+          dir.shadow.camera.far = 24;
+          dir.shadow.camera.left = -6;
+          dir.shadow.camera.right = 6;
+          dir.shadow.camera.top = 5;
+          dir.shadow.camera.bottom = -5;
+          scene.add(dir);
+
+          const fillLight = new THREE.PointLight(0x818cf8, 0.55, 16);
+          fillLight.position.set(-4.5, 3.5, 4.0);
+          scene.add(fillLight);
+
+          buildLabEnvironment();
+          buildBoombox();
+          buildAttachments();
+          buildSoundMeter();
+          buildSoundWaves();
+
+          // Drag-to-orbit pointer events with setPointerCapture
+          canvas.addEventListener('pointerdown', function (e) {
+            orbit.dragging = true;
+            orbit.pointerId = e.pointerId;
+            orbit.lastX = e.clientX;
+            orbit.lastY = e.clientY;
+            try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          });
+
+          canvas.addEventListener('pointermove', function (e) {
+            if (!orbit.dragging) return;
+            const dx = e.clientX - orbit.lastX;
+            const dy = e.clientY - orbit.lastY;
+            orbit.lastX = e.clientX;
+            orbit.lastY = e.clientY;
+            orbit.targetTheta -= dx * 0.0075;
+            orbit.targetPhi = Math.max(0.24, Math.min(1.42, orbit.targetPhi - dy * 0.0065));
+          });
+
+          function stopDrag(e) {
+            if (!orbit.dragging) return;
+            orbit.dragging = false;
+            try {
+              if (orbit.pointerId !== null) canvas.releasePointerCapture(orbit.pointerId);
+            } catch (err) {}
+            orbit.pointerId = null;
+          }
+          canvas.addEventListener('pointerup', stopDrag);
+          canvas.addEventListener('pointercancel', stopDrag);
+
+          canvas.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            orbit.targetRadius = Math.max(5.2, Math.min(13.5, orbit.targetRadius + e.deltaY * 0.0045));
+          }, { passive: false });
+
+          function handleResize() {
+            if (!renderer || !camera) return;
+            const rw = wrap.clientWidth || 640;
+            const rh = wrap.clientHeight || 480;
+            camera.aspect = rw / rh;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(rw, rh, false);
+          }
+          window.addEventListener('resize', handleResize);
+          if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(handleResize).observe(wrap);
+          }
+
+          studioReady = true;
+          let lastTime = performance.now();
+
+          function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            const tSec = now * 0.001;
+
+            // Decay active test burst
+            if (state.burstTimer > 0) {
+              state.burstTimer = Math.max(0, state.burstTimer - dt);
+            }
+            const burstBoost = state.burstTimer > 0 ? 1.0 : 0.0;
+
+            // Smooth orbit interpolation
+            orbit.theta += (orbit.targetTheta - orbit.theta) * 0.12;
+            orbit.phi += (orbit.targetPhi - orbit.phi) * 0.12;
+            orbit.radius += (orbit.targetRadius - orbit.radius) * 0.12;
+
+            camera.position.set(
+              orbit.lookAt.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+              orbit.lookAt.y + orbit.radius * Math.cos(orbit.phi),
+              orbit.lookAt.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+            );
+            camera.lookAt(orbit.lookAt);
+
+            // Smoothly slide tripod sound meter to distance X
+            const targetMeterX = distanceCmToX(state.distanceCm);
+            meterGroup.position.x += (targetMeterX - meterGroup.position.x) * 0.14;
+
+            // Boombox speaker cone vibration size depends on Power (45..95 dB)!
+            const powerNorm = (state.powerDb - 45) / 50; // 0 to 1
+            const vibSpeed = 16 + burstBoost * 12;
+            const vibAmp = (0.015 + powerNorm * 0.065) * (1 + burstBoost * 1.15);
+            const pulse = Math.sin(tSec * vibSpeed);
+            const coneScale = 1 + pulse * (0.04 + powerNorm * 0.14) * (1 + burstBoost * 0.8);
+
+            wooferConeL.position.x = 0.51 + Math.abs(pulse) * vibAmp;
+            wooferConeR.position.x = 0.51 + Math.abs(pulse) * vibAmp;
+            wooferConeL.scale.set(1, coneScale, coneScale);
+            wooferConeR.scale.set(1, coneScale, coneScale);
+
+            // Subtle whole-boombox rumble at maximum power!
+            const rumble = powerNorm > 0.65 ? (powerNorm - 0.65) * 0.05 * (1 + burstBoost * 1.4) : 0;
+            boomboxGroup.position.y = 0.72 + Math.sin(tSec * 36) * rumble;
+            boomboxGroup.rotation.z = Math.cos(tSec * 29) * rumble * 0.5;
+
+            // LED bars on boombox respond to Power
+            const litCount = Math.max(1, Math.round(1 + powerNorm * 4));
+            ledBars.forEach(function (bar, idx) {
+              bar.visible = idx < litCount;
+            });
+
+            // Smooth scale pop-in for active attachment
+            Object.keys(attachmentGroups).forEach(function (k) {
+              const grp = attachmentGroups[k];
+              if (grp.visible) {
+                grp.scale.x += (1 - grp.scale.x) * 0.2;
+                grp.scale.y += (1 - grp.scale.y) * 0.2;
+                grp.scale.z += (1 - grp.scale.z) * 0.2;
+              }
+            });
+
+            // Animate 3D expanding sound-volume rings from boombox to sound meter!
+            const measuredDb = computeMeasuredDb(state.powerDb, state.attachment, state.distanceCm);
+            const att = ATTACHMENTS[state.attachment];
+            const isMegaphone = state.attachment === 'megaphone';
+            const isMuffled = att.deltaDb < 0;
+            const muffleFactor = isMuffled ? Math.max(0.24, 1 + att.deltaDb / 44) : (isMegaphone ? 1.28 : 1.0);
+            const safety = getSafetyInfo(measuredDb);
+            const ringHex = new THREE.Color(safety.hex);
+
+            const startX = isMegaphone ? -0.52 : -1.72;
+            const endX = meterGroup.position.x - 0.35;
+            const span = Math.max(0.85, endX - startX + 0.8);
+            const waveSpeed = 0.55 + burstBoost * 0.45;
+
+            soundRings.forEach(function (ring) {
+              ring.userData.phase = (ring.userData.phase + dt * waveSpeed) % 1;
+              const p = ring.userData.phase;
+              const xPos = startX + p * span;
+              ring.position.set(xPos, 0.88, 0);
+
+              // Ring size reflects vibration amplitude + spreading (or focused beam for megaphone!)
+              const baseSize = 0.35 + powerNorm * 0.65;
+              const spread = isMegaphone ? (0.45 + p * 0.55) : (0.55 + p * 1.45);
+              const s = baseSize * spread * muffleFactor;
+              ring.scale.set(s, s, 0.7 + powerNorm * 0.9);
+
+              // Opacity fades with distance and muffling
+              const fade = Math.sin(p * Math.PI);
+              const baseOpacity = (0.28 + powerNorm * 0.42 + burstBoost * 0.28) * Math.min(1.15, muffleFactor);
+              ring.material.opacity = Math.max(0.04, Math.min(0.95, fade * baseOpacity));
+              ring.material.color.copy(ringHex);
+            });
+
+            // Ear Safety Beacon pulsing when >= 85 dB
+            const beaconCol = new THREE.Color(safety.hex);
+            safetyBeaconMesh.material.color.copy(beaconCol);
+            safetyBeaconMesh.material.emissive.copy(beaconCol);
+            const beaconPulse = safety.zone === 'danger' ? (0.7 + Math.sin(tSec * 10) * 0.45) : 0.45;
+            safetyBeaconMesh.material.emissiveIntensity = beaconPulse;
+            safetyBeaconLight.color.copy(beaconCol);
+            safetyBeaconLight.intensity = safety.zone === 'danger' ? (1.1 + Math.sin(tSec * 10) * 0.6) : 0.45;
+            meterWarningLamp.material.color.copy(beaconCol);
+
+            renderer.render(scene, camera);
+          }
+
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('WebGL init failed:', err);
+          document.getElementById('webglFallback').classList.remove('hidden');
+        }
+      }
+
+      function sync3DAttachment() {
+        if (!studioReady) return;
+        Object.keys(attachmentGroups).forEach(function (k) {
+          const grp = attachmentGroups[k];
+          const shouldShow = (k === state.attachment);
+          if (shouldShow && !grp.visible) {
+            grp.scale.set(0.6, 0.6, 0.6);
+          }
+          grp.visible = shouldShow;
+        });
+      }
+
+      /* =========================================================
+         4. UI SYNCHRONISATION & COMPARISON MINI-BARS
+         ========================================================= */
+      function updateAllUI() {
+        const db = computeMeasuredDb(state.powerDb, state.attachment, state.distanceCm);
+        const safety = getSafetyInfo(db);
+        const att = ATTACHMENTS[state.attachment];
+        const distDelta = getDistanceDelta(state.distanceCm);
+
+        // Live 3D HUD badges
+        const hudDbValue = document.getElementById('hudDbValue');
+        hudDbValue.textContent = db;
+        hudDbValue.className = 'font-display text-3xl sm:text-4xl font-bold leading-none ' + safety.textClass;
+
+        const hudDbBox = document.getElementById('hudDbBox');
+        hudDbBox.className = 'px-4 py-2 rounded-2xl bg-slate-900/90 border-2 text-white shadow-xl backdrop-blur-sm text-right ' + safety.borderClass;
+
+        const hudSafetyPill = document.getElementById('hudSafetyPill');
+        hudSafetyPill.className = 'px-3 py-1 rounded-full text-xs font-extrabold shadow-md border flex items-center gap-1.5 ' + safety.pillClass;
+        document.getElementById('hudSafetyIcon').textContent = safety.icon;
+        document.getElementById('hudSafetyText').textContent = safety.label;
+
+        document.getElementById('hudDistText').textContent = state.distanceCm + ' cm';
+        document.getElementById('hudPowerText').textContent = state.powerDb + ' dB';
+        document.getElementById('hudAttachText').textContent = att.shortName;
+
+        // Fair-Test Lock UI
+        const fairPill = document.getElementById('hudFairPill');
+        const fairCard = document.getElementById('fairLockCard');
+        const powerSlider = document.getElementById('powerSlider');
+        const distSlider = document.getElementById('distanceSlider');
+        const powerLockTag = document.getElementById('powerLockTag');
+        const distLockTag = document.getElementById('distLockTag');
+
+        powerSlider.disabled = state.fairLocked;
+        distSlider.disabled = state.fairLocked;
+        document.querySelectorAll('.power-preset').forEach(function (btn) {
+          btn.disabled = state.fairLocked;
+          btn.style.opacity = state.fairLocked ? '0.5' : '1';
+        });
+
+        if (state.fairLocked) {
+          fairPill.innerHTML = '<span>🔒</span><span>Fair Test Locked: Distance &amp; Power Fixed</span>';
+          fairPill.className = 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow border border-emerald-300 flex items-center gap-1.5';
+          fairCard.className = 'rounded-2xl p-3.5 border-2 border-emerald-400 bg-emerald-50 transition-all flex items-center justify-between gap-3';
+          document.getElementById('fairLockIcon').textContent = '🔒';
+          document.getElementById('fairLockDesc').textContent = 'Fair Test Active! Only ONE variable (Material/Attachment) can change.';
+          powerLockTag.classList.remove('hidden');
+          distLockTag.classList.remove('hidden');
+        } else {
+          fairPill.innerHTML = '<span>🔓</span><span>Free Explore Mode</span>';
+          fairPill.className = 'px-3 py-1.5 rounded-xl bg-white/90 text-slate-700 text-xs font-bold shadow border border-slate-200 flex items-center gap-1.5';
+          fairCard.className = 'rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 transition-all flex items-center justify-between gap-3';
+          document.getElementById('fairLockIcon').textContent = '🔓';
+          document.getElementById('fairLockDesc').textContent = 'Free explore: you can adjust everything. Turn ON to lock Distance & Power!';
+          powerLockTag.classList.add('hidden');
+          distLockTag.classList.add('hidden');
+        }
+
+        // Sliders & readouts
+        powerSlider.value = state.powerDb;
+        distSlider.value = state.distanceCm;
+        document.getElementById('powerReadout').textContent = getPowerLabel(state.powerDb);
+
+        const distTag = distDelta === 0 ? 'Baseline' : (distDelta > 0 ? '+' + distDelta + ' dB closer' : '−' + Math.abs(distDelta) + ' dB further');
+        document.getElementById('distanceReadout').textContent = state.distanceCm + ' cm (' + distTag + ')';
+
+        // Attachment cards active state
+        document.querySelectorAll('.attach-btn').forEach(function (btn) {
+          btn.classList.remove('active', 'active-amp');
+          if (btn.dataset.attach === state.attachment) {
+            btn.classList.add(state.attachment === 'megaphone' ? 'active-amp' : 'active');
+          }
+        });
+
+        const effectText = att.deltaDb === 0 ? '0 dB (Control)' : (att.deltaDb > 0 ? '+' + att.deltaDb + ' dB Amplify' : '−' + Math.abs(att.deltaDb) + ' dB Muffle');
+        document.getElementById('attachEffectBadge').textContent = 'Effect: ' + effectText;
+
+        // Power preset active state
+        document.querySelectorAll('.power-preset').forEach(function (btn) {
+          const val = parseInt(btn.dataset.power, 10);
+          if (val === state.powerDb) {
+            btn.className = 'power-preset chunky-btn py-1 px-2 rounded-xl text-[11px] font-bold bg-indigo-600 text-white border border-indigo-600 shadow-sm';
+          } else {
+            btn.className = 'power-preset chunky-btn py-1 px-2 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-indigo-100 text-slate-700 border border-slate-200';
+          }
+        });
+
+        // Dynamic Science Secret text
+        let secretMsg = att.secret;
+        if (state.distanceCm !== 60) {
+          if (state.distanceCm < 60) {
+            secretMsg += ' Moving the meter closer (' + state.distanceCm + ' cm) makes the sound louder because the waves have less space to spread out.';
+          } else {
+            secretMsg += ' Moving the meter further away (' + state.distanceCm + ' cm) makes the sound quieter because the vibrations spread over a larger area.';
+          }
+        }
+        if (db >= 85) {
+          secretMsg += ' ⚠️ At ' + db + ' dB, wear ear defenders to protect your ears!';
+        }
+        document.getElementById('scienceSecretText').textContent = secretMsg;
+
+        // Sync 3D LCD screen & attachment meshes
+        updateMeterScreenCanvas(db);
+        sync3DAttachment();
+      }
+
+      function renderComparisonBars() {
+        const container = document.getElementById('comparisonBarsList');
+        const badge = document.getElementById('fairChartBadge');
+        const bars = state.recordedBars;
+
+        if (bars.length === 0) {
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          badge.textContent = 'Press "Test Sound!" to log readings';
+          container.innerHTML = '<div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3 text-center">No measurements logged yet! Pick an attachment and click <strong>🔊 Test Sound &amp; Measure!</strong> to compare volumes side by side.</div>';
+          return;
+        }
+
+        // Check if all recorded readings used the same Control Variables (Power & Distance)
+        const refP = bars[0].powerDb;
+        const refD = bars[0].distanceCm;
+        const isFairSet = bars.every(function (b) { return b.powerDb === refP && b.distanceCm === refD; });
+
+        if (bars.length === 1) {
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
+          badge.textContent = '1 reading logged — test another material!';
+        } else if (isFairSet) {
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          badge.textContent = '✓ Fair Test Chart! (All at ' + refP + ' dB, ' + refD + ' cm)';
+        } else {
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+          badge.textContent = '⚠️ Unfair mix: Power or Distance changed between tests!';
+        }
+
+        container.innerHTML = bars.map(function (b) {
+          const pct = Math.max(12, Math.min(100, Math.round((b.db / 110) * 100)));
+          const safety = getSafetyInfo(b.db);
+          return (
+            '<div class="flex items-center gap-2.5 text-xs">' +
+              '<div class="w-32 sm:w-36 shrink-0 font-bold text-slate-700 truncate" title="' + b.name + '">' +
+                b.emoji + ' ' + b.name +
+              '</div>' +
+              '<div class="flex-1 h-6 bg-slate-100 rounded-full overflow-hidden relative border border-slate-200">' +
+                '<div class="h-full rounded-full transition-all duration-300 flex items-center justify-end pr-2 text-white font-extrabold text-[11px]" style="width:' + pct + '%; background:' + b.color + ';">' +
+                  b.db + ' dB' +
+                '</div>' +
+              '</div>' +
+              '<div class="w-24 sm:w-28 shrink-0 text-[10px] font-semibold text-slate-500 text-right">' +
+                b.powerDb + 'dB • ' + b.distanceCm + 'cm ' + safety.icon +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function triggerTestSound() {
+        const db = computeMeasuredDb(state.powerDb, state.attachment, state.distanceCm);
+        const att = ATTACHMENTS[state.attachment];
+        state.burstTimer = 1.65;
+        SoundFX.playBoomboxBeat(db, att.filterHz);
+
+        // Log or update entry for current attachment + settings
+        const key = state.attachment + '_' + state.powerDb + '_' + state.distanceCm;
+        const existingIdx = state.recordedBars.findIndex(function (b) { return b.key === key; });
+        const entry = {
+          key: key,
+          attachment: state.attachment,
+          name: att.shortName,
+          emoji: att.emoji,
+          db: db,
+          powerDb: state.powerDb,
+          distanceCm: state.distanceCm,
+          color: att.barColor
+        };
+
+        if (existingIdx >= 0) {
+          state.recordedBars[existingIdx] = entry;
+        } else {
+          state.recordedBars.unshift(entry);
+          if (state.recordedBars.length > 6) {
+            state.recordedBars.pop();
+          }
+        }
+        renderComparisonBars();
+      }
+
+      /* =========================================================
+         5. TAB 2: INTERACTIVE IV / DV / CONTROL VARIABLE SORTER
+         ========================================================= */
+      const SORTER_ITEMS = [
+        { id: 'c1', text: 'Wrapping material on the boombox', emoji: '🧽', answer: 'iv' },
+        { id: 'c2', text: 'Volume reading in decibels (dB)', emoji: '📟', answer: 'dv' },
+        { id: 'c3', text: 'Distance to sound level meter (60 cm)', emoji: '📏', answer: 'cv' },
+        { id: 'c4', text: 'Power / hit size of the boombox', emoji: '💥', answer: 'cv' },
+        { id: 'c5', text: 'Same boombox & sound beat', emoji: '📻', answer: 'cv' },
+        { id: 'c6', text: 'Same quiet acoustic studio room', emoji: '🏠', answer: 'cv' }
+      ];
+
+      const sorterState = {
+        placements: {}, // itemId -> 'bank' | 'iv' | 'dv' | 'cv'
+        selectedId: null,
+        checked: false
+      };
+
+      function resetSorter() {
+        SORTER_ITEMS.forEach(function (item) {
+          sorterState.placements[item.id] = 'bank';
+        });
+        sorterState.selectedId = null;
+        sorterState.checked = false;
+        document.getElementById('sorterFeedback').classList.add('hidden');
+        renderSorter();
+      }
+
+      function renderSorter() {
+        const containers = {
+          bank: document.getElementById('sorterBank'),
+          iv: document.getElementById('tray-iv'),
+          dv: document.getElementById('tray-dv'),
+          cv: document.getElementById('tray-cv')
+        };
+        Object.keys(containers).forEach(function (k) {
+          containers[k].innerHTML = '';
+        });
+
+        SORTER_ITEMS.forEach(function (item) {
+          const trayKey = sorterState.placements[item.id] || 'bank';
+          const card = document.createElement('div');
+          card.draggable = true;
+          card.dataset.cardId = item.id;
+
+          let extraClass = 'bg-white border-slate-200 text-slate-800';
+          let mark = '';
+          if (sorterState.checked && trayKey !== 'bank') {
+            if (trayKey === item.answer) {
+              extraClass = 'bg-emerald-50 border-emerald-400 text-emerald-900';
+              mark = '<span class="ml-auto text-emerald-600 font-extrabold">✓</span>';
+            } else {
+              extraClass = 'bg-rose-50 border-rose-400 text-rose-900';
+              mark = '<span class="ml-auto text-rose-600 font-extrabold">✗</span>';
+            }
+          } else if (sorterState.selectedId === item.id) {
+            extraClass = 'selected-card text-indigo-900';
+          }
+
+          card.className = 'sort-card px-3 py-2 rounded-xl border-2 text-xs font-bold flex items-center gap-2 shadow-sm ' + extraClass;
+          card.innerHTML = '<span>' + item.emoji + '</span><span>' + item.text + '</span>' + mark;
+
+          card.addEventListener('click', function (e) {
+            e.stopPropagation();
+            SoundFX.playClick();
+            sorterState.selectedId = (sorterState.selectedId === item.id) ? null : item.id;
+            renderSorter();
+          });
+
+          card.addEventListener('dragstart', function (e) {
+            e.dataTransfer.setData('text/plain', item.id);
+            sorterState.selectedId = item.id;
+          });
+
+          containers[trayKey].appendChild(card);
+        });
+      }
+
+      function initSorterTrays() {
+        document.querySelectorAll('.drop-tray').forEach(function (trayEl) {
+          const targetTray = trayEl.dataset.tray;
+
+          trayEl.addEventListener('click', function () {
+            if (!sorterState.selectedId) return;
+            sorterState.placements[sorterState.selectedId] = targetTray;
+            sorterState.selectedId = null;
+            sorterState.checked = false;
+            SoundFX.playClick();
+            renderSorter();
+          });
+
+          trayEl.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            trayEl.classList.add('drag-over');
+          });
+
+          trayEl.addEventListener('dragleave', function () {
+            trayEl.classList.remove('drag-over');
+          });
+
+          trayEl.addEventListener('drop', function (e) {
+            e.preventDefault();
+            trayEl.classList.remove('drag-over');
+            const id = e.dataTransfer.getData('text/plain');
+            if (id && sorterState.placements[id] !== undefined) {
+              sorterState.placements[id] = targetTray;
+              sorterState.selectedId = null;
+              sorterState.checked = false;
+              SoundFX.playClick();
+              renderSorter();
+            }
+          });
+        });
+
+        document.getElementById('checkSorterBtn').addEventListener('click', function () {
+          sorterState.checked = true;
+          let placed = 0;
+          let correct = 0;
+          SORTER_ITEMS.forEach(function (item) {
+            const p = sorterState.placements[item.id];
+            if (p !== 'bank') placed++;
+            if (p === item.answer) correct++;
+          });
+
+          const fb = document.getElementById('sorterFeedback');
+          fb.classList.remove('hidden');
+
+          if (placed < SORTER_ITEMS.length) {
+            fb.className = 'rounded-2xl p-4 text-sm font-bold bg-amber-50 border-2 border-amber-300 text-amber-900';
+            fb.textContent = 'Sort all 6 variable cards into the trays first! (' + placed + ' of 6 placed)';
+            SoundFX.playTryAgain();
+          } else if (correct === SORTER_ITEMS.length) {
+            fb.className = 'rounded-2xl p-4 text-sm font-bold bg-emerald-50 border-2 border-emerald-400 text-emerald-900';
+            fb.textContent = '🎉 Brilliant! 6 out of 6 correct! In a fair test we change ONLY ONE Independent Variable (material), measure the Dependent Variable (dB), and keep all Control Variables the same!';
+            SoundFX.playSuccess();
+          } else {
+            fb.className = 'rounded-2xl p-4 text-sm font-bold bg-rose-50 border-2 border-rose-300 text-rose-900';
+            fb.textContent = 'You got ' + correct + ' out of 6! Move any red ✗ cards to another tray and check again.';
+            SoundFX.playTryAgain();
+          }
+          renderSorter();
+        });
+
+        document.getElementById('resetSorterBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          resetSorter();
+        });
+
+        resetSorter();
+      }
+
+      /* =========================================================
+         6. TAB 3: QUIET-ZONE FAIR-TEST CHALLENGE ARCADE (5 MISSIONS)
+         ========================================================= */
+      const MISSIONS = [
+        {
+          id: 'm1',
+          title: 'Mission 1: Quiet-Zone Alarm Rescue',
+          prompt: 'A loud 95 dB alarm is ringing at 60 cm! Keep Power at 95 dB and Distance fixed at 60 cm, then snap on the best muffling material in the 3D Studio to drop the sound BELOW 65 dB!',
+          hint: 'Keep Power = 95 dB and Distance = 60 cm. Compare Cotton Blanket (71 dB) vs Acoustic Foam Booth (61 dB)!',
+          preset: { powerDb: 95, distanceCm: 60, attachment: 'none', fairLocked: true },
+          choices: null,
+          check: function () {
+            const db = computeMeasuredDb(state.powerDb, state.attachment, state.distanceCm);
+            if (state.powerDb !== 95 || state.distanceCm !== 60) {
+              return { ok: false, msg: 'Fair-test reminder! Keep Power at 95 dB and Distance fixed at 60 cm (currently ' + state.powerDb + ' dB, ' + state.distanceCm + ' cm).' };
+            }
+            if (db < 65) {
+              return { ok: true, msg: '🎉 Awesome! The Acoustic Foam Booth muffled the 95 dB alarm down to ' + db + ' dB — safely inside the Quiet Zone!' };
+            }
+            return { ok: false, msg: 'Still ' + db + ' dB! Try a softer, airier muffling material to get below 65 dB.' };
+          }
+        },
+        {
+          id: 'm2',
+          title: 'Mission 2: Amplify Without Turning Up Power!',
+          prompt: 'You need to make an announcement across the playground! Keep Power at Medium (70 dB) and Distance at 60 cm, then attach an amplifier in the 3D Studio to boost the volume to 80 dB.',
+          hint: 'Snap on the 📣 Giant Cardboard Megaphone Cone (+10 dB) while Power = 70 dB and Distance = 60 cm!',
+          preset: { powerDb: 70, distanceCm: 60, attachment: 'none', fairLocked: true },
+          choices: null,
+          check: function () {
+            const db = computeMeasuredDb(state.powerDb, state.attachment, state.distanceCm);
+            if (state.powerDb !== 70 || state.distanceCm !== 60) {
+              return { ok: false, msg: 'Keep Power at 70 dB and Distance at 60 cm so only the attachment changes!' };
+            }
+            if (state.attachment === 'megaphone' && db === 80) {
+              return { ok: true, msg: '📣 Spot on! The megaphone funnelled the sound waves straight forward, amplifying 70 dB to 80 dB!' };
+            }
+            return { ok: false, msg: 'Current reading is ' + db + ' dB. Look for an attachment that AMPLIFIES sound (+10 dB)!' };
+          }
+        },
+        {
+          id: 'm3',
+          title: 'Mission 3: Spot the Unfair Test! (Lab Detective)',
+          prompt: 'Maya wants to know whether Cotton Blanket or Cardboard Box muffles better. She tests Cotton Blanket at 30 cm and Cardboard Box at 120 cm (both at 95 dB power). Why is Maya’s test UNFAIR?',
+          hint: 'Count how many variables Maya changed between her two tests. Remember the golden Fair-Test rule!',
+          preset: { powerDb: 95, distanceCm: 120, attachment: 'cardboard', fairLocked: false },
+          choices: [
+            { id: 'a', text: 'She used a digital sound level meter instead of her ears.' },
+            { id: 'b', text: 'She changed TWO variables (both the material AND the distance)!' },
+            { id: 'c', text: 'She did not wrap the sound level meter in aluminium foil.' }
+          ],
+          check: function () {
+            if (!state.selectedMissionChoice) {
+              return { ok: false, msg: 'Tap one of the three detective answer cards first!' };
+            }
+            if (state.selectedMissionChoice === 'b') {
+              return { ok: true, msg: '🕵️ Brilliant detective work! Changing both material AND distance makes it impossible to know which one made the sound quieter!' };
+            }
+            return { ok: false, msg: 'Not quite! Look closely at the distances Maya used: 30 cm vs 120 cm. How many things changed?' };
+          }
+        },
+        {
+          id: 'm4',
+          title: 'Mission 4: Build a Fair Comparison Chart',
+          prompt: 'Turn ON 🔒 Lock Control Variables (Fair Test Mode) with Power = 70 dB and Distance = 60 cm. Then test & measure at least 3 DIFFERENT attachments using "🔊 Test Sound & Measure!" so they appear on the Comparison Mini-Bars!',
+          hint: '1) Set Power = 70 dB, Distance = 60 cm. 2) Switch ON Fair Test Mode. 3) Pick 3 different attachments and press "Test Sound & Measure!" for each one.',
+          preset: { powerDb: 70, distanceCm: 60, attachment: 'none', fairLocked: true },
+          choices: null,
+          check: function () {
+            if (!state.fairLocked) {
+              return { ok: false, msg: 'First turn ON 🔒 Lock Control Variables (Fair Test Mode) in the control panel!' };
+            }
+            const matching = state.recordedBars.filter(function (b) {
+              return b.powerDb === 70 && b.distanceCm === 60;
+            });
+            const uniqueAttach = {};
+            matching.forEach(function (b) { uniqueAttach[b.attachment] = true; });
+            const count = Object.keys(uniqueAttach).length;
+            if (count >= 3) {
+              return { ok: true, msg: '📊 Fantastic scientist! You logged ' + count + ' fair readings at 70 dB & 60 cm with Control Variables locked!' };
+            }
+            return { ok: false, msg: 'You have ' + count + ' of 3 fair readings at 70 dB & 60 cm. Switch attachments and press "🔊 Test Sound & Measure!" to record ' + (3 - count) + ' more!' };
+          }
+        },
+        {
+          id: 'm5',
+          title: 'Mission 5: Ear Safety Distance Check',
+          prompt: 'Set the uncovered boombox (None) to Maximum Power (95 dB), unlock Fair Test Mode, and slide the Sound Level Meter all the way back to 150 cm. Read the meter, then decide: is it safe without ear defenders?',
+          hint: 'With None, Power = 95 dB, and Distance = 150 cm, check whether the reading (87 dB) is still at or above the 85 dB Ear Safety limit!',
+          preset: { powerDb: 95, distanceCm: 60, attachment: 'none', fairLocked: false },
+          choices: [
+            { id: 'a', text: 'Yes — at 150 cm it drops below 60 dB, so it is very quiet.' },
+            { id: 'b', text: 'No — it is still 87 dB (above 85 dB), so we STILL need ear defenders or muffling!' },
+            { id: 'c', text: 'Distance never changes the volume of a sound.' }
+          ],
+          check: function () {
+            if (state.attachment !== 'none' || state.powerDb !== 95 || state.distanceCm !== 150) {
+              return { ok: false, msg: 'First test it in the 3D Studio: set Attachment = None, Power = 95 dB, and slide Distance to 150 cm!' };
+            }
+            if (!state.selectedMissionChoice) {
+              return { ok: false, msg: 'Great measurement (87 dB)! Now pick your Ear Safety conclusion below.' };
+            }
+            if (state.selectedMissionChoice === 'b') {
+              return { ok: true, msg: '🎧 Super ear-safety thinking! Even at 150 cm, a 95 dB source is still 87 dB — above the 85 dB safety line, so ear defenders or muffling are still needed!' };
+            }
+            return { ok: false, msg: 'Check the live Sound Level Meter at 150 cm: it reads 87 dB! Compare 87 dB with the 85 dB Ear Defenders rule.' };
+          }
+        }
+      ];
+
+      function updateStarsUI() {
+        const doneCount = Object.keys(state.completedMissions).length;
+        document.getElementById('starsCountText').textContent = doneCount + ' / ' + MISSIONS.length + ' Missions';
+        document.getElementById('tabArcadeBadge').textContent = doneCount + '/' + MISSIONS.length;
+        document.getElementById('arcadeScorePill').textContent = '⭐ Score: ' + doneCount + ' / ' + MISSIONS.length;
+
+        const trophy = document.getElementById('trophyBanner');
+        if (doneCount === MISSIONS.length) {
+          trophy.classList.remove('hidden');
+        } else {
+          trophy.classList.add('hidden');
+        }
+      }
+
+      function renderMissionUI() {
+        const m = MISSIONS[state.currentMissionIdx];
+        const isDone = !!state.completedMissions[m.id];
+
+        // Mission selector pills
+        const row = document.getElementById('missionPillsRow');
+        row.innerHTML = MISSIONS.map(function (mis, idx) {
+          const done = !!state.completedMissions[mis.id];
+          const active = idx === state.currentMissionIdx;
+          const cls = active
+            ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+            : (done ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300');
+          return '<button type="button" data-midx="' + idx + '" class="mission-pill chunky-btn px-3.5 py-2 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 ' + cls + '">' +
+            '<span>' + (done ? '⭐' : '🎯') + '</span><span>M' + (idx + 1) + '</span></button>';
+        }).join('');
+
+        row.querySelectorAll('.mission-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            SoundFX.playClick();
+            state.currentMissionIdx = parseInt(btn.dataset.midx, 10);
+            state.selectedMissionChoice = null;
+            renderMissionUI();
+          });
+        });
+
+        document.getElementById('missionTag').textContent = 'Mission ' + (state.currentMissionIdx + 1) + ' of ' + MISSIONS.length;
+        const stTag = document.getElementById('missionStatusTag');
+        if (isDone) {
+          stTag.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold';
+          stTag.textContent = '⭐ Completed!';
+        } else {
+          stTag.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold';
+          stTag.textContent = 'In Progress';
+        }
+
+        document.getElementById('missionTitle').textContent = m.title;
+        document.getElementById('missionPrompt').textContent = m.prompt;
+        document.getElementById('missionHintBox').textContent = '💡 Hint: ' + m.hint;
+        document.getElementById('missionHintBox').classList.add('hidden');
+        document.getElementById('missionFeedbackBox').classList.add('hidden');
+
+        // Top floating banner (visible when Arcade tab is active so kids can adjust 3D lab while seeing mission)
+        const banner = document.getElementById('activeMissionBanner');
+        if (state.activeTab === 'arcade') {
+          banner.classList.remove('hidden');
+          document.getElementById('bannerMissionLabel').textContent = m.title;
+          document.getElementById('bannerMissionText').textContent = m.prompt;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // Choices if applicable
+        const choicesWrap = document.getElementById('missionChoicesWrap');
+        if (m.choices) {
+          choicesWrap.classList.remove('hidden');
+          choicesWrap.innerHTML = m.choices.map(function (ch) {
+            const sel = state.selectedMissionChoice === ch.id;
+            const cls = sel
+              ? 'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-md ring-2 ring-indigo-300'
+              : 'border-slate-200 bg-white hover:border-indigo-300 text-slate-800';
+            return '<button type="button" data-choice="' + ch.id + '" class="mission-choice chunky-btn p-3.5 rounded-2xl border-2 text-left text-xs sm:text-sm font-bold leading-snug ' + cls + '">' +
+              '<span class="inline-block uppercase text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 mr-1.5">' + ch.id + '</span>' +
+              ch.text + '</button>';
+          }).join('');
+
+          choicesWrap.querySelectorAll('.mission-choice').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              SoundFX.playClick();
+              state.selectedMissionChoice = btn.dataset.choice;
+              renderMissionUI();
+            });
+          });
+        } else {
+          choicesWrap.classList.add('hidden');
+          choicesWrap.innerHTML = '';
+        }
+
+        document.getElementById('nextMissionBtn').textContent =
+          state.currentMissionIdx < MISSIONS.length - 1 ? 'Next Mission →' : 'Back to Mission 1 ↺';
+
+        updateStarsUI();
+      }
+
+      function evaluateCurrentMission() {
+        const m = MISSIONS[state.currentMissionIdx];
+        const res = m.check();
+        const fb = document.getElementById('missionFeedbackBox');
+        fb.classList.remove('hidden');
+
+        if (res.ok) {
+          state.completedMissions[m.id] = true;
+          fb.className = 'rounded-2xl p-3.5 text-sm font-bold bg-emerald-50 border-2 border-emerald-400 text-emerald-900 pop-in';
+          fb.textContent = res.msg;
+          SoundFX.playSuccess();
+          updateStarsUI();
+          // Refresh pill star without hiding feedback
+          const stTag = document.getElementById('missionStatusTag');
+          stTag.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold';
+          stTag.textContent = '⭐ Completed!';
+          const activePill = document.querySelector('.mission-pill[data-midx="' + state.currentMissionIdx + '"]');
+          if (activePill) {
+            activePill.innerHTML = '<span>⭐</span><span>M' + (state.currentMissionIdx + 1) + '</span>';
+          }
+        } else {
+          fb.className = 'rounded-2xl p-3.5 text-sm font-bold bg-amber-50 border-2 border-amber-300 text-amber-900 pop-in';
+          fb.textContent = res.msg;
+          SoundFX.playTryAgain();
+        }
+      }
+
+      /* =========================================================
+         7. WIRE UP ALL EVENTS & INITIALISE STUDIO
+         ========================================================= */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-pill').forEach(function (p) {
+          p.classList.toggle('active', p.dataset.tab === tabName);
+        });
+        document.querySelectorAll('.tab-panel').forEach(function (panel) {
+          panel.classList.toggle('hidden', panel.id !== 'tab-' + tabName);
+        });
+        if (tabName === 'arcade') {
+          renderMissionUI();
+        } else {
+          document.getElementById('activeMissionBanner').classList.add('hidden');
+        }
+      }
+
+      function bindControls() {
+        // Camera presets
+        document.querySelectorAll('.cam-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            SoundFX.playClick();
+            const mode = btn.dataset.cam;
+            if (mode === 'iso') {
+              orbit.targetTheta = 0.42;
+              orbit.targetPhi = 1.12;
+              orbit.targetRadius = 8.6;
+            } else if (mode === 'side') {
+              orbit.targetTheta = 0.0;
+              orbit.targetPhi = 1.40;
+              orbit.targetRadius = 8.4;
+            } else if (mode === 'top') {
+              orbit.targetTheta = 0.0;
+              orbit.targetPhi = 0.28;
+              orbit.targetRadius = 9.2;
+            }
+            document.querySelectorAll('.cam-btn').forEach(function (b) {
+              const isAct = b === btn;
+              b.className = isAct
+                ? 'cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow border border-indigo-400'
+                : 'cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 hover:bg-white text-slate-700 shadow border border-slate-200';
+            });
+          });
+        });
+
+        // Attachment cards
+        document.querySelectorAll('.attach-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            SoundFX.playClick();
+            state.attachment = btn.dataset.attach;
+            updateAllUI();
+          });
+        });
+
+        // Power slider & presets
+        document.getElementById('powerSlider').addEventListener('input', function (e) {
+          if (state.fairLocked) return;
+          state.powerDb = parseInt(e.target.value, 10);
+          updateAllUI();
+        });
+
+        document.querySelectorAll('.power-preset').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (state.fairLocked) return;
+            SoundFX.playClick();
+            state.powerDb = parseInt(btn.dataset.power, 10);
+            updateAllUI();
+          });
+        });
+
+        // Distance slider
+        document.getElementById('distanceSlider').addEventListener('input', function (e) {
+          if (state.fairLocked) return;
+          state.distanceCm = parseInt(e.target.value, 10);
+          updateAllUI();
+        });
+
+        // Fair-test lock toggle
+        document.getElementById('fairLockToggle').addEventListener('change', function (e) {
+          SoundFX.playClick();
+          state.fairLocked = !!e.target.checked;
+          updateAllUI();
+        });
+
+        // Test Sound & Measure!
+        document.getElementById('testSoundBtn').addEventListener('click', function () {
+          triggerTestSound();
+        });
+
+        // Clear mini-bars
+        document.getElementById('clearBarsBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          state.recordedBars = [];
+          renderComparisonBars();
+        });
+
+        // Mute toggle
+        document.getElementById('muteBtn').addEventListener('click', function () {
+          state.muted = !state.muted;
+          document.getElementById('muteIcon').textContent = state.muted ? '🔇' : '🔊';
+          document.getElementById('muteLabel').textContent = state.muted ? 'Muted' : 'Sound On';
+          if (!state.muted) SoundFX.playClick();
+        });
+
+        // Reset Lab
+        document.getElementById('resetStudioBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          state.attachment = 'none';
+          state.powerDb = 70;
+          state.distanceCm = 60;
+          state.fairLocked = false;
+          document.getElementById('fairLockToggle').checked = false;
+          orbit.targetTheta = 0.42;
+          orbit.targetPhi = 1.12;
+          orbit.targetRadius = 8.6;
+          document.querySelectorAll('.cam-btn').forEach(function (b) {
+            const isAct = b.dataset.cam === 'iso';
+            b.className = isAct
+              ? 'cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow border border-indigo-400'
+              : 'cam-btn chunky-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 hover:bg-white text-slate-700 shadow border border-slate-200';
+          });
+          updateAllUI();
+        });
+
+        // Bottom Explorer Tabs
+        document.querySelectorAll('.tab-pill').forEach(function (pill) {
+          pill.addEventListener('click', function () {
+            SoundFX.playClick();
+            switchTab(pill.dataset.tab);
+          });
+        });
+
+        // Tab 1 Everyday Decibel Preview Cards
+        document.querySelectorAll('.db-sample').forEach(function (card) {
+          card.addEventListener('click', function () {
+            const sampleDb = parseInt(card.dataset.sampleDb, 10);
+            document.getElementById('scalePreviewReadout').textContent = card.dataset.sampleLabel;
+            SoundFX.playBoomboxBeat(sampleDb, 3200);
+          });
+        });
+
+        // Arcade buttons
+        document.getElementById('missionHintBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          document.getElementById('missionHintBox').classList.toggle('hidden');
+        });
+
+        document.getElementById('checkMissionBtn').addEventListener('click', evaluateCurrentMission);
+        document.getElementById('bannerCheckBtn').addEventListener('click', function () {
+          evaluateCurrentMission();
+          document.getElementById('bottomExplorer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        document.getElementById('bannerJumpBtn').addEventListener('click', function () {
+          document.getElementById('bottomExplorer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        document.getElementById('loadMissionPresetBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          const p = MISSIONS[state.currentMissionIdx].preset;
+          state.powerDb = p.powerDb;
+          state.distanceCm = p.distanceCm;
+          state.attachment = p.attachment;
+          state.fairLocked = p.fairLocked;
+          document.getElementById('fairLockToggle').checked = p.fairLocked;
+          updateAllUI();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        document.getElementById('nextMissionBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          state.currentMissionIdx = (state.currentMissionIdx + 1) % MISSIONS.length;
+          state.selectedMissionChoice = null;
+          renderMissionUI();
+        });
+
+        document.getElementById('replayArcadeBtn').addEventListener('click', function () {
+          SoundFX.playClick();
+          state.completedMissions = {};
+          state.currentMissionIdx = 0;
+          state.selectedMissionChoice = null;
+          renderMissionUI();
+        });
+      }
+
+      // Launch!
+      window.addEventListener('DOMContentLoaded', function () {
+        initThreeStudio();
+        bindControls();
+        initSorterTrays();
+        renderMissionUI();
+        updateAllUI();
+        renderComparisonBars();
+      });
+    })();
+  </script>
+</body>
+</html>
