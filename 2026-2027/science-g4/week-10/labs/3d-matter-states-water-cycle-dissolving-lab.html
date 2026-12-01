@@ -1,0 +1,3213 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Matter States, Water Cycle &amp; Dissolving Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #eef7ff 0%, #f0fdf9 52%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.2);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Temperature Range Slider */
+    input[type="range"].temp-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #0ea5e9 18%, #2563eb 45%, #f59e0b 82%, #ef4444 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].temp-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #0284c7;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].temp-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    input[type="range"].sun-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #64748b 0%, #38bdf8 35%, #facc15 70%, #f97316 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18);
+    }
+    input[type="range"].sun-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fef08a;
+      border: 4px solid #ea580c;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+    }
+
+    /* WebGL stage styling */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 510px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #e0f2fe 0%, #bae6fd 55%, #dbeafe 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8), 0 18px 38px -12px rgba(14, 116, 144, 0.22);
+      touch-action: none;
+      user-select: none;
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 410px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+    }
+
+    .chamber-pill-active {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.32);
+    }
+    .chamber-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(14, 165, 233, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-sky-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 via-teal-500 to-emerald-500 flex items-center justify-center text-2xl shadow-md text-white">
+          🧊
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-sky-100 text-sky-800 border border-sky-200">
+              Stage 5 Science • Unit 3 Matter
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              3D Sandbox &amp; Arcade
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Matter States, Water Cycle &amp; Dissolving Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <button id="btn-arcade-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span>🎮</span>
+          <span id="arcade-toggle-text">Matter Master Arcade</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/8</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- CHAMBER SWITCHER BAR -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <button id="tab-chamber-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky chamber-pill-active px-4 py-3 rounded-2xl border-2 text-left flex items-center gap-3">
+        <span class="text-2xl">🧊</span>
+        <div>
+          <div class="font-display font-bold text-base leading-tight">1. Particle &amp; Thermometer Chamber</div>
+          <div class="text-xs opacity-90">Ice (−15°C) ➔ Water ➔ Vapour (115°C) &amp; Plunger</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky chamber-pill-idle px-4 py-3 rounded-2xl border-2 text-left flex items-center gap-3">
+        <span class="text-2xl">🌧️</span>
+        <div>
+          <div class="font-display font-bold text-base leading-tight">2. Living Water Cycle Island</div>
+          <div class="text-xs opacity-80">Evaporation, Condensation &amp; Precipitation</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky chamber-pill-idle px-4 py-3 rounded-2xl border-2 text-left flex items-center gap-3">
+        <span class="text-2xl">🧪</span>
+        <div>
+          <div class="font-display font-bold text-base leading-tight">3. Dissolving &amp; Recovery Beaker</div>
+          <div class="text-xs opacity-80">Salt vs Sand, Filter Funnel &amp; Evaporate Heater</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container">
+          <!-- Canvas mounted dynamically by Three.js -->
+
+          <!-- Top-Left Live HUD Readouts (Masked during unanswered Arcade rounds!) -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon">💧</span>
+                <span id="hud-primary-text">Liquid Water • 22°C</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-sky-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Plunger: Ready</span>
+              </div>
+            </div>
+
+            <!-- Arcade Mode Status Pill -->
+            <div id="hud-arcade-lock" class="hidden glass-hud px-3 py-1.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span>🔒</span>
+              <span>Lab Scan Active • Inspect 3D Model</span>
+            </div>
+          </div>
+
+          <!-- Bottom Bar: Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition">3D</button>
+              <button type="button" data-cam="front" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Front</button>
+              <button type="button" data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Fallback Error Overlay (only shown if WebGL fails) -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-sky-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2">🧪</div>
+            <h3 class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Try refreshing or using Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Visual Mini-Legend under Canvas (Hidden during unanswered Arcade rounds!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span class="text-[11px] font-semibold text-sky-700">Tip: Spin the 3D view to inspect from every side!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL OR ARCADE PANEL -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- CHAMBER 1 CONTROLS -->
+          <div id="controls-chamber-1" class="bg-white rounded-3xl p-5 border-2 border-sky-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🌡️</span> Temperature &amp; Compression
+              </h2>
+              <span id="c1-temp-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-lg border border-sky-200">
+                22°C
+              </span>
+            </div>
+
+            <!-- Temperature Slider -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs font-bold text-slate-500">
+                <span>❄️ −15°C Ice</span>
+                <span class="text-sky-600">0°C Melt/Freeze</span>
+                <span class="text-rose-600">100°C Boil</span>
+                <span>💨 115°C</span>
+              </div>
+              <input id="temp-slider" type="range" min="-15" max="115" step="1" value="22" class="temp-slider" aria-label="Chamber temperature in degrees Celsius" />
+            </div>
+
+            <!-- Quick Temperature Presets -->
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              <button type="button" data-temp="-10" class="temp-preset btn-chunky py-2 px-1 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 text-xs font-bold">
+                🧊 −10°C<br /><span class="font-normal text-[10px]">Ice</span>
+              </button>
+              <button type="button" data-temp="0" class="temp-preset btn-chunky py-2 px-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold">
+                💧 0°C<br /><span class="font-normal text-[10px]">Melt</span>
+              </button>
+              <button type="button" data-temp="22" class="temp-preset btn-chunky py-2 px-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold">
+                🌊 22°C<br /><span class="font-normal text-[10px]">Liquid</span>
+              </button>
+              <button type="button" data-temp="100" class="temp-preset btn-chunky py-2 px-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold">
+                ♨️ 100°C<br /><span class="font-normal text-[10px]">Boil</span>
+              </button>
+              <button type="button" data-temp="112" class="temp-preset btn-chunky py-2 px-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold">
+                💨 112°C<br /><span class="font-normal text-[10px]">Vapour</span>
+              </button>
+            </div>
+
+            <!-- Compression Plunger + Atmosphere Toggle -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button id="btn-plunger" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span id="plunger-btn-icon">⬇️</span>
+                <span id="plunger-btn-text">Push Plunger</span>
+              </button>
+
+              <button id="btn-atmosphere" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-2 border-emerald-300 font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span>🌍</span>
+                <span id="atmosphere-btn-text">Air Mix (N₂/O₂)</span>
+              </button>
+            </div>
+
+            <!-- Live Volume & Compression Bars -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+                <div class="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                  <span>Volume / Expansion</span>
+                  <span id="c1-vol-label" class="text-sky-700">100%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="c1-vol-bar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 55%;"></div>
+                </div>
+                <p id="c1-vol-note" class="text-[11px] text-slate-500 mt-1">Normal liquid volume</p>
+              </div>
+
+              <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+                <div class="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                  <span>Squash / Compression</span>
+                  <span id="c1-comp-label" class="text-indigo-700">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="c1-comp-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                </div>
+                <p id="c1-comp-note" class="text-[11px] text-slate-500 mt-1">Push plunger to test!</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHAMBER 2 CONTROLS -->
+          <div id="controls-chamber-2" class="hidden bg-white rounded-3xl p-5 border-2 border-teal-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>☀️</span> Water Cycle Controls
+              </h2>
+              <span id="c2-sun-badge" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-display font-bold text-base border border-amber-200">
+                75% Sun
+              </span>
+            </div>
+
+            <!-- Sun Energy Slider -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs font-bold text-slate-500">
+                <span>🌙 0% Cool</span>
+                <span class="text-amber-600">☀️ Warm Sun</span>
+                <span class="text-orange-600">🔥 100% Intense</span>
+              </div>
+              <input id="sun-slider" type="range" min="0" max="100" step="5" value="75" class="sun-slider" aria-label="Sun heat intensity percentage" />
+            </div>
+
+            <!-- Spotlight Stage Buttons -->
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Spotlight a Cycle Stage</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-stage="all" class="wc-stage-btn btn-chunky py-2.5 px-3 rounded-xl bg-teal-600 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>🔄</span> Full Water Cycle
+                </button>
+                <button type="button" data-stage="evap" class="wc-stage-btn btn-chunky py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>♨️</span> 1. Evaporation
+                </button>
+                <button type="button" data-stage="cond" class="wc-stage-btn btn-chunky py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>☁️</span> 2. Condensation
+                </button>
+                <button type="button" data-stage="precip" class="wc-stage-btn btn-chunky py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>🌧️</span> 3. Precipitation
+                </button>
+              </div>
+            </div>
+
+            <!-- Wind Toggle + Cloud Moisture Gauge -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button id="btn-wind" type="button"
+                class="btn-chunky py-2.5 px-3 rounded-2xl bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-2 border-cyan-200 font-display font-semibold text-sm flex items-center justify-center gap-1.5">
+                <span id="wind-icon">🍃</span>
+                <span id="wind-label">Calm Breeze</span>
+              </button>
+
+              <div class="bg-slate-50 rounded-2xl px-3 py-2 border border-slate-200 flex flex-col justify-center">
+                <div class="flex justify-between text-[11px] font-bold text-slate-600">
+                  <span>Cloud Load</span>
+                  <span id="c2-cloud-pct" class="text-indigo-700">75%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-1">
+                  <div id="c2-cloud-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 75%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHAMBER 3 CONTROLS -->
+          <div id="controls-chamber-3" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🧪</span> Dissolving &amp; Separation
+              </h2>
+              <span id="c3-state-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-sm border border-emerald-200">
+                Pure Water
+              </span>
+            </div>
+
+            <!-- Step 1: Drop Solid -->
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Step 1: Add Substance to Solvent (Water)</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="btn-add-salt" type="button"
+                  class="btn-chunky py-2.5 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border-2 border-sky-200 font-bold text-xs">
+                  🧂 Drop Salt<br /><span class="text-[10px] font-normal text-sky-700">Soluble</span>
+                </button>
+                <button id="btn-add-sand" type="button"
+                  class="btn-chunky py-2.5 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border-2 border-amber-200 font-bold text-xs">
+                  🏖️ Drop Sand<br /><span class="text-[10px] font-normal text-amber-700">Insoluble</span>
+                </button>
+                <button id="btn-reset-beaker" type="button"
+                  class="btn-chunky py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-200 font-bold text-xs">
+                  🔄 Fresh Water<br /><span class="text-[10px] font-normal text-slate-500">Reset</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Step 2: Stir -->
+            <div>
+              <button id="btn-stir" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-display font-semibold text-base flex items-center justify-center gap-2">
+                <span>🥄</span>
+                <span id="stir-btn-text">Stir Beaker with Glass Rod</span>
+              </button>
+            </div>
+
+            <!-- Step 3: Separation Tools -->
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Step 3: Try Separation Methods</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-filter" type="button"
+                  class="btn-chunky py-3 px-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-2 border-indigo-200 font-display font-semibold text-sm flex items-center justify-center gap-1.5">
+                  <span>🔽</span>
+                  <span id="filter-btn-text">Filter Funnel</span>
+                </button>
+                <button id="btn-evaporate" type="button"
+                  class="btn-chunky py-3 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-900 border-2 border-rose-200 font-display font-semibold text-sm flex items-center justify-center gap-1.5">
+                  <span>🔥</span>
+                  <span id="evap-btn-text">Evaporate Heater</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Beaker Status Strip -->
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+              <div>
+                <span class="font-bold text-slate-700">Water Remaining:</span>
+                <span id="c3-water-ml" class="font-bold text-sky-700 ml-1">250 ml</span>
+              </div>
+              <div>
+                <span class="font-bold text-slate-700">Recovered Solid:</span>
+                <span id="c3-recovered" class="font-bold text-emerald-700 ml-1">None yet</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (Hidden during Arcade Mode!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-sky-50 via-white to-teal-50 rounded-3xl p-5 border-2 border-sky-200 shadow-md">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-sky-600 text-white">
+                Science Secret
+              </span>
+              <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                Liquid Water (22°C)
+              </h3>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Water particles stay close together but can slide smoothly past one another. That is why liquid water flows to take the shape of its container, yet cannot be squashed into a smaller space.
+            </p>
+          </div>
+        </div>
+
+        <!-- 8-ROUND MATTER MASTER ARCADE PANEL (Replaces Sandbox Panel when active!) -->
+        <div id="arcade-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="arcade-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Round 1 of 8
+              </span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1">
+                🏆 Matter Master Arcade
+              </h2>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="arcade-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 8</div>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcade-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="arcade-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span>🔎</span> Lab Observation Clue
+              </div>
+              <p id="arcade-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="arcade-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Hidden until answered) -->
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="arcade-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="arcade-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-arcade-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-arcade-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white font-display font-bold text-sm">
+                Next Challenge ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary (Shown after Round 8) -->
+          <div id="arcade-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl">🏆</div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Matter Master!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">8 / 8</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-arcade-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm">
+                🔁 Play Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm">
+                🧪 Explore Free-Play Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN WHILE AN ARCADE ROUND IS UNANSWERED!) -->
+    <section id="lower-explorer" class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-lg overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🔬 Explore Unit 3 Models
+          </button>
+          <button type="button" data-tab="compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            📊 Compare &amp; Fair Test Guide
+          </button>
+          <button type="button" data-tab="challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🎮 Arcade Mission Hub
+          </button>
+        </div>
+        <span class="text-xs font-semibold text-slate-500">Cambridge Primary Stage 5 • Unit 3 States &amp; Properties of Matter</span>
+      </div>
+
+      <!-- TAB 1: EXPLORE -->
+      <div id="tab-panel-explore" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-sky-50/70 border border-sky-200 p-4 space-y-2">
+          <div class="text-2xl">💨</div>
+          <h3 class="font-display font-bold text-base text-sky-950">3.1 Gases &amp; Atmosphere</h3>
+          <p class="text-xs text-slate-700 leading-relaxed">
+            Gas particles move fast with huge empty gaps between them, so gases spread out to fill any container and <strong>compress easily</strong>. Earth&rsquo;s atmosphere is about <strong>78% nitrogen</strong>, <strong>21% oxygen</strong>, and <strong>1% other gases</strong> (argon, CO₂, water vapour).
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-cyan-50/70 border border-cyan-200 p-4 space-y-2">
+          <div class="text-2xl">🧊</div>
+          <h3 class="font-display font-bold text-base text-cyan-950">3.2 Special Water (0°C &amp; 100°C)</h3>
+          <p class="text-xs text-slate-700 leading-relaxed">
+            Pure water freezes (and ice melts) at <strong>0°C</strong>, and boils into water vapour at <strong>100°C</strong>. Unlike most materials, water <strong>expands when it freezes</strong> into an open hexagonal crystal lattice, making solid ice float on liquid water!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-teal-50/70 border border-teal-200 p-4 space-y-2">
+          <div class="text-2xl">🌧️</div>
+          <h3 class="font-display font-bold text-base text-teal-950">3.3 The Living Water Cycle</h3>
+          <p class="text-xs text-slate-700 leading-relaxed">
+            Sun heat drives <strong>evaporation</strong> (liquid ➔ invisible vapour). High cool air causes <strong>condensation</strong> (vapour ➔ tiny cloud droplets). Heavy droplets fall as <strong>precipitation</strong> (rain) and flow down rivers back to the sea.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
+          <div class="text-2xl">🧂</div>
+          <h3 class="font-display font-bold text-base text-emerald-950">3.4 Solutions &amp; Recovery</h3>
+          <p class="text-xs text-slate-700 leading-relaxed">
+            A <strong>soluble</strong> solid (<strong>solute</strong>, like salt) dissolves in a <strong>solvent</strong> (water) to form a clear <strong>solution</strong>. <strong>Insoluble</strong> sand is trapped by a <strong>filter funnel</strong>, while dissolved salt is recovered reversibly by <strong>evaporating</strong> the water!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE -->
+      <div id="tab-panel-compare" class="hidden p-5 space-y-5">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="p-3 rounded-tl-xl font-bold">State of Matter</th>
+                <th class="p-3 font-bold">Particle Spacing</th>
+                <th class="p-3 font-bold">Particle Movement</th>
+                <th class="p-3 font-bold">Shape &amp; Volume</th>
+                <th class="p-3 rounded-tr-xl font-bold">Plunger Compression</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="bg-cyan-50/40">
+                <td class="p-3 font-bold text-cyan-900">🧊 Solid (Ice)</td>
+                <td class="p-3">Tightly linked in open hexagonal rings</td>
+                <td class="p-3">Vibrate in fixed positions</td>
+                <td class="p-3">Fixed shape &amp; fixed volume (expands on freezing)</td>
+                <td class="p-3 font-semibold text-rose-700">Cannot compress</td>
+              </tr>
+              <tr class="bg-blue-50/40">
+                <td class="p-3 font-bold text-blue-900">💧 Liquid (Water)</td>
+                <td class="p-3">Close together, touching</td>
+                <td class="p-3">Slide and flow past each other</td>
+                <td class="p-3">Takes container shape; fixed volume</td>
+                <td class="p-3 font-semibold text-rose-700">Cannot compress</td>
+              </tr>
+              <tr class="bg-amber-50/40">
+                <td class="p-3 font-bold text-amber-900">💨 Gas (Vapour / Air)</td>
+                <td class="p-3">Very far apart with huge gaps</td>
+                <td class="p-3">Zoom quickly in all directions</td>
+                <td class="p-3">Fills the entire container</td>
+                <td class="p-3 font-semibold text-emerald-700">Compresses easily!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4">
+            <h4 class="font-display font-bold text-indigo-950 mb-1.5">🔽 Filtration vs 🔥 Evaporation</h4>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>Filter Funnel:</strong> Traps <strong>insoluble</strong> solids (sand) on filter paper. Dissolved salt particles are too tiny and pass straight through!</li>
+              <li><strong>Evaporate Heater:</strong> Drives off liquid water as vapour so <strong>soluble</strong> salt crystals grow back reversibly on the dish.</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+            <h4 class="font-display font-bold text-teal-950 mb-1.5">♨️ Evaporation vs ☁️ Condensation</h4>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>Evaporation:</strong> Liquid gains heat energy ➔ turns into invisible water vapour gas (faster with higher heat or stronger wind).</li>
+              <li><strong>Condensation:</strong> Water vapour loses heat on a cold surface or high mountain air ➔ turns back into tiny liquid droplets.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHALLENGE LAUNCHER -->
+      <div id="tab-panel-challenge" class="hidden p-5 flex flex-col md:flex-row items-center justify-between gap-5">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+            <span>🛡️</span> Anti-Spoiler Lab Mode Enabled
+          </div>
+          <h3 class="font-display text-2xl font-bold text-slate-900">Ready for the 8-Round Matter Master Arcade?</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Test your Unit 3 skills across all three 3D chambers! During each mystery round, lab readouts and study tabs lock automatically so you solve every clue using pure scientific observation. Submit your answer to unlock a live 3D proof animation!
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1 text-xs font-bold">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Best Score: <span id="best-score-val" class="text-amber-600">0 / 8</span></span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Topics: Gases • Water 0°C/100°C • Water Cycle • Solutions</span>
+          </div>
+        </div>
+        <button id="btn-launch-arcade-lower" type="button"
+          class="btn-chunky shrink-0 px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-lg flex items-center gap-2">
+          <span>🚀</span> Start 8-Round Arcade
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* ============================================================
+       1. WEB AUDIO API PROCEDURAL SFX ENGINE (OFFLINE, ZERO ASSETS)
+       ============================================================ */
+    const SFX = {
+      ctx: null,
+      muted: false,
+      ensure() {
+        if (this.muted) return null;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        } catch (e) {
+          return null;
+        }
+      },
+      tone(freq, dur, type, vol, endFreq) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+          gain.gain.setValueAtTime(vol || 0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      },
+      noiseBurst(dur, filterFreq, vol) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        try {
+          const bufSize = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = filterFreq || 1200;
+          const gain = ctx.createGain();
+          const now = ctx.currentTime;
+          gain.gain.setValueAtTime(vol || 0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } catch (e) {}
+      },
+      click() { this.tone(540, 0.07, 'triangle', 0.09, 760); },
+      plungerCompress() {
+        this.noiseBurst(0.28, 900, 0.12);
+        this.tone(320, 0.25, 'sine', 0.08, 170);
+      },
+      plungerBlocked() {
+        this.tone(150, 0.14, 'square', 0.09, 95);
+        setTimeout(() => this.tone(110, 0.12, 'triangle', 0.08, 80), 90);
+      },
+      bubble() {
+        this.tone(380 + Math.random() * 220, 0.11, 'sine', 0.06, 760 + Math.random() * 260);
+      },
+      rain() {
+        this.noiseBurst(0.35, 2400, 0.06);
+      },
+      stir() {
+        [440, 523, 659, 784].forEach((f, idx) => {
+          setTimeout(() => this.tone(f, 0.13, 'sine', 0.07, f * 1.08), idx * 75);
+        });
+      },
+      crystal() {
+        [880, 1174, 1318, 1760].forEach((f, idx) => {
+          setTimeout(() => this.tone(f, 0.24, 'triangle', 0.08), idx * 70);
+        });
+      },
+      correct() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => this.tone(f, 0.22, 'triangle', 0.11), idx * 80);
+        });
+      },
+      wrong() {
+        this.tone(240, 0.18, 'sawtooth', 0.08, 185);
+        setTimeout(() => this.tone(175, 0.28, 'sawtooth', 0.08, 135), 140);
+      }
+    };
+
+    /* ============================================================
+       2. GLOBAL LAB STATE
+       ============================================================ */
+    const state = {
+      activeChamber: 1,
+      // Chamber 1
+      temp: 22,
+      plungerPressed: false,
+      plungerY: 0, // 0 = top, 1 = compressed down
+      plungerBlockedBounce: 0,
+      atmosphereMode: false,
+      // Chamber 2
+      sunHeat: 75,
+      windStrong: false,
+      wcSpotlight: 'all',
+      // Chamber 3
+      substance: 'none', // 'none' | 'salt' | 'sand'
+      stirProgress: 0,   // 0..1 active stirring animation
+      dissolvedAmount: 0, // 0..1 for salt
+      sandSwirl: 0,       // 0..1 temporary suspension for sand
+      filterActive: false,
+      filterProgress: 0,
+      evapActive: false,
+      waterLevel: 1.0,    // 1.0 = 250 ml, 0.0 = dry
+      crystalsGrown: 0,   // 0..1
+      // Arcade
+      arcadeActive: false,
+      arcadeRound: 0,
+      arcadeAnswered: false,
+      arcadeScore: 0,
+      arcadeResults: [],
+      bestScore: 0
+    };
+
+    /* ============================================================
+       3. THREE.JS SCENE, LIGHTING, CAMERA & POINTER-CAPTURE ORBIT
+       ============================================================ */
+    let scene, camera, renderer, controls;
+    let chamber1Group, chamber2Group, chamber3Group;
+    const clock = new THREE.Clock();
+
+    // Smooth camera lerp targets
+    const camGoal = {
+      active: false,
+      pos: new THREE.Vector3(5.4, 4.0, 7.6),
+      target: new THREE.Vector3(0, 1.3, 0)
+    };
+
+    // Pointer-capture custom orbit fallback (used if OrbitControls fails to load)
+    const fallbackOrbit = {
+      enabled: false,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.62,
+      phi: 1.15,
+      radius: 9.6,
+      target: new THREE.Vector3(0, 1.3, 0)
+    };
+
+    // References to animated 3D meshes per chamber
+    const c1 = {
+      particles: [],
+      iceBonds: [],
+      iceTargets: [],
+      plungerGroup: null,
+      mercuryMesh: null,
+      mercuryBulb: null,
+      waterBody: null,
+      expansionRing: null,
+      rimGlow: null,
+      tempGlowLight: null
+    };
+
+    const c2 = {
+      sunGroup: null,
+      sunRays: null,
+      oceanGeo: null,
+      oceanBaseY: [],
+      vapour: [],
+      cloudGroup: null,
+      cloudPuffs: [],
+      rainDrops: [],
+      riverDroplets: [],
+      spotRings: {}
+    };
+
+    const c3 = {
+      waterMesh: null,
+      waterTopRing: null,
+      stirRodGroup: null,
+      saltGrains: [],
+      sandGrains: [],
+      recoveredCrystals: [],
+      filterGroup: null,
+      filterPourStream: null,
+      filterDripDrops: [],
+      trappedSandGroup: null,
+      flaskWater: null,
+      heaterGroup: null,
+      heaterGlowMat: null,
+      steamPuffs: []
+    };
+
+    function initThree() {
+      const container = document.getElementById('stage-container');
+      try {
+        if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xe0f2fe);
+        scene.fog = new THREE.FogExp2(0xe0f2fe, 0.018);
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 510;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+        camera.position.set(5.4, 4.0, 7.6);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.insertBefore(renderer.domElement, container.firstChild);
+
+        // Bright Science-Studio Lighting
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+        hemi.position.set(0, 15, 0);
+        scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.92);
+        keyLight.position.set(8, 13, 9);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+        rimLight.position.set(-9, 6, -7);
+        scene.add(rimLight);
+
+        // OrbitControls with clean pointer-capture fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.minDistance = 4.5;
+          controls.maxDistance = 17.5;
+          controls.maxPolarAngle = Math.PI * 0.49;
+          controls.target.set(0, 1.3, 0);
+          controls.update();
+          controls.addEventListener('start', () => { camGoal.active = false; });
+        } else {
+          setupFallbackOrbit(renderer.domElement);
+        }
+
+        // Studio pedestal base shared visually
+        buildStudioFloor();
+
+        // Build all 3 Chambers
+        chamber1Group = new THREE.Group();
+        chamber2Group = new THREE.Group();
+        chamber3Group = new THREE.Group();
+        scene.add(chamber1Group, chamber2Group, chamber3Group);
+
+        buildChamber1();
+        buildChamber2();
+        buildChamber3();
+
+        chamber1Group.visible = true;
+        chamber2Group.visible = false;
+        chamber3Group.visible = false;
+
+        // Responsive Resize
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(handleResize).observe(container);
+        }
+
+        animate();
+      } catch (err) {
+        console.error('WebGL init error:', err);
+        const fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function setupFallbackOrbit(dom) {
+      fallbackOrbit.enabled = true;
+      const updateFallbackCam = () => {
+        const r = fallbackOrbit.radius;
+        const p = fallbackOrbit.phi;
+        const t = fallbackOrbit.theta;
+        camera.position.set(
+          fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(t),
+          fallbackOrbit.target.y + r * Math.cos(p),
+          fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(t)
+        );
+        camera.lookAt(fallbackOrbit.target);
+      };
+      dom.addEventListener('pointerdown', (e) => {
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        camGoal.active = false;
+        try { dom.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!fallbackOrbit.dragging) return;
+        const dx = e.clientX - fallbackOrbit.lastX;
+        const dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.25, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCam();
+      });
+      dom.addEventListener('pointerup', (e) => {
+        fallbackOrbit.dragging = false;
+        try { dom.releasePointerCapture(e.pointerId); } catch (err) {}
+      });
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        fallbackOrbit.radius = Math.max(4.5, Math.min(17.5, fallbackOrbit.radius + e.deltaY * 0.008));
+        updateFallbackCam();
+      }, { passive: false });
+      updateFallbackCam();
+    }
+
+    function handleResize() {
+      const container = document.getElementById('stage-container');
+      if (!container || !renderer || !camera) return;
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 510;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function buildStudioFloor() {
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.6, 5.9, 0.28, 48),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65, metalness: 0.05 })
+      );
+      disc.position.y = -0.15;
+      disc.receiveShadow = true;
+      scene.add(disc);
+
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide });
+      const outerRing = new THREE.Mesh(new THREE.RingGeometry(4.9, 5.05, 64), ringMat);
+      outerRing.rotation.x = -Math.PI / 2;
+      outerRing.position.y = 0.005;
+      scene.add(outerRing);
+    }
+
+    /* ============================================================
+       4. CHAMBER 1: 3D PARTICLE & THERMOMETER CHAMBER
+       ============================================================ */
+    function buildChamber1() {
+      const g = chamber1Group;
+      const cylRadius = 1.75;
+      const cylHeight = 4.0;
+
+      // Pedestal Base
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.05, 2.2, 0.35, 36),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.55 })
+      );
+      base.position.set(-0.4, 0.175, 0);
+      base.receiveShadow = true;
+      g.add(base);
+
+      // Glass Chamber Wall
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f7ff,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.08,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(cylRadius, cylRadius, cylHeight, 36, 1, true),
+        glassMat
+      );
+      glassCyl.position.set(-0.4, 0.35 + cylHeight / 2, 0);
+      g.add(glassCyl);
+
+      // Top & Bottom Metallic Rims
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.75 });
+      const topRim = new THREE.Mesh(new THREE.TorusGeometry(cylRadius, 0.075, 16, 48), rimMat);
+      topRim.rotation.x = Math.PI / 2;
+      topRim.position.set(-0.4, 0.35 + cylHeight, 0);
+      g.add(topRim);
+      c1.rimGlow = topRim;
+
+      // Translucent Liquid Water Body inside chamber (visible in liquid state)
+      const waterBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(cylRadius - 0.07, cylRadius - 0.07, 1.85, 32),
+        new THREE.MeshPhongMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.24,
+          shininess: 90,
+          depthWrite: false
+        })
+      );
+      waterBody.position.set(-0.4, 0.36 + 0.925, 0);
+      g.add(waterBody);
+      c1.waterBody = waterBody;
+
+      // Glowing Cyan Volume Expansion Ring (shows Ice expanding above liquid level!)
+      const expRing = new THREE.Mesh(
+        new THREE.TorusGeometry(cylRadius + 0.09, 0.045, 12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x06b6d4 })
+      );
+      expRing.rotation.x = Math.PI / 2;
+      expRing.position.set(-0.4, 2.2, 0);
+      g.add(expRing);
+      c1.expansionRing = expRing;
+
+      // Movable 3D Compression Plunger
+      const plunger = new THREE.Group();
+      const pistonDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(cylRadius - 0.06, cylRadius - 0.06, 0.18, 32),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3, metalness: 0.7 })
+      );
+      const sealRing = new THREE.Mesh(
+        new THREE.TorusGeometry(cylRadius - 0.06, 0.045, 12, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+      );
+      sealRing.rotation.x = Math.PI / 2;
+      const rod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 1.35, 16),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.85 })
+      );
+      rod.position.y = 0.75;
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.5, 0.24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.1 })
+      );
+      handle.position.y = 1.45;
+      plunger.add(pistonDisc, sealRing, rod, handle);
+      plunger.position.set(-0.4, 4.18, 0);
+      g.add(plunger);
+      c1.plungerGroup = plunger;
+
+      // 3D Standing Lab Thermometer on the right
+      const thermo = new THREE.Group();
+      thermo.position.set(2.35, 0.35, 0);
+
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 4.05, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
+      );
+      board.position.set(0, 2.05, -0.1);
+      thermo.add(board);
+
+      // Tick Marks (including blue 0°C marker and red 100°C marker)
+      const tempsToMark = [-15, 0, 25, 50, 75, 100, 115];
+      tempsToMark.forEach((tVal) => {
+        const frac = (tVal + 15) / 130;
+        const yPos = 0.45 + frac * 3.25;
+        const isFreeze = tVal === 0;
+        const isBoil = tVal === 100;
+        const tickCol = isFreeze ? 0x0284c7 : (isBoil ? 0xdc2626 : 0x64748b);
+        const tickW = (isFreeze || isBoil) ? 0.56 : 0.36;
+        const tick = new THREE.Mesh(
+          new THREE.BoxGeometry(tickW, (isFreeze || isBoil) ? 0.055 : 0.025, 0.04),
+          new THREE.MeshBasicMaterial({ color: tickCol })
+        );
+        tick.position.set(0, yPos, -0.02);
+        thermo.add(tick);
+      });
+
+      const tube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 3.65, 16),
+        new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.45, roughness: 0.1 })
+      );
+      tube.position.set(0, 2.15, 0.08);
+      thermo.add(tube);
+
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25, emissive: 0x7f1d1d, emissiveIntensity: 0.2 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 20), bulbMat);
+      bulb.position.set(0, 0.28, 0.08);
+      thermo.add(bulb);
+      c1.mercuryBulb = bulb;
+
+      const mercGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 14);
+      mercGeo.translate(0, 0.5, 0);
+      const mercury = new THREE.Mesh(mercGeo, bulbMat);
+      mercury.position.set(0, 0.42, 0.08);
+      thermo.add(mercury);
+      c1.mercuryMesh = mercury;
+
+      g.add(thermo);
+
+      // Generate 50 Water/Gas Particles + Open Hexagonal Ice Lattice Coordinates
+      // 3 stacked hexagonal layers with wide open centre ring -> visibly expands taller than liquid!
+      const hexTargets = [];
+      const layers = [0.62, 1.32, 2.02, 2.66]; // 4 layers reaching y=2.66 (higher than liquid 2.05!)
+      const ringRadii = [0.62, 1.24]; // inner open hex ring (hollow centre!) + outer hex ring
+      let idx = 0;
+      for (let l = 0; l < layers.length && idx < 50; l++) {
+        const y = layers[l];
+        const rotOff = (l % 2) * (Math.PI / 6);
+        for (let rIdx = 0; rIdx < ringRadii.length && idx < 50; rIdx++) {
+          const rad = ringRadii[rIdx];
+          const count = rIdx === 0 ? 6 : 6;
+          for (let k = 0; k < count && idx < 50; k++) {
+            const ang = rotOff + (k / count) * Math.PI * 2;
+            hexTargets.push(new THREE.Vector3(
+              -0.4 + Math.cos(ang) * rad,
+              y + (rIdx === 0 ? 0.06 : -0.06),
+              Math.sin(ang) * rad
+            ));
+            idx++;
+          }
+        }
+      }
+      // Fill remaining 2 slots cleanly on top hex edge
+      while (hexTargets.length < 50) {
+        const k = hexTargets.length;
+        hexTargets.push(new THREE.Vector3(-0.4 + Math.cos(k) * 0.9, 2.82, Math.sin(k) * 0.9));
+      }
+      c1.iceTargets = hexTargets;
+
+      const sphereGeo = new THREE.SphereGeometry(0.155, 18, 18);
+      for (let i = 0; i < 50; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          roughness: 0.22,
+          metalness: 0.1
+        });
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        const angle = (i / 50) * Math.PI * 10;
+        const rad = 0.25 + (i % 6) * 0.23;
+        mesh.position.set(
+          -0.4 + Math.cos(angle) * rad,
+          0.55 + (i / 50) * 1.4,
+          Math.sin(angle) * rad
+        );
+        mesh.castShadow = true;
+        g.add(mesh);
+
+        // Assign Atmosphere role: 39 Nitrogen (78%), 10 Oxygen (20-21%), 1 Other (~1-2%)
+        let atmoColor = 0x3b82f6; // Nitrogen blue
+        if (i >= 39 && i < 49) atmoColor = 0x10b981; // Oxygen green
+        if (i === 49) atmoColor = 0xa855f7; // CO2 / Argon / Vapour purple
+
+        c1.particles.push({
+          mesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 3.5,
+            (Math.random() - 0.5) * 3.5,
+            (Math.random() - 0.5) * 3.5
+          ),
+          phase: Math.random() * Math.PI * 2,
+          liqSlot: new THREE.Vector3(
+            -0.4 + Math.cos(angle) * rad * 0.9,
+            0.54 + Math.floor(i / 10) * 0.30,
+            Math.sin(angle) * rad * 0.9
+          ),
+          atmoColor
+        });
+      }
+
+      // Ice Hexagonal Bond Struts (connect ring neighbours in each layer)
+      const bondMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.75 });
+      for (let l = 0; l < 4; l++) {
+        const baseIdx = l * 12;
+        if (baseIdx + 11 >= 50) break;
+        // Connect inner hex ring (6 edges) and spokes to outer ring
+        for (let k = 0; k < 6; k++) {
+          const a = hexTargets[baseIdx + k];
+          const b = hexTargets[baseIdx + ((k + 1) % 6)];
+          const c = hexTargets[baseIdx + 6 + k];
+          c1.iceBonds.push(createBondStrut(a, b, bondMat, g));
+          c1.iceBonds.push(createBondStrut(a, c, bondMat, g));
+        }
+      }
+
+      // Subtle temperature glow light
+      c1.tempGlowLight = new THREE.PointLight(0x38bdf8, 0.7, 9);
+      c1.tempGlowLight.position.set(-0.4, 1.8, 1.2);
+      g.add(c1.tempGlowLight);
+    }
+
+    function createBondStrut(p1, p2, mat, parent) {
+      const dist = p1.distanceTo(p2);
+      const geo = new THREE.CylinderGeometry(0.022, 0.022, dist, 6);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        p2.clone().sub(p1).normalize()
+      );
+      parent.add(mesh);
+      return mesh;
+    }
+
+    /* ============================================================
+       5. CHAMBER 2: 3D LIVING WATER CYCLE ISLAND
+       ============================================================ */
+    function buildChamber2() {
+      const g = chamber2Group;
+
+      // Cutaway Ocean Basin Base
+      const seabed = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.45, 4.15, 0.45, 40),
+        new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.8 })
+      );
+      seabed.position.y = 0.22;
+      g.add(seabed);
+
+      // Animated Glowing Ocean Surface
+      const oceanGeo = new THREE.PlaneGeometry(5.6, 5.6, 20, 20);
+      oceanGeo.rotateX(-Math.PI / 2);
+      const posAttr = oceanGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        c2.oceanBaseY.push(posAttr.getY(i));
+      }
+      c2.oceanGeo = oceanGeo;
+      const oceanMat = new THREE.MeshPhongMaterial({
+        color: 0x0284c7,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.18,
+        shininess: 110,
+        transparent: true,
+        opacity: 0.88
+      });
+      const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+      ocean.position.set(-0.7, 0.62, 0);
+      // Clip visually inside circular ocean basin rim
+      const oceanDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.35, 4.35, 0.35, 40),
+        new THREE.MeshPhongMaterial({ color: 0x0ea5e9, shininess: 100, transparent: true, opacity: 0.86 })
+      );
+      oceanDisc.position.y = 0.56;
+      g.add(oceanDisc);
+
+      // Green Island Landmass (right side of diorama)
+      const islandBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 2.8, 0.72, 24),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 })
+      );
+      islandBase.position.set(1.55, 0.78, -0.15);
+      islandBase.receiveShadow = true;
+      g.add(islandBase);
+
+      // Sandy Shore Rim
+      const beach = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.65, 2.95, 0.25, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 })
+      );
+      beach.position.set(1.5, 0.68, -0.15);
+      g.add(beach);
+
+      // Dramatic Sculpted Mountain Peak
+      const mtn = new THREE.Mesh(
+        new THREE.ConeGeometry(1.85, 2.75, 7),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
+      );
+      mtn.position.set(1.75, 2.45, -0.25);
+      mtn.castShadow = true;
+      g.add(mtn);
+
+      // Crisp Snow Cap
+      const snowCap = new THREE.Mesh(
+        new THREE.ConeGeometry(0.68, 0.98, 7),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5, flatShading: true })
+      );
+      snowCap.position.set(1.75, 3.36, -0.25);
+      g.add(snowCap);
+
+      // Secondary Green Hill
+      const hill = new THREE.Mesh(
+        new THREE.ConeGeometry(1.15, 1.35, 7),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.88, flatShading: true })
+      );
+      hill.position.set(0.75, 1.55, 0.85);
+      g.add(hill);
+
+      // Cute Miniature Pine Trees
+      const treeCoords = [
+        [0.45, 1.15, -0.95], [0.95, 1.18, -1.25], [2.45, 1.15, 0.85],
+        [1.15, 1.25, 1.25], [2.85, 1.12, -0.65]
+      ];
+      treeCoords.forEach(([tx, ty, tz]) => {
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.07, 0.28, 8),
+          new THREE.MeshStandardMaterial({ color: 0x78350f })
+        );
+        trunk.position.set(tx, ty, tz);
+        const foliage = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.58, 7),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true })
+        );
+        foliage.position.set(tx, ty + 0.36, tz);
+        g.add(trunk, foliage);
+      });
+
+      // Winding Blue River flowing down mountain into ocean
+      const riverPoints = [
+        new THREE.Vector3(1.45, 2.15, 0.25),
+        new THREE.Vector3(0.95, 1.48, 0.15),
+        new THREE.Vector3(0.35, 1.12, 0.25),
+        new THREE.Vector3(-0.35, 0.84, 0.20),
+        new THREE.Vector3(-1.05, 0.74, 0.15)
+      ];
+      const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
+      const riverTube = new THREE.Mesh(
+        new THREE.TubeGeometry(riverCurve, 24, 0.16, 8, false),
+        new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.25, shininess: 100 })
+      );
+      g.add(riverTube);
+
+      // Flowing River Sparkle Droplets
+      const rDropGeo = new THREE.SphereGeometry(0.08, 10, 10);
+      const rDropMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(rDropGeo, rDropMat);
+        g.add(m);
+        c2.riverDroplets.push({ mesh: m, t: i / 12, curve: riverCurve });
+      }
+
+      // Glowing 3D Sun Lamp (Upper Left)
+      const sunGroup = new THREE.Group();
+      sunGroup.position.set(-2.55, 4.35, -0.5);
+      const sunCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.62, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      const sunHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(0.84, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.35 })
+      );
+      const sunLight = new THREE.PointLight(0xfde047, 1.4, 14);
+      sunGroup.add(sunCore, sunHalo, sunLight);
+
+      // Sun Heat Ray Cones beaming onto Ocean
+      const raysGroup = new THREE.Group();
+      const rayMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+      for (let r = 0; r < 3; r++) {
+        const ray = new THREE.Mesh(new THREE.ConeGeometry(0.32 + r * 0.16, 3.2, 12, 1, true), rayMat);
+        ray.position.set(0.35 + r * 0.28, -1.75, 0.25);
+        ray.rotation.z = 0.22 + r * 0.08;
+        raysGroup.add(ray);
+      }
+      sunGroup.add(raysGroup);
+      g.add(sunGroup);
+      c2.sunGroup = sunGroup;
+      c2.sunRays = raysGroup;
+
+      // 32 Shimmering Rising Evaporation Vapour Spheres
+      const vapGeo = new THREE.SphereGeometry(0.085, 12, 12);
+      for (let i = 0; i < 32; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.8 });
+        const m = new THREE.Mesh(vapGeo, mat);
+        g.add(m);
+        c2.vapour.push({
+          mesh: m,
+          t: Math.random(),
+          startX: -2.9 + Math.random() * 2.2,
+          startZ: (Math.random() - 0.5) * 2.6,
+          speed: 0.22 + Math.random() * 0.15,
+          sway: Math.random() * Math.PI * 2
+        });
+      }
+
+      // Pulsing Fluffy 3D Rain Cloud above Mountain Peak
+      const cloudGroup = new THREE.Group();
+      cloudGroup.position.set(1.25, 4.35, -0.1);
+      const puffDefs = [
+        [0, 0, 0, 0.65], [-0.58, -0.08, 0.12, 0.52], [0.58, -0.05, -0.08, 0.54],
+        [-0.25, 0.25, -0.25, 0.48], [0.32, 0.22, 0.25, 0.50], [0.05, -0.12, 0.42, 0.44],
+        [-0.95, -0.18, -0.1, 0.38], [0.95, -0.15, 0.1, 0.40]
+      ];
+      puffDefs.forEach(([px, py, pz, pr]) => {
+        const pMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 16, 16), pMat);
+        puff.position.set(px, py, pz);
+        cloudGroup.add(puff);
+        c2.cloudPuffs.push({ mesh: puff, basePos: new THREE.Vector3(px, py, pz) });
+      });
+      g.add(cloudGroup);
+      c2.cloudGroup = cloudGroup;
+
+      // 40 Falling Blue Rain Streaks (Precipitation)
+      const rainGeo = new THREE.CylinderGeometry(0.022, 0.032, 0.34, 6);
+      const rainMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 40; i++) {
+        const drop = new THREE.Mesh(rainGeo, rainMat);
+        g.add(drop);
+        c2.rainDrops.push({
+          mesh: drop,
+          x: 0.35 + Math.random() * 1.9,
+          z: -0.9 + Math.random() * 1.7,
+          y: 1.4 + Math.random() * 2.8,
+          speed: 2.8 + Math.random() * 1.4
+        });
+      }
+
+      // Spotlight Stage Beacon Rings
+      const makeBeacon = (x, y, z, r, col) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(r, 0.045, 10, 40),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, y, z);
+        ring.visible = false;
+        g.add(ring);
+        return ring;
+      };
+      c2.spotRings.evap = makeBeacon(-1.7, 0.9, 0, 1.45, 0xf59e0b);
+      c2.spotRings.cond = makeBeacon(1.25, 4.35, -0.1, 1.45, 0x0ea5e9);
+      c2.spotRings.precip = makeBeacon(1.25, 2.55, 0.0, 1.25, 0x4f46e5);
+    }
+
+    /* ============================================================
+       6. CHAMBER 3: 3D DISSOLVING & REVERSIBLE RECOVERY BEAKER
+       ============================================================ */
+    function buildChamber3() {
+      const g = chamber3Group;
+
+      // Main Beaker Group (shifts slightly left if filter funnel is shown)
+      const beakerRadius = 1.55;
+      const beakerHeight = 3.2;
+
+      // Lab Stand Pad
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.9, 2.0, 0.24, 36),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+      );
+      pad.position.set(0, 0.12, 0);
+      g.add(pad);
+
+      // Translucent Glass Beaker
+      const glassBeaker = new THREE.Mesh(
+        new THREE.CylinderGeometry(beakerRadius, beakerRadius * 0.96, beakerHeight, 36, 1, true),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf0f9ff,
+          transparent: true,
+          opacity: 0.24,
+          roughness: 0.08,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      glassBeaker.position.set(0, 0.28 + beakerHeight / 2, 0);
+      g.add(glassBeaker);
+
+      // Glass Floor + Rim + Graduation Rings
+      const beakerFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(beakerRadius * 0.95, beakerRadius * 0.95, 0.08, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55 })
+      );
+      beakerFloor.position.set(0, 0.28, 0);
+      g.add(beakerFloor);
+
+      const topLip = new THREE.Mesh(
+        new THREE.TorusGeometry(beakerRadius, 0.055, 12, 42),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.4 })
+      );
+      topLip.rotation.x = Math.PI / 2;
+      topLip.position.set(0, 0.28 + beakerHeight, 0);
+      g.add(topLip);
+
+      // Graduation Marks (100, 200, 300 ml)
+      [1.05, 1.85, 2.65].forEach((gy) => {
+        const mark = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.035, 0.02),
+          new THREE.MeshBasicMaterial({ color: 0x475569 })
+        );
+        mark.position.set(0, gy, beakerRadius + 0.01);
+        g.add(mark);
+      });
+
+      // Dynamic Water Column inside Beaker
+      const waterGeo = new THREE.CylinderGeometry(beakerRadius - 0.08, beakerRadius * 0.92, 2.25, 32);
+      waterGeo.translate(0, 1.125, 0);
+      const waterMesh = new THREE.Mesh(
+        waterGeo,
+        new THREE.MeshPhongMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.36,
+          shininess: 110,
+          depthWrite: false
+        })
+      );
+      waterMesh.position.set(0, 0.33, 0);
+      g.add(waterMesh);
+      c3.waterMesh = waterMesh;
+
+      // Swirling Surface Ripple Ring
+      const topRing = new THREE.Mesh(
+        new THREE.TorusGeometry(beakerRadius - 0.35, 0.03, 10, 36),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7 })
+      );
+      topRing.rotation.x = Math.PI / 2;
+      topRing.position.set(0, 2.55, 0);
+      g.add(topRing);
+      c3.waterTopRing = topRing;
+
+      // 3D Glass Stirring Rod
+      const stirGroup = new THREE.Group();
+      const rod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 3.85, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, roughness: 0.1 })
+      );
+      rod.position.set(0.48, 2.25, 0);
+      rod.rotation.z = -0.16;
+      const rodTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0d9488 })
+      );
+      rodTip.position.set(0.79, 4.15, 0);
+      stirGroup.add(rod, rodTip);
+      g.add(stirGroup);
+      c3.stirRodGroup = stirGroup;
+
+      // 60 White Salt Crystals (Soluble)
+      const saltGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+      for (let i = 0; i < 60; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 0.96
+        });
+        const cube = new THREE.Mesh(saltGeo, mat);
+        cube.visible = false;
+        g.add(cube);
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 1.1;
+        c3.saltGrains.push({
+          mesh: cube,
+          restPos: new THREE.Vector3(Math.cos(a) * r, 0.42 + (i % 4) * 0.07, Math.sin(a) * r),
+          dispPos: new THREE.Vector3(Math.cos(a * 1.7) * (0.2 + Math.random() * 1.05), 0.55 + Math.random() * 1.75, Math.sin(a * 1.7) * (0.2 + Math.random() * 1.05)),
+          dropY: 3.4 + Math.random() * 1.6,
+          angle: a,
+          rad: r
+        });
+      }
+
+      // 60 Golden Sand Grains (Insoluble)
+      const sandGeo = new THREE.DodecahedronGeometry(0.105, 0);
+      for (let i = 0; i < 60; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? 0xd97706 : 0xf59e0b,
+          roughness: 0.92
+        });
+        const grain = new THREE.Mesh(sandGeo, mat);
+        grain.visible = false;
+        g.add(grain);
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * 1.15;
+        c3.sandGrains.push({
+          mesh: grain,
+          restPos: new THREE.Vector3(Math.cos(a) * r, 0.41 + (1 - r / 1.3) * 0.22 + (i % 3) * 0.05, Math.sin(a) * r),
+          dropY: 3.4 + Math.random() * 1.5,
+          angle: a,
+          rad: r,
+          swirlH: 0.65 + Math.random() * 1.6
+        });
+      }
+
+      // 45 Gleaming Reversible Recovered Salt Crystals (Grow on beaker base during evaporation!)
+      const recGeo = new THREE.BoxGeometry(0.18, 0.16, 0.18);
+      const recMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.12 });
+      for (let i = 0; i < 45; i++) {
+        const cr = new THREE.Mesh(recGeo, recMat);
+        const a = (i / 45) * Math.PI * 8;
+        const r = 0.12 + (i / 45) * 1.12;
+        cr.position.set(Math.cos(a) * r, 0.41 + (i % 3) * 0.05, Math.sin(a) * r);
+        cr.rotation.set(Math.random(), Math.random(), Math.random());
+        cr.scale.set(0.001, 0.001, 0.001);
+        cr.visible = false;
+        g.add(cr);
+        c3.recoveredCrystals.push(cr);
+      }
+
+      // 3D Evaporate Electric Heater Plate (slides under beaker!)
+      const heaterGroup = new THREE.Group();
+      const heaterBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 1.9, 0.38, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+      );
+      heaterBody.position.y = 0.19;
+      const coilMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.4,
+        roughness: 0.3
+      });
+      c3.heaterGlowMat = coilMat;
+      const coil1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.075, 10, 32), coilMat);
+      coil1.rotation.x = Math.PI / 2;
+      coil1.position.y = 0.39;
+      const coil2 = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.075, 10, 24), coilMat);
+      coil2.rotation.x = Math.PI / 2;
+      coil2.position.y = 0.39;
+      const heatLight = new THREE.PointLight(0xf97316, 1.2, 6);
+      heatLight.position.y = 0.65;
+      heaterGroup.add(heaterBody, coil1, coil2, heatLight);
+      heaterGroup.visible = false;
+      g.add(heaterGroup);
+      c3.heaterGroup = heaterGroup;
+
+      // Rising Steam Puffs during Evaporation
+      const stGeo = new THREE.SphereGeometry(0.14, 12, 12);
+      for (let i = 0; i < 24; i++) {
+        const sMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.65 });
+        const puff = new THREE.Mesh(stGeo, sMat);
+        puff.visible = false;
+        g.add(puff);
+        c3.steamPuffs.push({
+          mesh: puff,
+          t: Math.random(),
+          ox: (Math.random() - 0.5) * 1.9,
+          oz: (Math.random() - 0.5) * 1.9
+        });
+      }
+
+      // 3D Filter Funnel + White Filter Paper + Collection Flask (Mounted on Right when toggled!)
+      const filterGroup = new THREE.Group();
+      filterGroup.position.set(2.95, 0, 0);
+
+      // Collection Conical Flask
+      const flaskBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 1.05, 1.65, 28, 1, true),
+        new THREE.MeshPhysicalMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.28, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false })
+      );
+      flaskBase.position.y = 0.88;
+      filterGroup.add(flaskBase);
+
+      const flaskWaterGeo = new THREE.CylinderGeometry(0.68, 0.98, 0.85, 24);
+      flaskWaterGeo.translate(0, 0.425, 0);
+      const flaskWater = new THREE.Mesh(
+        flaskWaterGeo,
+        new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, shininess: 100 })
+      );
+      flaskWater.position.y = 0.1;
+      flaskWater.scale.y = 0.05;
+      filterGroup.add(flaskWater);
+      c3.flaskWater = flaskWater;
+
+      // Glass Funnel Cone
+      const funnelCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.95, 1.25, 28, 1, true),
+        new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })
+      );
+      funnelCone.rotation.x = Math.PI;
+      funnelCone.position.y = 2.65;
+      filterGroup.add(funnelCone);
+
+      // Crisp White Folded Filter Paper Cone inside Funnel
+      const filterPaper = new THREE.Mesh(
+        new THREE.ConeGeometry(0.86, 1.15, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide })
+      );
+      filterPaper.rotation.x = Math.PI;
+      filterPaper.position.y = 2.72;
+      filterGroup.add(filterPaper);
+
+      // Funnel Stem
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.09, 0.72, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.4 })
+      );
+      stem.position.y = 1.78;
+      filterGroup.add(stem);
+
+      // Trapped Sand Pile inside Filter Paper (Only shown when filtering Sand!)
+      const trappedSand = new THREE.Group();
+      const trapSandGeo = new THREE.DodecahedronGeometry(0.11, 0);
+      const trapSandMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 });
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 6;
+        const r = 0.08 + (i / 24) * 0.44;
+        const sg = new THREE.Mesh(trapSandGeo, trapSandMat);
+        sg.position.set(Math.cos(a) * r, 2.38 + r * 0.62, Math.sin(a) * r);
+        trappedSand.add(sg);
+      }
+      trappedSand.visible = false;
+      filterGroup.add(trappedSand);
+      c3.trappedSandGroup = trappedSand;
+
+      // Curved Pour Stream from Beaker into Funnel
+      const pourCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.55, 3.15, 0),
+        new THREE.Vector3(-0.75, 3.45, 0),
+        new THREE.Vector3(-0.08, 2.85, 0)
+      ]);
+      const pourStream = new THREE.Mesh(
+        new THREE.TubeGeometry(pourCurve, 18, 0.08, 8, false),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      );
+      filterGroup.add(pourStream);
+      c3.filterPourStream = pourStream;
+
+      // Dripping Filtered Drops falling into Flask
+      const dripGeo = new THREE.SphereGeometry(0.07, 10, 10);
+      const dripMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      for (let i = 0; i < 6; i++) {
+        const d = new THREE.Mesh(dripGeo, dripMat);
+        d.position.set(0, 1.45 - i * 0.2, 0);
+        filterGroup.add(d);
+        c3.filterDripDrops.push({ mesh: d, t: i / 6 });
+      }
+
+      filterGroup.visible = false;
+      g.add(filterGroup);
+      c3.filterGroup = filterGroup;
+    }
+
+    /* ============================================================
+       7. REAL-TIME ANIMATION LOOP (60 FPS)
+       ============================================================ */
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth camera transition if preset clicked
+      if (camGoal.active && camera) {
+        camera.position.lerp(camGoal.pos, 0.1);
+        if (controls) {
+          controls.target.lerp(camGoal.target, 0.1);
+          controls.update();
+        } else {
+          fallbackOrbit.target.lerp(camGoal.target, 0.1);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camGoal.pos) < 0.05) {
+          camGoal.active = false;
+        }
+      } else if (controls) {
+        controls.update();
+      }
+
+      if (chamber1Group && chamber1Group.visible) updateChamber1(dt, elapsed);
+      if (chamber2Group && chamber2Group.visible) updateChamber2(dt, elapsed);
+      if (chamber3Group && chamber3Group.visible) updateChamber3(dt, elapsed);
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    function updateChamber1(dt, t) {
+      const isGas = state.atmosphereMode || state.temp >= 100;
+      const isIce = !state.atmosphereMode && state.temp <= 0;
+      const isLiquid = !state.atmosphereMode && state.temp > 0 && state.temp < 100;
+
+      // Thermometer Column & Colour
+      const tempFrac = Math.max(0.02, Math.min(1, (state.temp + 15) / 130));
+      if (c1.mercuryMesh) {
+        c1.mercuryMesh.scale.y = 0.03 + tempFrac * 3.25;
+        const mCol = state.temp <= 0 ? 0x0284c7 : (state.temp >= 100 ? 0xdc2626 : 0xef4444);
+        c1.mercuryMesh.material.color.setHex(mCol);
+      }
+
+      // Plunger Physics (ONLY compresses smoothly in Gas / Atmosphere mode!)
+      const targetPlunger = (state.plungerPressed && isGas) ? 1.0 : 0.0;
+      state.plungerY += (targetPlunger - state.plungerY) * Math.min(1, dt * 6);
+      if (state.plungerBlockedBounce > 0) {
+        state.plungerBlockedBounce = Math.max(0, state.plungerBlockedBounce - dt * 3.5);
+      }
+      const bounceOffset = Math.sin(state.plungerBlockedBounce * Math.PI * 3) * 0.12 * state.plungerBlockedBounce;
+      const pistonY = 4.18 - state.plungerY * 2.15 - bounceOffset;
+      if (c1.plungerGroup) c1.plungerGroup.position.y = pistonY;
+
+      // Rim glow feedback when blocked
+      if (c1.rimGlow) {
+        c1.rimGlow.material.color.setHex(state.plungerBlockedBounce > 0.1 ? 0xef4444 : 0x94a3b8);
+      }
+
+      // Water body visibility & Expansion Ring
+      if (c1.waterBody) {
+        c1.waterBody.visible = isLiquid;
+      }
+      if (c1.expansionRing) {
+        c1.expansionRing.visible = isIce || isLiquid;
+        const targetRingY = isIce ? 2.86 : 2.18; // Ice expands VISIBLY taller!
+        c1.expansionRing.position.y += (targetRingY - c1.expansionRing.position.y) * Math.min(1, dt * 5);
+        c1.expansionRing.material.color.setHex(isIce ? 0x06b6d4 : 0x3b82f6);
+      }
+
+      // Ice hexagonal bond struts visibility
+      c1.iceBonds.forEach((b) => {
+        b.visible = isIce;
+      });
+
+      // Temp glow accent
+      if (c1.tempGlowLight) {
+        c1.tempGlowLight.color.setHex(isIce ? 0x22d3ee : (isGas ? 0xf97316 : 0x38bdf8));
+      }
+
+      // Particle Physics
+      const ceilingY = pistonY - 0.28;
+      const floorY = 0.54;
+      const wallRad = 1.48;
+      const speedMult = state.atmosphereMode ? 1.85 : (1.1 + Math.max(0, state.temp - 95) * 0.08);
+
+      for (let i = 0; i < c1.particles.length; i++) {
+        const p = c1.particles[i];
+        const m = p.mesh;
+
+        if (isIce) {
+          // Open Hexagonal Crystal Lattice with subtle thermal vibration
+          const tgt = c1.iceTargets[i];
+          const vibAmp = 0.018 + ((state.temp + 15) / 15) * 0.025;
+          const vx = Math.sin(t * 24 + p.phase) * vibAmp;
+          const vy = Math.cos(t * 21 + p.phase * 1.3) * vibAmp;
+          const vz = Math.sin(t * 19 + p.phase * 0.7) * vibAmp;
+          m.position.x += (tgt.x + vx - m.position.x) * Math.min(1, dt * 6);
+          m.position.y += (tgt.y + vy - m.position.y) * Math.min(1, dt * 6);
+          m.position.z += (tgt.z + vz - m.position.z) * Math.min(1, dt * 6);
+          m.material.color.setHex(0x67e8f9);
+        } else if (isLiquid) {
+          // Tightly packed lower volume, smooth sliding fluid circulation
+          const heatFactor = 0.5 + (state.temp / 100) * 1.4;
+          const swirlAng = p.phase + t * 0.85 * heatFactor;
+          const r = 0.25 + ((i * 37) % 100) / 100 * 1.15;
+          const tx = -0.4 + Math.cos(swirlAng) * r;
+          const tz = Math.sin(swirlAng) * r;
+          const ty = 0.56 + ((i % 10) / 10) * 1.42 + Math.sin(t * 3.5 * heatFactor + p.phase) * 0.12;
+          m.position.x += (tx - m.position.x) * Math.min(1, dt * 4.5);
+          m.position.y += (Math.min(ty, 2.08) - m.position.y) * Math.min(1, dt * 4.5);
+          m.position.z += (tz - m.position.z) * Math.min(1, dt * 4.5);
+          m.material.color.setHex(0x0284c7);
+        } else {
+          // Fast free-moving Gas particles bouncing inside walls & movable plunger!
+          m.position.x += p.vel.x * dt * speedMult;
+          m.position.y += p.vel.y * dt * speedMult;
+          m.position.z += p.vel.z * dt * speedMult;
+
+          // Cylindrical wall bounce around x = -0.4, z = 0
+          const dx = m.position.x - (-0.4);
+          const dz = m.position.z;
+          const dist = Math.sqrt(dx * dx + dz * dz);
+          if (dist > wallRad) {
+            const nx = dx / dist;
+            const nz = dz / dist;
+            m.position.x = -0.4 + nx * wallRad;
+            m.position.z = nz * wallRad;
+            const dot = p.vel.x * nx + p.vel.z * nz;
+            p.vel.x -= 2 * dot * nx;
+            p.vel.z -= 2 * dot * nz;
+          }
+          if (m.position.y < floorY) {
+            m.position.y = floorY;
+            p.vel.y = Math.abs(p.vel.y);
+          }
+          if (m.position.y > ceilingY) {
+            m.position.y = ceilingY;
+            p.vel.y = -Math.abs(p.vel.y);
+          }
+
+          if (state.atmosphereMode) {
+            m.material.color.setHex(p.atmoColor);
+          } else {
+            m.material.color.setHex(0xf97316);
+          }
+        }
+      }
+    }
+
+    function updateChamber2(dt, t) {
+      const heat = state.sunHeat / 100; // 0..1
+      const windMult = state.windStrong ? 1.75 : 1.0;
+
+      // Sun scale & rays
+      if (c2.sunGroup) {
+        const sScale = 0.65 + heat * 0.55;
+        c2.sunGroup.scale.set(sScale, sScale, sScale);
+        c2.sunGroup.rotation.y = t * 0.4;
+      }
+      if (c2.sunRays) {
+        c2.sunRays.visible = heat > 0.12;
+        c2.sunRays.children.forEach((ray) => {
+          ray.material.opacity = 0.05 + heat * 0.18 + Math.sin(t * 3) * 0.03;
+        });
+      }
+
+      // Evaporation Vapour Spheres rising from Ocean & drifting to Mountain Cloud
+      c2.vapour.forEach((v) => {
+        if (heat < 0.08) {
+          v.mesh.visible = false;
+          return;
+        }
+        v.mesh.visible = true;
+        v.t += dt * v.speed * (0.35 + heat * 1.15) * windMult;
+        if (v.t > 1) v.t -= 1;
+
+        // Curve from left ocean (x=-2.5..-0.8) up to mountain cloud (x=1.2, y=4.2)
+        const progress = v.t;
+        const x = v.startX + progress * (1.25 - v.startX) + Math.sin(t * 2.5 + v.sway) * 0.15;
+        const y = 0.78 + Math.pow(progress, 0.85) * 3.45;
+        const z = v.startZ * (1 - progress * 0.65) + Math.cos(t * 2 + v.sway) * 0.12;
+        v.mesh.position.set(x, y, z);
+        v.mesh.material.opacity = Math.sin(progress * Math.PI) * (0.35 + heat * 0.65);
+        const sc = 0.7 + progress * 0.5;
+        v.mesh.scale.set(sc, sc, sc);
+      });
+
+      // Pulsing Clouds (Condensation grows thicker & darker blue-grey as heat increases)
+      if (c2.cloudGroup) {
+        const cloudLoad = Math.max(0.25, heat);
+        const pulse = 1 + Math.sin(t * 2.6) * 0.045 * cloudLoad;
+        const baseScale = 0.58 + cloudLoad * 0.58;
+        c2.cloudGroup.scale.set(baseScale * pulse, baseScale * pulse, baseScale * pulse);
+        c2.cloudGroup.position.x = 1.25 + Math.sin(t * 0.7 * windMult) * 0.18;
+
+        const rCol = new THREE.Color(0xf8fafc).lerp(new THREE.Color(0x64748b), cloudLoad * 0.65);
+        c2.cloudPuffs.forEach((p) => {
+          p.mesh.material.color.copy(rCol);
+        });
+      }
+
+      // Falling Blue Rain Streaks (Precipitation when heat >= 30%)
+      const isRaining = heat >= 0.25;
+      c2.rainDrops.forEach((d) => {
+        d.mesh.visible = isRaining;
+        if (!isRaining) return;
+        d.y -= dt * d.speed * (0.7 + heat * 0.8);
+        d.x += dt * (state.windStrong ? 0.55 : 0.12);
+        if (d.y < 1.35) {
+          d.y = 3.95 + Math.random() * 0.35;
+          d.x = 0.4 + Math.random() * 1.75;
+          d.z = -0.8 + Math.random() * 1.5;
+        }
+        d.mesh.position.set(d.x, d.y, d.z);
+      });
+
+      // Flowing River Droplets (Collection / Run-off back to ocean)
+      c2.riverDroplets.forEach((rd) => {
+        rd.t += dt * (0.2 + heat * 0.45);
+        if (rd.t > 1) rd.t -= 1;
+        const pt = rd.curve.getPoint(rd.t);
+        rd.mesh.position.set(pt.x, pt.y + 0.13, pt.z);
+        rd.mesh.visible = heat >= 0.15;
+      });
+
+      // Spotlight Stage Beacon Rings
+      Object.keys(c2.spotRings).forEach((k) => {
+        const ring = c2.spotRings[k];
+        const show = state.wcSpotlight === k;
+        ring.visible = show;
+        if (show) {
+          const s = 1 + Math.sin(t * 5) * 0.08;
+          ring.scale.set(s, s, 1);
+        }
+      });
+    }
+
+    function updateChamber3(dt, t) {
+      // Stirring animation
+      if (state.stirProgress > 0) {
+        state.stirProgress = Math.max(0, state.stirProgress - dt * 0.42);
+        if (c3.stirRodGroup) {
+          c3.stirRodGroup.rotation.y += dt * 7.5;
+        }
+        if (state.substance === 'salt') {
+          state.dissolvedAmount = Math.min(1, state.dissolvedAmount + dt * 0.55);
+        } else if (state.substance === 'sand') {
+          state.sandSwirl = Math.min(1, state.sandSwirl + dt * 1.4);
+        }
+      } else {
+        // Sand settles back down to the bottom when stirring stops!
+        if (state.sandSwirl > 0) {
+          state.sandSwirl = Math.max(0, state.sandSwirl - dt * 0.45);
+        }
+      }
+
+      // Evaporation Heater physics
+      if (c3.heaterGroup) c3.heaterGroup.visible = state.evapActive;
+      if (state.evapActive) {
+        if (c3.heaterGlowMat) {
+          c3.heaterGlowMat.emissiveIntensity = 1.15 + Math.sin(t * 7) * 0.35;
+        }
+        if (state.waterLevel > 0) {
+          state.waterLevel = Math.max(0, state.waterLevel - dt * 0.18);
+          if (state.substance === 'salt' && state.waterLevel < 0.65) {
+            state.crystalsGrown = Math.min(1, (0.65 - state.waterLevel) / 0.65);
+          }
+          updateChamber3HUDNumbers();
+          if (state.waterLevel === 0) {
+            SFX.crystal();
+            updateUI();
+          }
+        }
+      }
+
+      // Water Mesh scale & shimmer
+      if (c3.waterMesh) {
+        c3.waterMesh.visible = state.waterLevel > 0.02;
+        c3.waterMesh.scale.y = Math.max(0.01, state.waterLevel);
+        // Subtle crystalline aqua-white shift if saltwater solution
+        const isSaltSol = state.substance === 'salt' && state.dissolvedAmount > 0.6;
+        c3.waterMesh.material.color.setHex(isSaltSol ? 0x7dd3fc : 0x38bdf8);
+      }
+      if (c3.waterTopRing) {
+        c3.waterTopRing.visible = state.waterLevel > 0.05;
+        c3.waterTopRing.position.y = 0.33 + state.waterLevel * 2.24;
+        const rScale = state.stirProgress > 0 ? (0.85 + Math.sin(t * 14) * 0.1) : 1.0;
+        c3.waterTopRing.scale.set(rScale, rScale, 1);
+      }
+
+      // Steam Puffs when Evaporate Heater active & water > 0
+      c3.steamPuffs.forEach((sp) => {
+        const show = state.evapActive && state.waterLevel > 0.02;
+        sp.mesh.visible = show;
+        if (!show) return;
+        sp.t += dt * 0.55;
+        if (sp.t > 1) sp.t -= 1;
+        sp.mesh.position.set(
+          sp.ox * (0.7 + sp.t * 0.5) + Math.sin(t * 3 + sp.ox) * 0.12,
+          0.6 + state.waterLevel * 2.1 + sp.t * 2.4,
+          sp.oz * (0.7 + sp.t * 0.5)
+        );
+        sp.mesh.material.opacity = Math.sin(sp.t * Math.PI) * 0.72;
+        const s = 0.5 + sp.t * 1.1;
+        sp.mesh.scale.set(s, s, s);
+      });
+
+      // Salt Grains (shrink & disperse into uniform clear solution!)
+      const showSalt = state.substance === 'salt';
+      c3.saltGrains.forEach((sg, idx) => {
+        sg.mesh.visible = showSalt && state.crystalsGrown < 0.2;
+        if (!sg.mesh.visible) return;
+
+        // Drop smoothly into water first
+        if (sg.dropY > sg.restPos.y) {
+          sg.dropY = Math.max(sg.restPos.y, sg.dropY - dt * 5.2);
+        }
+        const d = state.dissolvedAmount;
+        const baseX = sg.restPos.x + (sg.dispPos.x - sg.restPos.x) * d;
+        const baseY = sg.dropY + (sg.dispPos.y - sg.dropY) * d;
+        const baseZ = sg.restPos.z + (sg.dispPos.z - sg.restPos.z) * d;
+
+        const swirlAng = state.stirProgress > 0 ? t * 6 + idx : t * 0.4 + idx;
+        const swirlR = d * 0.14;
+        sg.mesh.position.set(
+          baseX + Math.cos(swirlAng) * swirlR,
+          Math.min(baseY, 0.35 + Math.max(0.15, state.waterLevel) * 2.05),
+          baseZ + Math.sin(swirlAng) * swirlR
+        );
+        // Shrink into microscopic dissolved ions so solution looks crystal clear!
+        const grainScale = Math.max(0.18, 1 - d * 0.82);
+        sg.mesh.scale.set(grainScale, grainScale, grainScale);
+        sg.mesh.material.opacity = Math.max(0.18, 0.96 - d * 0.78);
+      });
+
+      // Sand Grains (Insoluble — swirl temporarily then settle at bottom!)
+      const showSand = state.substance === 'sand';
+      c3.sandGrains.forEach((sg, idx) => {
+        sg.mesh.visible = showSand;
+        if (!showSand) return;
+        if (sg.dropY > sg.restPos.y) {
+          sg.dropY = Math.max(sg.restPos.y, sg.dropY - dt * 5.4);
+        }
+        const sw = state.sandSwirl;
+        const ang = sg.angle + t * (sw * 6.5);
+        const rad = sg.rad * (1 - sw * 0.15);
+        const yPos = sg.dropY + sw * (sg.swirlH - sg.restPos.y);
+        sg.mesh.position.set(
+          Math.cos(ang) * rad,
+          Math.min(yPos, 0.35 + Math.max(0.15, state.waterLevel) * 2.05),
+          Math.sin(ang) * rad
+        );
+      });
+
+      // Recovered White 3D Salt Crystals (grow back reversibly!)
+      c3.recoveredCrystals.forEach((cr, idx) => {
+        const show = state.substance === 'salt' && state.crystalsGrown > 0.04;
+        cr.visible = show;
+        if (!show) return;
+        const localGrow = Math.max(0.01, Math.min(1, state.crystalsGrown * 1.25 - (idx / 45) * 0.25));
+        cr.scale.set(localGrow, localGrow, localGrow);
+      });
+
+      // Filter Funnel Assembly Animation
+      if (c3.filterGroup) {
+        c3.filterGroup.visible = state.filterActive;
+        if (state.filterActive) {
+          state.filterProgress = Math.min(1, state.filterProgress + dt * 0.28);
+          if (c3.flaskWater) {
+            c3.flaskWater.scale.y = 0.08 + state.filterProgress * 0.92;
+            // If filtering saltwater, liquid in flask still carries dissolved salt shimmer!
+            c3.flaskWater.material.color.setHex(state.substance === 'salt' ? 0x7dd3fc : 0x38bdf8);
+          }
+          if (c3.trappedSandGroup) {
+            // ONLY insoluble sand is trapped on filter paper!
+            c3.trappedSandGroup.visible = state.substance === 'sand';
+            const sc = Math.min(1, state.filterProgress * 1.2);
+            c3.trappedSandGroup.scale.set(sc, sc, sc);
+          }
+          c3.filterDripDrops.forEach((d) => {
+            d.t += dt * 1.4;
+            if (d.t > 1) d.t -= 1;
+            d.mesh.position.y = 1.45 - d.t * 1.15;
+          });
+        }
+      }
+    }
+
+    /* ============================================================
+       8. CAMERA PRESETS & CHAMBER SWITCHING
+       ============================================================ */
+    function setCameraView(mode) {
+      const ch = state.activeChamber;
+      let target = new THREE.Vector3(0, 1.5, 0);
+      let pos = new THREE.Vector3(5.2, 3.8, 7.4);
+
+      if (ch === 1) {
+        target.set(0.5, 2.0, 0);
+        if (mode === '3d' || mode === 'reset') pos.set(5.0, 3.6, 7.6);
+        else if (mode === 'front') pos.set(0.5, 2.2, 8.8);
+        else if (mode === 'top') pos.set(0.5, 10.2, 0.2);
+      } else if (ch === 2) {
+        target.set(0.1, 1.8, 0);
+        if (mode === '3d' || mode === 'reset') pos.set(0.6, 4.6, 8.8);
+        else if (mode === 'front') pos.set(0.1, 2.5, 9.6);
+        else if (mode === 'top') pos.set(0.1, 10.6, 0.4);
+      } else if (ch === 3) {
+        const xMid = state.filterActive ? 1.25 : 0;
+        target.set(xMid, 1.65, 0);
+        if (mode === '3d' || mode === 'reset') pos.set(xMid + (state.filterActive ? 2.6 : 4.2), 3.7, state.filterActive ? 8.6 : 6.9);
+        else if (mode === 'front') pos.set(xMid, 2.0, state.filterActive ? 9.2 : 7.6);
+        else if (mode === 'top') pos.set(xMid, 9.6, 0.2);
+      }
+
+      camGoal.pos.copy(pos);
+      camGoal.target.copy(target);
+      camGoal.active = true;
+
+      // Update active button style
+      document.querySelectorAll('.cam-btn').forEach((b) => {
+        const isCurrent = b.dataset.cam === mode || (mode === 'reset' && b.dataset.cam === '3d');
+        b.className = isCurrent
+          ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition'
+          : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+      });
+    }
+
+    function switchChamber(num, silent) {
+      state.activeChamber = num;
+      if (chamber1Group) chamber1Group.visible = (num === 1);
+      if (chamber2Group) chamber2Group.visible = (num === 2);
+      if (chamber3Group) chamber3Group.visible = (num === 3);
+
+      // Tint studio sky subtly per chamber
+      const bgHex = num === 1 ? 0xe0f2fe : (num === 2 ? 0xdff6ff : 0xecfdf5);
+      if (scene) {
+        scene.background = new THREE.Color(bgHex);
+        scene.fog = new THREE.FogExp2(bgHex, 0.017);
+      }
+
+      // Toggle Chamber Control Panels
+      document.getElementById('controls-chamber-1').classList.toggle('hidden', num !== 1);
+      document.getElementById('controls-chamber-2').classList.toggle('hidden', num !== 2);
+      document.getElementById('controls-chamber-3').classList.toggle('hidden', num !== 3);
+
+      // Update Chamber Switcher Pill styles
+      document.querySelectorAll('.chamber-btn').forEach((btn) => {
+        const isMe = Number(btn.dataset.chamber) === num;
+        btn.classList.toggle('chamber-pill-active', isMe);
+        btn.classList.toggle('chamber-pill-idle', !isMe);
+      });
+
+      setCameraView('3d');
+      updateUI();
+      if (!silent) SFX.click();
+    }
+
+    /* ============================================================
+       9. DYNAMIC HUD, CONTROLS & "SCIENCE SECRET" SYNC (WITH ANTI-SPOILER)
+       ============================================================ */
+    function isAntiSpoilerLocked() {
+      return state.arcadeActive && !state.arcadeAnswered;
+    }
+
+    function updateChamber3HUDNumbers() {
+      const ml = Math.round(state.waterLevel * 250);
+      const mlEl = document.getElementById('c3-water-ml');
+      if (mlEl) mlEl.textContent = ml + ' ml';
+      const recEl = document.getElementById('c3-recovered');
+      if (recEl) {
+        if (state.substance === 'salt' && state.crystalsGrown > 0.75) {
+          recEl.textContent = 'White Salt Crystals!';
+        } else if (state.substance === 'sand' && state.filterActive) {
+          recEl.textContent = 'Sand Trapped in Filter!';
+        } else if (state.substance === 'sand' && state.waterLevel < 0.05) {
+          recEl.textContent = 'Dry Sand at Bottom';
+        } else {
+          recEl.textContent = 'None yet';
+        }
+      }
+    }
+
+    function updateUI() {
+      const locked = isAntiSpoilerLocked();
+      const summaryVisible = !document.getElementById('arcade-summary').classList.contains('hidden');
+      const hideExplorer = state.arcadeActive && !summaryVisible;
+
+      // Anti-Spoiler Visibility Rules
+      document.getElementById('chamber-switcher').classList.toggle('hidden', state.arcadeActive);
+      document.getElementById('lower-explorer').classList.toggle('hidden', hideExplorer);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', locked);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', locked);
+      document.getElementById('hud-arcade-lock').classList.toggle('hidden', !locked);
+
+      // Disable Chamber Switcher while in Arcade Mode
+      document.querySelectorAll('.chamber-btn').forEach((b) => {
+        b.disabled = state.arcadeActive;
+      });
+
+      // Top HUD Badges (STRICT MASKING when locked!)
+      const pIcon = document.getElementById('hud-primary-icon');
+      const pText = document.getElementById('hud-primary-text');
+      const sText = document.getElementById('hud-secondary-text');
+
+      if (!locked) {
+        updateUnmaskedHUD(pIcon, pText, sText);
+      }
+
+      // Update Sandbox Control Readouts & Science Secret
+      updateChamber1UI();
+      updateChamber2UI();
+      updateChamber3UI();
+      updateLegendStrip();
+    }
+
+    function updateUnmaskedHUD(pIcon, pText, sText) {
+      if (state.activeChamber === 1) {
+        if (state.atmosphereMode) {
+          pIcon.textContent = '🌍';
+          pText.textContent = 'Atmosphere: 78% N₂ • 21% O₂ • 1% Other';
+          sText.textContent = state.plungerPressed ? 'Compressed 60% (Gas!)' : 'Gas Mixture • Plunger Ready';
+        } else if (state.temp <= 0) {
+          pIcon.textContent = '🧊';
+          pText.textContent = (state.temp === 0 ? 'Melting / Freezing Point' : 'Solid Ice') + ' • ' + state.temp + '°C';
+          sText.textContent = 'Expanded Hexagonal Lattice (+9% Vol)';
+        } else if (state.temp < 100) {
+          pIcon.textContent = '💧';
+          pText.textContent = 'Liquid Water • ' + state.temp + '°C';
+          sText.textContent = state.plungerPressed ? '0% Squash (Incompressible)' : 'Sliding Particles';
+        } else {
+          pIcon.textContent = '💨';
+          pText.textContent = (state.temp === 100 ? 'Boiling Point!' : 'Water Vapour (Gas)') + ' • ' + state.temp + '°C';
+          sText.textContent = state.plungerPressed ? 'Compressed 60% (Huge Gaps!)' : 'Fast Wide-Spaced Particles';
+        }
+      } else if (state.activeChamber === 2) {
+        pIcon.textContent = state.sunHeat < 20 ? '🌙' : '☀️';
+        pText.textContent = 'Sun Energy: ' + state.sunHeat + '%';
+        if (state.sunHeat < 15) sText.textContent = 'Cycle Paused (Too Cool)';
+        else if (state.wcSpotlight === 'evap') sText.textContent = 'Stage: Evaporation (Liquid ➔ Vapour)';
+        else if (state.wcSpotlight === 'cond') sText.textContent = 'Stage: Condensation (Vapour ➔ Cloud)';
+        else if (state.wcSpotlight === 'precip') sText.textContent = 'Stage: Precipitation (Falling Rain)';
+        else sText.textContent = state.sunHeat >= 25 ? 'Evaporation ➔ Condensation ➔ Rain' : 'Gentle Evaporation Only';
+      } else {
+        pIcon.textContent = '🧪';
+        if (state.substance === 'none') {
+          pText.textContent = 'Pure Water (Solvent)';
+          sText.textContent = state.evapActive ? 'Evaporating Pure Water' : 'Add Salt or Sand';
+        } else if (state.substance === 'salt') {
+          if (state.crystalsGrown > 0.75) {
+            pText.textContent = '✨ Reversible Salt Crystals Recovered!';
+            sText.textContent = 'Water Evaporated';
+          } else if (state.filterActive) {
+            pText.textContent = 'Saltwater Passes Through Filter!';
+            sText.textContent = 'Dissolved Particles Too Tiny';
+          } else if (state.dissolvedAmount > 0.6) {
+            pText.textContent = 'Clear Saltwater Solution';
+            sText.textContent = 'Solute (Salt) + Solvent (Water)';
+          } else {
+            pText.textContent = 'Salt Dropped (Soluble)';
+            sText.textContent = 'Click Stir to Dissolve!';
+          }
+        } else {
+          if (state.filterActive) {
+            pText.textContent = '🔽 Sand Trapped on Filter Paper!';
+            sText.textContent = 'Clear Water Drips Through';
+          } else if (state.sandSwirl > 0.25) {
+            pText.textContent = 'Cloudy Sand Suspension';
+            sText.textContent = 'Watch It Settle Down';
+          } else {
+            pText.textContent = 'Sand Settled (Insoluble)';
+            sText.textContent = 'Does Not Dissolve in Water';
+          }
+        }
+      }
+    }
+
+    function updateChamber1UI() {
+      const badge = document.getElementById('c1-temp-badge');
+      const slider = document.getElementById('temp-slider');
+      slider.value = state.temp;
+      badge.textContent = state.atmosphereMode ? 'Air Mix' : (state.temp + '°C');
+
+      const isGas = state.atmosphereMode || state.temp >= 100;
+      const isIce = !state.atmosphereMode && state.temp <= 0;
+
+      // Plunger button label
+      document.getElementById('plunger-btn-icon').textContent = (state.plungerPressed && isGas) ? '⬆️' : '⬇️';
+      document.getElementById('plunger-btn-text').textContent = (state.plungerPressed && isGas) ? 'Release Plunger' : 'Push Plunger';
+
+      // Atmosphere toggle styling
+      const atmoBtn = document.getElementById('btn-atmosphere');
+      document.getElementById('atmosphere-btn-text').textContent = state.atmosphereMode ? 'Back to H₂O Water' : 'Air Mix (N₂/O₂)';
+      atmoBtn.className = state.atmosphereMode
+        ? 'btn-chunky py-3 px-4 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-700 font-display font-semibold text-sm flex items-center justify-center gap-2'
+        : 'btn-chunky py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-2 border-emerald-300 font-display font-semibold text-sm flex items-center justify-center gap-2';
+
+      // Volume & Compression Gauges
+      const volBar = document.getElementById('c1-vol-bar');
+      const volLbl = document.getElementById('c1-vol-label');
+      const volNote = document.getElementById('c1-vol-note');
+      const compBar = document.getElementById('c1-comp-bar');
+      const compLbl = document.getElementById('c1-comp-label');
+      const compNote = document.getElementById('c1-comp-note');
+
+      if (isIce) {
+        volBar.style.width = '78%';
+        volBar.className = 'h-full bg-cyan-500 rounded-full transition-all duration-300';
+        volLbl.textContent = '109% (Expanded!)';
+        volNote.textContent = 'Open hexagonal ice rings expand!';
+      } else if (isGas) {
+        volBar.style.width = (state.plungerPressed ? '42%' : '100%');
+        volBar.className = 'h-full bg-orange-500 rounded-full transition-all duration-300';
+        volLbl.textContent = state.plungerPressed ? 'Compressed!' : 'Fills Chamber';
+        volNote.textContent = 'Gas spreads to fill all space';
+      } else {
+        volBar.style.width = '60%';
+        volBar.className = 'h-full bg-sky-500 rounded-full transition-all duration-300';
+        volLbl.textContent = '100% (Fixed)';
+        volNote.textContent = 'Tighter than frozen ice';
+      }
+
+      if (state.plungerPressed && isGas) {
+        compBar.style.width = '60%';
+        compLbl.textContent = '60%';
+        compNote.textContent = 'Gas compresses easily!';
+      } else if (state.plungerPressed && !isGas) {
+        compBar.style.width = '3%';
+        compLbl.textContent = '0%';
+        compNote.textContent = isIce ? 'Blocked! Ice particles locked.' : 'Blocked! Liquid cannot squash.';
+      } else {
+        compBar.style.width = '0%';
+        compLbl.textContent = '0%';
+        compNote.textContent = 'Push plunger to test!';
+      }
+
+      if (state.activeChamber === 1) {
+        const st = document.getElementById('secret-title');
+        const sb = document.getElementById('secret-body');
+        if (state.atmosphereMode) {
+          st.textContent = 'Earth’s Atmosphere (Clean Dry Air)';
+          sb.textContent = 'The air around us is a mixture of gases: about 78% nitrogen (blue), 21% oxygen (green), and 1% other gases including carbon dioxide, argon, and water vapour (purple). Because huge gaps exist between gas particles, air compresses easily!';
+        } else if (state.temp < 0) {
+          st.textContent = 'Frozen Ice (' + state.temp + '°C) — Expands on Freezing!';
+          sb.textContent = 'Below 0°C, water particles lock into an open hexagonal ring lattice with empty spaces inside. This makes water expand by about 9% when it freezes — that is why ice floats on liquid water!';
+        } else if (state.temp === 0) {
+          st.textContent = '0°C — Pure Water’s Melting & Freezing Point';
+          sb.textContent = 'At exactly 0°C, pure ice begins to melt into liquid water (or liquid water begins to freeze into ice). The crystal rings start breaking or locking together.';
+        } else if (state.temp < 100) {
+          st.textContent = 'Liquid Water (' + state.temp + '°C)';
+          sb.textContent = 'Particles stay close together but slide freely past one another, so liquid water flows to match its container. Notice the cyan volume ring dropped lower than ice — liquid water takes up less space than frozen ice!';
+        } else {
+          st.textContent = state.temp === 100 ? '100°C — Pure Water’s Boiling Point!' : 'Water Vapour Gas (' + state.temp + '°C)';
+          sb.textContent = 'At 100°C and above, water turns into invisible water vapour (a gas). Particles zoom rapidly with huge empty spaces between them — push the Compression Plunger to squash the gas!';
+        }
+      }
+    }
+
+    function updateChamber2UI() {
+      document.getElementById('sun-slider').value = state.sunHeat;
+      document.getElementById('c2-sun-badge').textContent = state.sunHeat + '% Sun';
+      document.getElementById('c2-cloud-pct').textContent = state.sunHeat + '%';
+      document.getElementById('c2-cloud-bar').style.width = state.sunHeat + '%';
+
+      document.getElementById('wind-icon').textContent = state.windStrong ? '💨' : '🍃';
+      document.getElementById('wind-label').textContent = state.windStrong ? 'Strong Wind' : 'Calm Breeze';
+
+      document.querySelectorAll('.wc-stage-btn').forEach((btn) => {
+        const active = btn.dataset.stage === state.wcSpotlight;
+        if (active) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-800');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-800');
+        }
+      });
+
+      if (state.activeChamber === 2) {
+        const st = document.getElementById('secret-title');
+        const sb = document.getElementById('secret-body');
+        if (state.sunHeat < 15) {
+          st.textContent = 'Cool Night — Water Cycle Slows Down';
+          sb.textContent = 'Without heat energy from the Sun, very little ocean water evaporates. Slide the Sun Energy up to power the endless water cycle!';
+        } else if (state.wcSpotlight === 'evap') {
+          st.textContent = '1. Evaporation (Liquid ➔ Water Vapour)';
+          sb.textContent = 'Heat from the Sun warms the ocean surface so liquid water turns into rising invisible water vapour. Higher warmth and stronger wind make evaporation even faster!';
+        } else if (state.wcSpotlight === 'cond') {
+          st.textContent = '2. Condensation (Water Vapour ➔ Liquid Cloud)';
+          sb.textContent = 'As warm water vapour rises high above the cool mountain peak, it loses heat and condenses back into millions of tiny liquid water droplets, forming a pulsing fluffy cloud.';
+        } else if (state.wcSpotlight === 'precip') {
+          st.textContent = '3. Precipitation & River Collection';
+          sb.textContent = 'Tiny cloud droplets collide and join together until they grow too heavy to float. They fall as rain (precipitation), then flow down the mountain river back to the ocean!';
+        } else {
+          st.textContent = 'The Continuous Water Cycle';
+          sb.textContent = 'Watch all four stages working together: Sun heats the ocean (Evaporation) ➔ vapour cools into clouds (Condensation) ➔ heavy rain falls (Precipitation) ➔ rivers carry water back to the sea (Collection)!';
+        }
+      }
+    }
+
+    function updateChamber3UI() {
+      updateChamber3HUDNumbers();
+      const badge = document.getElementById('c3-state-badge');
+      if (state.substance === 'none') badge.textContent = 'Pure Water';
+      else if (state.substance === 'salt') {
+        badge.textContent = state.crystalsGrown > 0.7 ? 'Salt Recovered!' : (state.dissolvedAmount > 0.6 ? 'Salt Solution' : 'Salt Added');
+      } else {
+        badge.textContent = state.filterActive ? 'Sand Filtered!' : 'Sand Mixture';
+      }
+
+      document.getElementById('filter-btn-text').textContent = state.filterActive ? 'Hide Filter Funnel' : 'Filter Funnel';
+      document.getElementById('evap-btn-text').textContent = state.evapActive ? 'Stop Heater' : 'Evaporate Heater';
+
+      if (state.activeChamber === 3) {
+        const st = document.getElementById('secret-title');
+        const sb = document.getElementById('secret-body');
+        if (state.substance === 'none') {
+          st.textContent = 'Ready to Test Solubility!';
+          sb.textContent = 'Pure water is a brilliant solvent. Drop Salt (soluble) or Sand (insoluble) into the beaker, stir with the glass rod, then test Filter Funnel versus Evaporate Heater!';
+        } else if (state.substance === 'salt') {
+          if (state.crystalsGrown > 0.7) {
+            st.textContent = 'Reversible Recovery Complete!';
+            sb.textContent = 'The heater evaporated all the liquid water into rising vapour, leaving behind crisp white 3D salt crystals. Dissolving salt is a reversible physical change — add fresh water to dissolve it again!';
+          } else if (state.evapActive) {
+            st.textContent = 'Evaporating the Solvent (Water)...';
+            sb.textContent = 'Heat turns liquid water into escaping vapour. Because salt does not evaporate with the water, solid white salt crystals begin forming back on the beaker base!';
+          } else if (state.filterActive) {
+            st.textContent = 'Why Did the Filter Funnel Fail for Salt?';
+            sb.textContent = 'Dissolved salt particles are so tiny that they pass straight through the microscopic holes in filter paper along with the water! To recover dissolved salt, use the Evaporate Heater instead.';
+          } else if (state.dissolvedAmount > 0.6) {
+            st.textContent = 'Clear Uniform Solution (Solute + Solvent)';
+            sb.textContent = 'Salt (the soluble solute) broke into tiny invisible particles spread evenly through the water (the solvent). The salt has NOT vanished — its mass is still there! Try filtering or evaporating.';
+          } else {
+            st.textContent = 'White Salt Crystals Dropped (Soluble)';
+            sb.textContent = 'Click "Stir Beaker" to help the soluble salt particles spread evenly throughout the water to form a clear solution!';
+          }
+        } else {
+          if (state.filterActive) {
+            st.textContent = 'Filtration Separates Insoluble Sand!';
+            sb.textContent = 'Sand grains are insoluble and much larger than the tiny pores in the white filter paper. The paper traps every golden sand grain while clear liquid water drips cleanly into the flask!';
+          } else if (state.evapActive) {
+            st.textContent = 'Heating Sand & Water';
+            sb.textContent = 'Water evaporates as vapour leaving dry sand behind, though a Filter Funnel is much faster and easier for separating an insoluble solid like sand!';
+          } else {
+            st.textContent = 'Sand Is Insoluble in Water';
+            sb.textContent = 'Even when you stir hard, sand grains cannot dissolve into water. They swirl into a cloudy suspension and then settle straight back to the bottom. Try the Filter Funnel!';
+          }
+        }
+      }
+    }
+
+    function updateLegendStrip() {
+      const box = document.getElementById('legend-items');
+      if (!box) return;
+      if (state.activeChamber === 1) {
+        box.innerHTML = state.atmosphereMode
+          ? '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>78% Nitrogen (N₂)</span>'
+            + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>21% Oxygen (O₂)</span>'
+            + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-purple-500 inline-block"></span>1% CO₂ / Argon / Vapour</span>'
+          : '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-cyan-400 inline-block"></span>Ice Lattice (≤0°C)</span>'
+            + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-600 inline-block"></span>Liquid (1–99°C)</span>'
+            + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span>Vapour Gas (≥100°C)</span>';
+      } else if (state.activeChamber === 2) {
+        box.innerHTML = '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-yellow-400 inline-block"></span>Sun Heat</span>'
+          + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-200 border border-sky-400 inline-block"></span>Rising Vapour</span>'
+          + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-400 inline-block"></span>Condensed Cloud</span>'
+          + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-500 inline-block"></span>Rain &amp; River</span>';
+      } else {
+        box.innerHTML = '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-white border border-slate-400 inline-block"></span>Salt (Soluble Solute)</span>'
+          + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>Sand (Insoluble)</span>'
+          + '<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>Water (Solvent)</span>';
+      }
+    }
+
+    /* ============================================================
+       10. 8-ROUND "MATTER MASTER ARCADE" (STRICT ANTI-SPOILER)
+       ============================================================ */
+    const ARCADE_ROUNDS = [
+      {
+        chamber: 1,
+        setup() {
+          state.atmosphereMode = false;
+          state.temp = 112;
+          state.plungerPressed = false;
+        },
+        proof() {
+          state.plungerPressed = true;
+          SFX.plungerCompress();
+        },
+        clue: 'Observe the fast-moving particles with huge empty spaces inside this 3D chamber. What happens when we push the compression plunger down, and why?',
+        options: [
+          'It compresses easily because there are large empty gaps between the gas particles.',
+          'It cannot move at all because the particles are locked tightly in a solid lattice.',
+          'The particles immediately turn into insoluble sand at the bottom.',
+          'The particles stop moving completely and vanish from the chamber.'
+        ],
+        correct: 0,
+        explain: 'Spot on! Only gases can be compressed easily because their particles are far apart with large empty spaces between them. Watch the plunger squash the gas!'
+      },
+      {
+        chamber: 1,
+        setup() {
+          state.atmosphereMode = true;
+          state.plungerPressed = false;
+        },
+        proof() {
+          state.plungerPressed = false;
+          SFX.crystal();
+        },
+        clue: 'Earth is surrounded by an invisible layer of gases called the atmosphere. Look at the colour-coded gas spheres zooming inside the chamber: which two gases make up about 99% of clean dry air?',
+        options: [
+          'Carbon dioxide (~78%) and water vapour (~21%)',
+          'Nitrogen (~78%) and oxygen (~21%)',
+          'Oxygen (~78%) and carbon dioxide (~21%)',
+          'Hydrogen (~78%) and nitrogen (~21%)'
+        ],
+        correct: 1,
+        explain: 'Brilliant! Clean dry air in Earth’s atmosphere is about 78% nitrogen (blue spheres) and 21% oxygen (green spheres), with about 1% other gases like argon, CO₂, and water vapour.'
+      },
+      {
+        chamber: 1,
+        setup() {
+          state.atmosphereMode = false;
+          state.temp = 100;
+          state.plungerPressed = false;
+        },
+        proof() {
+          state.temp = 104;
+          SFX.bubble();
+        },
+        clue: 'Pure water in this chamber has just reached the exact temperature where it boils rapidly into water vapour. What are the exact freezing/melting point and boiling point of pure water?',
+        options: [
+          'Freezes at 10°C and boils at 90°C',
+          'Freezes at −10°C and boils at 110°C',
+          'Freezes at 0°C and boils at 100°C',
+          'Freezes at 32°C and boils at 150°C'
+        ],
+        correct: 2,
+        explain: 'Exactly right! Pure water freezes (and ice melts) at 0°C, and pure water boils into water vapour at 100°C.'
+      },
+      {
+        chamber: 1,
+        setup() {
+          state.atmosphereMode = false;
+          state.temp = -10;
+          state.plungerPressed = false;
+        },
+        proof() {
+          state.temp = -12;
+          SFX.crystal();
+        },
+        clue: 'Inspect the frozen water particles locked into open hexagonal rings with gaps in the middle, pushing the cyan volume ring higher. What special property does water show when it freezes?',
+        options: [
+          'Water shrinks into a smaller space and sinks to the bottom.',
+          'Water expands to take up more volume, which helps solid ice float on liquid water.',
+          'Water becomes an invisible gas that compresses easily.',
+          'Water permanently turns into a different substance that can never melt.'
+        ],
+        correct: 1,
+        explain: 'Super observation! Unlike almost all other substances, water expands when it freezes because its particles lock into an open hexagonal lattice — making ice float on liquid water!'
+      },
+      {
+        chamber: 2,
+        setup() {
+          state.sunHeat = 85;
+          state.windStrong = false;
+          state.wcSpotlight = 'all';
+        },
+        proof() {
+          state.wcSpotlight = 'cond';
+          SFX.rain();
+        },
+        clue: 'Watch the warm ocean surface and the cool mountain peak above. Shimmering water vapour rises from the sea, then cools high in the sky to form a fluffy cloud. Which two changes happen in order?',
+        options: [
+          'First melting, then freezing',
+          'First dissolving, then filtration',
+          'First evaporation (liquid ➔ gas), then condensation (gas ➔ liquid droplets)',
+          'First precipitation, then freezing'
+        ],
+        correct: 2,
+        explain: 'Well done! Sun heat causes evaporation (liquid water ➔ invisible vapour), and cool air high above the mountain causes condensation (vapour ➔ tiny liquid cloud droplets)!'
+      },
+      {
+        chamber: 2,
+        setup() {
+          state.sunHeat = 95;
+          state.windStrong = true;
+          state.wcSpotlight = 'precip';
+        },
+        proof() {
+          state.wcSpotlight = 'precip';
+          SFX.rain();
+        },
+        clue: 'The liquid droplets inside the mountain cloud have joined together and become too heavy to stay up in the air, falling down towards the hillside river. What is this stage of the water cycle called?',
+        options: [
+          'Condensation',
+          'Evaporation',
+          'Precipitation',
+          'Dissolving'
+        ],
+        correct: 2,
+        explain: 'Spot on! When heavy water droplets fall from clouds back to Earth as rain (or snow or hail), it is called precipitation. The river then collects the water back to the ocean!'
+      },
+      {
+        chamber: 3,
+        setup() {
+          resetChamber3Data();
+          state.substance = 'salt';
+          state.dissolvedAmount = 1.0;
+          state.waterLevel = 1.0;
+          c3.saltGrains.forEach((sg) => { sg.dropY = sg.restPos.y; });
+        },
+        proof() {
+          state.stirProgress = 1.0;
+          SFX.stir();
+        },
+        clue: 'White salt crystals were dropped into this beaker of water and stirred until the liquid looked completely clear and uniform. Which scientific statement describes this accurately?',
+        options: [
+          'Salt is insoluble; water is the solute; the salt was destroyed.',
+          'Salt is soluble (the solute), water is the solvent, and together they form a clear solution.',
+          'Water is the solute, salt is the solvent, and together they form a filter.',
+          'Salt melted into oil and floated away into the air.'
+        ],
+        correct: 1,
+        explain: 'Brilliant scientific vocabulary! Salt is soluble — it is the solute. Water is the solvent. Together they make a uniform, clear saltwater solution (and the salt is still there!).'
+      },
+      {
+        chamber: 3,
+        setup() {
+          resetChamber3Data();
+          state.substance = 'salt';
+          state.dissolvedAmount = 1.0;
+          state.waterLevel = 1.0;
+          c3.saltGrains.forEach((sg) => { sg.dropY = sg.restPos.y; });
+        },
+        proof() {
+          state.evapActive = true;
+          state.filterActive = false;
+          SFX.bubble();
+        },
+        clue: 'Now you want to get the solid white salt crystals back out of this clear saltwater solution. Why will a filter funnel fail, and which separation method works instead?',
+        options: [
+          'Dissolved salt particles are too tiny and pass straight through filter paper; gently evaporating the water leaves crisp salt crystals behind.',
+          'Filter paper dissolves in water; stirring even faster pushes salt crystals out the top.',
+          'Saltwater is insoluble, so pouring it through a filter traps all the salt immediately.',
+          'Dissolving salt is irreversible, so the salt crystals can never be recovered.'
+        ],
+        correct: 0,
+        explain: 'Matter Master! Filter paper only traps insoluble solids like sand. Watch the 3D Evaporate Heater drive off the water as vapour so crisp white salt crystals reappear reversibly!'
+      }
+    ];
+
+    function startArcade() {
+      state.arcadeActive = true;
+      state.arcadeRound = 0;
+      state.arcadeScore = 0;
+      state.arcadeResults = new Array(ARCADE_ROUNDS.length).fill(null);
+
+      document.getElementById('sandbox-panel').classList.add('hidden');
+      document.getElementById('arcade-panel').classList.remove('hidden');
+      document.getElementById('arcade-question-box').classList.remove('hidden');
+      document.getElementById('arcade-summary').classList.add('hidden');
+      document.getElementById('arcade-toggle-text').textContent = 'Exit Arcade';
+
+      loadArcadeRound(0);
+      SFX.click();
+    }
+
+    function exitArcade() {
+      state.arcadeActive = false;
+      state.arcadeAnswered = false;
+      document.getElementById('arcade-panel').classList.add('hidden');
+      document.getElementById('sandbox-panel').classList.remove('hidden');
+      document.getElementById('arcade-toggle-text').textContent = 'Matter Master Arcade';
+      updateUI();
+      SFX.click();
+    }
+
+    function loadArcadeRound(idx) {
+      state.arcadeRound = idx;
+      state.arcadeAnswered = false;
+      const r = ARCADE_ROUNDS[idx];
+
+      // Switch 3D chamber & apply puzzle visual state silently
+      switchChamber(r.chamber, true);
+      r.setup();
+      setCameraView('3d');
+
+      // Render progress dots
+      const dotsEl = document.getElementById('arcade-dots');
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < ARCADE_ROUNDS.length; i++) {
+        const dot = document.createElement('div');
+        const res = state.arcadeResults[i];
+        let cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) cls += 'bg-emerald-500';
+        else if (res === false) cls += 'bg-rose-400';
+        else if (i === idx) cls += 'bg-amber-500';
+        else cls += 'bg-slate-200';
+        dot.className = cls;
+        dotsEl.appendChild(dot);
+      }
+
+      document.getElementById('arcade-round-badge').textContent = 'Round ' + (idx + 1) + ' of ' + ARCADE_ROUNDS.length;
+      document.getElementById('arcade-score-big').textContent = state.arcadeScore + ' / ' + ARCADE_ROUNDS.length;
+      document.getElementById('header-score-pill').textContent = state.arcadeScore + '/' + ARCADE_ROUNDS.length;
+      document.getElementById('arcade-clue-text').textContent = r.clue;
+
+      // Render 4 answer buttons
+      const optBox = document.getElementById('arcade-options');
+      optBox.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      r.options.forEach((txt, optIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'arcade-opt-btn btn-chunky w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-300 text-xs sm:text-sm font-semibold text-slate-800 flex items-start gap-2.5';
+        btn.innerHTML = '<span class="shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-800 font-display font-bold text-xs flex items-center justify-center">' + letters[optIdx] + '</span><span>' + txt + '</span>';
+        btn.addEventListener('click', () => submitArcadeAnswer(optIdx));
+        optBox.appendChild(btn);
+      });
+
+      document.getElementById('arcade-feedback').classList.add('hidden');
+      document.getElementById('btn-arcade-next').classList.add('hidden');
+
+      // Enforce Anti-Spoiler Masking!
+      updateUI();
+    }
+
+    function submitArcadeAnswer(chosenIdx) {
+      if (state.arcadeAnswered) return;
+      state.arcadeAnswered = true;
+      const r = ARCADE_ROUNDS[state.arcadeRound];
+      const isCorrect = (chosenIdx === r.correct);
+      state.arcadeResults[state.arcadeRound] = isCorrect;
+
+      if (isCorrect) {
+        state.arcadeScore += 1;
+        if (state.arcadeScore > state.bestScore) {
+          state.bestScore = state.arcadeScore;
+          document.getElementById('best-score-val').textContent = state.bestScore + ' / 8';
+        }
+        SFX.correct();
+      } else {
+        SFX.wrong();
+      }
+
+      // Style option buttons
+      const btns = document.querySelectorAll('.arcade-opt-btn');
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === r.correct) {
+          b.className = 'arcade-opt-btn w-full text-left p-3 rounded-2xl bg-emerald-100 border-2 border-emerald-500 text-xs sm:text-sm font-bold text-emerald-950 flex items-start gap-2.5';
+        } else if (i === chosenIdx && !isCorrect) {
+          b.className = 'arcade-opt-btn w-full text-left p-3 rounded-2xl bg-rose-100 border-2 border-rose-400 text-xs sm:text-sm font-semibold text-rose-900 flex items-start gap-2.5';
+        } else {
+          b.className = 'arcade-opt-btn w-full text-left p-3 rounded-2xl bg-slate-50 border-2 border-slate-200 text-xs sm:text-sm text-slate-400 flex items-start gap-2.5 opacity-65';
+        }
+      });
+
+      // Trigger Live 3D Proof Animation!
+      r.proof();
+
+      // Reveal Feedback
+      const fb = document.getElementById('arcade-feedback');
+      const fbTitle = document.getElementById('arcade-feedback-title');
+      const fbBody = document.getElementById('arcade-feedback-body');
+      fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-950', 'bg-rose-50', 'border-rose-300', 'text-rose-950');
+      if (isCorrect) {
+        fb.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
+        fbTitle.textContent = '✅ Correct! Watch the 3D Lab Proof!';
+      } else {
+        fb.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-950');
+        fbTitle.textContent = '💡 Not quite — Watch the 3D Lab Proof!';
+      }
+      fbBody.textContent = r.explain;
+
+      document.getElementById('arcade-score-big').textContent = state.arcadeScore + ' / ' + ARCADE_ROUNDS.length;
+      document.getElementById('header-score-pill').textContent = state.arcadeScore + '/' + ARCADE_ROUNDS.length;
+
+      const nextBtn = document.getElementById('btn-arcade-next');
+      nextBtn.textContent = (state.arcadeRound === ARCADE_ROUNDS.length - 1) ? '🏆 See Final Score' : 'Next Challenge ➔';
+      nextBtn.classList.remove('hidden');
+
+      // Update dot colour
+      const dots = document.getElementById('arcade-dots').children;
+      if (dots[state.arcadeRound]) {
+        dots[state.arcadeRound].className = 'h-2.5 flex-1 rounded-full ' + (isCorrect ? 'bg-emerald-500' : 'bg-rose-400');
+      }
+
+      // Unmask HUD so student sees the live scientific proof!
+      updateUI();
+    }
+
+    function showArcadeSummary() {
+      document.getElementById('arcade-question-box').classList.add('hidden');
+      document.getElementById('arcade-summary').classList.remove('hidden');
+      document.getElementById('summary-score').textContent = state.arcadeScore + ' / ' + ARCADE_ROUNDS.length;
+
+      const rankEl = document.getElementById('summary-rank');
+      const msgEl = document.getElementById('summary-msg');
+      const trophyEl = document.getElementById('summary-trophy');
+
+      if (state.arcadeScore >= 7) {
+        trophyEl.textContent = '🏆';
+        rankEl.textContent = 'Unit 3 Matter Master!';
+        msgEl.textContent = 'Outstanding science work! You mastered gases, water’s 0°C/100°C properties, the water cycle, and reversible solutions.';
+        SFX.crystal();
+      } else if (state.arcadeScore >= 5) {
+        trophyEl.textContent = '🌟';
+        rankEl.textContent = 'Junior Matter Explorer!';
+        msgEl.textContent = 'Great progress! Experiment with the 3D chambers and play again to hit a perfect 8 out of 8.';
+        SFX.correct();
+      } else {
+        trophyEl.textContent = '🔬';
+        rankEl.textContent = 'Lab Apprentice!';
+        msgEl.textContent = 'Keep investigating! Spend two minutes sliding the thermometer, testing the plunger, and filtering sand vs salt, then try again.';
+        SFX.click();
+      }
+      state.arcadeAnswered = true;
+      updateUI();
+    }
+
+    function resetChamber3Data() {
+      state.substance = 'none';
+      state.stirProgress = 0;
+      state.dissolvedAmount = 0;
+      state.sandSwirl = 0;
+      state.filterActive = false;
+      state.filterProgress = 0;
+      state.evapActive = false;
+      state.waterLevel = 1.0;
+      state.crystalsGrown = 0;
+    }
+
+    /* ============================================================
+       11. EVENT LISTENERS & INITIALISATION
+       ============================================================ */
+    function bindEvents() {
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        SFX.muted = !SFX.muted;
+        document.getElementById('mute-icon').textContent = SFX.muted ? '🔇' : '🔊';
+        document.getElementById('mute-label').textContent = SFX.muted ? 'Muted' : 'Sound On';
+        if (!SFX.muted) SFX.click();
+      });
+
+      // Header Arcade Button
+      document.getElementById('btn-arcade-toggle').addEventListener('click', () => {
+        if (state.arcadeActive) exitArcade();
+        else startArcade();
+      });
+
+      // Chamber Switcher Buttons
+      document.querySelectorAll('.chamber-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.arcadeActive) return;
+          switchChamber(Number(btn.dataset.chamber));
+        });
+      });
+
+      // Camera View Buttons
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SFX.click();
+          setCameraView(btn.dataset.cam);
+        });
+      });
+
+      // --- CHAMBER 1 CONTROLS ---
+      const tempSlider = document.getElementById('temp-slider');
+      tempSlider.addEventListener('input', (e) => {
+        const prev = state.temp;
+        state.atmosphereMode = false;
+        state.temp = Number(e.target.value);
+        if (state.temp < 100) state.plungerPressed = false;
+        if (prev > 0 && state.temp <= 0) SFX.crystal();
+        else if (prev < 100 && state.temp >= 100) SFX.bubble();
+        updateUI();
+      });
+
+      document.querySelectorAll('.temp-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.atmosphereMode = false;
+          state.temp = Number(btn.dataset.temp);
+          if (state.temp < 100) state.plungerPressed = false;
+          if (state.temp <= 0) SFX.crystal();
+          else if (state.temp >= 100) SFX.bubble();
+          else SFX.click();
+          updateUI();
+        });
+      });
+
+      document.getElementById('btn-plunger').addEventListener('click', () => {
+        const isGas = state.atmosphereMode || state.temp >= 100;
+        if (isGas) {
+          state.plungerPressed = !state.plungerPressed;
+          SFX.plungerCompress();
+        } else {
+          state.plungerPressed = true;
+          state.plungerBlockedBounce = 1.0;
+          SFX.plungerBlocked();
+        }
+        updateUI();
+      });
+
+      document.getElementById('btn-atmosphere').addEventListener('click', () => {
+        state.atmosphereMode = !state.atmosphereMode;
+        state.plungerPressed = false;
+        SFX.click();
+        updateUI();
+      });
+
+      // --- CHAMBER 2 CONTROLS ---
+      document.getElementById('sun-slider').addEventListener('input', (e) => {
+        const prev = state.sunHeat;
+        state.sunHeat = Number(e.target.value);
+        if (prev < 25 && state.sunHeat >= 25) SFX.rain();
+        updateUI();
+      });
+
+      document.querySelectorAll('.wc-stage-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.wcSpotlight = btn.dataset.stage;
+          if (state.sunHeat < 45) state.sunHeat = 75;
+          if (state.wcSpotlight === 'precip') SFX.rain();
+          else SFX.click();
+          updateUI();
+        });
+      });
+
+      document.getElementById('btn-wind').addEventListener('click', () => {
+        state.windStrong = !state.windStrong;
+        SFX.plungerCompress();
+        updateUI();
+      });
+
+      // --- CHAMBER 3 CONTROLS ---
+      document.getElementById('btn-add-salt').addEventListener('click', () => {
+        resetChamber3Data();
+        state.substance = 'salt';
+        c3.saltGrains.forEach((sg) => { sg.dropY = 3.4 + Math.random() * 1.4; });
+        SFX.crystal();
+        setCameraView('3d');
+        updateUI();
+      });
+
+      document.getElementById('btn-add-sand').addEventListener('click', () => {
+        resetChamber3Data();
+        state.substance = 'sand';
+        c3.sandGrains.forEach((sg) => { sg.dropY = 3.4 + Math.random() * 1.4; });
+        SFX.plungerBlocked();
+        setCameraView('3d');
+        updateUI();
+      });
+
+      document.getElementById('btn-reset-beaker').addEventListener('click', () => {
+        resetChamber3Data();
+        SFX.click();
+        setCameraView('3d');
+        updateUI();
+      });
+
+      document.getElementById('btn-stir').addEventListener('click', () => {
+        if (state.waterLevel < 0.1) {
+          // Add water back reversibly if dry!
+          state.waterLevel = 1.0;
+          state.evapActive = false;
+          state.crystalsGrown = 0;
+        }
+        state.stirProgress = 1.0;
+        SFX.stir();
+        updateUI();
+      });
+
+      document.getElementById('btn-filter').addEventListener('click', () => {
+        state.filterActive = !state.filterActive;
+        if (state.filterActive) {
+          state.evapActive = false;
+          state.filterProgress = 0.05;
+          if (state.waterLevel < 0.2) state.waterLevel = 1.0;
+          SFX.rain();
+        } else {
+          SFX.click();
+        }
+        setCameraView('3d');
+        updateUI();
+      });
+
+      document.getElementById('btn-evaporate').addEventListener('click', () => {
+        state.evapActive = !state.evapActive;
+        if (state.evapActive) {
+          state.filterActive = false;
+          if (state.waterLevel < 0.05) {
+            state.waterLevel = 1.0;
+            state.crystalsGrown = 0;
+          }
+          SFX.bubble();
+        } else {
+          SFX.click();
+        }
+        setCameraView('3d');
+        updateUI();
+      });
+
+      // --- ARCADE CONTROLS ---
+      document.getElementById('btn-arcade-next').addEventListener('click', () => {
+        if (state.arcadeRound < ARCADE_ROUNDS.length - 1) {
+          loadArcadeRound(state.arcadeRound + 1);
+          SFX.click();
+        } else {
+          showArcadeSummary();
+        }
+      });
+      document.getElementById('btn-arcade-exit').addEventListener('click', exitArcade);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitArcade);
+      document.getElementById('btn-arcade-replay').addEventListener('click', startArcade);
+      document.getElementById('btn-launch-arcade-lower').addEventListener('click', startArcade);
+
+      // --- LOWER EXPLORER TABS ---
+      document.querySelectorAll('.lower-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.lower-tab-btn').forEach((b) => {
+            const on = b.dataset.tab === tab;
+            b.classList.toggle('tab-btn-active', on);
+            b.classList.toggle('tab-btn-idle', !on);
+          });
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tab !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tab !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tab !== 'challenge');
+          SFX.click();
+        });
+      });
+    }
+
+    // Boot Lab
+    document.addEventListener('DOMContentLoaded', () => {
+      initThree();
+      bindEvents();
+      switchChamber(1, true);
+    });
+  })();
+  </script>
+</body>
+</html>

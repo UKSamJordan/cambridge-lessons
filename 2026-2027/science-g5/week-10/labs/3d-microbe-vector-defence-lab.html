@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Microbe &amp; Vector Defence Lab — Cambridge Stage 6 Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lab-bg: #07131e;
+      --lab-panel: #0d1f30;
+      --lab-card: #12293e;
+      --lab-border: rgba(56, 189, 248, 0.22);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 18% 10%, #102a43 0%, #07131e 55%, #040b12 100%);
+      color: #e2f1ff;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(16, 36, 56, 0.92), rgba(10, 24, 38, 0.95));
+      border: 1px solid var(--lab-border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .stage-shell {
+      position: relative;
+      background: radial-gradient(circle at 50% 42%, #0e293f 0%, #06131f 75%, #03090f 100%);
+      border: 2px solid rgba(56, 189, 248, 0.32);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), inset 0 0 40px rgba(14, 165, 233, 0.12);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.38);
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+    .mode-pill-active {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      color: #031520;
+      border-color: #7dd3fc;
+      box-shadow: 0 0 22px rgba(20, 184, 166, 0.45), 0 4px 0 rgba(0, 0, 0, 0.3);
+    }
+    .hud-chip {
+      background: rgba(5, 16, 28, 0.8);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+    input[type="range"] {
+      accent-color: #2dd4bf;
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.38); }
+      50% { box-shadow: 0 0 0 10px rgba(45, 212, 191, 0); }
+    }
+    .explorer-tab-active {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #ffffff;
+      border-color: #5eead4;
+    }
+    .barrier-on {
+      border-color: #34d399 !important;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.26), rgba(6, 78, 59, 0.45)) !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.28), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .route-on {
+      border-color: #38bdf8 !important;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(12, 74, 110, 0.5)) !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .pathogen-on {
+      border-color: #f472b6 !important;
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.24), rgba(88, 28, 135, 0.44)) !important;
+      box-shadow: 0 0 18px rgba(244, 114, 182, 0.28), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-400 selection:text-slate-950">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+
+    <!-- TOP LAB HEADER -->
+    <header class="glass-panel rounded-3xl px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 via-sky-500 to-indigo-600 flex items-center justify-center text-2xl shadow-lg shrink-0">
+          🔬
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">3D Microbe &amp; Vector Defence Lab</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/20 text-teal-200 border border-teal-400/40">
+              Stage 6 • Unit 1.4 Diseases
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-sky-200/80 mt-0.5">
+            Explore 3D pathogens, test body barriers &amp; hygiene shields, and crack 8 Bio-Detective cases!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnModeMicroscope" type="button" class="tactile-btn mode-pill-active px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🔬</span><span>Microscope Stage</span>
+        </button>
+        <button id="btnModeArena" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🛡️</span><span>Defence Arena</span>
+        </button>
+        <button id="btnModeArcade" type="button" class="tactile-btn bg-amber-500/20 text-amber-200 border border-amber-400/45 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🕵️</span><span>Detective Arcade</span>
+          <span id="headerScoreChip" class="ml-1 px-1.5 py-0.5 rounded-md bg-amber-400/25 text-amber-100 text-xs">0/8</span>
+        </button>
+        <button id="btnMute" type="button" aria-label="Toggle sound effects" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🔊 Sound On
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKBENCH -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL BIO-LAB STAGE -->
+      <section class="lg:col-span-7 flex flex-col">
+        <div id="stageContainer" class="stage-shell rounded-3xl overflow-hidden flex-1 min-h-[380px] sm:min-h-[470px] lg:min-h-[540px] relative">
+          <!-- WebGL Canvas Mount -->
+          <div id="canvasHost" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Top-Left Live Specimen / Arena HUD -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[65%] pointer-events-none">
+            <div id="hudTitleBadge" class="hud-chip rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+              <span id="hudIcon" class="text-xl">🦠</span>
+              <div class="leading-tight">
+                <div id="hudSubLabel" class="text-[10px] uppercase tracking-wider font-bold text-teal-300">3D Bio-Microscope</div>
+                <div id="hudMainTitle" class="font-display text-sm sm:text-base font-bold text-white">Spiked Virus Capsule</div>
+              </div>
+            </div>
+
+            <div id="hudTelemetryRow" class="flex flex-wrap gap-1.5">
+              <span id="hudStatA" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                🔍 Zoom: 50,000×
+              </span>
+              <span id="hudStatB" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                🧬 Host View: Off
+              </span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera Presets -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="cam3D" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">3D</button>
+            <button id="camFront" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Front</button>
+            <button id="camTop" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Top</button>
+            <button id="camReset" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-teal-200 hover:bg-teal-500/30">Reset</button>
+          </div>
+
+          <!-- Bottom-Left Drag Hint -->
+          <div class="absolute bottom-3 left-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-xl px-3 py-1.5 text-[11px] font-medium text-sky-200/90 flex items-center gap-2">
+              <span>🖱️ Drag to orbit 360°</span>
+              <span class="opacity-40">•</span>
+              <span>🔍 Scroll to zoom</span>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Live Protection / Intercept Badge (Arena Mode) -->
+          <div id="hudArenaMeter" class="hidden absolute bottom-3 right-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-2xl px-3.5 py-2 text-right">
+              <div class="text-[10px] uppercase tracking-wider font-bold text-sky-300">Protection Score</div>
+              <div class="flex items-baseline justify-end gap-2">
+                <span id="hudProtectPct" class="font-display text-2xl font-bold text-amber-300">0%</span>
+                <span id="hudInterceptCount" class="text-[11px] text-emerald-300 font-semibold">0 blocked</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 z-20 bg-slate-950/95 flex items-center justify-center p-6 text-center">
+            <div class="max-w-md space-y-2">
+              <div class="text-4xl">🔬</div>
+              <h2 class="font-display text-xl font-bold text-white">3D WebGL View Unavailable</h2>
+              <p class="text-sm text-sky-200/80">Your browser could not start WebGL graphics. Please refresh or enable hardware acceleration to explore the 3D lab.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <aside class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+
+        <!-- PANEL 1: MICROSCOPE STAGE CONTROLS -->
+        <div id="panelMicroscope" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🔬</span><span>Select 3D Pathogen</span>
+            </h2>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-200 border border-sky-400/25">4 Pathogen Groups</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button data-pathogen="virus" type="button" class="pathogen-btn pathogen-on tactile-btn rounded-2xl p-3 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🦠</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200">Tiny</span>
+              </div>
+              <div class="font-display font-bold text-sm text-white mt-1.5">Virus</div>
+              <div class="text-[11px] text-sky-200/75">Spiked capsule</div>
+            </button>
+
+            <button data-pathogen="bacterium" type="button" class="pathogen-btn tactile-btn rounded-2xl p-3 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🧫</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200">Single Cell</span>
+              </div>
+              <div class="font-display font-bold text-sm text-white mt-1.5">Bacterium</div>
+              <div class="text-[11px] text-sky-200/75">Flagellated rod</div>
+            </button>
+
+            <button data-pathogen="parasite" type="button" class="pathogen-btn tactile-btn rounded-2xl p-3 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🌀</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 text-violet-200">Host Feeder</span>
+              </div>
+              <div class="font-display font-bold text-sm text-white mt-1.5">Parasite</div>
+              <div class="text-[11px] text-sky-200/75">Swirling protozoan</div>
+            </button>
+
+            <button data-pathogen="fungus" type="button" class="pathogen-btn tactile-btn rounded-2xl p-3 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🍄</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/25 text-cyan-200">Spores</span>
+              </div>
+              <div class="font-display font-bold text-sm text-white mt-1.5">Fungus</div>
+              <div class="text-[11px] text-sky-200/75">Branching spores</div>
+            </button>
+          </div>
+
+          <!-- Microscope Action Toggles -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnHostAnim" type="button" class="tactile-btn rounded-2xl px-3 py-2.5 border border-teal-400/40 bg-teal-500/15 text-teal-100 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+              <span>🧬</span><span id="hostBtnLabel">Animate Host Link</span>
+            </button>
+            <button id="btnXrayToggle" type="button" class="tactile-btn rounded-2xl px-3 py-2.5 border border-sky-400/35 bg-sky-500/15 text-sky-100 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+              <span>✨</span><span id="xrayBtnLabel">X-Ray Glow: Off</span>
+            </button>
+          </div>
+
+          <!-- Magnification Slider -->
+          <div class="rounded-2xl bg-slate-900/70 border border-sky-400/20 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-sky-200">🔍 Microscope Zoom</span>
+              <span id="zoomReadout" class="text-teal-300">50,000×</span>
+            </div>
+            <input id="zoomSlider" type="range" min="1" max="100" value="55" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-sky-300/70">
+              <span>Wide View</span>
+              <span>Close Specimen</span>
+              <span>Ultra Detail</span>
+            </div>
+          </div>
+
+          <!-- Instant Science Secret Card -->
+          <div id="microscopeSecretCard" class="rounded-2xl bg-gradient-to-br from-sky-950/90 to-teal-950/75 border border-teal-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
+              <span>💡 Science Secret</span>
+              <span id="secretTag" class="px-2 py-0.5 rounded-full bg-teal-400/20 text-teal-100 text-[10px]">Virus</span>
+            </div>
+            <p id="secretBody" class="text-xs sm:text-sm text-sky-100 leading-relaxed">
+              Viruses are the tiniest pathogens! They use outer spikes to lock onto a living host cell and make copies of themselves, causing illnesses such as influenza and the common cold.
+            </p>
+            <div id="secretExamples" class="text-[11px] font-semibold text-amber-200/95 pt-0.5">
+              Examples: Influenza (flu), common cold, measles
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: DEFENCE ARENA CONTROLS -->
+        <div id="panelArena" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🛡️</span><span>Route &amp; Barrier Arena</span>
+            </h2>
+            <button id="btnSurgeWave" type="button" class="tactile-btn px-3 py-1.5 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-100 text-xs font-bold">
+              ⚡ Surge Wave!
+            </button>
+          </div>
+
+          <!-- Step 1: Choose Transmission Channel -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-sky-300">1. Choose Transmission Route</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-route="water" type="button" class="route-btn route-on tactile-btn rounded-xl px-2.5 py-2 text-left border border-slate-600/60 bg-slate-800/75 flex items-center gap-2">
+                <span class="text-xl">💧</span>
+                <div class="leading-tight">
+                  <div class="text-xs font-bold text-white">Contaminated Water</div>
+                  <div class="text-[10px] text-sky-200/75">Swallowed bacteria</div>
+                </div>
+              </button>
+              <button data-route="food" type="button" class="route-btn tactile-btn rounded-xl px-2.5 py-2 text-left border border-slate-600/60 bg-slate-800/75 flex items-center gap-2">
+                <span class="text-xl">🥪</span>
+                <div class="leading-tight">
+                  <div class="text-xs font-bold text-white">Uncovered Food</div>
+                  <div class="text-[10px] text-sky-200/75">Bacteria &amp; mould</div>
+                </div>
+              </button>
+              <button data-route="sneeze" type="button" class="route-btn tactile-btn rounded-xl px-2.5 py-2 text-left border border-slate-600/60 bg-slate-800/75 flex items-center gap-2">
+                <span class="text-xl">🤧</span>
+                <div class="leading-tight">
+                  <div class="text-xs font-bold text-white">Sneeze Droplets</div>
+                  <div class="text-[10px] text-sky-200/75">Airborne viruses</div>
+                </div>
+              </button>
+              <button data-route="mosquito" type="button" class="route-btn tactile-btn rounded-xl px-2.5 py-2 text-left border border-slate-600/60 bg-slate-800/75 flex items-center gap-2">
+                <span class="text-xl">🦟</span>
+                <div class="leading-tight">
+                  <div class="text-xs font-bold text-white">Dusk Mosquito Vector</div>
+                  <div class="text-[10px] text-sky-200/75">Carries parasites</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Deploy Body Barriers -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">2. Deploy Natural Body Defences</span>
+              <button id="btnClearBarriers" type="button" class="text-[11px] font-bold text-sky-300 hover:text-white underline">Clear All</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-barrier="skin" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🧱</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Skin Wall</div>
+              </button>
+              <button data-barrier="mucus" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🟢</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Sticky Mucus</div>
+              </button>
+              <button data-barrier="acid" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🧪</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Stomach Acid</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 3: Deploy Hygiene Shields -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">3. Deploy Hygiene Shields</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-barrier="boil" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🔥</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Boil / Filter</div>
+              </button>
+              <button data-barrier="soap" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🫧</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Soap &amp; Water</div>
+              </button>
+              <button data-barrier="net" type="button" class="barrier-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+                <div class="text-xl">🕸️</div>
+                <div class="text-[11px] font-bold text-white mt-0.5">Mosquito Net</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Protection Bar & Arena Science Secret -->
+          <div class="rounded-2xl bg-slate-900/80 border border-emerald-400/30 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-emerald-200">🛡️ Live Host Protection</span>
+              <span id="arenaScoreLabel" class="text-amber-300">0% — Vulnerable!</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+              <div id="arenaProgressBar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <p id="arenaSecretText" class="text-xs text-sky-100/95 leading-relaxed">
+              Contaminated water carries hidden bacteria and parasites into the mouth. Try turning on Boil / Filter Water or Bubbling Stomach Acid to protect the host!
+            </p>
+          </div>
+        </div>
+
+        <!-- PANEL 3: 8-ROUND DETECTIVE ARCADE (STRICT ANTI-SPOILER) -->
+        <div id="panelArcade" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-bold text-amber-300">Bio-Detective Challenge</div>
+              <h2 id="arcadeRoundTitle" class="font-display text-lg sm:text-xl font-bold text-white">Case 1 of 8</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="arcadeScoreBadge" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">Score: 0 / 8</span>
+              <span id="arcadeStreakBadge" class="px-2.5 py-1 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-200 text-xs font-bold">🔥 0</span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Case Card -->
+          <div id="arcadeCaseBox" class="space-y-3">
+            <div class="rounded-2xl bg-slate-900/85 border border-amber-400/35 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span id="arcadeLockPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  🔒 Bio-Scan Active — Fact Sheets Hidden
+                </span>
+                <span class="text-[11px] text-sky-300/80 font-medium">Orbit 3D stage to inspect!</span>
+              </div>
+              <p id="arcadeClueText" class="text-sm text-white font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- 4 Answer Choices -->
+            <div id="arcadeOptions" class="grid grid-cols-1 gap-2"></div>
+
+            <!-- Feedback Banner -->
+            <div id="arcadeFeedback" class="hidden rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1.5"></div>
+
+            <!-- Next Case Button -->
+            <button id="btnNextCase" type="button" class="hidden w-full tactile-btn py-3 rounded-2xl bg-gradient-to-r from-teal-400 to-sky-400 text-slate-950 font-display font-bold text-base">
+              Next Case →
+            </button>
+          </div>
+
+          <!-- Final Detective Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-teal-950/90 to-slate-900/95 border border-teal-400/45 p-5 text-center space-y-3">
+            <div id="summaryTrophy" class="text-5xl">🏆</div>
+            <h3 id="summaryRank" class="font-display text-2xl font-bold text-white">Chief Microbe Detective!</h3>
+            <p id="summaryText" class="text-sm text-sky-100 leading-relaxed"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="btnReplayArcade" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btnReturnFreeplay" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-sky-500/25 border border-sky-400/45 text-sky-100 font-display font-bold text-sm">
+                🔬 Back to Sandbox
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING UNANSWERED ARCADE ROUNDS!) -->
+    <section id="lowerExplorerSection" class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-sky-400/20 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button data-tab="explore" type="button" class="explorer-tab explorer-tab-active tactile-btn px-4 py-2 rounded-xl border border-sky-400/35 text-xs sm:text-sm font-bold">
+            🧬 Explore 4 Pathogens
+          </button>
+          <button data-tab="compare" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            ⚖️ Defences &amp; Vectors
+          </button>
+          <button data-tab="badges" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            🏅 Lab Field Log
+          </button>
+        </div>
+        <div class="text-xs text-sky-200/75 font-medium">
+          Click any specimen card to load it directly onto the 3D stage!
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE 4 PATHOGENS -->
+      <div id="tabExplore" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-2xl bg-slate-900/75 border border-rose-400/30 p-3.5 flex flex-col justify-between gap-2.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🦠</span>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200">Group 1</span>
+            </div>
+            <h3 class="font-display font-bold text-base text-white">Viruses</h3>
+            <p class="text-xs text-sky-100/85 leading-relaxed">
+              Ultra-tiny spiky capsules that invade living host cells to make copies of themselves. Often spread by cough and sneeze droplets.
+            </p>
+            <div class="text-[11px] text-rose-200 font-semibold">Diseases: Common cold, influenza (flu)</div>
+          </div>
+          <button data-jump-pathogen="virus" type="button" class="tactile-btn w-full py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-100 text-xs font-bold">
+            Inspect in 3D 🔬
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-emerald-400/30 p-3.5 flex flex-col justify-between gap-2.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🧫</span>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200">Group 2</span>
+            </div>
+            <h3 class="font-display font-bold text-base text-white">Bacteria</h3>
+            <p class="text-xs text-sky-100/85 leading-relaxed">
+              Microscopic single-celled organisms; many swim with whip-like flagella. Some harmful bacteria spread in dirty water or uncovered food.
+            </p>
+            <div class="text-[11px] text-emerald-200 font-semibold">Diseases: Cholera, food poisoning</div>
+          </div>
+          <button data-jump-pathogen="bacterium" type="button" class="tactile-btn w-full py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-bold">
+            Inspect in 3D 🔬
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-violet-400/30 p-3.5 flex flex-col justify-between gap-2.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🌀</span>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 text-violet-200">Group 3</span>
+            </div>
+            <h3 class="font-display font-bold text-base text-white">Parasites</h3>
+            <p class="text-xs text-sky-100/85 leading-relaxed">
+              Living organisms that live in or on a host and harm it. The malaria parasite is carried from host to host by biting mosquitoes.
+            </p>
+            <div class="text-[11px] text-violet-200 font-semibold">Diseases: Malaria, dysentery</div>
+          </div>
+          <button data-jump-pathogen="parasite" type="button" class="tactile-btn w-full py-1.5 rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-100 text-xs font-bold">
+            Inspect in 3D 🔬
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-cyan-400/30 p-3.5 flex flex-col justify-between gap-2.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🍄</span>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/25 text-cyan-200">Group 4</span>
+            </div>
+            <h3 class="font-display font-bold text-base text-white">Fungi</h3>
+            <p class="text-xs text-sky-100/85 leading-relaxed">
+              Grow branching threads and release tiny spores that thrive in warm, damp places on skin, plants, or uncovered food.
+            </p>
+            <div class="text-[11px] text-cyan-200 font-semibold">Diseases: Athlete&#39;s foot, ringworm</div>
+          </div>
+          <button data-jump-pathogen="fungus" type="button" class="tactile-btn w-full py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-100 text-xs font-bold">
+            Inspect in 3D 🔬
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE DEFENCES & VECTORS -->
+      <div id="tabCompare" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+        <div class="rounded-2xl bg-slate-900/75 border border-emerald-400/30 p-4 space-y-2.5">
+          <h3 class="font-display font-bold text-base text-emerald-300 flex items-center gap-2">
+            <span>🛡️</span><span>3 Natural Human Defences</span>
+          </h3>
+          <ul class="space-y-2 text-xs text-sky-100/90">
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-amber-200">🧱 Skin:</strong> Tough outer physical barrier covering the body so microbes cannot enter.
+            </li>
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-emerald-200">🟢 Sticky Mucus:</strong> Lines the nose and windpipe to trap inhaled pathogens before they reach the lungs.
+            </li>
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-yellow-200">🧪 Stomach Acid:</strong> Strong acid inside the stomach that kills harmful microbes swallowed with food or water.
+            </li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-sky-400/30 p-4 space-y-2.5">
+          <h3 class="font-display font-bold text-base text-sky-300 flex items-center gap-2">
+            <span>🧼</span><span>Smart Hygiene Shields</span>
+          </h3>
+          <ul class="space-y-2 text-xs text-sky-100/90">
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-cyan-200">🔥 Boil / Filter Water:</strong> Kills or removes waterborne pathogens before drinking.
+            </li>
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-sky-200">🫧 Soap &amp; Water:</strong> Washes microbes off hands before eating and after coughing, sneezing, or using the toilet.
+            </li>
+            <li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <strong class="text-violet-200">🕸️ Mosquito Net &amp; Repellent:</strong> Blocks dusk mosquitoes from biting and transferring parasites.
+            </li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl bg-gradient-to-br from-violet-950/80 to-slate-900/90 border border-violet-400/35 p-4 space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <h3 class="font-display font-bold text-base text-violet-200 flex items-center gap-2">
+              <span>🦟</span><span>Vector vs Pathogen vs Host</span>
+            </h3>
+            <p class="text-xs text-sky-100/90 leading-relaxed">
+              <strong class="text-rose-300">Pathogen:</strong> The tiny microbe that causes disease (for example, the malaria <em>parasite</em>).
+            </p>
+            <p class="text-xs text-sky-100/90 leading-relaxed">
+              <strong class="text-amber-300">Vector:</strong> A living carrier (such as a <em>mosquito</em>) that transfers the pathogen from one host to another without getting sick itself.
+            </p>
+            <p class="text-xs text-sky-100/90 leading-relaxed">
+              <strong class="text-teal-300">Host:</strong> The living person, animal, or plant that the pathogen lives inside or on.
+            </p>
+          </div>
+          <button id="btnTryMosquitoArena" type="button" class="tactile-btn w-full py-2 rounded-xl bg-violet-500/25 border border-violet-400/45 text-violet-100 text-xs font-bold">
+            Test Dusk Mosquito in 3D Arena 🛡️
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 3: LAB FIELD LOG & BADGES -->
+      <div id="tabBadges" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div id="badgeMicrobes" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🔬</div>
+          <div class="font-display font-bold text-sm text-white">Microbe Explorer</div>
+          <div id="badgeMicrobesStatus" class="text-[11px] text-sky-200/80">Inspect all 4 pathogens (1/4)</div>
+        </div>
+        <div id="badgeHost" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🧬</div>
+          <div class="font-display font-bold text-sm text-white">Host Observer</div>
+          <div id="badgeHostStatus" class="text-[11px] text-sky-200/80">Run Host Transmission animation</div>
+        </div>
+        <div id="badgeShield" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🛡️</div>
+          <div class="font-display font-bold text-sm text-white">100% Bio-Shield</div>
+          <div id="badgeShieldStatus" class="text-[11px] text-sky-200/80">Reach 100% protection in Arena</div>
+        </div>
+        <div id="badgeDetective" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🕵️</div>
+          <div class="font-display font-bold text-sm text-white">Case Cracker</div>
+          <div id="badgeDetectiveStatus" class="text-[11px] text-sky-200/80">Complete 8-Round Detective Arcade</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANTI-SPOILER LOCK NOTICE (ONLY SHOWN WHEN LOWER EXPLORER IS HIDDEN IN ARCADE) -->
+    <div id="arcadeSpoilerBanner" class="hidden glass-panel rounded-2xl px-4 py-3 text-center border border-amber-400/40 bg-amber-950/35">
+      <span class="text-xs sm:text-sm font-bold text-amber-200">
+        🔒 Bio-Scan Active: Explorer fact sheets and sandbox labels are locked while you solve this detective case!
+      </span>
+    </div>
+
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. WEB AUDIO API OFFLINE SOUND SYNTHESISER (ZERO EXTERNAL FILES)
+    // =========================================================================
+    var soundMuted = false;
+    var audioCtx = null;
+
+    function getAudioCtx() {
+      if (soundMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playClick() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.055);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+
+    function playZap() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(860, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.13);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function playFizz() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var bufferSize = Math.floor(ctx.sampleRate * 0.16);
+      var buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      var data = buffer.getChannelData(0);
+      for (var i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      var noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      var filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2600, now);
+      filter.Q.value = 1.4;
+      var gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+    }
+
+    function playPop() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.085);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+
+    function playChime() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var notes = [523.25, 659.25, 783.99, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], now + i * 0.075);
+        gain.gain.setValueAtTime(0.12, now + i * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.075);
+        osc.stop(now + i * 0.075 + 0.3);
+      }
+    }
+
+    function playBuzzer() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      for (var i = 0; i < 2; i++) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(i === 0 ? 220 : 175, now + i * 0.13);
+        gain.gain.setValueAtTime(0.12, now + i * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.13 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.13);
+        osc.stop(now + i * 0.13 + 0.15);
+      }
+    }
+
+    function playSurge() {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+
+    // =========================================================================
+    // 2. CURRICULUM DATA (STRICTLY UNIT 1.4 DISEASES — BRITISH ENGLISH ONLY)
+    // =========================================================================
+    var PATHOGEN_DATA = {
+      virus: {
+        name: 'Spiked Virus Capsule',
+        shortName: 'Virus',
+        icon: '🦠',
+        tag: 'Virus',
+        scaleText: '50,000×',
+        secret: 'Viruses are the tiniest pathogens! They use outer spikes to lock onto a living host cell and make copies of themselves, causing illnesses such as influenza and the common cold.',
+        examples: 'Examples: Common cold, influenza (flu), measles'
+      },
+      bacterium: {
+        name: 'Flagellated Rod Bacterium',
+        shortName: 'Bacterium',
+        icon: '🧫',
+        tag: 'Bacterium',
+        scaleText: '12,000×',
+        secret: 'Bacteria are microscopic single-celled organisms. Many swim with whip-like flagella tails. Harmful bacteria can multiply rapidly in dirty water or uncovered food.',
+        examples: 'Examples: Cholera, salmonella food poisoning'
+      },
+      parasite: {
+        name: 'Swirling Protozoan Parasite',
+        shortName: 'Parasite',
+        icon: '🌀',
+        tag: 'Parasite',
+        scaleText: '6,000×',
+        secret: 'Parasites are living organisms that live inside or on a host and harm it. The malaria parasite is carried from host to host by biting mosquitoes.',
+        examples: 'Examples: Malaria (carried by mosquitoes), dysentery'
+      },
+      fungus: {
+        name: 'Branching Spore Fungus',
+        shortName: 'Fungus',
+        icon: '🍄',
+        tag: 'Fungus',
+        scaleText: '2,500×',
+        secret: 'Disease-causing fungi grow branching threads and release tiny spores into damp air, soil, or onto warm moist skin and uncovered food.',
+        examples: 'Examples: Athlete\'s foot, ringworm, food mould'
+      }
+    };
+
+    var ROUTE_DATA = {
+      water: {
+        name: 'Contaminated Water',
+        icon: '💧',
+        threatLabel: 'Waterborne Bacteria',
+        baseHint: 'Contaminated water carries hidden bacteria and parasites into the mouth. Try Boil / Filter Water or Bubbling Stomach Acid to defend the host!',
+        effective: { boil: 85, acid: 55, soap: 15, skin: 0, mucus: 0, net: 0 },
+        comboBonus: { pair: ['boil', 'acid'], total: 100 },
+        successText: 'Superb defence! Boiling or filtering purifies water before drinking, and stomach acid neutralises stray swallowed microbes.'
+      },
+      food: {
+        name: 'Uncovered Food',
+        icon: '🥪',
+        threatLabel: 'Food Bacteria & Mould',
+        baseHint: 'Uncovered food attracts germs and mould spores. Deploy Soap & Water (clean hands) and Bubbling Stomach Acid to guard the digestive system!',
+        effective: { soap: 75, acid: 60, skin: 20, boil: 0, mucus: 0, net: 0 },
+        comboBonus: { pair: ['soap', 'acid'], total: 100 },
+        successText: 'Brilliant! Washing hands with soap and water stops germs reaching food, while stomach acid destroys swallowed microbes.'
+      },
+      sneeze: {
+        name: 'Sneeze Droplets',
+        icon: '🤧',
+        threatLabel: 'Airborne Virus Cloud',
+        baseHint: 'Coughs and sneezes launch invisible virus droplets towards the airways. Activate Sticky Mucus Trap and Soap & Water to stop transmission!',
+        effective: { mucus: 75, soap: 50, skin: 20, acid: 0, boil: 0, net: 0 },
+        comboBonus: { pair: ['mucus', 'soap'], total: 100 },
+        successText: 'Airways protected! Sticky mucus traps inhaled droplets in the nose and windpipe, and soap washes viruses off hands.'
+      },
+      mosquito: {
+        name: 'Dusk Mosquito Vector',
+        icon: '🦟',
+        threatLabel: 'Vector Carrying Parasites',
+        baseHint: 'Dusk mosquitoes are vectors carrying malaria parasites! Their needle-like mouthparts can pierce bare skin. Deploy the Mosquito Net & Repellent dome!',
+        effective: { net: 100, skin: 10, mucus: 0, acid: 0, boil: 0, soap: 0 },
+        comboBonus: { pair: ['net', 'skin'], total: 100 },
+        successText: 'Vector intercepted! A mosquito net and repellent stop the biting vector before it can inject malaria parasites into the host.'
+      }
+    };
+
+    // 8-ROUND DETECTIVE ARCADE CASES (STRICT ANTI-SPOILER CLUES!)
+    var ARCADE_CASES = [
+      {
+        id: 1,
+        stageType: 'microscope',
+        pathogen: 'virus',
+        hostAnim: false,
+        clue: 'Orbit and inspect this mystery 3D specimen! It is an ultra-tiny capsule covered in outer spikes that locks onto a living cell to make copies of itself, causing influenza and the common cold. Which pathogen group is this?',
+        options: ['Virus', 'Bacterium', 'Parasite', 'Fungus'],
+        correctIndex: 0,
+        proofHostAnim: true,
+        revealHud: 'Spiked Virus Capsule (Virus)',
+        explanation: 'Spot on! Viruses are the tiniest pathogens and use spikes to enter a living host cell and multiply.'
+      },
+      {
+        id: 2,
+        stageType: 'microscope',
+        pathogen: 'fungus',
+        hostAnim: false,
+        clue: 'Zoom around this branching mystery specimen. It grows thread-like stalks and releases clouds of tiny spores that love warm, damp places and can cause athlete\'s foot. Which pathogen group is it?',
+        options: ['Bacterium', 'Fungus', 'Virus', 'Parasite'],
+        correctIndex: 1,
+        proofHostAnim: true,
+        revealHud: 'Branching Spore Fungus (Fungus)',
+        explanation: 'Well spotted! Fungi grow branching threads and spread through tiny airborne or contact spores.'
+      },
+      {
+        id: 3,
+        stageType: 'microscope',
+        pathogen: 'bacterium',
+        hostAnim: true,
+        clue: 'Watch the tiny swimming invader latch onto the much larger living cell beside it to shelter and multiply. In science, what is the special name for the living organism that a pathogen lives inside or on?',
+        options: ['A vector', 'A host', 'A shield', 'A spore'],
+        correctIndex: 1,
+        proofHostAnim: true,
+        revealHud: 'Pathogen & Living Host Cell',
+        explanation: 'Correct! A host is the living human, animal, or plant that a pathogen lives inside or on, causing disease.'
+      },
+      {
+        id: 4,
+        stageType: 'arena',
+        route: 'sneeze',
+        initialBarriers: [],
+        proofBarriers: ['mucus'],
+        clue: 'Watch the incoming mist cloud drifting towards the nose and windpipe! Which natural human body defence lines our airways to trap these inhaled invaders before they reach the lungs?',
+        options: ['Skin wall', 'Stomach acid', 'Sticky mucus', 'Boiled water'],
+        correctIndex: 2,
+        revealHud: 'Sticky Mucus Trap Activated!',
+        explanation: 'Brilliant! Sticky mucus in the nose and windpipe traps airborne dust and pathogens before they reach the lungs.'
+      },
+      {
+        id: 5,
+        stageType: 'arena',
+        route: 'food',
+        initialBarriers: [],
+        proofBarriers: ['acid'],
+        clue: 'Microbes from uncovered snacks have been swallowed and are heading into the digestive tract. Which natural defence inside the body destroys many swallowed microbes?',
+        options: ['Stomach acid', 'Sticky mucus', 'Outer skin', 'Mosquito net'],
+        correctIndex: 0,
+        revealHud: 'Bubbling Stomach Acid Activated!',
+        explanation: 'Yes! Strong stomach acid destroys many harmful bacteria and microbes swallowed with food or drink.'
+      },
+      {
+        id: 6,
+        stageType: 'arena',
+        route: 'food',
+        initialBarriers: [],
+        proofBarriers: ['skin'],
+        clue: 'Every day, millions of microbes land on our hands and arms, yet most cannot enter our bloodstream. Which natural human defence acts as a tough outer barrier covering the body?',
+        options: ['Sticky mucus', 'Stomach acid', 'Skin', 'Filter mesh'],
+        correctIndex: 2,
+        revealHud: 'Tough Outer Skin Wall Activated!',
+        explanation: 'Exact match! Skin is our tough outer waterproof barrier that blocks most microbes from entering the body.'
+      },
+      {
+        id: 7,
+        stageType: 'arena',
+        route: 'water',
+        initialBarriers: [],
+        proofBarriers: ['boil'],
+        clue: 'Look at the cloudy stream flowing towards the host — it contains hidden waterborne bacteria. Which hygiene method makes unsafe drinking water safe before it ever enters the body?',
+        options: ['Use a mosquito net', 'Boil or filter the water', 'Sneeze into a tissue', 'Stay indoors at dusk'],
+        correctIndex: 1,
+        revealHud: 'Boil & Filter Water Shield Active!',
+        explanation: 'Great hygiene! Boiling or filtering contaminated water kills or removes harmful microbes before drinking.'
+      },
+      {
+        id: 8,
+        stageType: 'arena',
+        route: 'mosquito',
+        initialBarriers: ['skin'],
+        proofBarriers: ['net'],
+        clue: 'Inspect the flying twilight creature carrying glowing microscopic payloads towards the host. Which scientific statement correctly explains how malaria spreads?',
+        options: [
+          'The mosquito itself is the pathogen that multiplies inside blood cells',
+          'The mosquito is the vector; the microscopic parasite inside it is the pathogen',
+          'Malaria spreads mainly through uncovered dry food',
+          'Stomach acid blocks mosquitoes from biting the skin'
+        ],
+        correctIndex: 1,
+        revealHud: 'Mosquito Vector Blocked by Net!',
+        explanation: 'Champion detective work! The mosquito is the vector that carries the disease, while the microscopic parasite is the pathogen causing malaria.'
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    var state = {
+      mode: 'microscope', // 'microscope' | 'arena' | 'arcade'
+      pathogen: 'virus',
+      hostAnim: false,
+      xray: false,
+      zoomLevel: 55,
+      route: 'water',
+      barriers: {
+        skin: false,
+        mucus: false,
+        acid: false,
+        boil: false,
+        soap: false,
+        net: false
+      },
+      intercepted: 0,
+      breached: 0,
+      protectionScore: 0,
+      surgeBoost: 0,
+      // Arcade state
+      arcadeIndex: 0,
+      arcadeScore: 0,
+      arcadeStreak: 0,
+      arcadeAnswered: false,
+      arcadeFinished: false,
+      // Achievement tracking
+      visitedPathogens: { virus: true },
+      usedHostAnim: false,
+      hitPerfectShield: false,
+      finishedArcade: false
+    };
+
+    // =========================================================================
+    // 4. DOM REFERENCES
+    // =========================================================================
+    var dom = {
+      canvasHost: document.getElementById('canvasHost'),
+      webglFallback: document.getElementById('webglFallback'),
+      btnModeMicroscope: document.getElementById('btnModeMicroscope'),
+      btnModeArena: document.getElementById('btnModeArena'),
+      btnModeArcade: document.getElementById('btnModeArcade'),
+      headerScoreChip: document.getElementById('headerScoreChip'),
+      btnMute: document.getElementById('btnMute'),
+      panelMicroscope: document.getElementById('panelMicroscope'),
+      panelArena: document.getElementById('panelArena'),
+      panelArcade: document.getElementById('panelArcade'),
+      lowerExplorerSection: document.getElementById('lowerExplorerSection'),
+      arcadeSpoilerBanner: document.getElementById('arcadeSpoilerBanner'),
+      hudIcon: document.getElementById('hudIcon'),
+      hudSubLabel: document.getElementById('hudSubLabel'),
+      hudMainTitle: document.getElementById('hudMainTitle'),
+      hudStatA: document.getElementById('hudStatA'),
+      hudStatB: document.getElementById('hudStatB'),
+      hudArenaMeter: document.getElementById('hudArenaMeter'),
+      hudProtectPct: document.getElementById('hudProtectPct'),
+      hudInterceptCount: document.getElementById('hudInterceptCount'),
+      // Microscope controls
+      btnHostAnim: document.getElementById('btnHostAnim'),
+      hostBtnLabel: document.getElementById('hostBtnLabel'),
+      btnXrayToggle: document.getElementById('btnXrayToggle'),
+      xrayBtnLabel: document.getElementById('xrayBtnLabel'),
+      zoomSlider: document.getElementById('zoomSlider'),
+      zoomReadout: document.getElementById('zoomReadout'),
+      secretTag: document.getElementById('secretTag'),
+      secretBody: document.getElementById('secretBody'),
+      secretExamples: document.getElementById('secretExamples'),
+      // Arena controls
+      btnSurgeWave: document.getElementById('btnSurgeWave'),
+      btnClearBarriers: document.getElementById('btnClearBarriers'),
+      arenaScoreLabel: document.getElementById('arenaScoreLabel'),
+      arenaProgressBar: document.getElementById('arenaProgressBar'),
+      arenaSecretText: document.getElementById('arenaSecretText'),
+      // Arcade controls
+      arcadeRoundTitle: document.getElementById('arcadeRoundTitle'),
+      arcadeScoreBadge: document.getElementById('arcadeScoreBadge'),
+      arcadeStreakBadge: document.getElementById('arcadeStreakBadge'),
+      arcadeDots: document.getElementById('arcadeDots'),
+      arcadeCaseBox: document.getElementById('arcadeCaseBox'),
+      arcadeLockPill: document.getElementById('arcadeLockPill'),
+      arcadeClueText: document.getElementById('arcadeClueText'),
+      arcadeOptions: document.getElementById('arcadeOptions'),
+      arcadeFeedback: document.getElementById('arcadeFeedback'),
+      btnNextCase: document.getElementById('btnNextCase'),
+      arcadeSummaryBox: document.getElementById('arcadeSummaryBox'),
+      summaryTrophy: document.getElementById('summaryTrophy'),
+      summaryRank: document.getElementById('summaryRank'),
+      summaryText: document.getElementById('summaryText'),
+      btnReplayArcade: document.getElementById('btnReplayArcade'),
+      btnReturnFreeplay: document.getElementById('btnReturnFreeplay'),
+      // Camera buttons
+      cam3D: document.getElementById('cam3D'),
+      camFront: document.getElementById('camFront'),
+      camTop: document.getElementById('camTop'),
+      camReset: document.getElementById('camReset'),
+      // Lower tabs
+      tabExplore: document.getElementById('tabExplore'),
+      tabCompare: document.getElementById('tabCompare'),
+      tabBadges: document.getElementById('tabBadges'),
+      btnTryMosquitoArena: document.getElementById('btnTryMosquitoArena'),
+      // Badges
+      badgeMicrobes: document.getElementById('badgeMicrobes'),
+      badgeMicrobesStatus: document.getElementById('badgeMicrobesStatus'),
+      badgeHost: document.getElementById('badgeHost'),
+      badgeHostStatus: document.getElementById('badgeHostStatus'),
+      badgeShield: document.getElementById('badgeShield'),
+      badgeShieldStatus: document.getElementById('badgeShieldStatus'),
+      badgeDetective: document.getElementById('badgeDetective'),
+      badgeDetectiveStatus: document.getElementById('badgeDetectiveStatus')
+    };
+
+    // =========================================================================
+    // 5. THREE.JS 3D ENGINE & PROCEDURAL BIO-LAB MODELS
+    // =========================================================================
+    var scene, camera, renderer, controls;
+    var usingManualOrbit = false;
+    var orbitState = { theta: 0.45, phi: 1.18, radius: 8.6, dragging: false, lastX: 0, lastY: 0, pointerId: null };
+    var camTargetGoal = { x: 0, y: 0.1, z: 0 };
+    var camPosGoal = null;
+
+    var rootMicroscope, rootArena;
+    var pathogenMeshes = {};
+    var virusSpikes = [];
+    var bacteriumFlagella = [];
+    var parasiteCilia = [];
+    var parasiteFinSegments = [];
+    var fungusSpores = [];
+    var hostGroup, hostTransferDots = [], hostStressRing;
+    var microscopePlate;
+
+    // Arena 3D references
+    var arenaEmitters = {};
+    var arenaBarriers = {};
+    var acidBubbles = [];
+    var soapBubbles = [];
+    var mucusFronds = [];
+    var hostCoreGroup, hostCoreMat, hostCoreHalo;
+    var threatPool = [];
+    var burstPool = [];
+    var lastHitSoundTime = 0;
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js failed to load');
+        }
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x06131f, 0.032);
+
+        var w = dom.canvasHost.clientWidth || 640;
+        var h = dom.canvasHost.clientHeight || 480;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        camera.position.set(0.6, 2.3, 8.2);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        dom.canvasHost.appendChild(renderer.domElement);
+
+        // Bio-lab dramatic lighting
+        var hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0b1f33, 0.85);
+        scene.add(hemi);
+
+        var keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        keyLight.position.set(6, 9, 7);
+        scene.add(keyLight);
+
+        var rimCyan = new THREE.PointLight(0x22d3ee, 1.4, 24);
+        rimCyan.position.set(-6, 3, -5);
+        scene.add(rimCyan);
+
+        var rimMagenta = new THREE.PointLight(0xf43f5e, 0.95, 22);
+        rimMagenta.position.set(6, -2, -5);
+        scene.add(rimMagenta);
+
+        // OrbitControls with seamless pointer-capture fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.075;
+          controls.enablePan = false;
+          controls.minDistance = 4.0;
+          controls.maxDistance = 16.5;
+          controls.maxPolarAngle = Math.PI * 0.85;
+          controls.target.set(0, 0.1, 0);
+          controls.addEventListener('start', function () {
+            camPosGoal = null;
+          });
+        } else {
+          usingManualOrbit = true;
+          setupPointerCaptureOrbit(renderer.domElement);
+        }
+
+        // Ambient floating background lab dust particles
+        buildAmbientParticles();
+
+        // Build Mode 1: Microscope Stage & all 4 sculpted 3D pathogens + Host Cell
+        buildMicroscopeScene();
+
+        // Build Mode 2: Defence Arena, 4 route emitters, 6 barriers & threat pool
+        buildArenaScene();
+
+        // Responsive resize handling
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver === 'function') {
+          var ro = new ResizeObserver(handleResize);
+          ro.observe(dom.canvasHost);
+        }
+
+        applySceneVisibility();
+        animate();
+      } catch (err) {
+        dom.webglFallback.classList.remove('hidden');
+      }
+    }
+
+    function setupPointerCaptureOrbit(el) {
+      el.addEventListener('pointerdown', function (e) {
+        orbitState.dragging = true;
+        orbitState.pointerId = e.pointerId;
+        orbitState.lastX = e.clientX;
+        orbitState.lastY = e.clientY;
+        camPosGoal = null;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!orbitState.dragging) return;
+        var dx = e.clientX - orbitState.lastX;
+        var dy = e.clientY - orbitState.lastY;
+        orbitState.lastX = e.clientX;
+        orbitState.lastY = e.clientY;
+        orbitState.theta -= dx * 0.0085;
+        orbitState.phi = Math.max(0.22, Math.min(Math.PI - 0.25, orbitState.phi - dy * 0.0085));
+        updateManualCamera();
+      });
+      function releaseOrbitDrag() {
+        orbitState.dragging = false;
+        if (el.releasePointerCapture && orbitState.pointerId !== null) {
+          try { el.releasePointerCapture(orbitState.pointerId); } catch (ignore) {}
+        }
+        orbitState.pointerId = null;
+      }
+      el.addEventListener('pointerup', releaseOrbitDrag);
+      el.addEventListener('pointercancel', releaseOrbitDrag);
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        orbitState.radius = Math.max(4.0, Math.min(16.5, orbitState.radius + e.deltaY * 0.008));
+        camPosGoal = null;
+        updateManualCamera();
+      }, { passive: false });
+      updateManualCamera();
+    }
+
+    function updateManualCamera() {
+      var r = orbitState.radius;
+      camera.position.set(
+        camTargetGoal.x + r * Math.sin(orbitState.phi) * Math.sin(orbitState.theta),
+        camTargetGoal.y + r * Math.cos(orbitState.phi),
+        camTargetGoal.z + r * Math.sin(orbitState.phi) * Math.cos(orbitState.theta)
+      );
+      camera.lookAt(camTargetGoal.x, camTargetGoal.y, camTargetGoal.z);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !dom.canvasHost) return;
+      var w = dom.canvasHost.clientWidth || 640;
+      var h = dom.canvasHost.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    function setCameraPreset(preset) {
+      playClick();
+      var isArena = isArenaVisualActive();
+      var distScale = isArena ? 1.38 : 1.0;
+      if (preset === '3d' || preset === 'reset') {
+        camPosGoal = new THREE.Vector3(0.7 * distScale, 2.5 * distScale, 8.2 * distScale);
+      } else if (preset === 'front') {
+        camPosGoal = new THREE.Vector3(0, 0.35, 8.8 * distScale);
+      } else if (preset === 'top') {
+        camPosGoal = new THREE.Vector3(0, 9.6 * distScale, 0.8);
+      }
+      if (usingManualOrbit) {
+        orbitState.radius = camPosGoal.length();
+        orbitState.phi = Math.acos(Math.max(-1, Math.min(1, camPosGoal.y / orbitState.radius)));
+        orbitState.theta = Math.atan2(camPosGoal.x, camPosGoal.z);
+      }
+    }
+
+    function buildAmbientParticles() {
+      var count = 90;
+      var geom = new THREE.BufferGeometry();
+      var positions = new Float32Array(count * 3);
+      for (var i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 20;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 11;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+      }
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      var mat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.08, transparent: true, opacity: 0.4 });
+      var pts = new THREE.Points(geom, mat);
+      pts.name = 'ambientDust';
+      scene.add(pts);
+    }
+
+    // =========================================================================
+    // MODE 1 BUILDERS: 4 SCULPTED 3D PATHOGENS + HOST CELL
+    // =========================================================================
+    function buildMicroscopeScene() {
+      rootMicroscope = new THREE.Group();
+      scene.add(rootMicroscope);
+
+      // Glowing Holographic Microscope Specimen Platform
+      microscopePlate = new THREE.Group();
+      microscopePlate.position.y = -2.35;
+      var ringOuter = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 2.55, 48),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+      );
+      ringOuter.rotation.x = -Math.PI / 2;
+      microscopePlate.add(ringOuter);
+
+      var discGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 2.45, 0.14, 48),
+        new THREE.MeshPhongMaterial({ color: 0x0ea5e9, emissive: 0x082f49, transparent: true, opacity: 0.35, shininess: 90 })
+      );
+      discGlass.position.y = -0.08;
+      microscopePlate.add(discGlass);
+
+      var grid = new THREE.PolarGridHelper(2.25, 12, 4, 48, 0x38bdf8, 0x0e7490);
+      grid.position.y = 0.01;
+      microscopePlate.add(grid);
+      rootMicroscope.add(microscopePlate);
+
+      // 1. SPIKED VIRUS CAPSULE
+      var virus = new THREE.Group();
+      var virusCore = new THREE.Mesh(
+        new THREE.TorusKnotGeometry(0.62, 0.09, 64, 10, 2, 3),
+        new THREE.MeshPhongMaterial({ color: 0xff4d94, emissive: 0x9d174d, shininess: 80 })
+      );
+      virus.add(virusCore);
+
+      var capsid = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.25, 1),
+        new THREE.MeshPhongMaterial({
+          color: 0xe11d48,
+          emissive: 0x4c0519,
+          transparent: true,
+          opacity: 0.72,
+          shininess: 110,
+          flatShading: true
+        })
+      );
+      capsid.userData.xrayTarget = true;
+      virus.add(capsid);
+
+      var capsidWire = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.27, 1),
+        new THREE.MeshBasicMaterial({ color: 0xfda4af, wireframe: true, transparent: true, opacity: 0.32 })
+      );
+      virus.add(capsidWire);
+
+      // 32 Fibonacci-distributed protein spikes
+      var spikeCount = 32;
+      var goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      var stalkGeom = new THREE.CylinderGeometry(0.055, 0.075, 0.42, 8);
+      var capGeom = new THREE.SphereGeometry(0.15, 12, 10);
+      var stalkMat = new THREE.MeshPhongMaterial({ color: 0xfb7185, emissive: 0x881337 });
+      var capMat = new THREE.MeshPhongMaterial({ color: 0xfbbf24, emissive: 0x78350f, shininess: 120 });
+
+      for (var i = 0; i < spikeCount; i++) {
+        var y = 1 - (i / (spikeCount - 1)) * 2;
+        var radiusAtY = Math.sqrt(1 - y * y);
+        var theta = goldenAngle * i;
+        var dir = new THREE.Vector3(Math.cos(theta) * radiusAtY, y, Math.sin(theta) * radiusAtY).normalize();
+
+        var spikeHolder = new THREE.Group();
+        var stalk = new THREE.Mesh(stalkGeom, stalkMat);
+        stalk.position.y = 1.42;
+        var cap = new THREE.Mesh(capGeom, capMat);
+        cap.scale.set(1.15, 0.68, 1.15);
+        cap.position.y = 1.66;
+        spikeHolder.add(stalk);
+        spikeHolder.add(cap);
+        spikeHolder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        spikeHolder.userData.phase = i * 0.4;
+        virus.add(spikeHolder);
+        virusSpikes.push(spikeHolder);
+      }
+      pathogenMeshes.virus = virus;
+      rootMicroscope.add(virus);
+
+      // 2. FLAGELLATED ROD BACTERIUM
+      var bact = new THREE.Group();
+      var rodMat = new THREE.MeshPhongMaterial({
+        color: 0x10b981,
+        emissive: 0x064e3b,
+        transparent: true,
+        opacity: 0.72,
+        shininess: 100
+      });
+      var rodBody = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.0, 24), rodMat);
+      rodBody.rotation.z = Math.PI / 2;
+      rodBody.userData.xrayTarget = true;
+      bact.add(rodBody);
+
+      var capLeft = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 16), rodMat);
+      capLeft.position.x = -1.0;
+      capLeft.userData.xrayTarget = true;
+      bact.add(capLeft);
+
+      var capRight = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 16), rodMat);
+      capRight.position.x = 1.0;
+      capRight.userData.xrayTarget = true;
+      bact.add(capRight);
+
+      // Inner coiled DNA nucleoid
+      var dna = new THREE.Mesh(
+        new THREE.TorusKnotGeometry(0.36, 0.065, 56, 8, 3, 4),
+        new THREE.MeshPhongMaterial({ color: 0xa3e635, emissive: 0x3f6212, shininess: 90 })
+      );
+      dna.scale.set(1.85, 0.85, 0.85);
+      bact.add(dna);
+
+      // Pili bristles
+      var piliGeom = new THREE.CylinderGeometry(0.02, 0.025, 0.34, 6);
+      var piliMat = new THREE.MeshPhongMaterial({ color: 0x6ee7b7, emissive: 0x065f46 });
+      for (var p = 0; p < 24; p++) {
+        var ang = (p / 24) * Math.PI * 2;
+        var xOff = ((p % 6) - 2.5) * 0.36;
+        var pili = new THREE.Mesh(piliGeom, piliMat);
+        pili.position.set(xOff, Math.sin(ang) * 0.82, Math.cos(ang) * 0.82);
+        pili.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, Math.sin(ang), Math.cos(ang)));
+        bact.add(pili);
+      }
+
+      // 3 Animated undulating flagella tails
+      var flagMat = new THREE.MeshPhongMaterial({ color: 0x34d399, emissive: 0x059669, shininess: 80 });
+      var flagOffsets = [
+        { y: 0.2, z: 0.16, phase: 0 },
+        { y: -0.18, z: 0.15, phase: 2.1 },
+        { y: 0.02, z: -0.22, phase: 4.2 }
+      ];
+      for (var f = 0; f < flagOffsets.length; f++) {
+        var segs = [];
+        for (var s = 0; s < 14; s++) {
+          var rad = Math.max(0.022, 0.075 - s * 0.004);
+          var seg = new THREE.Mesh(new THREE.SphereGeometry(rad, 8, 8), flagMat);
+          seg.position.set(-1.66 - s * 0.17, flagOffsets[f].y, flagOffsets[f].z);
+          bact.add(seg);
+          segs.push(seg);
+        }
+        bacteriumFlagella.push({ segments: segs, baseY: flagOffsets[f].y, baseZ: flagOffsets[f].z, phase: flagOffsets[f].phase });
+      }
+      bact.position.x = 0.45;
+      pathogenMeshes.bacterium = bact;
+      rootMicroscope.add(bact);
+
+      // 3. SWIRLING PROTOZOAN PARASITE
+      var para = new THREE.Group();
+      var lathePts = [];
+      for (var lp = 0; lp <= 16; lp++) {
+        var t = lp / 16;
+        var py = (t - 0.5) * 3.0;
+        var px = Math.sin(t * Math.PI) * (0.95 - 0.35 * t) + 0.02;
+        lathePts.push(new THREE.Vector2(px, py));
+      }
+      var paraBody = new THREE.Mesh(
+        new THREE.LatheGeometry(lathePts, 28),
+        new THREE.MeshPhongMaterial({
+          color: 0xa855f7,
+          emissive: 0x3b0764,
+          transparent: true,
+          opacity: 0.68,
+          shininess: 115
+        })
+      );
+      paraBody.rotation.z = -Math.PI * 0.35;
+      paraBody.userData.xrayTarget = true;
+      para.add(paraBody);
+
+      // Glowing inner nucleus & organelles
+      var nucleus = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 20, 16),
+        new THREE.MeshPhongMaterial({ color: 0xf59e0b, emissive: 0xb45309, shininess: 100 })
+      );
+      nucleus.position.set(0.18, 0.12, 0);
+      para.add(nucleus);
+
+      for (var v = 0; v < 5; v++) {
+        var vac = new THREE.Mesh(
+          new THREE.SphereGeometry(0.15, 12, 10),
+          new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0369a1 })
+        );
+        vac.position.set(-0.4 + v * 0.25, Math.sin(v * 1.9) * 0.3, Math.cos(v * 1.5) * 0.25);
+        para.add(vac);
+      }
+
+      // Undulating dorsal membrane fin
+      var finMat = new THREE.MeshPhongMaterial({ color: 0xfbbf24, emissive: 0x92400e, transparent: true, opacity: 0.78 });
+      for (var fs = 0; fs < 12; fs++) {
+        var finSeg = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), finMat);
+        finSeg.scale.set(0.5, 1.8, 0.3);
+        finSeg.position.set(-1.1 + fs * 0.21, 0.55 + Math.sin(fs * 0.5) * 0.2, 0);
+        para.add(finSeg);
+        parasiteFinSegments.push({ mesh: finSeg, idx: fs, baseY: finSeg.position.y });
+      }
+
+      // Swirling golden cilia ring
+      var ciliaMat = new THREE.MeshPhongMaterial({ color: 0xfde047, emissive: 0x854d0e });
+      for (var c = 0; c < 18; c++) {
+        var ca = (c / 18) * Math.PI * 2;
+        var cil = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.38, 6), ciliaMat);
+        cil.position.set(Math.cos(ca) * 0.85, Math.sin(ca) * 0.65, Math.sin(ca * 2) * 0.35);
+        cil.rotation.z = ca;
+        para.add(cil);
+        parasiteCilia.push({ mesh: cil, angle: ca });
+      }
+      pathogenMeshes.parasite = para;
+      rootMicroscope.add(para);
+
+      // 4. BRANCHING SPORE FUNGUS
+      var fungus = new THREE.Group();
+      var baseMat = new THREE.MeshPhongMaterial({ color: 0x0f766e, emissive: 0x134e4a, shininess: 60 });
+      var mycelMat = new THREE.MeshPhongMaterial({ color: 0x2dd4bf, emissive: 0x0f766e, transparent: true, opacity: 0.85 });
+      var headMat = new THREE.MeshPhongMaterial({ color: 0x22d3ee, emissive: 0x0e7490, shininess: 110 });
+
+      var basePad = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.38, 24), baseMat);
+      basePad.position.y = -1.45;
+      fungus.add(basePad);
+
+      var branchSpecs = [
+        [new THREE.Vector3(0, -1.35, 0), new THREE.Vector3(0.05, -0.2, 0.05), new THREE.Vector3(0, 1.25, 0)],
+        [new THREE.Vector3(-0.35, -1.35, 0.2), new THREE.Vector3(-0.85, -0.3, 0.45), new THREE.Vector3(-1.15, 0.72, 0.5)],
+        [new THREE.Vector3(0.35, -1.35, -0.15), new THREE.Vector3(0.85, -0.2, -0.4), new THREE.Vector3(1.12, 0.82, -0.45)],
+        [new THREE.Vector3(0.15, -1.35, 0.38), new THREE.Vector3(0.42, -0.45, 0.9), new THREE.Vector3(0.62, 0.45, 1.05)],
+        [new THREE.Vector3(-0.22, -1.35, -0.32), new THREE.Vector3(-0.55, -0.35, -0.82), new THREE.Vector3(-0.78, 0.55, -0.92)]
+      ];
+
+      for (var b = 0; b < branchSpecs.length; b++) {
+        var curve = new THREE.CatmullRomCurve3(branchSpecs[b]);
+        var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, b === 0 ? 0.13 : 0.095, 10, false), mycelMat);
+        tube.userData.xrayTarget = true;
+        fungus.add(tube);
+
+        var tip = branchSpecs[b][2];
+        var headRadius = b === 0 ? 0.46 : 0.34;
+        var sporangium = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 18, 14), headMat);
+        sporangium.position.copy(tip);
+        sporangium.userData.xrayTarget = true;
+        fungus.add(sporangium);
+
+        // Embedded bumpy spore nodes on head
+        for (var bn = 0; bn < 8; bn++) {
+          var phiB = (bn / 8) * Math.PI * 2;
+          var bump = new THREE.Mesh(
+            new THREE.SphereGeometry(0.09, 8, 8),
+            new THREE.MeshPhongMaterial({ color: 0xa5f3fc, emissive: 0x0891b2 })
+          );
+          bump.position.set(
+            tip.x + Math.cos(phiB) * headRadius * 0.92,
+            tip.y + 0.12 + (bn % 2) * 0.12,
+            tip.z + Math.sin(phiB) * headRadius * 0.92
+          );
+          fungus.add(bump);
+        }
+      }
+
+      // 32 Floating glowing microscopic spores
+      var sporeMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85 });
+      for (var sp = 0; sp < 32; sp++) {
+        var spMesh = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), sporeMat);
+        var angSp = Math.random() * Math.PI * 2;
+        var radSp = 0.35 + Math.random() * 1.45;
+        var ySp = -0.3 + Math.random() * 2.5;
+        spMesh.position.set(Math.cos(angSp) * radSp, ySp, Math.sin(angSp) * radSp);
+        fungus.add(spMesh);
+        fungusSpores.push({ mesh: spMesh, angle: angSp, radius: radSp, speed: 0.4 + Math.random() * 0.55, yBase: ySp });
+      }
+      pathogenMeshes.fungus = fungus;
+      rootMicroscope.add(fungus);
+
+      // HOST CELL GROUP (Revealed when Host-Transmission Animation is ON)
+      hostGroup = new THREE.Group();
+      hostGroup.position.set(2.95, 0, 0);
+      hostGroup.visible = false;
+
+      var hostMembrane = new THREE.Mesh(
+        new THREE.SphereGeometry(1.52, 32, 24),
+        new THREE.MeshPhongMaterial({
+          color: 0xfb7185,
+          emissive: 0x4c0519,
+          transparent: true,
+          opacity: 0.42,
+          shininess: 100
+        })
+      );
+      hostGroup.add(hostMembrane);
+
+      var hostNucleus = new THREE.Mesh(
+        new THREE.SphereGeometry(0.56, 20, 16),
+        new THREE.MeshPhongMaterial({ color: 0xfde68a, emissive: 0x92400e, shininess: 90 })
+      );
+      hostGroup.add(hostNucleus);
+
+      hostStressRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.62, 1.82, 36),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      hostGroup.add(hostStressRing);
+      rootMicroscope.add(hostGroup);
+
+      // Animated transfer particles flying from pathogen into host cell
+      for (var td = 0; td < 8; td++) {
+        var dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x5eead4 })
+        );
+        dot.visible = false;
+        rootMicroscope.add(dot);
+        hostTransferDots.push({ mesh: dot, offset: td / 8 });
+      }
+    }
+
+    // =========================================================================
+    // MODE 2 BUILDERS: 3D ROUTE & BARRIER DEFENCE ARENA
+    // =========================================================================
+    function buildArenaScene() {
+      rootArena = new THREE.Group();
+      rootArena.visible = false;
+      scene.add(rootArena);
+
+      // Bio-Defence Arena Deck
+      var deck = new THREE.Mesh(
+        new THREE.BoxGeometry(11.6, 0.24, 4.8),
+        new THREE.MeshPhongMaterial({ color: 0x0c243a, emissive: 0x041220, shininess: 60 })
+      );
+      deck.position.y = -1.75;
+      rootArena.add(deck);
+
+      var laneGrid = new THREE.GridHelper(11.4, 18, 0x38bdf8, 0x0f3654);
+      laneGrid.position.y = -1.62;
+      laneGrid.scale.z = 0.41;
+      rootArena.add(laneGrid);
+
+      // Zone dividers on deck
+      var hygieneStripe = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.14, 4.4),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      hygieneStripe.rotation.x = -Math.PI / 2;
+      hygieneStripe.position.set(-1.95, -1.61, 0);
+      rootArena.add(hygieneStripe);
+
+      var bodyStripe = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.14, 4.4),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      bodyStripe.rotation.x = -Math.PI / 2;
+      bodyStripe.position.set(1.85, -1.61, 0);
+      rootArena.add(bodyStripe);
+
+      // --- RIGHT SIDE: HUMAN BODY HOST CORE (x = +4.45) ---
+      hostCoreGroup = new THREE.Group();
+      hostCoreGroup.position.set(4.45, -0.2, 0);
+
+      hostCoreMat = new THREE.MeshPhongMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        transparent: true,
+        opacity: 0.65,
+        shininess: 110
+      });
+      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 1.7, 20), hostCoreMat);
+      torso.position.y = -0.3;
+      hostCoreGroup.add(torso);
+
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 20, 16), hostCoreMat);
+      head.position.y = 1.0;
+      hostCoreGroup.add(head);
+
+      var heartCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      heartCore.position.set(0, 0.0, 0);
+      hostCoreGroup.add(heartCore);
+
+      hostCoreHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.15, 0.055, 12, 36),
+        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.65 })
+      );
+      hostCoreHalo.rotation.y = Math.PI / 2;
+      hostCoreGroup.add(hostCoreHalo);
+      rootArena.add(hostCoreGroup);
+
+      // --- LEFT SIDE: 4 ROUTE EMITTERS (x = -4.65) ---
+      // 1. Contaminated Water Pipe
+      var waterEmit = new THREE.Group();
+      waterEmit.position.set(-4.65, 0.25, 0);
+      var pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 1.3, 18),
+        new THREE.MeshPhongMaterial({ color: 0x64748b, shininess: 90 })
+      );
+      pipe.rotation.z = Math.PI / 2;
+      waterEmit.add(pipe);
+      var stream = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.38, 1.5, 16),
+        new THREE.MeshPhongMaterial({ color: 0x0ea5e9, emissive: 0x0c4a6e, transparent: true, opacity: 0.65 })
+      );
+      stream.rotation.z = Math.PI / 2;
+      stream.position.x = 1.0;
+      waterEmit.add(stream);
+      arenaEmitters.water = waterEmit;
+      rootArena.add(waterEmit);
+
+      // 2. Uncovered Food Tray
+      var foodEmit = new THREE.Group();
+      foodEmit.position.set(-4.65, -0.95, 0);
+      var plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.8, 0.16, 24),
+        new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 80 })
+      );
+      foodEmit.add(plate);
+      var bread = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.38, 0.72),
+        new THREE.MeshPhongMaterial({ color: 0xd97706, emissive: 0x451a03 })
+      );
+      bread.position.set(-0.1, 0.28, 0.1);
+      foodEmit.add(bread);
+      var apple = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 16, 12),
+        new THREE.MeshPhongMaterial({ color: 0xef4444, emissive: 0x450a0a })
+      );
+      apple.position.set(0.42, 0.34, -0.25);
+      foodEmit.add(apple);
+      arenaEmitters.food = foodEmit;
+      rootArena.add(foodEmit);
+
+      // 3. Sneeze Aerosol Emitter
+      var sneezeEmit = new THREE.Group();
+      sneezeEmit.position.set(-4.65, 0.4, 0);
+      var mistCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.95, 1.9, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+      );
+      mistCone.rotation.z = Math.PI / 2;
+      mistCone.position.x = 0.65;
+      sneezeEmit.add(mistCone);
+      var sourceOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 18, 14),
+        new THREE.MeshPhongMaterial({ color: 0xfb7185, emissive: 0x881337 })
+      );
+      sourceOrb.position.x = -0.35;
+      sneezeEmit.add(sourceOrb);
+      arenaEmitters.sneeze = sneezeEmit;
+      rootArena.add(sneezeEmit);
+
+      // 4. Dusk Mosquito Breeding Puddle + Twilight Moon
+      var mosqEmit = new THREE.Group();
+      mosqEmit.position.set(-4.65, -0.2, 0);
+      var puddle = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, 0.08, 24),
+        new THREE.MeshPhongMaterial({ color: 0x4c1d95, emissive: 0x2e1065, transparent: true, opacity: 0.78 })
+      );
+      puddle.position.y = -1.35;
+      mosqEmit.add(puddle);
+      var duskMoon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      duskMoon.position.set(-0.25, 1.55, -0.7);
+      mosqEmit.add(duskMoon);
+      arenaEmitters.mosquito = mosqEmit;
+      rootArena.add(mosqEmit);
+
+      // --- 6 DEPLOYABLE 3D BARRIERS & HYGIENE SHIELDS ---
+      // 1. Skin Wall (x = 2.95)
+      var skinGrp = new THREE.Group();
+      skinGrp.position.set(2.95, -0.1, 0);
+      var skinArc = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.65, 1.65, 2.7, 16, 4, true, -Math.PI * 0.42, Math.PI * 0.84),
+        new THREE.MeshPhongMaterial({ color: 0xfdba74, emissive: 0x7c2d12, transparent: true, opacity: 0.56, side: THREE.DoubleSide })
+      );
+      skinArc.rotation.y = -Math.PI / 2;
+      skinGrp.add(skinArc);
+      var skinWire = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.67, 1.67, 2.7, 12, 5, true, -Math.PI * 0.42, Math.PI * 0.84),
+        new THREE.MeshBasicMaterial({ color: 0xffedd5, wireframe: true, transparent: true, opacity: 0.35 })
+      );
+      skinWire.rotation.y = -Math.PI / 2;
+      skinGrp.add(skinWire);
+      skinGrp.visible = false;
+      arenaBarriers.skin = skinGrp;
+      rootArena.add(skinGrp);
+
+      // 2. Sticky Mucus Trap (x = 1.95)
+      var mucusGrp = new THREE.Group();
+      mucusGrp.position.set(1.95, 0.05, 0);
+      var mucusSheet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 2.7, 3.6),
+        new THREE.MeshPhongMaterial({ color: 0x4ade80, emissive: 0x14532d, transparent: true, opacity: 0.55, shininess: 120 })
+      );
+      mucusGrp.add(mucusSheet);
+      for (var mf = 0; mf < 14; mf++) {
+        var frond = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.06, 0.55, 6),
+          new THREE.MeshPhongMaterial({ color: 0x86efac, emissive: 0x166534 })
+        );
+        frond.rotation.z = Math.PI / 2;
+        frond.position.set(-0.28, -1.0 + (mf % 5) * 0.5, -1.35 + Math.floor(mf / 5) * 1.15);
+        mucusGrp.add(frond);
+        mucusFronds.push({ mesh: frond, phase: mf * 0.6 });
+      }
+      mucusGrp.visible = false;
+      arenaBarriers.mucus = mucusGrp;
+      rootArena.add(mucusGrp);
+
+      // 3. Bubbling Stomach Acid (x = 1.05)
+      var acidGrp = new THREE.Group();
+      acidGrp.position.set(1.05, -0.35, 0);
+      var acidWall = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 2.25, 3.5),
+        new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0x854d0e, transparent: true, opacity: 0.52, shininess: 100 })
+      );
+      acidGrp.add(acidWall);
+      for (var ab = 0; ab < 18; ab++) {
+        var bbl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08 + (ab % 3) * 0.035, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
+        );
+        bbl.position.set((Math.random() - 0.5) * 0.4, -1.0 + Math.random() * 2.0, (Math.random() - 0.5) * 3.1);
+        acidGrp.add(bbl);
+        acidBubbles.push({ mesh: bbl, speed: 0.8 + Math.random() * 0.9 });
+      }
+      acidGrp.visible = false;
+      arenaBarriers.acid = acidGrp;
+      rootArena.add(acidGrp);
+
+      // 4. Boil / Filter Water Shield (x = -2.35)
+      var boilGrp = new THREE.Group();
+      boilGrp.position.set(-2.35, -0.1, 0);
+      var filterRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.55, 0.1, 12, 32),
+        new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0284c7 })
+      );
+      filterRing.rotation.y = Math.PI / 2;
+      boilGrp.add(filterRing);
+      var filterMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(1.5, 24),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      filterMesh.rotation.y = Math.PI / 2;
+      boilGrp.add(filterMesh);
+      var heatCoil = new THREE.Mesh(
+        new THREE.TorusGeometry(1.2, 0.075, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      heatCoil.rotation.y = Math.PI / 2;
+      heatCoil.position.x = -0.22;
+      boilGrp.add(heatCoil);
+      boilGrp.visible = false;
+      arenaBarriers.boil = boilGrp;
+      rootArena.add(boilGrp);
+
+      // 5. Soap & Water Bubble Curtain (x = -1.35)
+      var soapGrp = new THREE.Group();
+      soapGrp.position.set(-1.35, -0.05, 0);
+      var soapFilm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 2.8, 3.7),
+        new THREE.MeshPhongMaterial({ color: 0x7dd3fc, emissive: 0x0369a1, transparent: true, opacity: 0.3, shininess: 140 })
+      );
+      soapGrp.add(soapFilm);
+      for (var sb = 0; sb < 22; sb++) {
+        var sbMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11 + (sb % 4) * 0.04, 12, 10),
+          new THREE.MeshPhongMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, transparent: true, opacity: 0.65, shininess: 150 })
+        );
+        sbMesh.position.set((Math.random() - 0.5) * 0.45, -1.2 + Math.random() * 2.4, (Math.random() - 0.5) * 3.3);
+        soapGrp.add(sbMesh);
+        soapBubbles.push({ mesh: sbMesh, speed: 0.45 + Math.random() * 0.65, phase: Math.random() * 6.28 });
+      }
+      soapGrp.visible = false;
+      arenaBarriers.soap = soapGrp;
+      rootArena.add(soapGrp);
+
+      // 6. Mosquito Net & Repellent Dome (x = -0.35)
+      var netGrp = new THREE.Group();
+      netGrp.position.set(-0.35, 0, 0);
+      var netPane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.9, 3.1, 14, 12),
+        new THREE.MeshBasicMaterial({ color: 0xc4b5fd, wireframe: true, transparent: true, opacity: 0.68, side: THREE.DoubleSide })
+      );
+      netPane.rotation.y = Math.PI / 2;
+      netGrp.add(netPane);
+      var netAura = new THREE.Mesh(
+        new THREE.RingGeometry(1.2, 1.38, 32),
+        new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+      );
+      netAura.rotation.y = Math.PI / 2;
+      netAura.position.x = -0.25;
+      netGrp.add(netAura);
+      netGrp.visible = false;
+      arenaBarriers.net = netGrp;
+      rootArena.add(netGrp);
+
+      // --- THREAT POOL (12 Live Moving 3D Pathogens / Mosquitoes) ---
+      for (var ti = 0; ti < 12; ti++) {
+        var tGroup = buildThreatUnit();
+        rootArena.add(tGroup);
+        threatPool.push({
+          group: tGroup,
+          x: -4.2 + (ti / 12) * 8.2,
+          y: (Math.random() - 0.5) * 1.4,
+          z: (Math.random() - 0.5) * 2.5,
+          speed: 1.55 + Math.random() * 0.85,
+          phase: Math.random() * 6.28,
+          lane: ti % 3
+        });
+      }
+
+      // --- INTERCEPTION BURST POOL ---
+      for (var bi = 0; bi < 10; bi++) {
+        var bMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
+        );
+        bMesh.visible = false;
+        rootArena.add(bMesh);
+        burstPool.push({ mesh: bMesh, life: 0, maxLife: 0.35 });
+      }
+    }
+
+    function buildThreatUnit() {
+      var g = new THREE.Group();
+
+      // Sub-model A: Microbe orb/rod (for water, food, sneeze)
+      var orb = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.22, 0),
+        new THREE.MeshPhongMaterial({ color: 0xf43f5e, emissive: 0x881337, shininess: 90 })
+      );
+      orb.name = 'microbeOrb';
+      g.add(orb);
+
+      // Sub-model B: Sculpted 3D Dusk Mosquito Vector carrying glowing parasite payload
+      var mosq = new THREE.Group();
+      mosq.name = 'mosquitoModel';
+      var body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.08, 0.52, 8),
+        new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x4c1d95 })
+      );
+      body.rotation.z = Math.PI / 2;
+      mosq.add(body);
+
+      var proboscis = new THREE.Mesh(
+        new THREE.ConeGeometry(0.025, 0.32, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      proboscis.rotation.z = -Math.PI / 2;
+      proboscis.position.x = 0.42;
+      mosq.add(proboscis);
+
+      // Glowing malaria parasite payload under mosquito
+      var payload = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc })
+      );
+      payload.position.set(0.06, -0.11, 0);
+      mosq.add(payload);
+
+      var wingMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+      var wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.45), wingMat);
+      wingL.position.set(0, 0.14, 0.18);
+      wingL.name = 'wingL';
+      mosq.add(wingL);
+
+      var wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.45), wingMat);
+      wingR.position.set(0, 0.14, -0.18);
+      wingR.name = 'wingR';
+      mosq.add(wingR);
+
+      mosq.visible = false;
+      g.add(mosq);
+      return g;
+    }
+
+    function triggerBurst(pos, colourHex) {
+      for (var i = 0; i < burstPool.length; i++) {
+        if (burstPool[i].life <= 0) {
+          burstPool[i].life = burstPool[i].maxLife;
+          burstPool[i].mesh.position.copy(pos);
+          burstPool[i].mesh.scale.setScalar(1);
+          burstPool[i].mesh.material.color.setHex(colourHex);
+          burstPool[i].mesh.material.opacity = 0.9;
+          burstPool[i].mesh.visible = true;
+          break;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. LOGIC: PROTECTION SCORE, SCENE SYNC & ANTI-SPOILER MODE CONTROL
+    // =========================================================================
+    function isArenaVisualActive() {
+      if (state.mode === 'arena') return true;
+      if (state.mode === 'arcade' && !state.arcadeFinished) {
+        return ARCADE_CASES[state.arcadeIndex].stageType === 'arena';
+      }
+      return false;
+    }
+
+    function computeProtectionScore() {
+      var rData = ROUTE_DATA[state.route];
+      var total = 0;
+      var keys = Object.keys(state.barriers);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (state.barriers[k] && rData.effective[k]) {
+          total += rData.effective[k];
+        }
+      }
+      if (rData.comboBonus) {
+        var p = rData.comboBonus.pair;
+        if (state.barriers[p[0]] && state.barriers[p[1]]) {
+          total = Math.max(total, rData.comboBonus.total);
+        }
+      }
+      return Math.min(100, total);
+    }
+
+    function getActiveBlockingBarrierForRoute(routeKey) {
+      // Returns ordered list of { key, x, colour, sfx } that can intercept threats on this route
+      var list = [];
+      var eff = ROUTE_DATA[routeKey].effective;
+      if (state.barriers.boil && eff.boil > 0) list.push({ key: 'boil', x: -2.35, colour: 0x38bdf8, sfx: 'zap', chance: eff.boil / 100 });
+      if (state.barriers.soap && eff.soap > 0) list.push({ key: 'soap', x: -1.35, colour: 0x7dd3fc, sfx: 'pop', chance: eff.soap / 100 });
+      if (state.barriers.net && eff.net > 0) list.push({ key: 'net', x: -0.35, colour: 0xc084fc, sfx: 'zap', chance: eff.net / 100 });
+      if (state.barriers.acid && eff.acid > 0) list.push({ key: 'acid', x: 1.05, colour: 0xfacc15, sfx: 'fizz', chance: eff.acid / 100 });
+      if (state.barriers.mucus && eff.mucus > 0) list.push({ key: 'mucus', x: 1.95, colour: 0x4ade80, sfx: 'pop', chance: eff.mucus / 100 });
+      if (state.barriers.skin && eff.skin > 0) list.push({ key: 'skin', x: 2.95, colour: 0xfdba74, sfx: 'zap', chance: eff.skin / 100 });
+      return list;
+    }
+
+    function applySceneVisibility() {
+      if (!rootMicroscope || !rootArena) return;
+      var arenaActive = isArenaVisualActive();
+      rootMicroscope.visible = !arenaActive;
+      rootArena.visible = arenaActive;
+
+      if (!arenaActive) {
+        var pKeys = Object.keys(pathogenMeshes);
+        for (var i = 0; i < pKeys.length; i++) {
+          var k = pKeys[i];
+          pathogenMeshes[k].visible = (k === state.pathogen);
+        }
+        hostGroup.visible = state.hostAnim;
+        for (var td = 0; td < hostTransferDots.length; td++) {
+          hostTransferDots[td].mesh.visible = state.hostAnim;
+        }
+        applyXrayMaterials();
+      } else {
+        var rKeys = Object.keys(arenaEmitters);
+        for (var j = 0; j < rKeys.length; j++) {
+          arenaEmitters[rKeys[j]].visible = (rKeys[j] === state.route);
+        }
+        var bKeys = Object.keys(arenaBarriers);
+        for (var m = 0; m < bKeys.length; m++) {
+          arenaBarriers[bKeys[m]].visible = !!state.barriers[bKeys[m]];
+        }
+        // Style threat pool for active route
+        var isMosq = (state.route === 'mosquito');
+        var orbColour = state.route === 'water' ? 0x10b981 : (state.route === 'food' ? 0x22d3ee : 0xf43f5e);
+        for (var t = 0; t < threatPool.length; t++) {
+          var orb = threatPool[t].group.getObjectByName('microbeOrb');
+          var mosq = threatPool[t].group.getObjectByName('mosquitoModel');
+          if (orb) {
+            orb.visible = !isMosq;
+            orb.material.color.setHex(orbColour);
+          }
+          if (mosq) mosq.visible = isMosq;
+        }
+      }
+    }
+
+    function applyXrayMaterials() {
+      var pKeys = Object.keys(pathogenMeshes);
+      for (var i = 0; i < pKeys.length; i++) {
+        pathogenMeshes[pKeys[i]].traverse(function (obj) {
+          if (obj.isMesh && obj.userData && obj.userData.xrayTarget && obj.material) {
+            obj.material.wireframe = state.xray;
+            obj.material.opacity = state.xray ? 0.42 : 0.72;
+          }
+        });
+      }
+    }
+
+    function updateHUDAndPanels() {
+      // Mode pill styling
+      var pills = [
+        { el: dom.btnModeMicroscope, id: 'microscope' },
+        { el: dom.btnModeArena, id: 'arena' },
+        { el: dom.btnModeArcade, id: 'arcade' }
+      ];
+      for (var i = 0; i < pills.length; i++) {
+        if (pills[i].id === state.mode) {
+          pills[i].el.classList.add('mode-pill-active');
+        } else {
+          pills[i].el.classList.remove('mode-pill-active');
+        }
+      }
+
+      dom.panelMicroscope.classList.toggle('hidden', state.mode !== 'microscope');
+      dom.panelArena.classList.toggle('hidden', state.mode !== 'arena');
+      dom.panelArcade.classList.toggle('hidden', state.mode !== 'arcade');
+
+      // STRICT ANTI-SPOILER LOCK CHECK
+      var spoilerLocked = (state.mode === 'arcade' && !state.arcadeAnswered && !state.arcadeFinished);
+      dom.lowerExplorerSection.classList.toggle('hidden', spoilerLocked);
+      dom.arcadeSpoilerBanner.classList.toggle('hidden', !spoilerLocked);
+      var sandboxControls = document.querySelectorAll('.pathogen-btn, .route-btn, .barrier-btn, #btnHostAnim, #btnXrayToggle, #zoomSlider, #btnClearBarriers, #btnSurgeWave');
+      for (var scIdx = 0; scIdx < sandboxControls.length; scIdx++) {
+        sandboxControls[scIdx].disabled = spoilerLocked;
+      }
+
+      // Update Top-Left 3D Stage HUD
+      if (spoilerLocked) {
+        dom.hudIcon.textContent = '🔒';
+        dom.hudSubLabel.textContent = 'Detective Case ' + (state.arcadeIndex + 1) + ' of ' + ARCADE_CASES.length;
+        dom.hudMainTitle.textContent = '🔒 Bio-Scan Active';
+        dom.hudStatA.textContent = '🕵️ Identity Masked';
+        dom.hudStatB.textContent = '🖱️ Orbit 3D Specimen';
+        dom.hudArenaMeter.classList.add('hidden');
+      } else if (state.mode === 'arcade') {
+        var curCase = ARCADE_CASES[state.arcadeIndex];
+        dom.hudIcon.textContent = '✅';
+        dom.hudSubLabel.textContent = '3D Bio-Proof Unlocked';
+        dom.hudMainTitle.textContent = state.arcadeFinished ? 'Detective Lab Complete!' : (curCase ? curCase.revealHud : 'Detective Lab Complete!');
+        dom.hudStatA.textContent = '🏆 Score: ' + state.arcadeScore + ' / ' + ARCADE_CASES.length;
+        dom.hudStatB.textContent = '✨ Proof Active';
+        dom.hudArenaMeter.classList.add('hidden');
+      } else if (state.mode === 'microscope') {
+        var pd = PATHOGEN_DATA[state.pathogen];
+        dom.hudIcon.textContent = pd.icon;
+        dom.hudSubLabel.textContent = '3D Bio-Microscope';
+        dom.hudMainTitle.textContent = pd.name;
+        var zoomMult = Math.round((state.zoomLevel / 55) * parseInt(pd.scaleText.replace(/[^0-9]/g, ''), 10));
+        dom.hudStatA.textContent = '🔍 Zoom: ' + zoomMult.toLocaleString('en-GB') + '×';
+        dom.hudStatB.textContent = state.hostAnim ? '🧬 Host Link: Active' : '🧬 Host View: Off';
+        dom.hudArenaMeter.classList.add('hidden');
+
+        // Secret card
+        dom.secretTag.textContent = pd.tag;
+        dom.secretBody.textContent = pd.secret;
+        dom.secretExamples.textContent = pd.examples;
+        dom.zoomReadout.textContent = zoomMult.toLocaleString('en-GB') + '×';
+        dom.hostBtnLabel.textContent = state.hostAnim ? 'Stop Host Link' : 'Animate Host Link';
+        dom.xrayBtnLabel.textContent = state.xray ? 'X-Ray Glow: On' : 'X-Ray Glow: Off';
+      } else {
+        var rd = ROUTE_DATA[state.route];
+        state.protectionScore = computeProtectionScore();
+        if (state.protectionScore >= 100) {
+          state.hitPerfectShield = true;
+        }
+        dom.hudIcon.textContent = rd.icon;
+        dom.hudSubLabel.textContent = '3D Defence Arena';
+        dom.hudMainTitle.textContent = rd.name;
+        dom.hudStatA.textContent = '⚠️ ' + rd.threatLabel;
+        dom.hudStatB.textContent = state.protectionScore >= 100 ? '🛡️ Fully Protected!' : '🛡️ Active Shield: ' + state.protectionScore + '%';
+        dom.hudArenaMeter.classList.remove('hidden');
+        dom.hudProtectPct.textContent = state.protectionScore + '%';
+        dom.hudProtectPct.className = 'font-display text-2xl font-bold ' + (state.protectionScore >= 85 ? 'text-emerald-300' : (state.protectionScore >= 40 ? 'text-amber-300' : 'text-rose-400'));
+        dom.hudInterceptCount.textContent = state.intercepted + ' blocked';
+
+        dom.arenaProgressBar.style.width = state.protectionScore + '%';
+        if (state.protectionScore >= 100) {
+          dom.arenaScoreLabel.textContent = '100% — Host Protected!';
+          dom.arenaScoreLabel.className = 'text-emerald-300 font-bold';
+          dom.arenaSecretText.textContent = rd.successText;
+        } else if (state.protectionScore >= 50) {
+          dom.arenaScoreLabel.textContent = state.protectionScore + '% — Partial Shield';
+          dom.arenaScoreLabel.className = 'text-amber-300 font-bold';
+          dom.arenaSecretText.textContent = rd.baseHint;
+        } else {
+          dom.arenaScoreLabel.textContent = state.protectionScore + '% — Vulnerable!';
+          dom.arenaScoreLabel.className = 'text-rose-300 font-bold';
+          dom.arenaSecretText.textContent = rd.baseHint;
+        }
+      }
+
+      // Sync button active highlights
+      var pBtns = document.querySelectorAll('.pathogen-btn');
+      for (var pb = 0; pb < pBtns.length; pb++) {
+        pBtns[pb].classList.toggle('pathogen-on', pBtns[pb].getAttribute('data-pathogen') === state.pathogen);
+      }
+      var rBtns = document.querySelectorAll('.route-btn');
+      for (var rb = 0; rb < rBtns.length; rb++) {
+        rBtns[rb].classList.toggle('route-on', rBtns[rb].getAttribute('data-route') === state.route);
+      }
+      var bBtns = document.querySelectorAll('.barrier-btn');
+      for (var bb = 0; bb < bBtns.length; bb++) {
+        var bKey = bBtns[bb].getAttribute('data-barrier');
+        bBtns[bb].classList.toggle('barrier-on', !!state.barriers[bKey]);
+      }
+
+      dom.headerScoreChip.textContent = state.arcadeScore + '/' + ARCADE_CASES.length;
+      updateBadgesUI();
+    }
+
+    function updateBadgesUI() {
+      var visitedCount = Object.keys(state.visitedPathogens).length;
+      dom.badgeMicrobesStatus.textContent = visitedCount >= 4 ? 'Unlocked! All 4 inspected' : 'Inspect all 4 pathogens (' + visitedCount + '/4)';
+      setBadgeUnlock(dom.badgeMicrobes, visitedCount >= 4);
+
+      dom.badgeHostStatus.textContent = state.usedHostAnim ? 'Unlocked! Host link observed' : 'Run Host Transmission animation';
+      setBadgeUnlock(dom.badgeHost, state.usedHostAnim);
+
+      dom.badgeShieldStatus.textContent = state.hitPerfectShield ? 'Unlocked! 100% Protection achieved' : 'Reach 100% protection in Arena';
+      setBadgeUnlock(dom.badgeShield, state.hitPerfectShield);
+
+      dom.badgeDetectiveStatus.textContent = state.finishedArcade ? 'Unlocked! Score ' + state.arcadeScore + '/8' : 'Complete 8-Round Detective Arcade';
+      setBadgeUnlock(dom.badgeDetective, state.finishedArcade);
+    }
+
+    function setBadgeUnlock(el, unlocked) {
+      if (unlocked) {
+        el.classList.remove('opacity-60', 'border-slate-700');
+        el.classList.add('border-emerald-400/60', 'bg-emerald-950/35');
+      } else {
+        el.classList.add('opacity-60', 'border-slate-700');
+        el.classList.remove('border-emerald-400/60', 'bg-emerald-950/35');
+      }
+    }
+
+    // =========================================================================
+    // 7. DETECTIVE ARCADE CONTROLLER (8 ROUNDS, ANTI-SPOILER + 3D PROOF)
+    // =========================================================================
+    function startArcadeRound(index) {
+      state.arcadeIndex = index;
+      state.arcadeAnswered = false;
+      state.arcadeFinished = false;
+      var c = ARCADE_CASES[index];
+
+      // Configure 3D scene for this mystery case
+      if (c.stageType === 'microscope') {
+        state.pathogen = c.pathogen;
+        state.hostAnim = !!c.hostAnim;
+      } else {
+        state.route = c.route;
+        resetBarriers();
+        for (var i = 0; i < c.initialBarriers.length; i++) {
+          state.barriers[c.initialBarriers[i]] = true;
+        }
+      }
+      state.protectionScore = computeProtectionScore();
+
+      applySceneVisibility();
+      setCameraPreset('3d');
+
+      dom.arcadeCaseBox.classList.remove('hidden');
+      dom.arcadeSummaryBox.classList.add('hidden');
+      dom.arcadeRoundTitle.textContent = 'Case ' + (index + 1) + ' of ' + ARCADE_CASES.length;
+      dom.arcadeScoreBadge.textContent = 'Score: ' + state.arcadeScore + ' / ' + ARCADE_CASES.length;
+      dom.arcadeStreakBadge.textContent = '🔥 ' + state.arcadeStreak;
+      dom.arcadeLockPill.textContent = '🔒 Bio-Scan Active — Fact Sheets Hidden';
+      dom.arcadeLockPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40';
+      dom.arcadeClueText.textContent = c.clue;
+      dom.arcadeFeedback.classList.add('hidden');
+      dom.btnNextCase.classList.add('hidden');
+
+      renderArcadeDots();
+
+      // Render 4 answer buttons
+      dom.arcadeOptions.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < c.options.length; o++) {
+        (function (optIndex) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tactile-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-sky-400/30 bg-slate-800/85 hover:bg-sky-500/20 text-xs sm:text-sm font-semibold text-white flex items-center gap-2.5';
+          var badge = document.createElement('span');
+          badge.className = 'w-6 h-6 rounded-lg bg-sky-500/25 text-sky-200 font-display font-bold text-xs flex items-center justify-center shrink-0';
+          badge.textContent = letters[optIndex];
+          var txt = document.createElement('span');
+          txt.textContent = c.options[optIndex];
+          btn.appendChild(badge);
+          btn.appendChild(txt);
+          btn.addEventListener('click', function () {
+            submitArcadeAnswer(optIndex);
+          });
+          dom.arcadeOptions.appendChild(btn);
+        })(o);
+      }
+
+      updateHUDAndPanels();
+    }
+
+    function submitArcadeAnswer(chosenIndex) {
+      if (state.arcadeAnswered) return;
+      state.arcadeAnswered = true;
+      var c = ARCADE_CASES[state.arcadeIndex];
+      var isCorrect = (chosenIndex === c.correctIndex);
+
+      if (isCorrect) {
+        state.arcadeScore += 1;
+        state.arcadeStreak += 1;
+        playChime();
+      } else {
+        state.arcadeStreak = 0;
+        playBuzzer();
+      }
+
+      // Style option buttons and disable further clicks
+      var btns = dom.arcadeOptions.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].disabled = true;
+        if (i === c.correctIndex) {
+          btns[i].classList.remove('bg-slate-800/85', 'border-sky-400/30');
+          btns[i].classList.add('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-100');
+        } else if (i === chosenIndex && !isCorrect) {
+          btns[i].classList.remove('bg-slate-800/85', 'border-sky-400/30');
+          btns[i].classList.add('bg-rose-500/30', 'border-rose-400', 'text-rose-100');
+        }
+      }
+
+      // ANIMATE 3D PROOF ON THE LIVE STAGE!
+      if (c.stageType === 'microscope') {
+        state.hostAnim = !!c.proofHostAnim;
+      } else {
+        resetBarriers();
+        for (var b = 0; b < c.proofBarriers.length; b++) {
+          state.barriers[c.proofBarriers[b]] = true;
+        }
+        state.surgeBoost = 1.6;
+      }
+      applySceneVisibility();
+
+      // Unlock feedback card
+      dom.arcadeLockPill.textContent = '🔓 Bio-Proof Unlocked!';
+      dom.arcadeLockPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/45';
+
+      dom.arcadeFeedback.classList.remove('hidden');
+      if (isCorrect) {
+        dom.arcadeFeedback.className = 'rounded-2xl p-3.5 border border-emerald-400/50 bg-emerald-950/55 text-emerald-100 text-xs sm:text-sm leading-relaxed space-y-1';
+        dom.arcadeFeedback.innerHTML = '<div class="font-display font-bold text-emerald-300">✅ Correct! Watch the 3D Proof live on stage!</div><div>' + c.explanation + '</div>';
+      } else {
+        dom.arcadeFeedback.className = 'rounded-2xl p-3.5 border border-amber-400/50 bg-amber-950/50 text-amber-100 text-xs sm:text-sm leading-relaxed space-y-1';
+        dom.arcadeFeedback.innerHTML = '<div class="font-display font-bold text-amber-300">💡 Good try! Answer: ' + c.options[c.correctIndex] + '</div><div>' + c.explanation + '</div>';
+      }
+
+      dom.arcadeScoreBadge.textContent = 'Score: ' + state.arcadeScore + ' / ' + ARCADE_CASES.length;
+      dom.arcadeStreakBadge.textContent = '🔥 ' + state.arcadeStreak;
+      dom.btnNextCase.classList.remove('hidden');
+      dom.btnNextCase.textContent = (state.arcadeIndex === ARCADE_CASES.length - 1) ? 'View Detective Report 🏆' : 'Next Case →';
+
+      renderArcadeDots();
+      updateHUDAndPanels();
+    }
+
+    function showArcadeSummary() {
+      state.arcadeFinished = true;
+      state.finishedArcade = true;
+      playChime();
+      dom.arcadeCaseBox.classList.add('hidden');
+      dom.arcadeSummaryBox.classList.remove('hidden');
+
+      var s = state.arcadeScore;
+      var rank = s >= 7 ? 'Chief Microbe Detective!' : (s >= 5 ? 'Bio-Defence Ranger!' : 'Junior Lab Explorer!');
+      dom.summaryTrophy.textContent = s >= 7 ? '🏆' : (s >= 5 ? '🥈' : '🔬');
+      dom.summaryRank.textContent = rank;
+      dom.summaryText.textContent = 'You solved ' + s + ' out of ' + ARCADE_CASES.length + ' bio-defence cases! You explored all 4 pathogen groups, natural human defences (skin, sticky mucus, stomach acid), smart hygiene shields, and mosquito vectors.';
+      updateHUDAndPanels();
+    }
+
+    function renderArcadeDots() {
+      dom.arcadeDots.innerHTML = '';
+      for (var i = 0; i < ARCADE_CASES.length; i++) {
+        var dot = document.createElement('div');
+        var cls = 'h-2 flex-1 rounded-full transition-all ';
+        if (i < state.arcadeIndex) {
+          cls += 'bg-teal-400';
+        } else if (i === state.arcadeIndex) {
+          cls += state.arcadeAnswered ? 'bg-emerald-400' : 'bg-amber-400';
+        } else {
+          cls += 'bg-slate-700';
+        }
+        dot.className = cls;
+        dom.arcadeDots.appendChild(dot);
+      }
+    }
+
+    function resetBarriers() {
+      var keys = Object.keys(state.barriers);
+      for (var i = 0; i < keys.length; i++) {
+        state.barriers[keys[i]] = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. LIVE 60 FPS THREE.JS ANIMATION LOOP
+    // =========================================================================
+    var clock = typeof THREE !== 'undefined' ? new THREE.Clock() : null;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock ? clock.getDelta() : 0.016, 0.05);
+      var t = clock ? clock.elapsedTime : 0;
+
+      // Smooth camera preset transitions
+      if (camPosGoal) {
+        camera.position.lerp(camPosGoal, 0.1);
+        if (controls) controls.target.lerp(new THREE.Vector3(camTargetGoal.x, camTargetGoal.y, camTargetGoal.z), 0.1);
+        if (camera.position.distanceTo(camPosGoal) < 0.06) {
+          camPosGoal = null;
+        }
+      }
+      if (controls) controls.update();
+
+      // Rotate ambient dust gently
+      var dust = scene.getObjectByName('ambientDust');
+      if (dust) dust.rotation.y = t * 0.025;
+
+      // --- ANIMATE MICROSCOPE STAGE ---
+      if (rootMicroscope && rootMicroscope.visible) {
+        if (microscopePlate) microscopePlate.rotation.y = t * 0.18;
+
+        var activeP = pathogenMeshes[state.pathogen];
+        if (activeP) {
+          var targetX = state.hostAnim ? -1.45 : (state.pathogen === 'bacterium' ? 0.35 : 0);
+          activeP.position.x += (targetX - activeP.position.x) * 0.1;
+          activeP.position.y = Math.sin(t * 1.6) * 0.12;
+          activeP.rotation.y = t * 0.38;
+
+          // Scale gently with zoom slider (0.72x to 1.38x)
+          var targetScale = 0.72 + (state.zoomLevel / 100) * 0.65;
+          activeP.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.12);
+        }
+
+        // Virus spike pulse
+        if (state.pathogen === 'virus') {
+          for (var vi = 0; vi < virusSpikes.length; vi++) {
+            var s = 1 + Math.sin(t * 3.2 + virusSpikes[vi].userData.phase) * 0.055;
+            virusSpikes[vi].scale.set(1, s, 1);
+          }
+        }
+
+        // Bacterium undulating flagella
+        if (state.pathogen === 'bacterium') {
+          for (var fi = 0; fi < bacteriumFlagella.length; fi++) {
+            var fl = bacteriumFlagella[fi];
+            for (var si = 0; si < fl.segments.length; si++) {
+              var wave = Math.sin(t * 7.5 - si * 0.55 + fl.phase) * (0.04 + si * 0.018);
+              var waveZ = Math.cos(t * 6.5 - si * 0.5 + fl.phase) * (0.03 + si * 0.014);
+              fl.segments[si].position.y = fl.baseY + wave;
+              fl.segments[si].position.z = fl.baseZ + waveZ;
+            }
+          }
+        }
+
+        // Parasite undulating fin & cilia
+        if (state.pathogen === 'parasite') {
+          for (var pf = 0; pf < parasiteFinSegments.length; pf++) {
+            var seg = parasiteFinSegments[pf];
+            seg.mesh.position.z = Math.sin(t * 6.0 + seg.idx * 0.55) * 0.22;
+          }
+          for (var pc = 0; pc < parasiteCilia.length; pc++) {
+            parasiteCilia[pc].mesh.rotation.x = Math.sin(t * 8.0 + parasiteCilia[pc].angle) * 0.35;
+          }
+        }
+
+        // Fungus rising spores
+        if (state.pathogen === 'fungus') {
+          for (var sp = 0; sp < fungusSpores.length; sp++) {
+            var sd = fungusSpores[sp];
+            sd.mesh.position.y += dt * sd.speed;
+            if (sd.mesh.position.y > 2.4) sd.mesh.position.y = -0.35;
+            sd.mesh.position.x = Math.cos(sd.angle + t * 0.4) * sd.radius;
+            sd.mesh.position.z = Math.sin(sd.angle + t * 0.4) * sd.radius;
+          }
+        }
+
+        // Host transmission animation
+        if (state.hostAnim && hostGroup) {
+          hostGroup.rotation.y = -t * 0.25;
+          var pulse = 1 + Math.sin(t * 4.5) * 0.06;
+          hostStressRing.scale.set(pulse, pulse, 1);
+          hostStressRing.lookAt(camera.position);
+          for (var hd = 0; hd < hostTransferDots.length; hd++) {
+            var prog = (t * 0.55 + hostTransferDots[hd].offset) % 1;
+            var hx = -1.2 + prog * 3.85;
+            var hy = Math.sin(prog * Math.PI) * 0.65 * (hd % 2 === 0 ? 1 : -1);
+            var hz = Math.cos(prog * Math.PI * 2 + hd) * 0.35;
+            hostTransferDots[hd].mesh.position.set(hx, hy, hz);
+          }
+        }
+      }
+
+      // --- ANIMATE DEFENCE ARENA ---
+      if (rootArena && rootArena.visible) {
+        if (state.surgeBoost > 0) {
+          state.surgeBoost = Math.max(0, state.surgeBoost - dt * 0.7);
+        }
+        var speedMult = 1 + state.surgeBoost;
+
+        // Animate active barrier visuals
+        if (arenaBarriers.acid && arenaBarriers.acid.visible) {
+          for (var ab = 0; ab < acidBubbles.length; ab++) {
+            acidBubbles[ab].mesh.position.y += dt * acidBubbles[ab].speed;
+            if (acidBubbles[ab].mesh.position.y > 1.05) acidBubbles[ab].mesh.position.y = -1.0;
+          }
+        }
+        if (arenaBarriers.soap && arenaBarriers.soap.visible) {
+          for (var sb = 0; sb < soapBubbles.length; sb++) {
+            soapBubbles[sb].mesh.position.y += dt * soapBubbles[sb].speed;
+            soapBubbles[sb].mesh.position.x = Math.sin(t * 2.5 + soapBubbles[sb].phase) * 0.22;
+            if (soapBubbles[sb].mesh.position.y > 1.35) soapBubbles[sb].mesh.position.y = -1.25;
+          }
+        }
+        if (arenaBarriers.mucus && arenaBarriers.mucus.visible) {
+          for (var mf = 0; mf < mucusFronds.length; mf++) {
+            mucusFronds[mf].mesh.rotation.y = Math.sin(t * 4.5 + mucusFronds[mf].phase) * 0.35;
+          }
+        }
+        if (hostCoreHalo) {
+          hostCoreHalo.rotation.z = t * 0.8;
+        }
+
+        // Move threats & check live 3D interception against deployed barriers
+        var activeBlockers = getActiveBlockingBarrierForRoute(state.route);
+        for (var ti = 0; ti < threatPool.length; ti++) {
+          var th = threatPool[ti];
+          var prevX = th.x;
+          th.x += dt * th.speed * speedMult;
+          th.group.position.set(
+            th.x,
+            th.y + Math.sin(t * 4.0 + th.phase) * 0.22,
+            th.z + Math.cos(t * 2.6 + th.phase) * 0.14
+          );
+          th.group.rotation.y = t * 1.4;
+
+          // Flap mosquito wings
+          if (state.route === 'mosquito') {
+            var mosqM = th.group.getObjectByName('mosquitoModel');
+            if (mosqM) {
+              var wL = mosqM.getObjectByName('wingL');
+              var wR = mosqM.getObjectByName('wingR');
+              var flap = Math.sin(t * 36 + th.phase) * 0.85;
+              if (wL) wL.rotation.x = 0.5 + flap;
+              if (wR) wR.rotation.x = -0.5 - flap;
+            }
+          }
+
+          var interceptedNow = false;
+          for (var bk = 0; bk < activeBlockers.length; bk++) {
+            var bl = activeBlockers[bk];
+            if (prevX < bl.x && th.x >= bl.x) {
+              // Deterministic lane check combined with effectiveness chance (100% during unlocked Arcade 3D Proof)
+              var isArcadeProof = (state.mode === 'arcade' && state.arcadeAnswered);
+              var hitChance = ((state.mode === 'arena' && state.protectionScore >= 100) || isArcadeProof) ? 1.0 : bl.chance;
+              if (Math.random() <= hitChance) {
+                interceptedNow = true;
+                state.intercepted += 1;
+                triggerBurst(th.group.position, bl.colour);
+                if (t - lastHitSoundTime > 0.18) {
+                  lastHitSoundTime = t;
+                  if (bl.sfx === 'fizz') playFizz();
+                  else if (bl.sfx === 'pop') playPop();
+                  else playZap();
+                }
+                if (state.mode === 'arena') {
+                  dom.hudInterceptCount.textContent = state.intercepted + ' blocked';
+                }
+                break;
+              }
+            }
+          }
+
+          if (interceptedNow) {
+            th.x = -4.35 - Math.random() * 0.6;
+            th.y = (Math.random() - 0.5) * 1.4;
+            th.z = (Math.random() - 0.5) * 2.5;
+          } else if (th.x >= 4.05) {
+            // Reached host core!
+            state.breached += 1;
+            triggerBurst(new THREE.Vector3(4.1, th.group.position.y, th.group.position.z), 0xf43f5e);
+            if (hostCoreMat) {
+              hostCoreMat.emissive.setHex(0x9f1239);
+            }
+            th.x = -4.35 - Math.random() * 0.6;
+            th.y = (Math.random() - 0.5) * 1.4;
+            th.z = (Math.random() - 0.5) * 2.5;
+          }
+        }
+
+        // Gently restore host core healthy glow
+        if (hostCoreMat) {
+          var healthyColor = state.protectionScore >= 80 ? 0x059669 : 0x0369a1;
+          hostCoreMat.emissive.lerp(new THREE.Color(healthyColor), 0.08);
+        }
+
+        // Update interception bursts
+        for (var bi = 0; bi < burstPool.length; bi++) {
+          var b = burstPool[bi];
+          if (b.life > 0) {
+            b.life -= dt;
+            var ratio = Math.max(0, b.life / b.maxLife);
+            var sc = 1 + (1 - ratio) * 2.8;
+            b.mesh.scale.setScalar(sc);
+            b.mesh.material.opacity = ratio * 0.9;
+            if (b.life <= 0) b.mesh.visible = false;
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & INITIALISATION
+    // =========================================================================
+    function switchMode(newMode) {
+      playClick();
+      state.mode = newMode;
+      if (newMode === 'arcade') {
+        state.arcadeScore = 0;
+        state.arcadeStreak = 0;
+        startArcadeRound(0);
+        return;
+      }
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+    }
+
+    dom.btnModeMicroscope.addEventListener('click', function () { switchMode('microscope'); });
+    dom.btnModeArena.addEventListener('click', function () { switchMode('arena'); });
+    dom.btnModeArcade.addEventListener('click', function () { switchMode('arcade'); });
+
+    dom.btnMute.addEventListener('click', function () {
+      soundMuted = !soundMuted;
+      dom.btnMute.textContent = soundMuted ? '🔇 Muted' : '🔊 Sound On';
+      if (!soundMuted) playClick();
+    });
+
+    // Camera buttons
+    dom.cam3D.addEventListener('click', function () { setCameraPreset('3d'); });
+    dom.camFront.addEventListener('click', function () { setCameraPreset('front'); });
+    dom.camTop.addEventListener('click', function () { setCameraPreset('top'); });
+    dom.camReset.addEventListener('click', function () { setCameraPreset('reset'); });
+
+    // Pathogen picker buttons
+    var pathogenButtons = document.querySelectorAll('.pathogen-btn');
+    for (var i = 0; i < pathogenButtons.length; i++) {
+      pathogenButtons[i].addEventListener('click', function () {
+        if (state.mode !== 'microscope') return;
+        playClick();
+        state.pathogen = this.getAttribute('data-pathogen');
+        state.visitedPathogens[state.pathogen] = true;
+        applySceneVisibility();
+        updateHUDAndPanels();
+      });
+    }
+
+    // Host Transmission toggle
+    dom.btnHostAnim.addEventListener('click', function () {
+      if (state.mode !== 'microscope') return;
+      playClick();
+      state.hostAnim = !state.hostAnim;
+      if (state.hostAnim) state.usedHostAnim = true;
+      applySceneVisibility();
+      updateHUDAndPanels();
+    });
+
+    // X-Ray toggle
+    dom.btnXrayToggle.addEventListener('click', function () {
+      if (state.mode !== 'microscope') return;
+      playClick();
+      state.xray = !state.xray;
+      applyXrayMaterials();
+      updateHUDAndPanels();
+    });
+
+    // Zoom slider
+    dom.zoomSlider.addEventListener('input', function () {
+      state.zoomLevel = parseInt(this.value, 10) || 55;
+      updateHUDAndPanels();
+    });
+
+    // Arena route buttons
+    var routeButtons = document.querySelectorAll('.route-btn');
+    for (var r = 0; r < routeButtons.length; r++) {
+      routeButtons[r].addEventListener('click', function () {
+        if (state.mode !== 'arena') return;
+        playClick();
+        state.route = this.getAttribute('data-route');
+        applySceneVisibility();
+        updateHUDAndPanels();
+      });
+    }
+
+    // Arena barrier buttons
+    var barrierButtons = document.querySelectorAll('.barrier-btn');
+    for (var b = 0; b < barrierButtons.length; b++) {
+      barrierButtons[b].addEventListener('click', function () {
+        if (state.mode !== 'arena') return;
+        var key = this.getAttribute('data-barrier');
+        state.barriers[key] = !state.barriers[key];
+        if (state.barriers[key]) {
+          if (key === 'acid') playFizz();
+          else if (key === 'soap' || key === 'mucus') playPop();
+          else playZap();
+        } else {
+          playClick();
+        }
+        applySceneVisibility();
+        updateHUDAndPanels();
+      });
+    }
+
+    dom.btnClearBarriers.addEventListener('click', function () {
+      if (state.mode !== 'arena') return;
+      playClick();
+      resetBarriers();
+      applySceneVisibility();
+      updateHUDAndPanels();
+    });
+
+    dom.btnSurgeWave.addEventListener('click', function () {
+      if (state.mode !== 'arena') return;
+      playSurge();
+      state.surgeBoost = 1.9;
+    });
+
+    // Arcade navigation
+    dom.btnNextCase.addEventListener('click', function () {
+      playClick();
+      if (state.arcadeIndex + 1 < ARCADE_CASES.length) {
+        startArcadeRound(state.arcadeIndex + 1);
+      } else {
+        showArcadeSummary();
+      }
+    });
+
+    dom.btnReplayArcade.addEventListener('click', function () {
+      playClick();
+      state.arcadeScore = 0;
+      state.arcadeStreak = 0;
+      startArcadeRound(0);
+    });
+
+    dom.btnReturnFreeplay.addEventListener('click', function () {
+      switchMode('microscope');
+    });
+
+    // Lower explorer tabs
+    var explorerTabs = document.querySelectorAll('.explorer-tab');
+    for (var et = 0; et < explorerTabs.length; et++) {
+      explorerTabs[et].addEventListener('click', function () {
+        playClick();
+        var target = this.getAttribute('data-tab');
+        for (var k = 0; k < explorerTabs.length; k++) {
+          explorerTabs[k].classList.remove('explorer-tab-active');
+          explorerTabs[k].classList.add('bg-slate-800/80', 'text-sky-100');
+        }
+        this.classList.add('explorer-tab-active');
+        this.classList.remove('bg-slate-800/80', 'text-sky-100');
+        dom.tabExplore.classList.toggle('hidden', target !== 'explore');
+        dom.tabCompare.classList.toggle('hidden', target !== 'compare');
+        dom.tabBadges.classList.toggle('hidden', target !== 'badges');
+      });
+    }
+
+    // Quick jump buttons from Lower Explorer cards
+    var jumpBtns = document.querySelectorAll('[data-jump-pathogen]');
+    for (var jb = 0; jb < jumpBtns.length; jb++) {
+      jumpBtns[jb].addEventListener('click', function () {
+        var p = this.getAttribute('data-jump-pathogen');
+        state.mode = 'microscope';
+        state.pathogen = p;
+        state.visitedPathogens[p] = true;
+        playClick();
+        applySceneVisibility();
+        setCameraPreset('3d');
+        updateHUDAndPanels();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    dom.btnTryMosquitoArena.addEventListener('click', function () {
+      state.mode = 'arena';
+      state.route = 'mosquito';
+      resetBarriers();
+      state.barriers.skin = true;
+      playClick();
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Boot 3D Lab
+    initThree();
+    updateHUDAndPanels();
+  })();
+  </script>
+</body>
+</html>

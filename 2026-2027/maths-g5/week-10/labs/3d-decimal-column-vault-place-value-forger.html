@@ -1,0 +1,2967 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Decimal Column Vault &amp; Place-Value Forger — Cambridge Stage 6 Maths Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+      color: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 25%, #172554 0%, #0b1120 62%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    input[type="range"].vault-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].vault-slider.gold-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(217, 119, 6, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.gold-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(217, 119, 6, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.cyan-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #0891b2;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(8, 145, 178, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.cyan-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #0891b2;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(8, 145, 178, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.emerald-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #059669;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(5, 150, 105, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.emerald-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #059669;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(5, 150, 105, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.magenta-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #c026d3;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(192, 38, 211, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.magenta-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #c026d3;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(192, 38, 211, 0.5);
+      cursor: pointer;
+    }
+    @keyframes shieldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(6, 182, 212, 0); }
+    }
+    .pulse-shield {
+      animation: shieldPulse 1.6s infinite;
+    }
+    @keyframes vaultGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 70, 239, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(217, 70, 239, 0); }
+    }
+    .pulse-forge {
+      animation: vaultGlow 1.7s infinite;
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b border-indigo-900/70 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-cyan-400 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-cyan-500/25 text-slate-950 font-display font-bold text-xl">
+          0.1
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Decimal Column Vault &amp; Place-Value Forger
+          </h1>
+          <p class="text-xs text-cyan-300 font-medium">
+            Cambridge Stage 6 Maths (6Np.03 &amp; 6Nf.09) · Week 10: Addition &amp; Subtraction of Decimals
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnVault" type="button" onclick="setMode('vault')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 shadow">
+            Vault (+ / −)
+          </button>
+          <button id="modeBtnRegroup" type="button" onclick="setMode('regroup')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            Regrouper (6Np.03)
+          </button>
+          <button id="modeBtnArcade" type="button" onclick="setMode('arcade')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            Arcade (8 Rounds)
+          </button>
+        </div>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL DECIMAL VAULT STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[500px] sm:min-h-[560px]">
+          <canvas id="vaultCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95">
+            <div class="text-4xl mb-3">🧊</div>
+            <h2 class="text-xl font-bold mb-2">3D Vault Canvas Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still explore the Place-Value Strip, Flexible Regrouper, and 8-Round Decimal Vault Arcade using the control panel!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: ACTIVE EQUATION & STATUS -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-cyan-500/35 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                  Column Vault
+                </span>
+                <span id="hudEstimatePill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 mono-num">
+                  Est. ≈ 11
+                </span>
+              </div>
+              <div id="hudEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                8.4 + 2.375 = <span class="text-emerald-300">10.775</span>
+              </div>
+            </div>
+
+            <!-- Live Animation Narration Banner -->
+            <div id="hudBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-fuchsia-400/50 text-xs font-semibold text-fuchsia-200 shadow-lg">
+              Ready to forge!
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              3D
+            </button>
+            <button type="button" onclick="setCameraView('front')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Front
+            </button>
+            <button type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Top
+            </button>
+            <button type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 hover:text-amber-200 border border-amber-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: 4-COLUMN LIVE COUNTERS & INTERACTION HINT -->
+          <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300 flex items-center gap-2">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Watch the neon decimal pillar lock columns!</span>
+              </div>
+              <div id="hudActionBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-emerald-500/40 text-xs font-bold text-emerald-300 mono-num">
+                Carry / Borrow: Ready
+              </div>
+            </div>
+
+            <!-- Live 4-Column Readout Bar -->
+            <div class="grid grid-cols-5 gap-1.5 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-1.5 py-1">
+                <div class="text-[10px] font-bold uppercase text-amber-300">Ones (1)</div>
+                <div id="hudColOnes" class="text-sm sm:text-base font-extrabold text-white">8 + 2</div>
+              </div>
+              <div class="rounded-xl bg-sky-500/15 border border-sky-400/40 px-1 py-1 flex flex-col items-center justify-center">
+                <div class="text-[10px] font-bold uppercase text-sky-300">Point</div>
+                <div class="text-lg font-extrabold text-cyan-300 leading-none">•</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-1.5 py-1">
+                <div class="text-[10px] font-bold uppercase text-cyan-300">Tenths (0.1)</div>
+                <div id="hudColTenths" class="text-sm sm:text-base font-extrabold text-white">4 + 3</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-1.5 py-1">
+                <div class="text-[10px] font-bold uppercase text-emerald-300">Hund. (0.01)</div>
+                <div id="hudColHund" class="text-sm sm:text-base font-extrabold text-white">0 + 7</div>
+              </div>
+              <div class="rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/35 px-1.5 py-1">
+                <div class="text-[10px] font-bold uppercase text-fuchsia-300">Thous. (0.001)</div>
+                <div id="hudColThous" class="text-sm sm:text-base font-extrabold text-white">0 + 5</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP -->
+        <div class="bg-white/90 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-500 inline-block shadow-sm"></span> Ones = Gold Cube (1)</div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-sky-400 inline-block shadow-sm ring-2 ring-sky-200"></span> Decimal Pillar (•)</div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-cyan-500 inline-block shadow-sm"></span> Tenths = Cyan Plate (0.1)</div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> Hundredths = Emerald Rod (0.01)</div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-fuchsia-500 inline-block shadow-sm"></span> Thousandths = Magenta Micro-Cube (0.001)</div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: COLUMN VAULT SANDBOX ================= -->
+        <section id="panelVault" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Column Vault Controls</h2>
+              <p class="text-xs text-slate-500">Align decimal points, drop zero shields, and forge!</p>
+            </div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+              <button id="opAddBtn" type="button" onclick="setVaultOperation('add')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow">
+                + Add
+              </button>
+              <button id="opSubBtn" type="button" onclick="setVaultOperation('sub')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:bg-white">
+                − Subtract
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Experiment Presets -->
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Quick Vault Presets</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadVaultPreset('add', 8.4, 1, 2.375, 3)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200">
+                8.4 + 2.375
+              </button>
+              <button type="button" onclick="loadVaultPreset('add', 3.685, 3, 1.478, 3)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200">
+                3.685 + 1.478
+              </button>
+              <button type="button" onclick="loadVaultPreset('sub', 5.0, 2, 1.64, 2)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200">
+                5.00 − 1.64
+              </button>
+              <button type="button" onclick="loadVaultPreset('sub', 4.003, 3, 1.258, 3)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">
+                4.003 − 1.258
+              </button>
+              <button type="button" onclick="loadVaultPreset('sub', 7.2, 1, 3.485, 3)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200">
+                7.2 − 3.485
+              </button>
+              <button type="button" onclick="loadVaultPreset('sub', 6, 0, 2.45, 2)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">
+                6 − 2.45
+              </button>
+            </div>
+          </div>
+
+          <!-- Number A Controls -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Number A (Back Tier)</span>
+              <div class="flex items-center gap-2">
+                <span id="valADisplay" class="text-lg font-display font-bold text-slate-900 mono-num">8.4</span>
+                <select id="dpASelect" onchange="onDpChange('A', this.value)" aria-label="Decimal places shown for Number A" class="text-[11px] font-bold bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700">
+                  <option value="0">0 d.p.</option>
+                  <option value="1" selected>1 d.p.</option>
+                  <option value="2">2 d.p.</option>
+                  <option value="3">3 d.p.</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <label for="sliderA0" class="block text-[10px] font-bold text-amber-700 mb-0.5">Ones: <span id="lblA0">8</span></label>
+                <input id="sliderA0" type="range" min="0" max="9" value="8" oninput="onVaultSlider('A', 0, this.value)" class="w-full vault-slider gold-slider" />
+              </div>
+              <div>
+                <label for="sliderA1" class="block text-[10px] font-bold text-cyan-700 mb-0.5">Tenths: <span id="lblA1">4</span></label>
+                <input id="sliderA1" type="range" min="0" max="9" value="4" oninput="onVaultSlider('A', 1, this.value)" class="w-full vault-slider cyan-slider" />
+              </div>
+              <div>
+                <label for="sliderA2" class="block text-[10px] font-bold text-emerald-700 mb-0.5">Hund.: <span id="lblA2">0</span></label>
+                <input id="sliderA2" type="range" min="0" max="9" value="0" oninput="onVaultSlider('A', 2, this.value)" class="w-full vault-slider emerald-slider" />
+              </div>
+              <div>
+                <label for="sliderA3" class="block text-[10px] font-bold text-fuchsia-700 mb-0.5">Thous.: <span id="lblA3">0</span></label>
+                <input id="sliderA3" type="range" min="0" max="9" value="0" oninput="onVaultSlider('A', 3, this.value)" class="w-full vault-slider magenta-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Number B Controls -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">Number B (Front Tier)</span>
+              <div class="flex items-center gap-2">
+                <span id="valBDisplay" class="text-lg font-display font-bold text-slate-900 mono-num">2.375</span>
+                <select id="dpBSelect" onchange="onDpChange('B', this.value)" aria-label="Decimal places shown for Number B" class="text-[11px] font-bold bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-700">
+                  <option value="0">0 d.p.</option>
+                  <option value="1">1 d.p.</option>
+                  <option value="2">2 d.p.</option>
+                  <option value="3" selected>3 d.p.</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <label for="sliderB0" class="block text-[10px] font-bold text-amber-700 mb-0.5">Ones: <span id="lblB0">2</span></label>
+                <input id="sliderB0" type="range" min="0" max="9" value="2" oninput="onVaultSlider('B', 0, this.value)" class="w-full vault-slider gold-slider" />
+              </div>
+              <div>
+                <label for="sliderB1" class="block text-[10px] font-bold text-cyan-700 mb-0.5">Tenths: <span id="lblB1">3</span></label>
+                <input id="sliderB1" type="range" min="0" max="9" value="3" oninput="onVaultSlider('B', 1, this.value)" class="w-full vault-slider cyan-slider" />
+              </div>
+              <div>
+                <label for="sliderB2" class="block text-[10px] font-bold text-emerald-700 mb-0.5">Hund.: <span id="lblB2">7</span></label>
+                <input id="sliderB2" type="range" min="0" max="9" value="7" oninput="onVaultSlider('B', 2, this.value)" class="w-full vault-slider emerald-slider" />
+              </div>
+              <div>
+                <label for="sliderB3" class="block text-[10px] font-bold text-fuchsia-700 mb-0.5">Thous.: <span id="lblB3">5</span></label>
+                <input id="sliderB3" type="range" min="0" max="9" value="5" oninput="onVaultSlider('B', 3, this.value)" class="w-full vault-slider magenta-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Swap Warning if B > A in Subtraction -->
+          <div id="subSwapAlert" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-amber-900">
+            <span>For subtraction here, Number A should be larger than Number B!</span>
+            <button type="button" onclick="swapVaultNumbers()" class="tactile-btn px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold shrink-0">
+              Swap A &amp; B
+            </button>
+          </div>
+
+          <!-- BIG ACTION FORGE BUTTONS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="shieldBtn" type="button" onclick="dropZeroShields()" class="tactile-btn pulse-shield px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 text-white font-display font-bold text-sm shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-1.5">
+              <span>🛡️</span>
+              <span id="shieldBtnLabel">Drop Placeholder Zeros (0)</span>
+            </button>
+            <button id="forgeActionBtn" type="button" onclick="runVaultForgeAnimation()" class="tactile-btn pulse-forge px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white font-display font-bold text-sm shadow-lg shadow-fuchsia-500/25 flex items-center justify-center gap-1.5">
+              <span id="forgeBtnIcon">⚡</span>
+              <span id="forgeBtnLabel">Fuse &amp; Carry (+)</span>
+            </button>
+          </div>
+
+          <button type="button" onclick="resetVaultStage()" class="tactile-btn w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200">
+            ↺ Reset Blocks to Starting Position
+          </button>
+
+          <!-- ALIGNED COLUMN STRIP -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Aligned Column Blueprint</span>
+              <span id="blueprintStatus" class="text-[11px] font-semibold text-amber-300">Drop 0 shields to align!</span>
+            </div>
+            <div id="columnBlueprint" class="mono-num text-center"></div>
+          </div>
+
+          <!-- MATHS SECRET CARD -->
+          <div id="vaultSecretCard" class="rounded-2xl bg-gradient-to-br from-indigo-50 to-cyan-50 border border-indigo-200 p-3.5">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 mb-1">✨ Maths Secret</div>
+            <p id="vaultSecretText" class="text-xs text-slate-700 leading-relaxed font-medium">
+              Adding trailing zeros after the decimal point (like turning 8.4 into 8.400) never changes the value — it drops protective zero shields into empty columns so every digit lines up cleanly!
+            </p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: FLEXIBLE REGROUPER (6Np.03) ================= -->
+        <section id="panelRegroup" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Flexible Regrouper (6Np.03)</h2>
+              <p class="text-xs text-slate-500">Explode 1 unit into 10 in the column to its right — or fuse 10 back left!</p>
+            </div>
+            <button type="button" onclick="resetRegroupToStandard()" class="tactile-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 border border-slate-200">
+              Reset Standard
+            </button>
+          </div>
+
+          <!-- Regrouper Presets -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="loadRegroupPreset(4.32)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">4.32</button>
+            <button type="button" onclick="loadRegroupPreset(1.05)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200">1.05</button>
+            <button type="button" onclick="loadRegroupPreset(2.406)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200">2.406</button>
+            <button type="button" onclick="loadRegroupPreset(5.00)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200">5.00 (Cross-Zero!)</button>
+            <button type="button" onclick="loadRegroupPreset(3.215)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">3.215</button>
+          </div>
+
+          <!-- Base Number Sliders -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase text-slate-600">Build Base Decimal</span>
+              <span id="regroupTotalBadge" class="text-lg font-display font-bold text-indigo-700 mono-num">4.32</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <label for="regSlider0" class="block text-[10px] font-bold text-amber-700">Ones: <span id="regBase0">4</span></label>
+                <input id="regSlider0" type="range" min="0" max="6" value="4" oninput="onRegroupBaseSlider(0, this.value)" class="w-full vault-slider gold-slider" />
+              </div>
+              <div>
+                <label for="regSlider1" class="block text-[10px] font-bold text-cyan-700">Tenths: <span id="regBase1">3</span></label>
+                <input id="regSlider1" type="range" min="0" max="9" value="3" oninput="onRegroupBaseSlider(1, this.value)" class="w-full vault-slider cyan-slider" />
+              </div>
+              <div>
+                <label for="regSlider2" class="block text-[10px] font-bold text-emerald-700">Hund.: <span id="regBase2">2</span></label>
+                <input id="regSlider2" type="range" min="0" max="9" value="2" oninput="onRegroupBaseSlider(2, this.value)" class="w-full vault-slider emerald-slider" />
+              </div>
+              <div>
+                <label for="regSlider3" class="block text-[10px] font-bold text-fuchsia-700">Thous.: <span id="regBase3">0</span></label>
+                <input id="regSlider3" type="range" min="0" max="9" value="0" oninput="onRegroupBaseSlider(3, this.value)" class="w-full vault-slider magenta-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Interactive Column Explode / Fuse Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Ones -->
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-amber-900">Ones (1)</span>
+                <span id="regCount0" class="text-xl font-display font-bold text-amber-700 mono-num">4</span>
+              </div>
+              <button id="expBtn0" type="button" onclick="explodeRegroupColumn(0)" class="tactile-btn w-full py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow">
+                💥 Explode 1 ➔ 10 Tenths
+              </button>
+            </div>
+            <!-- Tenths -->
+            <div class="rounded-2xl bg-cyan-50 border border-cyan-200 p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-cyan-900">Tenths (0.1)</span>
+                <span id="regCount1" class="text-xl font-display font-bold text-cyan-700 mono-num">3</span>
+              </div>
+              <div class="flex gap-1">
+                <button id="fuseBtn1" type="button" onclick="fuseRegroupColumn(1)" class="tactile-btn flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">
+                  ⚡ 10 ➔ 1
+                </button>
+                <button id="expBtn1" type="button" onclick="explodeRegroupColumn(1)" class="tactile-btn flex-1 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-bold shadow">
+                  💥 1 ➔ 10
+                </button>
+              </div>
+            </div>
+            <!-- Hundredths -->
+            <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-emerald-900">Hundredths (0.01)</span>
+                <span id="regCount2" class="text-xl font-display font-bold text-emerald-700 mono-num">2</span>
+              </div>
+              <div class="flex gap-1">
+                <button id="fuseBtn2" type="button" onclick="fuseRegroupColumn(2)" class="tactile-btn flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">
+                  ⚡ 10 ➔ 1
+                </button>
+                <button id="expBtn2" type="button" onclick="explodeRegroupColumn(2)" class="tactile-btn flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow">
+                  💥 1 ➔ 10
+                </button>
+              </div>
+            </div>
+            <!-- Thousandths -->
+            <div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-fuchsia-900">Thousandths (0.001)</span>
+                <span id="regCount3" class="text-xl font-display font-bold text-fuchsia-700 mono-num">0</span>
+              </div>
+              <button id="fuseBtn3" type="button" onclick="fuseRegroupColumn(3)" class="tactile-btn w-full py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold shadow">
+                ⚡ Fuse 10 ➔ 1 Hundredth
+              </button>
+            </div>
+          </div>
+
+          <!-- Live 6Np.03 Partition Proof -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Live Place-Value Partition Proof (6Np.03)</div>
+            <div id="regroupEqDecimal" class="text-base font-display font-bold text-white mono-num">
+              4.32 = 4 + 0.3 + 0.02
+            </div>
+            <div id="regroupEqWords" class="text-xs text-cyan-200">
+              4 Ones + 3 Tenths + 2 Hundredths + 0 Thousandths
+            </div>
+          </div>
+
+          <!-- Interactive Mini-Target inside Regrouper -->
+          <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">🎯 Regrouping Mission</span>
+              <button type="button" onclick="nextRegroupMission()" class="tactile-btn px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">
+                New Mission
+              </button>
+            </div>
+            <p id="regroupMissionText" class="text-xs font-semibold text-slate-800">
+              Can you regroup 4.32 so it has 3 Ones and 13 Tenths? Click the Ones column in 3D or press Explode!
+            </p>
+            <div id="regroupMissionBadge" class="hidden text-xs font-extrabold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded-xl px-2.5 py-1.5">
+              ✅ Mission Complete! Same total value, clever new grouping!
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 8-ROUND DECIMAL VAULT ARCADE (ANTI-SPOILER) ================= -->
+        <section id="panelArcade" class="hidden bg-white rounded-3xl p-5 shadow-xl border-2 border-indigo-300 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">🏆 Decimal Vault Arcade</h2>
+              <p class="text-xs text-slate-500">8-Round Challenge · Anti-Spoiler Shield Active</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="arcadeScorePill" class="px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-800 text-xs font-extrabold mono-num">Score: 0 / 8</span>
+              <span id="arcadeStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold mono-num">🔥 0</span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Round Card -->
+          <div id="arcadeQuestionBox" class="space-y-3.5">
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span id="arcadeRoundLabel" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 text-[11px] font-extrabold uppercase">
+                  Round 1 of 8
+                </span>
+                <span id="arcadeSkillTag" class="text-[11px] font-bold text-cyan-300">
+                  Thousandths Regrouping
+                </span>
+              </div>
+              <h3 id="arcadePrompt" class="text-base sm:text-lg font-display font-bold leading-snug text-white">
+                Question prompt loads here
+              </h3>
+              <p id="arcadeSubPrompt" class="text-xs text-slate-300"></p>
+            </div>
+
+            <!-- Multiple Choice Container -->
+            <div id="arcadeChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+            <!-- Exact Numeric Input Container -->
+            <div id="arcadeInputWrap" class="hidden space-y-2.5">
+              <div class="flex gap-2">
+                <input id="arcadeAnswerInput" type="text" inputmode="decimal" autocomplete="off" placeholder="Type your decimal answer..." class="flex-1 rounded-2xl border-2 border-slate-300 focus:border-indigo-500 focus:outline-none px-4 py-2.5 text-lg font-display font-bold mono-num text-slate-900" />
+                <button id="arcadeSubmitBtn" type="button" onclick="submitArcadeInput()" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-display font-bold text-sm shadow-lg">
+                  Unlock Vault
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-500 font-medium">
+                Tip: Inspect the 3D columns to plan your carries or borrows. Press Enter to unlock!
+              </p>
+            </div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2">
+              <button id="arcadeHintBtn" type="button" onclick="toggleArcadeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint (Spoiler-Free)
+              </button>
+              <span id="arcadeLockStatus" class="text-[11px] font-bold text-slate-500">
+                🔒 Guides &amp; HUD masked until you submit
+              </span>
+            </div>
+
+            <div id="arcadeHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Round -->
+            <div id="arcadeFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="arcadeFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="arcadeFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="arcadeReplayAnimBtn" type="button" onclick="replayArcade3DProof()" class="tactile-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">
+                  🎬 Replay 3D Proof
+                </button>
+                <button id="arcadeNextBtn" type="button" onclick="nextArcadeRound()" class="tactile-btn flex-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Round ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arcade Final Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-cyan-500/40 text-center space-y-3">
+            <div id="arcadeTrophyIcon" class="text-5xl">🏆</div>
+            <h3 id="arcadeSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Vault Master!</h3>
+            <p id="arcadeSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="arcadeSkillBreakdown" class="grid grid-cols-2 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2">
+              <button type="button" onclick="startArcade()" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button type="button" onclick="setMode('vault')" class="tactile-btn px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-display font-bold text-sm border border-slate-600">
+                Back to 3D Vault
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING UNANSWERED ARCADE ROUNDS) ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 class="text-base sm:text-lg font-display font-bold text-white">Place-Value Vault Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950">
+            Explore Place Values
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Methods
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Misconception Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE PLACE VALUES -->
+      <div id="expTabPanel1" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-bold text-amber-900">Ones (1)</span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-bold">Gold Cube</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              One whole unit. Splitting <strong>1 gold cube</strong> produces <strong>10 cyan tenths</strong>, <strong>100 emerald hundredths</strong>, or <strong>1 000 magenta thousandths</strong>.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-cyan-50 border border-cyan-200 p-4 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-bold text-cyan-900">Tenths (0.1)</span>
+              <span class="px-2 py-0.5 rounded-md bg-cyan-600 text-white text-[11px] font-bold">Cyan Plate</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Ten times smaller than a whole (1 ÷ 10). Collect <strong>10 cyan plates</strong> and they fuse left across the decimal pillar into <strong>1 gold cube</strong>!
+            </p>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-bold text-emerald-900">Hundredths (0.01)</span>
+              <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold">Emerald Rod</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              One hundredth of a whole (0.1 ÷ 10). Notice that <strong>0.3 = 0.30 = 0.300</strong> — trailing zeros act as column shields without changing the size.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-4 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-bold text-fuchsia-900">Thousandths (0.001)</span>
+              <span class="px-2 py-0.5 rounded-md bg-fuchsia-600 text-white text-[11px] font-bold">Micro-Cube</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Tiny precision crystals (0.01 ÷ 10). When adding <strong>0.006 + 0.007 = 0.013</strong>, 10 micro-cubes fuse into <strong>1 emerald hundredth rod</strong>!
+            </p>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-slate-900 text-cyan-100 px-4 py-3 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+          <span>⬅️ Moving ONE column LEFT multiplies value by 10 (× 10)</span>
+          <span class="text-amber-300 font-display text-sm">• Decimal Point Never Moves •</span>
+          <span>Moving ONE column RIGHT divides value by 10 (÷ 10) ➡️</span>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE METHODS -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-2">
+            <h3 class="font-display font-bold text-indigo-900">1. Placeholder-Zero Column Method</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              When numbers have different decimal lengths (like <strong>8.4 + 2.375</strong>), lock the decimal points in one straight vertical line and drop protective <strong>0</strong> shields so both have 3 decimal places: <strong>8.400 + 2.375 = 10.775</strong>.
+            </p>
+            <button type="button" onclick="loadFromExplorer('add', 8.4, 1, 2.375, 3)" class="tactile-btn px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+              Test 8.4 + 2.375 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-2">
+            <h3 class="font-display font-bold text-rose-900">2. Cross-Zero Shatter vs Constant Difference</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              For <strong>5.00 − 1.64</strong>, you can shatter 1 whole across zeros (<strong>4 + 0.9 + 0.10</strong>), OR subtract <strong>0.01</strong> from both numbers to get <strong>4.99 − 1.63 = 3.36</strong> with zero borrowing!
+            </p>
+            <button type="button" onclick="loadFromExplorer('sub', 5.0, 2, 1.64, 2)" class="tactile-btn px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">
+              Watch 5.00 − 1.64 Shatter ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-2">
+            <h3 class="font-display font-bold text-amber-900">3. Benchmark Estimation Check</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Always estimate first! For <strong>6.89 + 2.14</strong>, think <strong>7 + 2 = 9</strong>. If someone forgets to align decimal points and writes <strong>90.3</strong> or <strong>0.903</strong>, your benchmark estimate spots the error immediately!
+            </p>
+            <button type="button" onclick="loadFromExplorer('add', 6.89, 2, 2.14, 2)" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold">
+              Test 6.89 + 2.14 in 3D ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MISCONCEPTION BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: Right-Aligning Digits</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Never push <strong>7.2</strong> to the far right underneath <strong>3.485</strong>! That turns 7 ones into 7 hundredths. Always align the <strong>decimal points</strong>, then drop zero shields: <strong>7.200 − 3.485</strong>.
+              </p>
+            </div>
+            <button type="button" onclick="loadFromExplorer('sub', 7.2, 1, 3.485, 3)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 text-white text-xs font-bold">
+              Inspect 7.2 − 3.485 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 2: Subtracting Upside Down</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                In <strong>4.003 − 1.258</strong>, you cannot swap 3 − 8 into 8 − 3! Borrow from the 4 ones across both zeros so the thousandths column receives 10 extra crystals (13 − 8 = 5).
+              </p>
+            </div>
+            <button type="button" onclick="loadFromExplorer('sub', 4.003, 3, 1.258, 3)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-fuchsia-600 text-white text-xs font-bold">
+              Inspect 4.003 − 1.258 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 3: Longer Decimal Means Larger</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>0.4</strong> is greater than <strong>0.375</strong> even though it has fewer digits, because <strong>0.4 = 0.400</strong> (4 tenths beats 3 tenths!).
+              </p>
+            </div>
+            <button type="button" onclick="loadFromExplorer('sub', 0.4, 1, 0.375, 3)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+              Compare 0.4 − 0.375 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 4: Fixed Partition Thinking</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Decimals can be regrouped flexibly! <strong>4.32</strong> does not only equal <strong>4 + 0.3 + 0.02</strong> — it also equals <strong>3 + 1.32</strong> or <strong>4 + 0.2 + 0.12</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="openRegroupFromExplorer(4.32)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold">
+              Prove 4.32 in Regrouper
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. WEB AUDIO API SFX ENGINE (OFFLINE SYNTHESISED)
+    // =========================================================================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function getAudioCtx() {
+      if (isMuted) return null;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type, volume, delaySec, slideToFreq) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + (delaySec || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideToFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Ignore audio playback errors
+      }
+    }
+
+    function sfxClick() {
+      playTone(540, 0.055, 'triangle', 0.08, 0, 680);
+    }
+
+    function sfxShieldDrop() {
+      playTone(880, 0.14, 'sine', 0.12, 0, 440);
+      playTone(660, 0.16, 'triangle', 0.10, 0.06, 520);
+      playTone(1046, 0.22, 'sine', 0.11, 0.12, 1318);
+    }
+
+    function sfxFuseCarry() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        playTone(n, 0.16, 'triangle', 0.11, idx * 0.055);
+      });
+    }
+
+    function sfxShatterBorrow() {
+      const shards = [1320, 980, 1480, 820, 1180, 640];
+      shards.forEach((n, idx) => {
+        playTone(n, 0.09, 'sawtooth', 0.05, idx * 0.035, n * 0.72);
+      });
+      playTone(440, 0.24, 'triangle', 0.10, 0.12, 330);
+    }
+
+    function sfxExplode() {
+      playTone(300, 0.12, 'sawtooth', 0.08, 0, 140);
+      playTone(740, 0.10, 'sine', 0.08, 0.04, 1120);
+      playTone(960, 0.12, 'triangle', 0.08, 0.09, 1380);
+    }
+
+    function sfxSuccess() {
+      const chord = [523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((f, i) => playTone(f, 0.28, 'triangle', 0.12, i * 0.07));
+    }
+
+    function sfxBuzzer() {
+      playTone(210, 0.18, 'sawtooth', 0.09, 0, 175);
+      playTone(165, 0.24, 'sawtooth', 0.09, 0.16, 130);
+    }
+
+    window.toggleMute = function () {
+      isMuted = !isMuted;
+      const btn = document.getElementById('muteBtn');
+      const icon = document.getElementById('muteIcon');
+      const label = document.getElementById('muteLabel');
+      btn.setAttribute('aria-pressed', String(isMuted));
+      icon.textContent = isMuted ? '🔇' : '🔊';
+      label.textContent = isMuted ? 'Muted' : 'SFX On';
+      if (!isMuted) sfxClick();
+    };
+
+    // =========================================================================
+    // 2. INTEGER THOUSANDTHS DECIMAL UTILITIES (ZERO FLOATING-POINT DRIFT)
+    // =========================================================================
+    function digitsToThousandths(d) {
+      return d[0] * 1000 + d[1] * 100 + d[2] * 10 + d[3];
+    }
+
+    function thousandthsToDigits(t) {
+      const safe = Math.max(0, Math.round(t));
+      const ones = Math.floor(safe / 1000);
+      const rem1 = safe % 1000;
+      const tenths = Math.floor(rem1 / 100);
+      const rem2 = rem1 % 100;
+      const hund = Math.floor(rem2 / 10);
+      const thous = rem2 % 10;
+      return [ones, tenths, hund, thous];
+    }
+
+    function formatFromThousandths(t, minDp) {
+      const neg = t < 0;
+      const absT = Math.abs(Math.round(t));
+      const whole = Math.floor(absT / 1000);
+      const frac = String(absT % 1000).padStart(3, '0');
+      let trimmed = frac.replace(/0+$/, '');
+      if (typeof minDp === 'number' && minDp > trimmed.length) {
+        trimmed = frac.slice(0, minDp);
+      }
+      if (trimmed.length === 0) {
+        return (neg ? '−' : '') + String(whole);
+      }
+      return (neg ? '−' : '') + whole + '.' + trimmed;
+    }
+
+    function minRequiredDp(digits) {
+      if (digits[3] > 0) return 3;
+      if (digits[2] > 0) return 2;
+      if (digits[1] > 0) return 1;
+      return 0;
+    }
+
+    function roundToNearestWhole(t) {
+      return Math.round(t / 1000);
+    }
+
+    function parseDecimalToThousandths(str) {
+      if (typeof str !== 'string') return null;
+      const cleaned = str.trim().replace(/,/g, '').replace(/\s+/g, '');
+      if (!/^\d+(\.\d{1,3})?$/.test(cleaned)) return null;
+      const parts = cleaned.split('.');
+      const whole = parseInt(parts[0], 10);
+      const frac = (parts[1] || '').padEnd(3, '0').slice(0, 3);
+      return whole * 1000 + parseInt(frac, 10);
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      mode: 'vault', // 'vault' | 'regroup' | 'arcade'
+      vault: {
+        op: 'add', // 'add' | 'sub'
+        digitsA: [8, 4, 0, 0],
+        dpA: 1,
+        digitsB: [2, 3, 7, 5],
+        dpB: 3,
+        shieldsDropped: false,
+        stagePhase: 'initial', // 'initial' | 'animating' | 'solved'
+        resultDigits: null,
+        lastCarries: [0, 0, 0, 0],
+        lastBorrows: [0, 0, 0, 0]
+      },
+      regroup: {
+        baseDigits: [4, 3, 2, 0],
+        counts: [4, 3, 2, 0],
+        missionIdx: 0
+      },
+      arcade: {
+        roundIdx: 0,
+        score: 0,
+        streak: 0,
+        answered: false,
+        hintVisible: false,
+        results: [], // array of { skill, correct }
+        finished: false
+      }
+    };
+
+    const REGROUP_MISSIONS = [
+      {
+        base: [4, 3, 2, 0],
+        target: [3, 13, 2, 0],
+        text: 'Regroup 4.32 so the vault holds 3 Ones and 13 Tenths. Click the Ones column in 3D or press Explode!'
+      },
+      {
+        base: [4, 3, 2, 0],
+        target: [4, 2, 12, 0],
+        text: 'Regroup 4.32 into 4 Ones, 2 Tenths, and 12 Hundredths (4 + 0.2 + 0.12)!'
+      },
+      {
+        base: [1, 0, 5, 0],
+        target: [0, 10, 5, 0],
+        text: 'Explode the 1 Gold Cube in 1.05 to prove that 1.05 equals 10 Tenths + 5 Hundredths!'
+      },
+      {
+        base: [5, 0, 0, 0],
+        target: [4, 9, 10, 0],
+        text: 'Master Cross-Zero Regrouping! Turn 5.00 into 4 Ones, 9 Tenths, and 10 Hundredths (4 + 0.9 + 0.10).'
+      },
+      {
+        base: [2, 4, 0, 6],
+        target: [2, 3, 9, 16],
+        text: 'Cascade across the zero in 2.406 to make 2 Ones, 3 Tenths, 9 Hundredths, and 16 Thousandths!'
+      }
+    ];
+
+    // 8-Round Decimal Vault Arcade (STRICT ANTI-SPOILER: ZERO computed digits in hints!)
+    const ARCADE_ROUNDS = [
+      {
+        id: 1,
+        type: 'mc',
+        skill: 'Thousandths Regrouping (6Np.03)',
+        prompt: 'Which flexible regrouping has the EXACT same total value as 4.325?',
+        subPrompt: 'Inspect the 4.325 crystals in the 3D vault and imagine exploding one tenth into hundredths.',
+        visualMode: 'regroup',
+        baseDigits: [4, 3, 2, 5],
+        proofTarget: [4, 2, 12, 5],
+        options: [
+          { label: '4 + 0.2 + 0.12 + 0.005', correct: true },
+          { label: '4 + 0.2 + 0.02 + 0.005', correct: false },
+          { label: '3 + 0.3 + 0.12 + 0.005', correct: false },
+          { label: '4 + 0.3 + 0.2 + 0.005', correct: false }
+        ],
+        hint: 'Break one tenth into ten hundredths and move it one column to the right without changing the overall total.',
+        explanation: 'Exploding 1 tenth (0.1) gives 10 hundredths (0.10). Adding those to 0.02 makes 0.12, so 4.325 = 4 + 0.2 + 0.12 + 0.005!'
+      },
+      {
+        id: 2,
+        type: 'mc',
+        skill: 'Benchmark Estimation',
+        prompt: 'Before calculating 4.87 + 3.18, what is the BEST whole-number benchmark estimate?',
+        subPrompt: 'Round each number to the nearest whole number first to guard against decimal-point slips.',
+        visualMode: 'vault',
+        op: 'add',
+        digitsA: [4, 8, 7, 0], dpA: 2,
+        digitsB: [3, 1, 8, 0], dpB: 2,
+        options: [
+          { label: 'About 7', correct: false },
+          { label: 'About 8', correct: true },
+          { label: 'About 9', correct: false },
+          { label: 'About 10', correct: false }
+        ],
+        hint: 'Check whether each decimal is closer to the whole number below it or above it, then add those two whole numbers.',
+        explanation: '4.87 rounds up to 5 and 3.18 rounds down to 3. Since 5 + 3 = 8, the exact answer (8.05) sits right near 8!'
+      },
+      {
+        id: 3,
+        type: 'input',
+        skill: 'Unlike-Place Addition',
+        prompt: 'Calculate: 5.4 + 2.385',
+        subPrompt: 'Notice the two numbers have different decimal places. Align the decimal points carefully!',
+        visualMode: 'vault',
+        op: 'add',
+        digitsA: [5, 4, 0, 0], dpA: 1,
+        digitsB: [2, 3, 8, 5], dpB: 3,
+        answerThousandths: 7785,
+        answerDisplay: '7.785',
+        hint: 'Lock the decimal points in one straight column and imagine placeholder zeros in any empty trailing slots before adding right to left.',
+        explanation: 'Dropping placeholder zero shields turns 5.4 into 5.400. Adding column by column: 5.400 + 2.385 = 7.785!'
+      },
+      {
+        id: 4,
+        type: 'input',
+        skill: 'Placeholder-Zero Subtraction',
+        prompt: 'Calculate: 8.4 − 2.65',
+        subPrompt: 'Do not subtract upside down! Picture a zero shield in the empty hundredths column of 8.4.',
+        visualMode: 'vault',
+        op: 'sub',
+        digitsA: [8, 4, 0, 0], dpA: 1,
+        digitsB: [2, 6, 5, 0], dpB: 2,
+        answerThousandths: 5750,
+        answerDisplay: '5.75',
+        hint: 'Place a zero shield in the empty trailing column so both numbers match in length, then regroup from the column to the left wherever needed.',
+        explanation: '8.4 becomes 8.40. Shatter 1 tenth into 10 hundredths (10 − 5 = 5), then borrow 1 whole into tenths (13 − 6 = 7), and 7 − 2 = 5, giving 5.75!'
+      },
+      {
+        id: 5,
+        type: 'input',
+        skill: 'Cross-Zero Regrouping',
+        prompt: 'Calculate: 6.00 − 2.43',
+        subPrompt: 'Both tenths and hundredths start at zero. Cascade a shatter across the zeros or use constant difference!',
+        visualMode: 'vault',
+        op: 'sub',
+        digitsA: [6, 0, 0, 0], dpA: 2,
+        digitsB: [2, 4, 3, 0], dpB: 2,
+        answerThousandths: 3570,
+        answerDisplay: '3.57',
+        hint: 'Shatter one whole into tenths, leave nine tenths behind, and pass ten hundredths into the final column before subtracting.',
+        explanation: 'Shattering 1 whole across zeros regroups 6.00 into 5 + 0.9 + 0.10. Subtracting 2.43 leaves 3.57 (just like 5.99 − 2.42)!'
+      },
+      {
+        id: 6,
+        type: 'input',
+        skill: 'Thousandths Fuse & Carry',
+        prompt: 'Calculate: 2.478 + 1.654',
+        subPrompt: 'Watch out for a chain reaction of carries starting from the thousandths column!',
+        visualMode: 'vault',
+        op: 'add',
+        digitsA: [2, 4, 7, 8], dpA: 3,
+        digitsB: [1, 6, 5, 4], dpB: 3,
+        answerThousandths: 4132,
+        answerDisplay: '4.132',
+        hint: 'Begin on the far right in the thousandths column; whenever a column total reaches ten or more, carry one into the column directly to its left.',
+        explanation: 'Thousandths: 8 + 4 = 12 (carry 1). Hundredths: 7 + 5 + 1 = 13 (carry 1). Tenths: 4 + 6 + 1 = 11 (carry 1). Ones: 2 + 1 + 1 = 4. Total: 4.132!'
+      },
+      {
+        id: 7,
+        type: 'input',
+        skill: 'Cross-Zero Thousandths Borrow',
+        prompt: 'Calculate: 5.004 − 1.469',
+        subPrompt: 'Two zeros stand between the ones and thousandths columns. Cascade your borrow carefully!',
+        visualMode: 'vault',
+        op: 'sub',
+        digitsA: [5, 0, 0, 4], dpA: 3,
+        digitsB: [1, 4, 6, 9], dpB: 3,
+        answerThousandths: 3535,
+        answerDisplay: '3.535',
+        hint: 'When two middle columns hold zeros, borrow from the ones column and step across each zero in turn until the thousandths column has enough to subtract.',
+        explanation: 'Borrowing from 5 ones cascades across both zeros: 4 Ones, 9 Tenths, 9 Hundredths, 14 Thousandths. Subtracting 1.469 leaves 3.535 (check: 3.535 + 1.469 = 5.004)!'
+      },
+      {
+        id: 8,
+        type: 'input',
+        skill: 'Boss Vault: Unlike-Place Shatter',
+        prompt: 'Boss Round! Calculate: 7.1 − 3.485',
+        subPrompt: 'Drop two mental zero shields and regroup across columns to crack the Master Vault!',
+        visualMode: 'vault',
+        op: 'sub',
+        digitsA: [7, 1, 0, 0], dpA: 1,
+        digitsB: [3, 4, 8, 5], dpB: 3,
+        answerThousandths: 3615,
+        answerDisplay: '3.615',
+        hint: 'Fill both empty trailing places with placeholder zeros first, then work right to left and borrow from the column to the left whenever the top digit is smaller than the bottom digit.',
+        explanation: 'With zero shields, 7.1 becomes 7.100. Regrouping gives 6 Ones, 10 Tenths, 9 Hundredths, 10 Thousandths. Subtracting 3.485 unlocks 3.615!'
+      }
+    ];
+
+    // =========================================================================
+    // 4. THREE.JS 3D DECIMAL COLUMN VAULT SCENE
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let webglReady = false;
+    let dynamicGroup, fxGroup, pillarCore, pillarHalo, ambientMotes;
+    let columnHitMeshes = [];
+    let activeAnimations = [];
+    let particleBursts = [];
+    let clock;
+
+    const COL_X = [-3.9, 0.0, 2.05, 4.05]; // Ones, Tenths, Hundredths, Thousandths (Pillar at -1.95)
+    const PILLAR_X = -1.95;
+    const COL_COLORS = [0xf59e0b, 0x06b6d4, 0x10b981, 0xd946ef];
+    const COL_EMISSIVE = [0x92400e, 0x155e75, 0x065f46, 0x701a75];
+
+    // Camera animation target
+    let camLerp = null;
+
+    // Manual pointer-capture fallback state
+    let fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.28,
+      phi: 1.02,
+      radius: 11.8,
+      target: null
+    };
+
+    // Shared geometries & materials cache
+    let geoOnes, geoTenths, geoHund, geoThous, geoShieldRing, geoSpark;
+    let matPool = {};
+
+    function makeTextSprite(text, bgHex, borderHex, textHex, scaleW, scaleH) {
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      // Rounded rect
+      const r = 20;
+      ctx.fillStyle = bgHex;
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r + 6, 8);
+      ctx.lineTo(c.width - r - 6, 8);
+      ctx.quadraticCurveTo(c.width - 6, 8, c.width - 6, r + 8);
+      ctx.lineTo(c.width - 6, c.height - r - 8);
+      ctx.quadraticCurveTo(c.width - 6, c.height - 8, c.width - r - 6, c.height - 8);
+      ctx.lineTo(r + 6, c.height - 8);
+      ctx.quadraticCurveTo(6, c.height - 8, 6, c.height - r - 8);
+      ctx.lineTo(6, r + 8);
+      ctx.quadraticCurveTo(6, 8, r + 6, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = textHex || '#ffffff';
+      ctx.font = '700 32px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(scaleW || 2.1, scaleH || 0.63, 1);
+      return sp;
+    }
+
+    function makeZeroShieldMesh() {
+      const group = new THREE.Group();
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 160, 160);
+
+      // Glowing holographic octagon shield
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.24)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(80, 80, 64, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(80, 80, 52, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '800 84px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('0', 80, 84);
+
+      const tex = new THREE.CanvasTexture(c);
+      const discGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.12, 24);
+      const discMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.7,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.15,
+        metalness: 0.4
+      });
+      const disc = new THREE.Mesh(discGeo, discMat);
+      disc.position.y = 0.08;
+      group.add(disc);
+
+      const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      badge.scale.set(1.05, 1.05, 1);
+      badge.position.y = 0.72;
+      group.add(badge);
+
+      const ring = new THREE.Mesh(
+        geoShieldRing,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.04;
+      group.add(ring);
+
+      group.userData.isShield = true;
+      return group;
+    }
+
+    function makeEmptySlotOutline() {
+      const geo = new THREE.RingGeometry(0.42, 0.52, 24);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.05;
+      mesh.userData.pulseSlot = true;
+      return mesh;
+    }
+
+    function init3D() {
+      const canvas = document.getElementById('vaultCanvas');
+      const container = document.getElementById('stageContainer');
+      if (!canvas || !container || typeof THREE === 'undefined') {
+        showFallback();
+        return;
+      }
+
+      try {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050a18, 0.022);
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 540;
+
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        camera.position.set(1.6, 6.2, 10.6);
+
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        clock = new THREE.Clock();
+
+        // OrbitControls or Pointer-Capture Fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.minDistance = 6.2;
+          controls.maxDistance = 19;
+          controls.maxPolarAngle = Math.PI * 0.47;
+          controls.target.set(0.2, 0.9, 0.1);
+          controls.update();
+        } else {
+          setupPointerFallback(canvas);
+        }
+
+        // Studio Vault Lighting
+        const hemi = new THREE.HemisphereLight(0xc7d2fe, 0x0f172a, 0.95);
+        scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        keyLight.position.set(6, 12, 8);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        scene.add(keyLight);
+
+        const cyanRim = new THREE.PointLight(0x06b6d4, 1.1, 24);
+        cyanRim.position.set(-6, 5, -5);
+        scene.add(cyanRim);
+
+        const magRim = new THREE.PointLight(0xd946ef, 0.9, 24);
+        magRim.position.set(7, 4.5, -4);
+        scene.add(magRim);
+
+        // Cache Unit Geometries & Materials
+        geoOnes = new THREE.BoxGeometry(0.48, 0.48, 0.48);
+        geoTenths = new THREE.BoxGeometry(0.56, 0.12, 0.56);
+        geoHund = new THREE.BoxGeometry(0.14, 0.52, 0.14);
+        geoThous = new THREE.BoxGeometry(0.19, 0.19, 0.19);
+        geoShieldRing = new THREE.RingGeometry(0.56, 0.64, 24);
+        geoSpark = new THREE.OctahedronGeometry(0.09, 0);
+
+        COL_COLORS.forEach((col, i) => {
+          matPool['colA' + i] = new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: COL_EMISSIVE[i],
+            emissiveIntensity: 0.42,
+            roughness: 0.22,
+            metalness: i === 0 ? 0.65 : 0.25
+          });
+          matPool['colB' + i] = new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: COL_EMISSIVE[i],
+            emissiveIntensity: 0.28,
+            roughness: 0.32,
+            metalness: i === 0 ? 0.50 : 0.18
+          });
+        });
+
+        buildVaultArchitecture();
+
+        dynamicGroup = new THREE.Group();
+        scene.add(dynamicGroup);
+
+        fxGroup = new THREE.Group();
+        scene.add(fxGroup);
+
+        // Raycaster for clicking columns in Regrouper Mode
+        setupColumnClickRaycast(canvas);
+
+        // Responsive Resize
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => handleResize());
+          ro.observe(container);
+        }
+
+        webglReady = true;
+        animate3D();
+      } catch (err) {
+        console.error('WebGL init error:', err);
+        showFallback();
+      }
+    }
+
+    function showFallback() {
+      webglReady = false;
+      const fb = document.getElementById('webglFallback');
+      if (fb) fb.classList.remove('hidden');
+    }
+
+    function setupPointerFallback(canvas) {
+      fallbackOrbit.target = new THREE.Vector3(0.2, 0.9, 0.1);
+      function updateFallbackCam() {
+        const x = fallbackOrbit.target.x + fallbackOrbit.radius * Math.sin(fallbackOrbit.phi) * Math.sin(fallbackOrbit.theta);
+        const y = fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi);
+        const z = fallbackOrbit.target.z + fallbackOrbit.radius * Math.sin(fallbackOrbit.phi) * Math.cos(fallbackOrbit.theta);
+        camera.position.set(x, y, z);
+        camera.lookAt(fallbackOrbit.target);
+      }
+      updateFallbackCam();
+
+      canvas.addEventListener('pointerdown', (e) => {
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!fallbackOrbit.active) return;
+        const dx = e.clientX - fallbackOrbit.lastX;
+        const dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.007;
+        fallbackOrbit.phi = Math.max(0.25, Math.min(1.42, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCam();
+      });
+      canvas.addEventListener('pointerup', (e) => {
+        fallbackOrbit.active = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      });
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        fallbackOrbit.radius = Math.max(6.2, Math.min(19, fallbackOrbit.radius + e.deltaY * 0.006));
+        updateFallbackCam();
+      }, { passive: false });
+    }
+
+    function setupColumnClickRaycast(canvas) {
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (state.mode !== 'regroup') return;
+        const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (dist > 6) return; // Ignore orbit drags
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(columnHitMeshes, false);
+        if (hits.length > 0) {
+          const colIdx = hits[0].object.userData.colIdx;
+          if (typeof colIdx === 'number' && colIdx < 3) {
+            window.explodeRegroupColumn(colIdx);
+          } else if (colIdx === 3) {
+            window.fuseRegroupColumn(3);
+          }
+        }
+      });
+    }
+
+    function buildVaultArchitecture() {
+      // Dark metallic floor platform
+      const floorGeo = new THREE.BoxGeometry(11.6, 0.35, 6.2);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.45,
+        metalness: 0.55
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.set(0.1, -0.2, 0);
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Subtle futuristic vault grid
+      const grid = new THREE.GridHelper(24, 24, 0x1e3a8a, 0x0f172a);
+      grid.position.y = -0.37;
+      scene.add(grid);
+
+      // Glowing vault rail trim around platform
+      const edgeGeo = new THREE.EdgesGeometry(floorGeo);
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+      const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+      edgeLines.position.copy(floor.position);
+      scene.add(edgeLines);
+
+      // 4 Glowing Column Pedestals
+      const colNames = ['ONES (1)', 'TENTHS (0.1)', 'HUND. (0.01)', 'THOUS. (0.001)'];
+      const labelBg = ['rgba(120,53,15,0.88)', 'rgba(22,78,99,0.88)', 'rgba(6,78,59,0.88)', 'rgba(112,26,117,0.88)'];
+      const labelBorder = ['#f59e0b', '#06b6d4', '#10b981', '#d946ef'];
+
+      columnHitMeshes = [];
+      COL_X.forEach((x, idx) => {
+        const padGeo = new THREE.BoxGeometry(1.75, 0.14, 4.9);
+        const padMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          emissive: COL_EMISSIVE[idx],
+          emissiveIntensity: 0.25,
+          roughness: 0.35,
+          metalness: 0.4
+        });
+        const pad = new THREE.Mesh(padGeo, padMat);
+        pad.position.set(x, 0.04, 0);
+        pad.receiveShadow = true;
+        pad.userData.colIdx = idx;
+        scene.add(pad);
+        columnHitMeshes.push(pad);
+
+        // Glowing neon strip along pedestal perimeter
+        const padEdge = new THREE.LineSegments(
+          new THREE.EdgesGeometry(padGeo),
+          new THREE.LineBasicMaterial({ color: COL_COLORS[idx], transparent: true, opacity: 0.85 })
+        );
+        padEdge.position.copy(pad.position);
+        scene.add(padEdge);
+
+        // Back-row and Front-row divider strip
+        const divGeo = new THREE.BoxGeometry(1.55, 0.03, 0.06);
+        const divMat = new THREE.MeshBasicMaterial({ color: COL_COLORS[idx], transparent: true, opacity: 0.55 });
+        const div = new THREE.Mesh(divGeo, divMat);
+        div.position.set(x, 0.12, 0);
+        scene.add(div);
+
+        // Column header floating label
+        const sp = makeTextSprite(colNames[idx], labelBg[idx], labelBorder[idx], '#ffffff', 1.85, 0.56);
+        sp.position.set(x, 0.42, 2.75);
+        scene.add(sp);
+      });
+
+      // GIANT GLOWING NEON DECIMAL-POINT PILLAR (•)
+      const pillarGroup = new THREE.Group();
+      pillarGroup.position.set(PILLAR_X, 0, 0);
+
+      // Base socket
+      const baseMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.54, 0.24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.2 })
+      );
+      baseMesh.position.y = 0.12;
+      pillarGroup.add(baseMesh);
+
+      // Vertical laser beam across the vault separating wholes and fractions
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 3.8, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 1.4,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      beam.position.y = 2.05;
+      pillarGroup.add(beam);
+
+      // Glowing vertical floor rail along the decimal line
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.08, 5.1),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.2 })
+      );
+      rail.position.y = 0.06;
+      pillarGroup.add(rail);
+
+      // Giant floating glowing decimal sphere (•)
+      pillarCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 24, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 1.5,
+          roughness: 0.1,
+          metalness: 0.2
+        })
+      );
+      pillarCore.position.y = 1.65;
+      pillarGroup.add(pillarCore);
+
+      // Orbiting halo ring around the decimal point
+      pillarHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.045, 12, 32),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+      );
+      pillarHalo.position.y = 1.65;
+      pillarGroup.add(pillarHalo);
+
+      const dotLabel = makeTextSprite('DECIMAL •', 'rgba(12,74,110,0.92)', '#38bdf8', '#e0f2fe', 1.45, 0.48);
+      dotLabel.position.set(0, 0.42, 2.75);
+      pillarGroup.add(dotLabel);
+
+      scene.add(pillarGroup);
+
+      // Floating Ambient Vault Particles
+      const pCount = 90;
+      const pGeo = new THREE.BufferGeometry();
+      const positions = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 16;
+        positions[i * 3 + 1] = Math.random() * 6 + 0.5;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 10;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      ambientMotes = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.07, transparent: true, opacity: 0.5 })
+      );
+      scene.add(ambientMotes);
+    }
+
+    function handleResize() {
+      if (!webglReady || !renderer || !camera) return;
+      const container = document.getElementById('stageContainer');
+      if (!container) return;
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 540;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+    }
+
+    window.setCameraView = function (view) {
+      sfxClick();
+      if (!webglReady || !camera) return;
+      const presets = {
+        iso: { pos: new THREE.Vector3(1.6, 6.2, 10.6), target: new THREE.Vector3(0.2, 0.9, 0.1) },
+        front: { pos: new THREE.Vector3(0.2, 2.6, 11.4), target: new THREE.Vector3(0.2, 1.0, 0.0) },
+        top: { pos: new THREE.Vector3(0.2, 12.2, 2.1), target: new THREE.Vector3(0.2, 0.2, 0.1) },
+        reset: { pos: new THREE.Vector3(1.6, 6.2, 10.6), target: new THREE.Vector3(0.2, 0.9, 0.1) }
+      };
+      const p = presets[view] || presets.iso;
+      camLerp = {
+        startPos: camera.position.clone(),
+        endPos: p.pos.clone(),
+        startTarget: controls ? controls.target.clone() : new THREE.Vector3(0.2, 0.9, 0.1),
+        endTarget: p.target.clone(),
+        t: 0
+      };
+    };
+
+    // =========================================================================
+    // 5. 3D BLOCK PLACEMENT & PARTICLE FX BUILDERS
+    // =========================================================================
+    function clearGroup(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const ch = grp.children[0];
+        grp.remove(ch);
+      }
+    }
+
+    function createUnitMesh(colIdx, tierKey) {
+      const geos = [geoOnes, geoTenths, geoHund, geoThous];
+      const mat = matPool[(tierKey === 'B' ? 'colB' : 'colA') + colIdx];
+      const mesh = new THREE.Mesh(geos[colIdx], mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      // Crisp luminous wireframe outline so units read clearly at all angles
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geos[colIdx]),
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })
+      );
+      mesh.add(edge);
+      return mesh;
+    }
+
+    function computeUnitPosition(colIdx, itemIndex, tierZ) {
+      const cx = COL_X[colIdx];
+      if (colIdx === 0) {
+        // Ones: Gold cubes in 3x3 base layers
+        const col = itemIndex % 3;
+        const row = Math.floor(itemIndex / 3) % 3;
+        const layer = Math.floor(itemIndex / 9);
+        return new THREE.Vector3(
+          cx + (col - 1) * 0.54,
+          0.36 + layer * 0.54,
+          tierZ + (row - 1) * 0.54
+        );
+      } else if (colIdx === 1) {
+        // Tenths: Cyan flat plates stacked in 2 columns of 5
+        const stack = Math.floor(itemIndex / 5) % 2;
+        const height = itemIndex % 5;
+        const extraRow = Math.floor(itemIndex / 10);
+        return new THREE.Vector3(
+          cx + (stack === 0 ? -0.34 : 0.34),
+          0.18 + height * 0.16,
+          tierZ + (extraRow === 0 ? -0.22 : 0.44)
+        );
+      } else if (colIdx === 2) {
+        // Hundredths: Emerald upright rods in tidy 5x2 racks
+        const col = itemIndex % 5;
+        const row = Math.floor(itemIndex / 5) % 3;
+        const layer = Math.floor(itemIndex / 15);
+        return new THREE.Vector3(
+          cx + (col - 2) * 0.27,
+          0.38 + layer * 0.58,
+          tierZ + (row - 0.5) * 0.36
+        );
+      } else {
+        // Thousandths: Magenta micro-cubes in 4x3 clusters
+        const col = itemIndex % 4;
+        const row = Math.floor(itemIndex / 4) % 3;
+        const layer = Math.floor(itemIndex / 12);
+        return new THREE.Vector3(
+          cx + (col - 1.5) * 0.28,
+          0.22 + layer * 0.24,
+          tierZ + (row - 1) * 0.28
+        );
+      }
+    }
+
+    function spawnBurst(originPos, colorHex, count) {
+      if (!webglReady || !fxGroup) return;
+      const n = count || 16;
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(geoSpark, mat);
+        m.position.copy(originPos);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.4 + Math.random() * 2.8;
+        const vel = new THREE.Vector3(
+          Math.cos(angle) * speed,
+          1.8 + Math.random() * 2.8,
+          Math.sin(angle) * speed
+        );
+        fxGroup.add(m);
+        particleBursts.push({ mesh: m, vel: vel, life: 0, maxLife: 0.65 + Math.random() * 0.3 });
+      }
+    }
+
+    function spawnArcOrb(fromCol, toCol, colorHex, durationSec, onDone) {
+      if (!webglReady || !fxGroup) {
+        if (onDone) onDone();
+        return;
+      }
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 16, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: colorHex,
+          emissiveIntensity: 1.6
+        })
+      );
+      const start = new THREE.Vector3(COL_X[fromCol], 1.2, 0);
+      const end = new THREE.Vector3(COL_X[toCol], 1.2, 0);
+      orb.position.copy(start);
+      fxGroup.add(orb);
+
+      activeAnimations.push({
+        t: 0,
+        duration: durationSec || 0.55,
+        update: function (p) {
+          const x = start.x + (end.x - start.x) * p;
+          const y = 1.2 + Math.sin(p * Math.PI) * 2.4;
+          const z = Math.sin(p * Math.PI) * 0.35;
+          orb.position.set(x, y, z);
+          const sc = 1 + Math.sin(p * Math.PI) * 0.6;
+          orb.scale.set(sc, sc, sc);
+        },
+        done: function () {
+          fxGroup.remove(orb);
+          spawnBurst(end, colorHex, 20);
+          if (onDone) onDone();
+        }
+      });
+    }
+
+    function animateShieldDrop3D(shieldMesh, targetY) {
+      shieldMesh.position.y = targetY + 3.4;
+      shieldMesh.scale.set(0.3, 0.3, 0.3);
+      activeAnimations.push({
+        t: 0,
+        duration: 0.45,
+        update: function (p) {
+          const ease = 1 - Math.pow(1 - p, 3);
+          shieldMesh.position.y = targetY + 3.4 * (1 - ease);
+          const sc = 0.3 + 0.7 * ease;
+          shieldMesh.scale.set(sc, sc, sc);
+        },
+        done: function () {
+          spawnBurst(new THREE.Vector3(shieldMesh.position.x, 0.5, shieldMesh.position.z), 0x38bdf8, 12);
+        }
+      });
+    }
+
+    function rebuildVault3D(options) {
+      if (!webglReady || !dynamicGroup) return;
+      clearGroup(dynamicGroup);
+      const opts = options || {};
+
+      if (state.mode === 'regroup' || (state.mode === 'arcade' && ARCADE_ROUNDS[state.arcade.roundIdx].visualMode === 'regroup')) {
+        const counts = opts.overrideCounts || state.regroup.counts;
+        for (let c = 0; c < 4; c++) {
+          const qty = Math.min(counts[c], 36);
+          for (let i = 0; i < qty; i++) {
+            const mesh = createUnitMesh(c, 'A');
+            mesh.position.copy(computeUnitPosition(c, i, 0));
+            dynamicGroup.add(mesh);
+          }
+        }
+        return;
+      }
+
+      // Vault Add/Subtract 2-tier or Solved display
+      const v = opts.customVault || state.vault;
+
+      if (v.stagePhase === 'solved' && v.resultDigits) {
+        // Show unified golden/glowing result blocks centred on z = 0
+        for (let c = 0; c < 4; c++) {
+          const qty = Math.min(v.resultDigits[c], 27);
+          for (let i = 0; i < qty; i++) {
+            const mesh = createUnitMesh(c, 'A');
+            mesh.position.copy(computeUnitPosition(c, i, 0));
+            dynamicGroup.add(mesh);
+          }
+        }
+        return;
+      }
+
+      // Tier A (Back, z = -1.2) and Tier B (Front, z = +1.2)
+      const maxDp = Math.max(v.dpA, v.dpB);
+      for (let c = 0; c < 4; c++) {
+        // Tier A
+        const qA = v.digitsA[c];
+        if (qA > 0) {
+          for (let i = 0; i < qA; i++) {
+            const m = createUnitMesh(c, 'A');
+            m.position.copy(computeUnitPosition(c, i, -1.2));
+            dynamicGroup.add(m);
+          }
+        } else if (c > 0 && c > v.dpA && c <= maxDp) {
+          if (v.shieldsDropped) {
+            const sh = makeZeroShieldMesh();
+            sh.position.set(COL_X[c], 0.12, -1.2);
+            dynamicGroup.add(sh);
+            if (opts.animateShields) animateShieldDrop3D(sh, 0.12);
+          } else {
+            const sl = makeEmptySlotOutline();
+            sl.position.set(COL_X[c], 0.13, -1.2);
+            dynamicGroup.add(sl);
+          }
+        }
+
+        // Tier B
+        const qB = v.digitsB[c];
+        if (qB > 0) {
+          for (let i = 0; i < qB; i++) {
+            const m = createUnitMesh(c, 'B');
+            m.position.copy(computeUnitPosition(c, i, 1.2));
+            dynamicGroup.add(m);
+          }
+        } else if (c > 0 && c > v.dpB && c <= maxDp) {
+          if (v.shieldsDropped) {
+            const sh = makeZeroShieldMesh();
+            sh.position.set(COL_X[c], 0.12, 1.2);
+            dynamicGroup.add(sh);
+            if (opts.animateShields) animateShieldDrop3D(sh, 0.12);
+          } else {
+            const sl = makeEmptySlotOutline();
+            sl.position.set(COL_X[c], 0.13, 1.2);
+            dynamicGroup.add(sl);
+          }
+        }
+      }
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (!webglReady) return;
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Animate Decimal-Point Pillar pulse & halo rotation
+      if (pillarCore && pillarHalo) {
+        pillarCore.position.y = 1.65 + Math.sin(elapsed * 2.6) * 0.10;
+        pillarHalo.position.y = pillarCore.position.y;
+        pillarHalo.rotation.x = Math.sin(elapsed * 1.4) * 0.55;
+        pillarHalo.rotation.y = elapsed * 1.6;
+      }
+
+      if (ambientMotes) {
+        ambientMotes.rotation.y = elapsed * 0.04;
+      }
+
+      // Pulse empty placeholder slots
+      if (dynamicGroup) {
+        for (let i = 0; i < dynamicGroup.children.length; i++) {
+          const ch = dynamicGroup.children[i];
+          if (ch.userData && ch.userData.pulseSlot) {
+            ch.material.opacity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(elapsed * 4.5));
+          }
+        }
+      }
+
+      // Smooth Camera Preset Lerp
+      if (camLerp) {
+        camLerp.t = Math.min(1, camLerp.t + dt * 2.6);
+        const e = 1 - Math.pow(1 - camLerp.t, 3);
+        camera.position.lerpVectors(camLerp.startPos, camLerp.endPos, e);
+        if (controls) {
+          controls.target.lerpVectors(camLerp.startTarget, camLerp.endTarget, e);
+          controls.update();
+        } else {
+          camera.lookAt(camLerp.endTarget);
+        }
+        if (camLerp.t >= 1) camLerp = null;
+      } else if (controls) {
+        controls.update();
+      }
+
+      // Update Active Animations
+      for (let i = activeAnimations.length - 1; i >= 0; i--) {
+        const anim = activeAnimations[i];
+        anim.t += dt;
+        const p = Math.min(1, anim.t / anim.duration);
+        anim.update(p);
+        if (p >= 1) {
+          activeAnimations.splice(i, 1);
+          if (anim.done) anim.done();
+        }
+      }
+
+      // Update Particle Bursts
+      for (let i = particleBursts.length - 1; i >= 0; i--) {
+        const pb = particleBursts[i];
+        pb.life += dt;
+        pb.vel.y -= 7.2 * dt;
+        pb.mesh.position.addScaledVector(pb.vel, dt);
+        pb.mesh.rotation.x += dt * 6;
+        pb.mesh.rotation.y += dt * 5;
+        const sc = Math.max(0.01, 1 - pb.life / pb.maxLife);
+        pb.mesh.scale.set(sc, sc, sc);
+        if (pb.life >= pb.maxLife) {
+          fxGroup.remove(pb.mesh);
+          particleBursts.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 6. MODE MANAGEMENT & ANTI-SPOILER GUARD
+    // =========================================================================
+    function showHudBanner(msg) {
+      const el = document.getElementById('hudBanner');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function updateExplorerVisibility() {
+      const lower = document.getElementById('lowerExplorerSection');
+      if (!lower) return;
+      // STRICT ANTI-SPOILER: Hide all lower explorer tabs whenever an Arcade round is unanswered!
+      const hideForArcade = (state.mode === 'arcade' && !state.arcade.finished && !state.arcade.answered);
+      if (hideForArcade) {
+        lower.classList.add('hidden');
+      } else {
+        lower.classList.remove('hidden');
+      }
+    }
+
+    window.setMode = function (newMode) {
+      sfxClick();
+      state.mode = newMode;
+      showHudBanner('');
+
+      // Mode buttons styling
+      const btns = {
+        vault: document.getElementById('modeBtnVault'),
+        regroup: document.getElementById('modeBtnRegroup'),
+        arcade: document.getElementById('modeBtnArcade')
+      };
+      Object.keys(btns).forEach((k) => {
+        const b = btns[k];
+        if (k === newMode) {
+          b.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 shadow';
+        } else {
+          b.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      });
+
+      document.getElementById('panelVault').classList.toggle('hidden', newMode !== 'vault');
+      document.getElementById('panelRegroup').classList.toggle('hidden', newMode !== 'regroup');
+      document.getElementById('panelArcade').classList.toggle('hidden', newMode !== 'arcade');
+
+      if (newMode === 'vault') {
+        state.vault.stagePhase = 'initial';
+        syncVaultUI();
+        rebuildVault3D();
+      } else if (newMode === 'regroup') {
+        syncRegroupUI();
+        rebuildVault3D();
+      } else if (newMode === 'arcade') {
+        if (state.arcade.results.length === 0 && !state.arcade.finished) {
+          startArcade();
+        } else {
+          renderArcadeRound();
+        }
+      }
+      updateExplorerVisibility();
+    };
+
+    window.setExplorerTab = function (tabNum) {
+      sfxClick();
+      [1, 2, 3].forEach((n) => {
+        const btn = document.getElementById('expTabBtn' + n);
+        const panel = document.getElementById('expTabPanel' + n);
+        if (n === tabNum) {
+          btn.className = 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+          panel.classList.add('hidden');
+        }
+      });
+    };
+
+    window.loadFromExplorer = function (op, numA, dpA, numB, dpB) {
+      window.setMode('vault');
+      window.loadVaultPreset(op, numA, dpA, numB, dpB);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.openRegroupFromExplorer = function (val) {
+      window.setMode('regroup');
+      window.loadRegroupPreset(val);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 7. MODE 1: COLUMN VAULT SANDBOX (+ / −)
+    // =========================================================================
+    window.setVaultOperation = function (op) {
+      sfxClick();
+      state.vault.op = op;
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      showHudBanner('');
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    window.loadVaultPreset = function (op, valA, dpA, valB, dpB) {
+      sfxClick();
+      state.vault.op = op;
+      state.vault.digitsA = thousandthsToDigits(Math.round(valA * 1000));
+      state.vault.digitsB = thousandthsToDigits(Math.round(valB * 1000));
+      state.vault.dpA = Math.max(dpA, minRequiredDp(state.vault.digitsA));
+      state.vault.dpB = Math.max(dpB, minRequiredDp(state.vault.digitsB));
+      state.vault.shieldsDropped = (state.vault.dpA === state.vault.dpB);
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      showHudBanner('');
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    window.onVaultSlider = function (which, colIdx, val) {
+      const n = parseInt(val, 10) || 0;
+      const arr = which === 'A' ? state.vault.digitsA : state.vault.digitsB;
+      arr[colIdx] = n;
+      if (which === 'A') {
+        state.vault.dpA = Math.max(state.vault.dpA, minRequiredDp(arr));
+      } else {
+        state.vault.dpB = Math.max(state.vault.dpB, minRequiredDp(arr));
+      }
+      state.vault.shieldsDropped = (state.vault.dpA === state.vault.dpB);
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      showHudBanner('');
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    window.onDpChange = function (which, dpVal) {
+      sfxClick();
+      const dp = parseInt(dpVal, 10) || 0;
+      const arr = which === 'A' ? state.vault.digitsA : state.vault.digitsB;
+      for (let i = dp + 1; i <= 3; i++) {
+        arr[i] = 0;
+      }
+      if (which === 'A') state.vault.dpA = dp;
+      else state.vault.dpB = dp;
+      state.vault.shieldsDropped = (state.vault.dpA === state.vault.dpB);
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      showHudBanner('');
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    window.swapVaultNumbers = function () {
+      sfxClick();
+      const tmpD = state.vault.digitsA.slice();
+      const tmpDp = state.vault.dpA;
+      state.vault.digitsA = state.vault.digitsB.slice();
+      state.vault.dpA = state.vault.dpB;
+      state.vault.digitsB = tmpD;
+      state.vault.dpB = tmpDp;
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    window.dropZeroShields = function () {
+      const v = state.vault;
+      if (v.dpA === v.dpB) {
+        sfxClick();
+        showHudBanner('Columns already match in decimal length — ready to forge!');
+        return;
+      }
+      sfxShieldDrop();
+      v.shieldsDropped = true;
+      v.stagePhase = 'initial';
+      const maxDp = Math.max(v.dpA, v.dpB);
+      const tA = digitsToThousandths(v.digitsA);
+      const tB = digitsToThousandths(v.digitsB);
+      showHudBanner('🛡️ Zero shields dropped! ' + formatFromThousandths(tA, maxDp) + ' & ' + formatFromThousandths(tB, maxDp) + ' now align across all columns!');
+      syncVaultUI();
+      rebuildVault3D({ animateShields: true });
+    };
+
+    window.resetVaultStage = function () {
+      sfxClick();
+      state.vault.stagePhase = 'initial';
+      state.vault.resultDigits = null;
+      state.vault.shieldsDropped = (state.vault.dpA === state.vault.dpB);
+      showHudBanner('');
+      syncVaultUI();
+      rebuildVault3D();
+    };
+
+    function computeVaultSteps(op, dA, dB) {
+      if (op === 'add') {
+        const res = [0, 0, 0, 0];
+        const carries = [0, 0, 0, 0]; // carries[c] = carry entering column c from c+1
+        let carry = 0;
+        const steps = [];
+        for (let c = 3; c >= 0; c--) {
+          const sum = dA[c] + dB[c] + carry;
+          if (c > 0 && sum >= 10) {
+            res[c] = sum % 10;
+            carry = Math.floor(sum / 10);
+            carries[c - 1] = carry;
+            steps.push({ from: c, to: c - 1, sum: sum });
+          } else {
+            res[c] = sum;
+            carry = 0;
+          }
+        }
+        return { resultDigits: res, carries: carries, steps: steps };
+      } else {
+        // Subtraction (assumes A >= B)
+        const work = dA.slice();
+        const steps = [];
+        for (let c = 3; c >= 0; c--) {
+          if (work[c] < dB[c]) {
+            let donor = c - 1;
+            while (donor >= 0 && work[donor] === 0) donor--;
+            if (donor >= 0) {
+              for (let k = donor; k < c; k++) {
+                work[k] -= 1;
+                work[k + 1] += 10;
+                steps.push({ from: k, to: k + 1 });
+              }
+            }
+          }
+        }
+        const res = [0, 0, 0, 0];
+        for (let c = 0; c < 4; c++) res[c] = work[c] - dB[c];
+        return { resultDigits: res, regroupedTop: work, steps: steps };
+      }
+    }
+
+    function runForgeSequence(vObj, onComplete) {
+      const tA = digitsToThousandths(vObj.digitsA);
+      const tB = digitsToThousandths(vObj.digitsB);
+      if (vObj.op === 'sub' && tB > tA) {
+        sfxBuzzer();
+        showHudBanner('Swap Number A and Number B so A is larger than B!');
+        return;
+      }
+
+      const needsShields = (vObj.dpA !== vObj.dpB) && !vObj.shieldsDropped;
+      const startForge = () => {
+        const calc = computeVaultSteps(vObj.op, vObj.digitsA, vObj.digitsB);
+        vObj.stagePhase = 'animating';
+        const colNames = ['Ones', 'Tenths', 'Hundredths', 'Thousandths'];
+
+        if (calc.steps.length === 0) {
+          if (vObj.op === 'add') sfxFuseCarry();
+          else sfxShatterBorrow();
+          showHudBanner(vObj.op === 'add' ? '⚡ Columns combined smoothly — zero carries needed!' : '✨ Clean subtraction — zero borrows needed!');
+          vObj.stagePhase = 'solved';
+          vObj.resultDigits = calc.resultDigits;
+          spawnBurst(new THREE.Vector3(0.2, 1.0, 0), 0x10b981, 24);
+          rebuildVault3D({ customVault: vObj });
+          if (onComplete) onComplete(calc);
+          return;
+        }
+
+        // Chain each 3D Carry / Shatter arc visually
+        let stepIdx = 0;
+        function runStep() {
+          if (stepIdx >= calc.steps.length) {
+            sfxSuccess();
+            vObj.stagePhase = 'solved';
+            vObj.resultDigits = calc.resultDigits;
+            showHudBanner(
+              vObj.op === 'add'
+                ? '✅ Fused! Final Vault Total = ' + formatFromThousandths(tA + tB)
+                : '✅ Shattered & Subtracted! Final Difference = ' + formatFromThousandths(tA - tB)
+            );
+            rebuildVault3D({ customVault: vObj });
+            if (onComplete) onComplete(calc);
+            return;
+          }
+          const st = calc.steps[stepIdx];
+          stepIdx++;
+          if (vObj.op === 'add') {
+            sfxFuseCarry();
+            showHudBanner('⚡ 10 ' + colNames[st.from] + ' fused ➔ 1 ' + colNames[st.to] + ' carried left!');
+            spawnArcOrb(st.from, st.to, COL_COLORS[st.to], 0.52, runStep);
+          } else {
+            sfxShatterBorrow();
+            showHudBanner('💥 1 ' + colNames[st.from] + ' shattered ➔ 10 ' + colNames[st.to] + ' borrowed right!');
+            spawnArcOrb(st.from, st.to, COL_COLORS[st.from], 0.52, runStep);
+          }
+        }
+        runStep();
+      };
+
+      if (needsShields) {
+        sfxShieldDrop();
+        vObj.shieldsDropped = true;
+        showHudBanner('🛡️ Dropping Placeholder Zero (0) Shields first...');
+        rebuildVault3D({ customVault: vObj, animateShields: true });
+        setTimeout(startForge, 520);
+      } else {
+        startForge();
+      }
+    }
+
+    window.runVaultForgeAnimation = function () {
+      runForgeSequence(state.vault, () => {
+        syncVaultUI();
+      });
+    };
+
+    function syncVaultUI() {
+      const v = state.vault;
+      const tA = digitsToThousandths(v.digitsA);
+      const tB = digitsToThousandths(v.digitsB);
+      const maxDp = Math.max(v.dpA, v.dpB);
+      const opSym = v.op === 'add' ? '+' : '−';
+      const invalidSub = (v.op === 'sub' && tB > tA);
+
+      // Update Operation Buttons
+      const addBtn = document.getElementById('opAddBtn');
+      const subBtn = document.getElementById('opSubBtn');
+      if (v.op === 'add') {
+        addBtn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow';
+        subBtn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:bg-white';
+      } else {
+        addBtn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:bg-white';
+        subBtn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow';
+      }
+
+      // Update Sliders & Labels
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('sliderA' + i).value = v.digitsA[i];
+        document.getElementById('lblA' + i).textContent = v.digitsA[i];
+        document.getElementById('sliderB' + i).value = v.digitsB[i];
+        document.getElementById('lblB' + i).textContent = v.digitsB[i];
+      }
+      document.getElementById('dpASelect').value = String(v.dpA);
+      document.getElementById('dpBSelect').value = String(v.dpB);
+
+      const shownA = formatFromThousandths(tA, v.shieldsDropped ? maxDp : v.dpA);
+      const shownB = formatFromThousandths(tB, v.shieldsDropped ? maxDp : v.dpB);
+      document.getElementById('valADisplay').textContent = shownA;
+      document.getElementById('valBDisplay').textContent = shownB;
+
+      document.getElementById('subSwapAlert').classList.toggle('hidden', !invalidSub);
+
+      // Shield Button Pulse & Label
+      const needsShields = (v.dpA !== v.dpB) && !v.shieldsDropped;
+      const shBtn = document.getElementById('shieldBtn');
+      const shLbl = document.getElementById('shieldBtnLabel');
+      if (needsShields) {
+        shBtn.classList.add('pulse-shield');
+        shLbl.textContent = 'Drop Placeholder Zeros (0)';
+      } else {
+        shBtn.classList.remove('pulse-shield');
+        shLbl.textContent = v.dpA === v.dpB ? 'Columns Already Aligned ✓' : 'Zero Shields Active ✓';
+      }
+
+      // Forge Button Label
+      document.getElementById('forgeBtnIcon').textContent = v.op === 'add' ? '⚡' : '💥';
+      document.getElementById('forgeBtnLabel').textContent = v.op === 'add' ? 'Fuse & Carry (+)' : 'Shatter & Borrow (−)';
+      document.getElementById('forgeActionBtn').disabled = invalidSub;
+
+      // Live HUD Updates (Only when in Vault Mode)
+      if (state.mode === 'vault') {
+        document.getElementById('hudModePill').textContent = v.op === 'add' ? 'Column Vault · Add' : 'Column Vault · Subtract';
+        const estA = roundToNearestWhole(tA);
+        const estB = roundToNearestWhole(tB);
+        const estVal = v.op === 'add' ? (estA + estB) : (estA - estB);
+        document.getElementById('hudEstimatePill').textContent = 'Est. ' + estA + ' ' + opSym + ' ' + estB + ' ≈ ' + estVal;
+
+        const exactT = v.op === 'add' ? (tA + tB) : (tA - tB);
+        const exactStr = invalidSub ? 'Swap A & B' : formatFromThousandths(exactT);
+        document.getElementById('hudEquation').innerHTML =
+          shownA + ' ' + opSym + ' ' + shownB + ' = <span class="text-emerald-300">' + exactStr + '</span>';
+
+        const colIds = ['hudColOnes', 'hudColTenths', 'hudColHund', 'hudColThous'];
+        for (let c = 0; c < 4; c++) {
+          if (v.stagePhase === 'solved' && v.resultDigits) {
+            document.getElementById(colIds[c]).textContent = String(v.resultDigits[c]);
+          } else {
+            document.getElementById(colIds[c]).textContent = v.digitsA[c] + ' ' + opSym + ' ' + v.digitsB[c];
+          }
+        }
+
+        if (!invalidSub) {
+          const calc = computeVaultSteps(v.op, v.digitsA, v.digitsB);
+          document.getElementById('hudActionBadge').textContent =
+            calc.steps.length === 0
+              ? (v.op === 'add' ? 'No Carries Needed' : 'No Borrows Needed')
+              : (v.op === 'add'
+                  ? calc.steps.length + ' Carry Step' + (calc.steps.length > 1 ? 's' : '')
+                  : calc.steps.length + ' Shatter Borrow' + (calc.steps.length > 1 ? 's' : ''));
+        } else {
+          document.getElementById('hudActionBadge').textContent = 'Swap A & B first';
+        }
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Scroll to zoom · Watch the neon decimal pillar lock columns!';
+      }
+
+      // Render Aligned Column Blueprint
+      renderColumnBlueprint(v, invalidSub);
+
+      // Dynamic Maths Secret Card
+      const secretEl = document.getElementById('vaultSecretText');
+      if (needsShields) {
+        secretEl.textContent = 'Notice the empty trailing column! Dropping a 0 shield turns ' + formatFromThousandths(tA, v.dpA) + ' and ' + formatFromThousandths(tB, v.dpB) + ' into matching decimal lengths without changing either number\'s value.';
+      } else if (v.op === 'sub' && !invalidSub && (v.digitsA[1] === 0 || v.digitsA[2] === 0)) {
+        secretEl.textContent = 'Cross-Zero Secret: When borrowing across a zero (like 5.00 − 1.64), 1 whole shatters into 10 tenths, leaves 9 tenths behind, and passes 10 hundredths right! You can also try subtracting 0.01 from both numbers!';
+      } else if (v.op === 'add') {
+        secretEl.textContent = 'Fuse & Carry Secret: Whenever any column adds up to 10 or more, 10 units fuse into 1 unit of the next column left — because every place value is 10 times bigger than the column to its right!';
+      } else {
+        secretEl.textContent = 'Shatter & Borrow Secret: Whenever the top digit is smaller than the bottom digit, shatter 1 unit from the column to the left into 10 smaller units so you never subtract upside down!';
+      }
+    }
+
+    function renderColumnBlueprint(v, invalidSub) {
+      const bp = document.getElementById('columnBlueprint');
+      const status = document.getElementById('blueprintStatus');
+      const maxDp = Math.max(v.dpA, v.dpB);
+      const opSym = v.op === 'add' ? '+' : '−';
+
+      const needsShields = (v.dpA !== v.dpB) && !v.shieldsDropped;
+      status.textContent = needsShields
+        ? 'Empty slots waiting for 0 shields!'
+        : (v.stagePhase === 'solved' ? 'Vault Forged ✓' : 'Aligned by Decimal Point ✓');
+
+      function cellA(c) {
+        if (c > 0 && c > v.dpA && c <= maxDp) {
+          return v.shieldsDropped
+            ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-400 text-cyan-200 font-extrabold">0</span>'
+            : '<span class="px-1.5 py-0.5 rounded border border-dashed border-cyan-400/70 text-cyan-400/60">·</span>';
+        }
+        return c > maxDp ? '' : String(v.digitsA[c]);
+      }
+
+      function cellB(c) {
+        if (c > 0 && c > v.dpB && c <= maxDp) {
+          return v.shieldsDropped
+            ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-400 text-cyan-200 font-extrabold">0</span>'
+            : '<span class="px-1.5 py-0.5 rounded border border-dashed border-cyan-400/70 text-cyan-400/60">·</span>';
+        }
+        return c > maxDp ? '' : String(v.digitsB[c]);
+      }
+
+      const tA = digitsToThousandths(v.digitsA);
+      const tB = digitsToThousandths(v.digitsB);
+      const ansDigits = invalidSub ? null : thousandthsToDigits(v.op === 'add' ? tA + tB : tA - tB);
+
+      function cellAns(c) {
+        if (!ansDigits) return '—';
+        if (c > maxDp && ansDigits[c] === 0) return '';
+        return String(ansDigits[c]);
+      }
+
+      bp.innerHTML =
+        '<div class="grid grid-cols-6 gap-1 text-[10px] font-bold uppercase text-slate-400 pb-1 border-b border-slate-700">' +
+          '<div></div><div class="text-amber-300">1</div><div class="text-sky-300">•</div><div class="text-cyan-300">0.1</div><div class="text-emerald-300">0.01</div><div class="text-fuchsia-300">0.001</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-6 gap-1 text-lg font-bold py-1 items-center">' +
+          '<div class="text-xs text-indigo-300">A</div><div>' + cellA(0) + '</div><div class="text-sky-400">•</div><div>' + cellA(1) + '</div><div>' + cellA(2) + '</div><div>' + cellA(3) + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-6 gap-1 text-lg font-bold pb-1.5 items-center border-b-2 border-slate-500">' +
+          '<div class="text-amber-300 font-extrabold">' + opSym + '</div><div>' + cellB(0) + '</div><div class="text-sky-400">•</div><div>' + cellB(1) + '</div><div>' + cellB(2) + '</div><div>' + cellB(3) + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-6 gap-1 text-lg font-extrabold pt-1.5 text-emerald-300 items-center">' +
+          '<div class="text-xs text-emerald-400">=</div><div>' + cellAns(0) + '</div><div class="text-sky-400">•</div><div>' + cellAns(1) + '</div><div>' + cellAns(2) + '</div><div>' + cellAns(3) + '</div>' +
+        '</div>';
+    }
+
+    // =========================================================================
+    // 8. MODE 2: FLEXIBLE REGROUPER SANDBOX (6Np.03)
+    // =========================================================================
+    window.loadRegroupPreset = function (val) {
+      sfxClick();
+      const d = thousandthsToDigits(Math.round(val * 1000));
+      state.regroup.baseDigits = d.slice();
+      state.regroup.counts = d.slice();
+      showHudBanner('Click any column in 3D or press Explode to regroup ' + formatFromThousandths(Math.round(val * 1000)) + '!');
+      syncRegroupUI();
+      rebuildVault3D();
+    };
+
+    window.resetRegroupToStandard = function () {
+      sfxClick();
+      state.regroup.counts = state.regroup.baseDigits.slice();
+      showHudBanner('Reset to standard place-value form!');
+      syncRegroupUI();
+      rebuildVault3D();
+    };
+
+    window.onRegroupBaseSlider = function (colIdx, val) {
+      const n = parseInt(val, 10) || 0;
+      state.regroup.baseDigits[colIdx] = n;
+      state.regroup.counts = state.regroup.baseDigits.slice();
+      syncRegroupUI();
+      rebuildVault3D();
+    };
+
+    window.explodeRegroupColumn = function (colIdx) {
+      if (colIdx < 0 || colIdx > 2) return;
+      if (state.regroup.counts[colIdx] <= 0) {
+        sfxBuzzer();
+        showHudBanner('Nothing left to explode in that column!');
+        return;
+      }
+      if (state.regroup.counts[colIdx + 1] + 10 > 36) {
+        sfxBuzzer();
+        showHudBanner('Vault tray is full! Fuse 10 back left before exploding more.');
+        return;
+      }
+      sfxExplode();
+      state.regroup.counts[colIdx] -= 1;
+      state.regroup.counts[colIdx + 1] += 10;
+      const names = ['One', 'Tenth', 'Hundredth', 'Thousandth'];
+      showHudBanner('💥 Exploded 1 ' + names[colIdx] + ' ➔ 10 ' + names[colIdx + 1] + 's! Total value stays identical!');
+      spawnArcOrb(colIdx, colIdx + 1, COL_COLORS[colIdx], 0.42, () => {
+        rebuildVault3D();
+      });
+      syncRegroupUI();
+    };
+
+    window.fuseRegroupColumn = function (colIdx) {
+      if (colIdx < 1 || colIdx > 3) return;
+      if (state.regroup.counts[colIdx] < 10) {
+        sfxBuzzer();
+        showHudBanner('You need at least 10 units in that column to fuse left!');
+        return;
+      }
+      sfxFuseCarry();
+      state.regroup.counts[colIdx] -= 10;
+      state.regroup.counts[colIdx - 1] += 1;
+      const names = ['One', 'Tenth', 'Hundredth', 'Thousandth'];
+      showHudBanner('⚡ Fused 10 ' + names[colIdx] + 's ➔ 1 ' + names[colIdx - 1] + '!');
+      spawnArcOrb(colIdx, colIdx - 1, COL_COLORS[colIdx - 1], 0.42, () => {
+        rebuildVault3D();
+      });
+      syncRegroupUI();
+    };
+
+    window.nextRegroupMission = function () {
+      sfxClick();
+      state.regroup.missionIdx = (state.regroup.missionIdx + 1) % REGROUP_MISSIONS.length;
+      const m = REGROUP_MISSIONS[state.regroup.missionIdx];
+      state.regroup.baseDigits = m.base.slice();
+      state.regroup.counts = m.base.slice();
+      syncRegroupUI();
+      rebuildVault3D();
+    };
+
+    function syncRegroupUI() {
+      const r = state.regroup;
+      const totalT = r.counts[0] * 1000 + r.counts[1] * 100 + r.counts[2] * 10 + r.counts[3];
+      const totalStr = formatFromThousandths(totalT);
+
+      document.getElementById('regroupTotalBadge').textContent = totalStr;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('regSlider' + i).value = r.baseDigits[i];
+        document.getElementById('regBase' + i).textContent = r.baseDigits[i];
+        document.getElementById('regCount' + i).textContent = r.counts[i];
+      }
+
+      // Enable/disable buttons
+      document.getElementById('expBtn0').disabled = r.counts[0] <= 0;
+      document.getElementById('expBtn1').disabled = r.counts[1] <= 0;
+      document.getElementById('expBtn2').disabled = r.counts[2] <= 0;
+      document.getElementById('fuseBtn1').disabled = r.counts[1] < 10;
+      document.getElementById('fuseBtn2').disabled = r.counts[2] < 10;
+      document.getElementById('fuseBtn3').disabled = r.counts[3] < 10;
+
+      // Build Decimal Partition Equation
+      const parts = [];
+      if (r.counts[0] > 0) parts.push(String(r.counts[0]));
+      if (r.counts[1] > 0) parts.push(formatFromThousandths(r.counts[1] * 100));
+      if (r.counts[2] > 0) parts.push(formatFromThousandths(r.counts[2] * 10));
+      if (r.counts[3] > 0) parts.push(formatFromThousandths(r.counts[3]));
+      const eqStr = totalStr + ' = ' + (parts.length ? parts.join(' + ') : '0');
+
+      document.getElementById('regroupEqDecimal').textContent = eqStr;
+      document.getElementById('regroupEqWords').textContent =
+        r.counts[0] + ' Ones + ' + r.counts[1] + ' Tenths + ' + r.counts[2] + ' Hundredths + ' + r.counts[3] + ' Thousandths';
+
+      // Check Active Regroup Mission
+      const m = REGROUP_MISSIONS[r.missionIdx];
+      document.getElementById('regroupMissionText').textContent = m.text;
+      const matched = m.target.every((val, idx) => r.counts[idx] === val);
+      const badge = document.getElementById('regroupMissionBadge');
+      if (matched && badge.classList.contains('hidden')) {
+        sfxSuccess();
+        spawnBurst(new THREE.Vector3(0.2, 1.5, 0), 0x10b981, 28);
+      }
+      badge.classList.toggle('hidden', !matched);
+
+      // Update Stage HUD when in Regrouper Mode
+      if (state.mode === 'regroup') {
+        document.getElementById('hudModePill').textContent = 'Flexible Regrouper (6Np.03)';
+        document.getElementById('hudEstimatePill').textContent = 'Total Locked = ' + totalStr;
+        document.getElementById('hudEquation').innerHTML = eqStr;
+        document.getElementById('hudColOnes').textContent = String(r.counts[0]);
+        document.getElementById('hudColTenths').textContent = String(r.counts[1]);
+        document.getElementById('hudColHund').textContent = String(r.counts[2]);
+        document.getElementById('hudColThous').textContent = String(r.counts[3]);
+        document.getElementById('hudActionBadge').textContent = 'Click any 3D column to Explode!';
+        document.getElementById('hudStageTip').textContent = 'Click a 3D column pedestal to Explode 1 ➔ 10 · Drag to orbit!';
+      }
+    }
+
+    // =========================================================================
+    // 9. MODE 3: 8-ROUND DECIMAL VAULT ARCADE (STRICT ANTI-SPOILER!)
+    // =========================================================================
+    window.startArcade = function () {
+      sfxClick();
+      state.arcade = {
+        roundIdx: 0,
+        score: 0,
+        streak: 0,
+        answered: false,
+        hintVisible: false,
+        results: [],
+        finished: false
+      };
+      document.getElementById('arcadeQuestionBox').classList.remove('hidden');
+      document.getElementById('arcadeSummaryBox').classList.add('hidden');
+      renderArcadeRound();
+      updateExplorerVisibility();
+    };
+
+    function renderArcadeDots() {
+      const wrap = document.getElementById('arcadeDots');
+      wrap.innerHTML = '';
+      for (let i = 0; i < ARCADE_ROUNDS.length; i++) {
+        const dot = document.createElement('div');
+        let cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (i < state.arcade.results.length) {
+          cls += state.arcade.results[i].correct ? 'bg-emerald-500' : 'bg-rose-500';
+        } else if (i === state.arcade.roundIdx && !state.arcade.finished) {
+          cls += 'bg-indigo-600 ring-2 ring-indigo-300';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dot.className = cls;
+        wrap.appendChild(dot);
+      }
+    }
+
+    function buildArcadeVaultObj(round, revealed) {
+      return {
+        op: round.op,
+        digitsA: round.digitsA.slice(),
+        dpA: round.dpA,
+        digitsB: round.digitsB.slice(),
+        dpB: round.dpB,
+        shieldsDropped: revealed ? true : (round.dpA === round.dpB),
+        stagePhase: 'initial',
+        resultDigits: null
+      };
+    }
+
+    function renderArcadeRound() {
+      const a = state.arcade;
+      document.getElementById('arcadeScorePill').textContent = 'Score: ' + a.score + ' / ' + ARCADE_ROUNDS.length;
+      document.getElementById('arcadeStreakPill').textContent = '🔥 ' + a.streak;
+      renderArcadeDots();
+
+      if (a.finished) {
+        renderArcadeSummary();
+        return;
+      }
+
+      const round = ARCADE_ROUNDS[a.roundIdx];
+      document.getElementById('arcadeRoundLabel').textContent = 'Round ' + (a.roundIdx + 1) + ' of ' + ARCADE_ROUNDS.length;
+      document.getElementById('arcadeSkillTag').textContent = round.skill;
+      document.getElementById('arcadePrompt').textContent = round.prompt;
+      document.getElementById('arcadeSubPrompt').textContent = round.subPrompt;
+
+      // Hint box reset
+      const hintBox = document.getElementById('arcadeHintBox');
+      hintBox.textContent = '💡 Strategy Hint: ' + round.hint;
+      hintBox.classList.toggle('hidden', !a.hintVisible);
+
+      // Feedback box reset
+      document.getElementById('arcadeFeedbackBox').classList.toggle('hidden', !a.answered);
+      document.getElementById('arcadeLockStatus').textContent = a.answered
+        ? '🔓 Unlocked! Watch the 3D proof!'
+        : '🔒 Guides & HUD masked until you submit';
+
+      // Choices vs Numeric Input
+      const choicesEl = document.getElementById('arcadeChoices');
+      const inputWrap = document.getElementById('arcadeInputWrap');
+      const inputEl = document.getElementById('arcadeAnswerInput');
+
+      if (round.type === 'mc') {
+        choicesEl.classList.remove('hidden');
+        inputWrap.classList.add('hidden');
+        choicesEl.innerHTML = '';
+        round.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = a.answered;
+          btn.className = 'tactile-btn rounded-2xl border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 bg-slate-50 px-3.5 py-3 text-sm font-display font-bold text-slate-900 mono-num text-left shadow-sm';
+          btn.textContent = opt.label;
+          btn.onclick = () => submitArcadeChoice(idx);
+          choicesEl.appendChild(btn);
+        });
+      } else {
+        choicesEl.classList.add('hidden');
+        inputWrap.classList.remove('hidden');
+        inputEl.value = '';
+        inputEl.disabled = a.answered;
+        document.getElementById('arcadeSubmitBtn').disabled = a.answered;
+        if (!a.answered) {
+          setTimeout(() => { try { inputEl.focus(); } catch (e) {} }, 60);
+        }
+      }
+
+      // Update 3D Stage & STRICT ANTI-SPOILER HUD MASKING
+      updateArcadeStageHUD(round, false);
+      if (round.visualMode === 'regroup') {
+        rebuildVault3D({ overrideCounts: round.baseDigits });
+      } else {
+        rebuildVault3D({ customVault: buildArcadeVaultObj(round, false) });
+      }
+      showHudBanner('');
+      updateExplorerVisibility();
+    }
+
+    function updateArcadeStageHUD(round, unlocked) {
+      document.getElementById('hudModePill').textContent = 'Arcade · Round ' + (state.arcade.roundIdx + 1) + ' / 8';
+      document.getElementById('hudStageTip').textContent = unlocked
+        ? 'Vault unlocked! Inspect the 3D Carry / Shatter proof!'
+        : 'Anti-Spoiler Mode: Orbit the 3D blocks to solve, then submit your answer!';
+
+      if (!unlocked) {
+        // STRICT ANTI-SPOILER MASKING
+        document.getElementById('hudEstimatePill').textContent = '🔒 ?';
+        document.getElementById('hudActionBadge').textContent = '🔒 Answer Locked';
+        if (round.visualMode === 'regroup') {
+          const baseStr = formatFromThousandths(digitsToThousandths(round.baseDigits));
+          document.getElementById('hudEquation').innerHTML = baseStr + ' = <span class="text-amber-300">🔒 ?</span>';
+          document.getElementById('hudColOnes').textContent = String(round.baseDigits[0]);
+          document.getElementById('hudColTenths').textContent = String(round.baseDigits[1]);
+          document.getElementById('hudColHund').textContent = String(round.baseDigits[2]);
+          document.getElementById('hudColThous').textContent = String(round.baseDigits[3]);
+        } else {
+          const opSym = round.op === 'add' ? '+' : '−';
+          const sA = formatFromThousandths(digitsToThousandths(round.digitsA), round.dpA);
+          const sB = formatFromThousandths(digitsToThousandths(round.digitsB), round.dpB);
+          document.getElementById('hudEquation').innerHTML = sA + ' ' + opSym + ' ' + sB + ' = <span class="text-amber-300">🔒 ?</span>';
+          document.getElementById('hudColOnes').textContent = '🔒 ?';
+          document.getElementById('hudColTenths').textContent = '🔒 ?';
+          document.getElementById('hudColHund').textContent = '🔒 ?';
+          document.getElementById('hudColThous').textContent = '🔒 ?';
+        }
+      } else {
+        // UNLOCKED AFTER SUBMISSION
+        if (round.visualMode === 'regroup') {
+          const baseStr = formatFromThousandths(digitsToThousandths(round.baseDigits));
+          document.getElementById('hudEstimatePill').textContent = '6Np.03 Verified';
+          document.getElementById('hudActionBadge').textContent = '🔓 Regrouped!';
+          document.getElementById('hudEquation').innerHTML = baseStr + ' = <span class="text-emerald-300">4 + 0.2 + 0.12 + 0.005</span>';
+          document.getElementById('hudColOnes').textContent = String(round.proofTarget[0]);
+          document.getElementById('hudColTenths').textContent = String(round.proofTarget[1]);
+          document.getElementById('hudColHund').textContent = String(round.proofTarget[2]);
+          document.getElementById('hudColThous').textContent = String(round.proofTarget[3]);
+        } else {
+          const opSym = round.op === 'add' ? '+' : '−';
+          const tA = digitsToThousandths(round.digitsA);
+          const tB = digitsToThousandths(round.digitsB);
+          const exactT = round.op === 'add' ? tA + tB : tA - tB;
+          const exactStr = formatFromThousandths(exactT);
+          const est = round.op === 'add'
+            ? (roundToNearestWhole(tA) + roundToNearestWhole(tB))
+            : (roundToNearestWhole(tA) - roundToNearestWhole(tB));
+          document.getElementById('hudEstimatePill').textContent = 'Est. ≈ ' + est;
+          document.getElementById('hudActionBadge').textContent = '🔓 Vault Proof Live';
+          document.getElementById('hudEquation').innerHTML =
+            formatFromThousandths(tA, round.dpA) + ' ' + opSym + ' ' + formatFromThousandths(tB, round.dpB) +
+            ' = <span class="text-emerald-300">' + exactStr + '</span>';
+          const resD = thousandthsToDigits(exactT);
+          document.getElementById('hudColOnes').textContent = String(resD[0]);
+          document.getElementById('hudColTenths').textContent = String(resD[1]);
+          document.getElementById('hudColHund').textContent = String(resD[2]);
+          document.getElementById('hudColThous').textContent = String(resD[3]);
+        }
+      }
+    }
+
+    window.toggleArcadeHint = function () {
+      sfxClick();
+      state.arcade.hintVisible = !state.arcade.hintVisible;
+      document.getElementById('arcadeHintBox').classList.toggle('hidden', !state.arcade.hintVisible);
+    };
+
+    function triggerArcade3DProof(round) {
+      if (round.visualMode === 'regroup') {
+        sfxExplode();
+        showHudBanner('💥 3D Proof: 1 Tenth explodes into 10 Hundredths (0.325 = 0.2 + 0.12 + 0.005)!');
+        spawnArcOrb(1, 2, COL_COLORS[1], 0.55, () => {
+          rebuildVault3D({ overrideCounts: round.proofTarget });
+        });
+      } else {
+        const vObj = buildArcadeVaultObj(round, false);
+        runForgeSequence(vObj);
+      }
+    }
+
+    window.replayArcade3DProof = function () {
+      const round = ARCADE_ROUNDS[state.arcade.roundIdx];
+      if (!round) return;
+      if (round.visualMode === 'regroup') {
+        rebuildVault3D({ overrideCounts: round.baseDigits });
+      } else {
+        rebuildVault3D({ customVault: buildArcadeVaultObj(round, false) });
+      }
+      setTimeout(() => triggerArcade3DProof(round), 250);
+    };
+
+    function finishArcadeSubmission(isCorrect, userDisplay) {
+      const a = state.arcade;
+      const round = ARCADE_ROUNDS[a.roundIdx];
+      a.answered = true;
+      a.results.push({ skill: round.skill, correct: isCorrect });
+      if (isCorrect) {
+        a.score += 1;
+        a.streak += 1;
+        sfxSuccess();
+      } else {
+        a.streak = 0;
+        sfxBuzzer();
+      }
+
+      document.getElementById('arcadeScorePill').textContent = 'Score: ' + a.score + ' / ' + ARCADE_ROUNDS.length;
+      document.getElementById('arcadeStreakPill').textContent = '🔥 ' + a.streak;
+      document.getElementById('arcadeLockStatus').textContent = '🔓 Unlocked! Watch the 3D proof!';
+      renderArcadeDots();
+
+      const fbBox = document.getElementById('arcadeFeedbackBox');
+      const fbTitle = document.getElementById('arcadeFeedbackTitle');
+      const fbText = document.getElementById('arcadeFeedbackText');
+
+      fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-400', 'text-emerald-950', 'bg-rose-50', 'border-rose-400', 'text-rose-950');
+      if (isCorrect) {
+        fbBox.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-950');
+        fbTitle.textContent = '🎉 Spot On! Vault Unlocked!';
+      } else {
+        fbBox.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-950');
+        const correctAns = round.type === 'mc'
+          ? round.options.find((o) => o.correct).label
+          : round.answerDisplay;
+        fbTitle.textContent = 'Not quite (you entered ' + userDisplay + ') — Correct answer: ' + correctAns;
+      }
+      fbText.textContent = round.explanation;
+
+      document.getElementById('arcadeNextBtn').textContent =
+        (a.roundIdx === ARCADE_ROUNDS.length - 1) ? 'See Vault Trophy Summary 🏆' : 'Next Round ➔';
+
+      // Disable inputs
+      document.querySelectorAll('#arcadeChoices button').forEach((b) => { b.disabled = true; });
+      document.getElementById('arcadeAnswerInput').disabled = true;
+      document.getElementById('arcadeSubmitBtn').disabled = true;
+
+      // Unlock HUD, Lower Explorer, and fire animated 3D proof!
+      updateArcadeStageHUD(round, true);
+      updateExplorerVisibility();
+      triggerArcade3DProof(round);
+    }
+
+    function submitArcadeChoice(optIdx) {
+      if (state.arcade.answered) return;
+      const round = ARCADE_ROUNDS[state.arcade.roundIdx];
+      const chosen = round.options[optIdx];
+      finishArcadeSubmission(chosen.correct, chosen.label);
+    }
+
+    window.submitArcadeInput = function () {
+      if (state.arcade.answered) return;
+      const inputEl = document.getElementById('arcadeAnswerInput');
+      const raw = inputEl.value.trim();
+      const parsed = parseDecimalToThousandths(raw);
+      if (parsed === null) {
+        sfxBuzzer();
+        inputEl.classList.add('border-rose-500');
+        setTimeout(() => inputEl.classList.remove('border-rose-500'), 700);
+        return;
+      }
+      const round = ARCADE_ROUNDS[state.arcade.roundIdx];
+      finishArcadeSubmission(parsed === round.answerThousandths, raw);
+    };
+
+    window.nextArcadeRound = function () {
+      sfxClick();
+      const a = state.arcade;
+      if (a.roundIdx < ARCADE_ROUNDS.length - 1) {
+        a.roundIdx += 1;
+        a.answered = false;
+        a.hintVisible = false;
+        renderArcadeRound();
+      } else {
+        a.finished = true;
+        renderArcadeSummary();
+        updateExplorerVisibility();
+      }
+    };
+
+    function renderArcadeSummary() {
+      const a = state.arcade;
+      document.getElementById('arcadeQuestionBox').classList.add('hidden');
+      document.getElementById('arcadeSummaryBox').classList.remove('hidden');
+      renderArcadeDots();
+
+      let title = 'Vault Apprentice';
+      let icon = '⭐';
+      if (a.score === 8) { title = 'Grand Decimal Vault Master!'; icon = '👑'; }
+      else if (a.score >= 6) { title = 'Gold Place-Value Forger!'; icon = '🏆'; }
+      else if (a.score >= 4) { title = 'Rising Crystal Engineer!'; icon = '💎'; }
+
+      document.getElementById('arcadeTrophyIcon').textContent = icon;
+      document.getElementById('arcadeSummaryHeading').textContent = title;
+      document.getElementById('arcadeSummaryScore').textContent =
+        'You cracked ' + a.score + ' out of ' + ARCADE_ROUNDS.length + ' Decimal Vault rounds!';
+
+      const breakdown = document.getElementById('arcadeSkillBreakdown');
+      breakdown.innerHTML = '';
+      a.results.forEach((res, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl px-2.5 py-2 border ' + (res.correct
+          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+          : 'bg-rose-500/20 border-rose-400/50 text-rose-100');
+        card.textContent = (res.correct ? '✅ ' : '❌ ') + 'R' + (idx + 1) + ': ' + res.skill;
+        breakdown.appendChild(card);
+      });
+
+      sfxSuccess();
+      spawnBurst(new THREE.Vector3(0, 2.0, 0), 0xf59e0b, 30);
+    }
+
+    // Enter key listener for Arcade numeric input
+    document.getElementById('arcadeAnswerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        window.submitArcadeInput();
+      }
+    });
+
+    // =========================================================================
+    // 10. INITIALISE LAB
+    // =========================================================================
+    try {
+      init3D();
+      syncVaultUI();
+      syncRegroupUI();
+      rebuildVault3D();
+      updateExplorerVisibility();
+    } catch (err) {
+      console.error('Lab startup error:', err);
+    }
+  })();
+  </script>
+</body>
+</html>
