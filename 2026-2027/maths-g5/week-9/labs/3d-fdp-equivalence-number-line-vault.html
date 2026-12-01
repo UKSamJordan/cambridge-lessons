@@ -1,0 +1,3175 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D FDP Equivalence &amp; Number-Line Vault — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 24%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].vault-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].vault-slider.cyan-slider {
+      background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 100%);
+    }
+    input[type="range"].vault-slider.amber-slider {
+      background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+    }
+    input[type="range"].vault-slider.emerald-slider {
+      background: linear-gradient(90deg, #10b981 0%, #06b6d4 100%);
+    }
+    input[type="range"].vault-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #0891b2;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.amber-slider::-webkit-slider-thumb {
+      border-color: #d97706;
+    }
+    input[type="range"].vault-slider.emerald-slider::-webkit-slider-thumb {
+      border-color: #059669;
+    }
+    input[type="range"].vault-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #0891b2;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].vault-slider.amber-slider::-moz-range-thumb {
+      border-color: #d97706;
+    }
+    input[type="range"].vault-slider.emerald-slider::-moz-range-thumb {
+      border-color: #059669;
+    }
+    @keyframes hcfPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-hcf {
+      animation: hcfPulse 1.8s infinite;
+    }
+    @keyframes xrayPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(192, 38, 211, 0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(192, 38, 211, 0); }
+    }
+    .pulse-xray {
+      animation: xrayPulse 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-cyan-500/50 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-cyan-500/20 border border-cyan-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-indigo-700 text-sm">FDP</span>
+        </div>
+        <div>
+          <h1 id="headerTitle" class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D FDP Equivalence &amp; Number-Line Vault
+          </h1>
+          <p id="headerSubtitle" class="text-xs text-cyan-300 font-medium">
+            Cambridge Stage 6 Maths (Unit 6.3) · Week 9: Fractions, Decimals &amp; Percentages
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Language & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnConverter" type="button" onclick="setMode('converter')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 shadow">
+            3D Converter
+          </button>
+          <button id="modeBtnComparator" type="button" onclick="setMode('comparator')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            Number-Line
+          </button>
+          <button id="modeBtnArcade" type="button" onclick="setMode('arcade')" class="tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            Arcade (8 Rounds)
+          </button>
+        </div>
+
+        <button id="langBtn" type="button" onclick="toggleLang()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-500/60 text-indigo-100 flex items-center gap-1.5" aria-label="Switch language">
+          <span>🌐</span>
+          <span id="langLabel">EN / VI</span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL FDP VAULT STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[480px] sm:min-h-[550px]">
+          <canvas id="vaultCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-20">
+            <div class="text-4xl mb-3">🧊</div>
+            <h2 id="fallbackHeading" class="text-xl font-bold mb-2 text-cyan-300">3D Vault Canvas Unavailable</h2>
+            <p id="fallbackDesc" class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still use the interactive FDP Converter, Number-Line Comparator, Explorer, and 8-Round Arcade using the control panel!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN WHEN state.arcadeActive === true) -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-cyan-500/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                  3D FDP Converter
+                </span>
+                <span id="hudSecondaryPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 mono-num">
+                  HCF = 4
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                12/20 = 3/5 = 0.60 = 60%
+              </div>
+            </div>
+
+            <!-- Live Animation Banner (hidden during arcade) -->
+            <div id="hudBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/50 text-xs font-semibold text-amber-200 shadow-lg">
+              Ready!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT ARCADE SPOILER-FREE STATUS BAR (SHOWN ONLY WHEN state.arcadeActive === true) -->
+          <div id="hudArcadeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudArcadeRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Round 1 / 8
+              </span>
+              <span id="hudArcadeScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudArcadeTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudArcadeShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 border border-cyan-500/60">
+              3D
+            </button>
+            <button id="camBtnFront" type="button" onclick="setCameraView('front')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Front
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 hover:text-amber-200 border border-amber-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: CHAMBER SUBTITLES & LIVE METRICS (STRICTLY HIDDEN WHEN state.arcadeActive === true) -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Watch all three 3D models morph together!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-emerald-500/40 text-xs font-bold text-emerald-300 mono-num">
+                60 / 100 cubes lit
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Chamber Subtitle Cards -->
+            <div id="hudChamberSubtitles" class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLblBar" class="text-[10px] font-bold uppercase text-cyan-300">Fraction Bar</div>
+                <div id="subValBar" class="text-sm sm:text-base font-extrabold text-white">12/20 ➔ 3/5</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLblGrid" class="text-[10px] font-bold uppercase text-emerald-300">10×10 Grid</div>
+                <div id="subValGrid" class="text-sm sm:text-base font-extrabold text-white">0.60 (60/100)</div>
+              </div>
+              <div class="rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/35 px-2 py-1">
+                <div id="subLblCyl" class="text-[10px] font-bold uppercase text-fuchsia-300">Power Cylinder</div>
+                <div id="subValCyl" class="text-sm sm:text-base font-extrabold text-white">60%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (HIDDEN DURING ARCADE TO KEEP CLEAN VISUAL STAGE) -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-cyan-500 inline-block shadow-sm"></span> <span id="legBar">Fraction Bar Segments</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legHcf">HCF Simplified Overlay</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legGrid">10×10 Hundredths Cubes</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-fuchsia-500 inline-block shadow-sm"></span> <span id="legCyl">Percentage Plasma Cylinder</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: 3D FDP MORPHING CONVERTER ================= -->
+        <section id="panelConverter" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="convTitle" class="text-lg font-display font-bold text-slate-900">3D FDP Morphing Converter</h2>
+              <p id="convSub" class="text-xs text-slate-500">Pick a denominator, dial the numerator, and morph with HCF!</p>
+            </div>
+            <span id="convLivePctBadge" class="px-3 py-1 rounded-xl bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 font-display font-bold text-base mono-num">
+              60%
+            </span>
+          </div>
+
+          <!-- Denominator Selector {2, 4, 5, 10, 20, 25, 50} -->
+          <div class="space-y-1.5">
+            <div id="denLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Choose Denominator (Equal Parts)
+            </div>
+            <div id="denButtonsWrap" class="grid grid-cols-7 gap-1.5">
+              <!-- Generated by JS for {2, 4, 5, 10, 20, 25, 50} -->
+            </div>
+          </div>
+
+          <!-- Numerator Slider + Steppers -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label id="numLabel" for="numSlider" class="text-xs font-extrabold uppercase tracking-wider text-cyan-800">
+                2. Dial Numerator (Shaded Parts)
+              </label>
+              <span id="numFractionReadout" class="text-xl font-display font-bold text-slate-900 mono-num">
+                12 / 20
+              </span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="stepNumerator(-1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-cyan-50 border-2 border-slate-300 font-display font-bold text-lg text-slate-800" aria-label="Decrease numerator">
+                −
+              </button>
+              <input id="numSlider" type="range" min="1" max="20" value="12" oninput="onNumeratorSlide(this.value)" class="w-full vault-slider cyan-slider" />
+              <button type="button" onclick="stepNumerator(1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-cyan-50 border-2 border-slate-300 font-display font-bold text-lg text-slate-800" aria-label="Increase numerator">
+                +
+              </button>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold text-slate-400 px-11 mono-num">
+              <span>1</span>
+              <span id="numHalfTick">10</span>
+              <span id="numMaxTick">20</span>
+            </div>
+          </div>
+
+          <!-- Quick Benchmark Presets -->
+          <div class="space-y-1.5">
+            <div id="presetConvLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Quick Benchmark Presets
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadConverterPreset(1, 2)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 mono-num">1/2</button>
+              <button type="button" onclick="loadConverterPreset(3, 4)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 mono-num">3/4</button>
+              <button type="button" onclick="loadConverterPreset(2, 5)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 mono-num">2/5</button>
+              <button type="button" onclick="loadConverterPreset(12, 20)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mono-num">12/20</button>
+              <button type="button" onclick="loadConverterPreset(18, 25)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 mono-num">18/25</button>
+              <button type="button" onclick="loadConverterPreset(35, 50)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 mono-num">35/50</button>
+              <button type="button" onclick="loadConverterPreset(3, 20)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 mono-num">3/20</button>
+            </div>
+          </div>
+
+          <!-- AUTO-SIMPLIFY VIA HCF 3D ACTION BUTTON -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btnAutoSimplify" type="button" onclick="triggerHcfAnimation()" class="tactile-btn pulse-hcf px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-500 text-white font-display font-bold text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-1.5">
+              <span>✨</span>
+              <span id="btnHcfLabel">Auto-Simplify via HCF</span>
+            </button>
+            <button id="btnToggleOverlay" type="button" onclick="toggleHcfOverlay()" class="tactile-btn px-3.5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-display font-bold text-sm border border-slate-700 flex items-center justify-center gap-1.5">
+              <span>🟨</span>
+              <span id="btnOverlayLabel">HCF Overlay: ON</span>
+            </button>
+          </div>
+
+          <!-- LIVE FDP EQUIVALENCE TRIPLE DISPLAY -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="tripleTitle" class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Synchronised FDP Equivalence</span>
+              <span id="hcfStepBadge" class="text-[11px] font-bold text-amber-300 mono-num">HCF(12, 20) = 4</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mono-num">
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/40 p-2">
+                <div id="tripLblFrac" class="text-[10px] font-bold uppercase text-cyan-300">Fraction</div>
+                <div id="tripValFrac" class="text-lg font-display font-bold text-white">12/20</div>
+                <div id="tripValSimp" class="text-[11px] font-bold text-amber-300">= 3/5</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-2">
+                <div id="tripLblDec" class="text-[10px] font-bold uppercase text-emerald-300">Decimal</div>
+                <div id="tripValDec" class="text-lg font-display font-bold text-white">0.6</div>
+                <div id="tripValDec2" class="text-[11px] font-bold text-emerald-300">= 0.60</div>
+              </div>
+              <div class="rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 p-2">
+                <div id="tripLblPct" class="text-[10px] font-bold uppercase text-fuchsia-300">Percentage</div>
+                <div id="tripValPct" class="text-lg font-display font-bold text-white">60%</div>
+                <div id="tripValHund" class="text-[11px] font-bold text-fuchsia-300">60/100</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MATHS SECRET CARD -->
+          <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-cyan-50 border border-indigo-200 p-3.5 space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-800">
+              <span>💡</span>
+              <span id="secretConvHeading">Maths Secret</span>
+            </div>
+            <p id="secretConvText" class="text-xs text-slate-700 leading-relaxed font-medium">
+              Scale 12/20 by ×5 to reach 60/100 (= 0.60 = 60%), or divide top and bottom by HCF 4 to lock the simplest form 3/5!
+            </p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: 3D NUMBER-LINE COMPARATOR ================= -->
+        <section id="panelComparator" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="compTitle" class="text-lg font-display font-bold text-slate-900">3D Number-Line Comparator</h2>
+              <p id="compSub" class="text-xs text-slate-500">Slide two mixed F/D/P beacons along 0 to 1 and test with X-Ray!</p>
+            </div>
+            <button id="btnSwapAB" type="button" onclick="swapComparatorValues()" class="tactile-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300">
+              ⇄ Swap A &amp; B
+            </button>
+          </div>
+
+          <!-- Classic Trap Presets -->
+          <div class="space-y-1.5">
+            <div id="compPresetLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Classic Comparison Labs &amp; Traps
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadCompPreset('dec', 40, 1, 'pct', 4, 1)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 mono-num">0.4 vs 4%</button>
+              <button type="button" onclick="loadCompPreset('dec', 60, 1, 'frac', 3, 5)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 mono-num">0.6 vs 3/5</button>
+              <button type="button" onclick="loadCompPreset('frac', 3, 4, 'pct', 70, 1)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 mono-num">3/4 vs 70%</button>
+              <button type="button" onclick="loadCompPreset('frac', 7, 20, 'dec', 35, 2)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mono-num">7/20 vs 0.35</button>
+              <button type="button" onclick="loadCompPreset('frac', 18, 25, 'dec', 70, 1)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 mono-num">18/25 vs 0.7</button>
+              <button type="button" onclick="loadCompPreset('dec', 25, 2, 'frac', 2, 5)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 mono-num">0.25 vs 2/5</button>
+            </div>
+          </div>
+
+          <!-- BEACON A CONTROLS (CYAN) -->
+          <div class="rounded-2xl bg-cyan-50/70 border border-cyan-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-cyan-500 shadow"></span>
+                <span id="compALbl" class="text-xs font-extrabold uppercase tracking-wider text-cyan-900">Beacon A</span>
+              </div>
+              <span id="compADisplay" class="text-lg font-display font-bold text-cyan-950 mono-num">0.4</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 bg-white/80 p-1 rounded-xl border border-cyan-200">
+              <button id="fmtAFrac" type="button" onclick="setCompFormat('A', 'frac')" class="tactile-btn py-1 rounded-lg text-xs font-bold text-slate-600">Fraction</button>
+              <button id="fmtADec" type="button" onclick="setCompFormat('A', 'dec')" class="tactile-btn py-1 rounded-lg text-xs font-bold bg-cyan-600 text-white shadow">Decimal</button>
+              <button id="fmtAPct" type="button" onclick="setCompFormat('A', 'pct')" class="tactile-btn py-1 rounded-lg text-xs font-bold text-slate-600">%</button>
+            </div>
+            <!-- Fraction controls A -->
+            <div id="compAFracWrap" class="hidden space-y-2">
+              <div class="flex items-center gap-2">
+                <span id="compADenTxt" class="text-[11px] font-bold text-cyan-900">Den:</span>
+                <select id="compADenSelect" onchange="onCompFracDen('A', this.value)" class="rounded-lg border border-cyan-300 bg-white px-2 py-1 text-xs font-bold text-slate-800">
+                  <option value="2">2</option>
+                  <option value="4">4</option>
+                  <option value="5" selected>5</option>
+                  <option value="10">10</option>
+                  <option value="20">20</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+                <span id="compANumTxt" class="text-[11px] font-bold text-cyan-900 ml-2">Num: <strong id="compANumVal">2</strong></span>
+              </div>
+              <input id="compANumSlider" type="range" min="0" max="5" value="2" oninput="onCompFracNum('A', this.value)" class="w-full vault-slider cyan-slider" />
+            </div>
+            <!-- Decimal/Pct slider A -->
+            <div id="compAPctWrap" class="space-y-1">
+              <input id="compAPctSlider" type="range" min="0" max="100" value="40" oninput="onCompPctSlide('A', this.value)" class="w-full vault-slider cyan-slider" />
+              <div class="flex justify-between text-[10px] font-bold text-cyan-800/70 mono-num">
+                <span>0</span><span>0.25 / 25%</span><span>0.5 / 50%</span><span>0.75 / 75%</span><span>1 / 100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- BEACON B CONTROLS (AMBER) -->
+          <div class="rounded-2xl bg-amber-50/70 border border-amber-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-amber-500 shadow"></span>
+                <span id="compBLbl" class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Beacon B</span>
+              </div>
+              <span id="compBDisplay" class="text-lg font-display font-bold text-amber-950 mono-num">4%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 bg-white/80 p-1 rounded-xl border border-amber-200">
+              <button id="fmtBFrac" type="button" onclick="setCompFormat('B', 'frac')" class="tactile-btn py-1 rounded-lg text-xs font-bold text-slate-600">Fraction</button>
+              <button id="fmtBDec" type="button" onclick="setCompFormat('B', 'dec')" class="tactile-btn py-1 rounded-lg text-xs font-bold text-slate-600">Decimal</button>
+              <button id="fmtBPct" type="button" onclick="setCompFormat('B', 'pct')" class="tactile-btn py-1 rounded-lg text-xs font-bold bg-amber-600 text-white shadow">%</button>
+            </div>
+            <!-- Fraction controls B -->
+            <div id="compBFracWrap" class="hidden space-y-2">
+              <div class="flex items-center gap-2">
+                <span id="compBDenTxt" class="text-[11px] font-bold text-amber-900">Den:</span>
+                <select id="compBDenSelect" onchange="onCompFracDen('B', this.value)" class="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-bold text-slate-800">
+                  <option value="2">2</option>
+                  <option value="4">4</option>
+                  <option value="5" selected>5</option>
+                  <option value="10">10</option>
+                  <option value="20">20</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+                <span id="compBNumTxt" class="text-[11px] font-bold text-amber-900 ml-2">Num: <strong id="compBNumVal">3</strong></span>
+              </div>
+              <input id="compBNumSlider" type="range" min="0" max="5" value="3" oninput="onCompFracNum('B', this.value)" class="w-full vault-slider amber-slider" />
+            </div>
+            <!-- Decimal/Pct slider B -->
+            <div id="compBPctWrap" class="space-y-1">
+              <input id="compBPctSlider" type="range" min="0" max="100" value="4" oninput="onCompPctSlide('B', this.value)" class="w-full vault-slider amber-slider" />
+              <div class="flex justify-between text-[10px] font-bold text-amber-800/70 mono-num">
+                <span>0</span><span>0.25 / 25%</span><span>0.5 / 50%</span><span>0.75 / 75%</span><span>1 / 100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- X-RAY % BRIDGE TOGGLE BUTTON -->
+          <button id="btnXrayBridge" type="button" onclick="toggleXrayBridge()" class="tactile-btn pulse-xray w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white font-display font-bold text-sm shadow-lg shadow-fuchsia-500/25 flex items-center justify-center gap-2">
+            <span>⚡</span>
+            <span id="btnXrayLabel">X-Ray % Bridge Laser: ON</span>
+          </button>
+
+          <!-- LIVE COMPARISON RESULT CARD -->
+          <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 text-center space-y-1.5 mono-num">
+            <div id="compResultHeading" class="text-[11px] font-bold uppercase tracking-wider text-fuchsia-300">
+              Live Comparator Bridge
+            </div>
+            <div id="compResultExpr" class="text-2xl font-display font-bold text-white">
+              <span class="text-cyan-300">0.4</span>
+              <span class="mx-2 px-2.5 py-0.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/50 text-amber-300">&gt;</span>
+              <span class="text-amber-300">4%</span>
+            </div>
+            <div id="compResultSub" class="text-xs font-semibold text-slate-300">
+              X-Ray Bridge: 40% vs 4% (gap of 36%)
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 8-ROUND FDP VAULT ARCADE (STRICT ANTI-SPOILER) ================= -->
+        <section id="panelArcade" class="hidden bg-white rounded-3xl p-5 shadow-xl border-2 border-fuchsia-300 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="arcTitle" class="text-lg font-display font-bold text-slate-900">8-Round FDP Vault Arcade</h2>
+              <p id="arcSub" class="text-xs text-slate-500">Simplify, match 3D grids, and beat classic comparison traps!</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="arcScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold mono-num">
+                0 / 8
+              </span>
+              <span id="arcStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold mono-num">
+                🔥 0
+              </span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Round Card -->
+          <div id="arcadeQuestionBox" class="space-y-3.5">
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="arcadeRoundLabel" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 text-[11px] font-extrabold uppercase">
+                  Round 1 of 8
+                </span>
+                <span id="arcadeSkillTag" class="text-[11px] font-bold text-cyan-300">
+                  HCF Simplifying
+                </span>
+              </div>
+              <h3 id="arcadePrompt" class="text-base sm:text-lg font-display font-bold leading-snug text-white">
+                Loading challenge...
+              </h3>
+              <p id="arcadeSubPrompt" class="text-xs text-slate-300"></p>
+            </div>
+
+            <!-- Multiple Choice / Comparator Buttons Container -->
+            <div id="arcadeChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="arcadeHintBtn" type="button" onclick="toggleArcadeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint
+              </button>
+              <span id="arcadeLockStatus" class="text-[11px] font-bold text-slate-500">
+                🔒 Readouts &amp; Explorer masked for fair play
+              </span>
+            </div>
+
+            <div id="arcadeHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Round -->
+            <div id="arcadeFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="arcadeFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="arcadeFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="arcadeNextBtn" type="button" onclick="nextArcadeRound()" class="tactile-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Round ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arcade Final Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-cyan-500/40 text-center space-y-3">
+            <div id="arcadeTrophyIcon" class="text-5xl">🏆</div>
+            <h3 id="arcadeSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Vault Champion!</h3>
+            <p id="arcadeSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="arcadeSkillBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2 flex-wrap">
+              <button id="btnPlayAgain" type="button" onclick="startArcade()" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button id="btnBackSandbox" type="button" onclick="setMode('converter')" class="tactile-btn px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-display font-bold text-sm border border-slate-600">
+                Back to 3D Converter
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE ARCADE DURATION) ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 id="expMainTitle" class="text-base sm:text-lg font-display font-bold text-white">FDP Equivalence Vault Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950">
+            Explore Benchmarks
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Methods
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Misconception Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE BENCHMARKS -->
+      <div id="expTabPanel1" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="rounded-2xl bg-cyan-50 border border-cyan-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="bm1Title" class="font-display font-bold text-cyan-900">Halves &amp; Quarters</span>
+                <span class="px-2 py-0.5 rounded-md bg-cyan-600 text-white text-[11px] font-bold mono-num">/2, /4</span>
+              </div>
+              <p id="bm1Text" class="text-xs text-slate-700 leading-relaxed">
+                <strong>1/2 = 0.5 = 50%</strong> · <strong>1/4 = 0.25 = 25%</strong> · <strong>3/4 = 0.75 = 75%</strong>. Multiply quarters by 25 to reach hundredths!
+              </p>
+            </div>
+            <button id="bm1Btn" type="button" onclick="launchConverterFromExplorer(3, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Load 3/4 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="bm2Title" class="font-display font-bold text-emerald-900">Fifths Family</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold mono-num">/5</span>
+              </div>
+              <p id="bm2Text" class="text-xs text-slate-700 leading-relaxed">
+                Every fifth equals <strong>20%</strong> (two full columns of 10 cubes): <strong>1/5 = 0.2</strong>, <strong>2/5 = 0.4</strong>, <strong>3/5 = 0.6</strong>, <strong>4/5 = 0.8</strong>.
+              </p>
+            </div>
+            <button id="bm2Btn" type="button" onclick="launchConverterFromExplorer(3, 5)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Load 3/5 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="bm3Title" class="font-display font-bold text-amber-900">Twentieths (×5)</span>
+                <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-bold mono-num">/20</span>
+              </div>
+              <p id="bm3Text" class="text-xs text-slate-700 leading-relaxed">
+                Because <strong>20 × 5 = 100</strong>, each twentieth is <strong>5%</strong>! So <strong>12/20 = 60/100 = 60%</strong> and simplifies by HCF 4 to <strong>3/5</strong>.
+              </p>
+            </div>
+            <button id="bm3Btn" type="button" onclick="launchConverterFromExplorer(12, 20)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Load 12/20 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="bm4Title" class="font-display font-bold text-fuchsia-900">Twenty-Fifths &amp; Fiftieths</span>
+                <span class="px-2 py-0.5 rounded-md bg-fuchsia-600 text-white text-[11px] font-bold mono-num">/25, /50</span>
+              </div>
+              <p id="bm4Text" class="text-xs text-slate-700 leading-relaxed">
+                Multiply <strong>/25 by 4</strong> (each part = 4%) and <strong>/50 by 2</strong> (each part = 2%). Example: <strong>18/25 = 72/100 = 0.72 = 72%</strong>!
+              </p>
+            </div>
+            <button id="bm4Btn" type="button" onclick="launchConverterFromExplorer(18, 25)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+              Load 18/25 in 3D ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE METHODS -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm1Title" class="font-display font-bold text-indigo-900">1. Scale Denominator to 100</h3>
+              <p id="cm1Text" class="text-xs text-slate-700 leading-relaxed">
+                Find the multiplier that turns the denominator into <strong>100</strong>. Multiply BOTH numerator and denominator by that factor to read off the exact decimal and percentage!
+              </p>
+            </div>
+            <button id="cm1Btn" type="button" onclick="launchConverterFromExplorer(7, 20)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              Try 7/20 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm2Title" class="font-display font-bold text-amber-900">2. Simplify in One Jump via HCF</h3>
+              <p id="cm2Text" class="text-xs text-slate-700 leading-relaxed">
+                Divide numerator and denominator by their <strong>Highest Common Factor (HCF)</strong>. For <strong>35/50</strong>, HCF = 5, so <strong>35 ÷ 5 = 7</strong> and <strong>50 ÷ 5 = 10</strong> (7/10).
+              </p>
+            </div>
+            <button id="cm2Btn" type="button" onclick="launchConverterFromExplorer(35, 50)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Simplify 35/50 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm3Title" class="font-display font-bold text-fuchsia-900">3. Convert All to % Bridge</h3>
+              <p id="cm3Text" class="text-xs text-slate-700 leading-relaxed">
+                Comparing mixed formats like <strong>3/4</strong>, <strong>0.7</strong>, and <strong>72%</strong>? Turn every value into percentages (<strong>75%</strong>, <strong>70%</strong>, <strong>72%</strong>) so you can order them in seconds!
+              </p>
+            </div>
+            <button id="cm3Btn" type="button" onclick="launchCompFromExplorer('frac', 3, 4, 'pct', 70, 1)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+              Open X-Ray Comparator ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MISCONCEPTION BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr1Tag" class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: 0.4 vs 4%</span>
+              <p id="tr1Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>0.4 is NOT 4%!</strong> Remember 0.4 means 4 tenths = <strong>40 hundredths = 40%</strong>, whereas <strong>4% = 0.04</strong>. That is ten times larger!
+              </p>
+            </div>
+            <button id="tr1Btn" type="button" onclick="launchCompFromExplorer('dec', 40, 1, 'pct', 4, 1)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Prove 0.4 &gt; 4% on 3D Track
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr2Tag" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Trap 2: Stopping Halfway When Simplifying</span>
+              <p id="tr2Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Dividing <strong>12/20</strong> by 2 gives <strong>6/10</strong>, which is equivalent but NOT simplest yet because 6 and 10 still share factor 2. Divide by <strong>HCF = 4</strong> to reach <strong>3/5</strong>!
+              </p>
+            </div>
+            <button id="tr2Btn" type="button" onclick="launchConverterFromExplorer(12, 20)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Watch 12/20 ➔ 3/5 Morph
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr3Tag" class="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[10px] font-extrabold uppercase">Trap 3: Ignoring Trailing Zeros</span>
+              <p id="tr3Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>0.6</strong> and <strong>0.60</strong> sit at the exact same spot on the number line (<strong>60% = 3/5</strong>). Only a zero between the decimal point and digit (like <strong>0.06 = 6%</strong>) shrinks the value!
+              </p>
+            </div>
+            <button id="tr3Btn" type="button" onclick="launchCompFromExplorer('dec', 60, 1, 'frac', 3, 5)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Prove 0.6 = 3/5 on 3D Track
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr4Tag" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Trap 4: Bigger Denominator ≠ Bigger Fraction</span>
+              <p id="tr4Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                More cuts make each slice smaller! Compare <strong>1/20 (5%)</strong> against <strong>1/4 (25%)</strong> — splitting a bar into 20 pieces makes each piece five times thinner than quarters.
+              </p>
+            </div>
+            <button id="tr4Btn" type="button" onclick="launchCompFromExplorer('frac', 1, 20, 'frac', 1, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Compare 1/20 vs 1/4 in 3D
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, STATE & BILINGUAL DICTIONARY (EN-GB / VI)
+    // =========================================================================
+    var VALID_DENOMINATORS = [2, 4, 5, 10, 20, 25, 50];
+
+    var state = {
+      lang: 'en',
+      mode: 'converter', // 'converter' | 'comparator' | 'arcade'
+      arcadeActive: false,
+      isMuted: false,
+      explorerTab: 1,
+
+      // Mode 1: Converter state
+      num: 12,
+      den: 20,
+      showHcfOverlay: true,
+      hcfAnimProgress: 1.0,
+      hcfAnimActive: false,
+      hcfAnimTimer: 0,
+
+      // Mode 2: Comparator state
+      compA: { fmt: 'dec', num: 2, den: 5, pct: 40, dp: 1 },
+      compB: { fmt: 'pct', num: 3, den: 5, pct: 4, dp: 1 },
+      xrayBridge: true,
+
+      // Mode 3: Arcade state
+      arcadeRoundIdx: 0,
+      arcadeScore: 0,
+      arcadeStreak: 0,
+      arcadeAnswered: false,
+      arcadeHintOpen: false,
+      arcadeStartTime: 0,
+      arcadeElapsedSec: 0,
+      arcadeResults: [],
+      arcadeRevealComp: false,
+      arcadeRevealHcf: false,
+      arcadeTimerInterval: null
+    };
+
+    var I18N = {
+      en: {
+        htmlLang: 'en-GB',
+        pageTitle: '3D FDP Equivalence & Number-Line Vault — Cambridge Stage 6 Maths',
+        headerTitle: '3D FDP Equivalence & Number-Line Vault',
+        headerSubtitle: 'Cambridge Stage 6 Maths (Unit 6.3) · Week 9: Fractions, Decimals & Percentages',
+        modeConverter: '3D Converter',
+        modeComparator: 'Number-Line',
+        modeArcade: 'Arcade (8 Rounds)',
+        langLabel: 'EN ➔ VI',
+        sfxOn: 'SFX On',
+        sfxOff: 'Muted',
+        cam3D: '3D',
+        camFront: 'Front',
+        camTop: 'Top',
+        camReset: 'Reset',
+        fallbackHeading: '3D Vault Canvas Unavailable',
+        fallbackDesc: 'Your browser could not start WebGL. You can still use the interactive FDP Converter, Number-Line Comparator, Explorer, and 8-Round Arcade using the control panel!',
+        legBar: 'Fraction Bar Segments',
+        legHcf: 'HCF Simplified Overlay',
+        legGrid: '10×10 Hundredths Cubes',
+        legCyl: 'Percentage Plasma Cylinder',
+        convTitle: '3D FDP Morphing Converter',
+        convSub: 'Pick a denominator, dial the numerator, and morph with HCF!',
+        denLabel: '1. Choose Denominator (Equal Parts)',
+        numLabel: '2. Dial Numerator (Shaded Parts)',
+        presetConvLabel: 'Quick Benchmark Presets',
+        btnHcfLabel: 'Auto-Simplify via HCF',
+        overlayOn: 'HCF Overlay: ON',
+        overlayOff: 'HCF Overlay: OFF',
+        tripleTitle: 'Synchronised FDP Equivalence',
+        tripLblFrac: 'Fraction',
+        tripLblDec: 'Decimal',
+        tripLblPct: 'Percentage',
+        secretConvHeading: 'Maths Secret',
+        hudModeConv: '3D FDP Converter',
+        hudModeComp: '3D Number-Line Comparator',
+        hudTipConv: 'Drag to orbit · Scroll to zoom · Watch all three 3D models morph together!',
+        hudTipComp: 'Drag to orbit · Scroll to zoom · Toggle X-Ray % Bridge to inspect gaps!',
+        subLblBar: 'Fraction Bar',
+        subLblGrid: '10×10 Grid',
+        subLblCyl: 'Power Cylinder',
+        cubesLit: 'cubes lit',
+        simplestForm: 'Simplest Form!',
+        alreadySimplest: 'Already in simplest form! (HCF = 1)',
+        compTitle: '3D Number-Line Comparator',
+        compSub: 'Slide two mixed F/D/P beacons along 0 to 1 and test with X-Ray!',
+        btnSwap: '⇄ Swap A & B',
+        compPresetLbl: 'Classic Comparison Labs & Traps',
+        compALbl: 'Beacon A (Cyan)',
+        compBLbl: 'Beacon B (Amber)',
+        fmtFrac: 'Fraction',
+        fmtDec: 'Decimal',
+        fmtPct: 'Percentage',
+        denShort: 'Den:',
+        numShort: 'Num:',
+        xrayOn: 'X-Ray % Bridge Laser: ON',
+        xrayOff: 'X-Ray % Bridge Laser: OFF',
+        compResultHeading: 'Live Comparator Bridge',
+        xrayGapPrefix: 'X-Ray Bridge:',
+        xrayExactMatch: 'Exact match — same point on the number line!',
+        xrayGapOf: 'gap of',
+        xrayHiddenNote: 'X-Ray Bridge is OFF — estimate first, then switch ON to verify!',
+        arcTitle: '8-Round FDP Vault Arcade',
+        arcSub: 'Simplify, match 3D grids, and beat classic comparison traps!',
+        arcHintBtn: '💡 Strategy Hint',
+        arcLockStatus: '🔒 Readouts & Explorer masked for fair play',
+        arcShieldHud: '🔒 Spoiler-Shield ON',
+        arcNextBtn: 'Next Round ➔',
+        arcFinishBtn: 'View Vault Results 🏆',
+        arcPlayAgain: 'Play Again',
+        arcBackSandbox: 'Back to 3D Converter',
+        arcRoundOf: 'Round',
+        arcOf: 'of',
+        arcScoreLbl: 'Score:',
+        arcCorrectTitle: 'Brilliant! Vault Lock Cracked!',
+        arcWrongTitle: 'Not quite — check the maths proof!',
+        arcSummaryChamp: 'FDP Vault Master!',
+        arcSummaryGreat: 'Brilliant Equivalence Explorer!',
+        arcSummaryGood: 'Solid Progress — Try Again!',
+        expMainTitle: 'FDP Equivalence Vault Explorer',
+        expTab1: 'Explore Benchmarks',
+        expTab2: 'Compare Methods',
+        expTab3: 'Misconception Buster',
+        bm1Title: 'Halves & Quarters',
+        bm1Text: '<strong>1/2 = 0.5 = 50%</strong> · <strong>1/4 = 0.25 = 25%</strong> · <strong>3/4 = 0.75 = 75%</strong>. Multiply quarters by 25 to reach hundredths!',
+        bm1Btn: 'Load 3/4 in 3D ➔',
+        bm2Title: 'Fifths Family',
+        bm2Text: 'Every fifth equals <strong>20%</strong> (two full columns of 10 cubes): <strong>1/5 = 0.2</strong>, <strong>2/5 = 0.4</strong>, <strong>3/5 = 0.6</strong>, <strong>4/5 = 0.8</strong>.',
+        bm2Btn: 'Load 3/5 in 3D ➔',
+        bm3Title: 'Twentieths (×5)',
+        bm3Text: 'Because <strong>20 × 5 = 100</strong>, each twentieth is <strong>5%</strong>! So <strong>12/20 = 60/100 = 60%</strong> and simplifies by HCF 4 to <strong>3/5</strong>.',
+        bm3Btn: 'Load 12/20 in 3D ➔',
+        bm4Title: 'Twenty-Fifths & Fiftieths',
+        bm4Text: 'Multiply <strong>/25 by 4</strong> (each part = 4%) and <strong>/50 by 2</strong> (each part = 2%). Example: <strong>18/25 = 72/100 = 0.72 = 72%</strong>!',
+        bm4Btn: 'Load 18/25 in 3D ➔',
+        cm1Title: '1. Scale Denominator to 100',
+        cm1Text: 'Find the multiplier that turns the denominator into <strong>100</strong>. Multiply BOTH numerator and denominator by that factor to read off the exact decimal and percentage!',
+        cm1Btn: 'Try 7/20 in 3D ➔',
+        cm2Title: '2. Simplify in One Jump via HCF',
+        cm2Text: 'Divide numerator and denominator by their <strong>Highest Common Factor (HCF)</strong>. For <strong>35/50</strong>, HCF = 5, so <strong>35 ÷ 5 = 7</strong> and <strong>50 ÷ 5 = 10</strong> (7/10).',
+        cm2Btn: 'Simplify 35/50 in 3D ➔',
+        cm3Title: '3. Convert All to % Bridge',
+        cm3Text: 'Comparing mixed formats like <strong>3/4</strong>, <strong>0.7</strong>, and <strong>72%</strong>? Turn every value into percentages (<strong>75%</strong>, <strong>70%</strong>, <strong>72%</strong>) so you can organise them in seconds!',
+        cm3Btn: 'Open X-Ray Comparator ➔',
+        tr1Tag: 'Trap 1: 0.4 vs 4%',
+        tr1Text: '<strong>0.4 is NOT 4%!</strong> Recognise that 0.4 means 4 tenths = <strong>40 hundredths = 40%</strong>, whereas <strong>4% = 0.04</strong>. That is ten times larger!',
+        tr1Btn: 'Prove 0.4 > 4% on 3D Track',
+        tr2Tag: 'Trap 2: Stopping Halfway When Simplifying',
+        tr2Text: 'Dividing <strong>12/20</strong> by 2 gives <strong>6/10</strong>, which is equivalent but NOT simplest yet because 6 and 10 still share factor 2. Divide by <strong>HCF = 4</strong> to reach <strong>3/5</strong>!',
+        tr2Btn: 'Watch 12/20 ➔ 3/5 Morph',
+        tr3Tag: 'Trap 3: Ignoring Trailing Zeros',
+        tr3Text: '<strong>0.6</strong> and <strong>0.60</strong> sit at the exact same spot on the number line (<strong>60% = 3/5</strong>). Only a zero between the decimal point and digit (like <strong>0.06 = 6%</strong>) shrinks the value!',
+        tr3Btn: 'Prove 0.6 = 3/5 on 3D Track',
+        tr4Tag: 'Trap 4: Bigger Denominator ≠ Bigger Fraction',
+        tr4Text: 'More cuts make each slice smaller! Compare <strong>1/20 (5%)</strong> against <strong>1/4 (25%)</strong> — splitting a bar into 20 pieces makes each piece five times thinner than quarters.',
+        tr4Btn: 'Compare 1/20 vs 1/4 in 3D',
+        skillSimplify: 'HCF Simplifying',
+        skillGrid: '3D FDP Visual Match',
+        skillCompare: 'Mixed F/D/P Comparison'
+      },
+      vi: {
+        htmlLang: 'vi',
+        pageTitle: 'Hầm Biến Đổi 3D Phân Số – Thập Phân – Phần Trăm & Trục Số',
+        headerTitle: 'Hầm Biến Đổi 3D FDP & Trục Số',
+        headerSubtitle: 'Toán Cambridge Stage 6 (Bài 6.3) · Tuần 9: Quy Đổi & So Sánh Phân Số, Thập Phân, Phần Trăm',
+        modeConverter: 'Biến Đổi 3D',
+        modeComparator: 'Trục Số 3D',
+        modeArcade: 'Đấu Trường (8 Vòng)',
+        langLabel: 'VI ➔ EN',
+        sfxOn: 'Bật Âm',
+        sfxOff: 'Tắt Âm',
+        cam3D: '3D',
+        camFront: 'Chính Diện',
+        camTop: 'Từ Trên',
+        camReset: 'Đặt Lại',
+        fallbackHeading: 'Không Khởi Tạo Được Khung 3D WebGL',
+        fallbackDesc: 'Trình duyệt không bật được WebGL. Bạn vẫn có thể dùng Bộ Biến Đổi FDP, So Sánh Trục Số, Khám Phá và Đấu Trường 8 Vòng ở bảng điều khiển!',
+        legBar: 'Thanh Phân Số',
+        legHcf: 'Thanh Rút Gọn ƯCLN',
+        legGrid: 'Lưới 10×10 Khối Phần Trăm',
+        legCyl: 'Trụ Năng Lượng Phần Trăm',
+        convTitle: 'Bộ Biến Đổi 3D FDP Đồng Bộ',
+        convSub: 'Chọn mẫu số, kéo tử số và xem biến hình rút gọn bằng ƯCLN!',
+        denLabel: '1. Chọn Mẫu Số (Số Phần Bằng Nhau)',
+        numLabel: '2. Kéo Tử Số (Số Phần Tô Màu)',
+        presetConvLabel: 'Mốc Quy Đổi Quen Thuộc',
+        btnHcfLabel: 'Tự Rút Gọn Bằng ƯCLN',
+        overlayOn: 'Thanh ƯCLN: BẬT',
+        overlayOff: 'Thanh ƯCLN: TẮT',
+        tripleTitle: 'Bộ Ba Tương Đương FDP Đồng Bộ',
+        tripLblFrac: 'Phân Số',
+        tripLblDec: 'Thập Phân',
+        tripLblPct: 'Phần Trăm',
+        secretConvHeading: 'Bí Mật Toán Học',
+        hudModeConv: 'Bộ Biến Đổi 3D FDP',
+        hudModeComp: 'Trục Số So Sánh 3D',
+        hudTipConv: 'Kéo để xoay 3D · Cuộn để phóng to · Quan sát 3 mô hình biến đổi đồng thời!',
+        hudTipComp: 'Kéo để xoay 3D · Cuộn để phóng to · Bật Tia X-Quang % để đo khoảng cách!',
+        subLblBar: 'Thanh Phân Số',
+        subLblGrid: 'Lưới 10×10',
+        subLblCyl: 'Trụ Năng Lượng',
+        cubesLit: 'khối phát sáng',
+        simplestForm: 'Đã Tối Giản!',
+        alreadySimplest: 'Phân số đã tối giản rồi! (ƯCLN = 1)',
+        compTitle: 'Trục Số So Sánh 3D (0 đến 1)',
+        compSub: 'Trượt 2 cột mốc hỗn hợp FDP trên trục 0–1 và kiểm chứng bằng tia X-Quang %!',
+        btnSwap: '⇄ Đổi Chỗ A & B',
+        compPresetLbl: 'Cặp So Sánh & Bẫy Kinh Điển',
+        compALbl: 'Mốc A (Xanh Lam)',
+        compBLbl: 'Mốc B (Vàng Cam)',
+        fmtFrac: 'Phân Số',
+        fmtDec: 'Thập Phân',
+        fmtPct: 'Phần Trăm',
+        denShort: 'Mẫu:',
+        numShort: 'Tử:',
+        xrayOn: 'Tia X-Quang Cầu %: BẬT',
+        xrayOff: 'Tia X-Quang Cầu %: TẮT',
+        compResultHeading: 'Cầu So Sánh Trực Tiếp',
+        xrayGapPrefix: 'Cầu X-Quang:',
+        xrayExactMatch: 'Bằng nhau tuyệt đối — trùng đúng một điểm trên trục số!',
+        xrayGapOf: 'chênh lệch',
+        xrayHiddenNote: 'Tia X-Quang đang TẮT — hãy tự ước lượng trước rồi bật để kiểm chứng!',
+        arcTitle: 'Đấu Trường Hầm FDP (8 Vòng)',
+        arcSub: 'Rút gọn ƯCLN, đọc lưới 3D và vượt qua các bẫy so sánh kinh điển!',
+        arcHintBtn: '💡 Gợi Ý Chiến Thuật',
+        arcLockStatus: '🔒 Đã khóa bảng gợi ý & số liệu để thi công bằng',
+        arcShieldHud: '🔒 Khiên Chống Lộ Đáp Án: BẬT',
+        arcNextBtn: 'Vòng Tiếp Theo ➔',
+        arcFinishBtn: 'Xem Kết Quả Đấu Trường 🏆',
+        arcPlayAgain: 'Chơi Lại',
+        arcBackSandbox: 'Về Bộ Biến Đổi 3D',
+        arcRoundOf: 'Vòng',
+        arcOf: '/',
+        arcScoreLbl: 'Điểm:',
+        arcCorrectTitle: 'Xuất Sắc! Bạn Đã Mở Khóa Hầm!',
+        arcWrongTitle: 'Chưa đúng rồi — xem lời giải chứng minh nhé!',
+        arcSummaryChamp: 'Bậc Thầy Hầm FDP!',
+        arcSummaryGreat: 'Nhà Thám Hiểm Tương Đương Tài Ba!',
+        arcSummaryGood: 'Tiến Bộ Rất Tốt — Thử Lại Nhé!',
+        expMainTitle: 'Bảng Khám Phá Tương Đương FDP',
+        expTab1: 'Mốc Quy Đổi Chuẩn',
+        expTab2: 'So Sánh Phương Pháp',
+        expTab3: 'Phá Giải Bẫy Sai Lầm',
+        bm1Title: 'Một Nửa & Một Phần Tư',
+        bm1Text: '<strong>1/2 = 0.5 = 50%</strong> · <strong>1/4 = 0.25 = 25%</strong> · <strong>3/4 = 0.75 = 75%</strong>. Nhân mẫu 4 với 25 để quy về phần trăm!',
+        bm1Btn: 'Mở 3/4 Trên 3D ➔',
+        bm2Title: 'Gia Đình Phần Năm',
+        bm2Text: 'Mỗi 1/5 bằng đúng <strong>20%</strong> (2 cột đầy 10 khối): <strong>1/5 = 0.2</strong>, <strong>2/5 = 0.4</strong>, <strong>3/5 = 0.6</strong>, <strong>4/5 = 0.8</strong>.',
+        bm2Btn: 'Mở 3/5 Trên 3D ➔',
+        bm3Title: 'Phần Hai Mươi (×5)',
+        bm3Text: 'Vì <strong>20 × 5 = 100</strong>, mỗi 1/20 bằng <strong>5%</strong>! Do đó <strong>12/20 = 60/100 = 60%</strong> và rút gọn theo ƯCLN 4 thành <strong>3/5</strong>.',
+        bm3Btn: 'Mở 12/20 Trên 3D ➔',
+        bm4Title: 'Phần 25 & Phần 50',
+        bm4Text: 'Nhân <strong>/25 với 4</strong> (mỗi phần = 4%) và <strong>/50 với 2</strong> (mỗi phần = 2%). Ví dụ: <strong>18/25 = 72/100 = 0.72 = 72%</strong>!',
+        bm4Btn: 'Mở 18/25 Trên 3D ➔',
+        cm1Title: '1. Quy Mẫu Số Về 100',
+        cm1Text: 'Tìm thừa số giúp nhân mẫu số thành <strong>100</strong>. Nhân CẢ tử và mẫu với thừa số đó để đọc ngay số thập phân và phần trăm!',
+        cm1Btn: 'Thử 7/20 Trên 3D ➔',
+        cm2Title: '2. Rút Gọn 1 Bước Bằng ƯCLN',
+        cm2Text: 'Chia cả tử và mẫu cho <strong>Ước Chung Lớn Nhất (ƯCLN)</strong>. Với <strong>35/50</strong>, ƯCLN = 5, nên <strong>35 ÷ 5 = 7</strong> và <strong>50 ÷ 5 = 10</strong> (7/10).',
+        cm2Btn: 'Rút Gọn 35/50 Trên 3D ➔',
+        cm3Title: '3. Quy Đổi Tất Cả Sang Cầu %',
+        cm3Text: 'Khi so sánh hỗn hợp như <strong>3/4</strong>, <strong>0.7</strong> và <strong>72%</strong>, hãy đổi hết về phần trăm (<strong>75%</strong>, <strong>70%</strong>, <strong>72%</strong>) để sắp xếp trong tích tắc!',
+        cm3Btn: 'Mở Trục Số X-Quang ➔',
+        tr1Tag: 'Bẫy 1: 0.4 so với 4%',
+        tr1Text: '<strong>0.4 KHÔNG phải 4%!</strong> Hãy nhớ 0.4 là 4 phần mười = <strong>40 phần trăm = 40%</strong>, còn <strong>4% = 0.04</strong>. Lớn gấp 10 lần đó!',
+        tr1Btn: 'Chứng Minh 0.4 > 4% Trên 3D',
+        tr2Tag: 'Bẫy 2: Rút Gọn Nửa Chừng',
+        tr2Text: 'Chia <strong>12/20</strong> cho 2 được <strong>6/10</strong> — bằng nhau nhưng CHƯA tối giản vì 6 và 10 vẫn chia hết cho 2. Chia cho <strong>ƯCLN = 4</strong> để ra <strong>3/5</strong>!',
+        tr2Btn: 'Xem 12/20 ➔ 3/5 Biến Hình',
+        tr3Tag: 'Bẫy 3: Hiểu Nhầm Số 0 Tận Cùng',
+        tr3Text: '<strong>0.6</strong> và <strong>0.60</strong> nằm ở cùng một vị trí trên trục số (<strong>60% = 3/5</strong>). Chỉ khi số 0 đứng sau dấu phẩy trước chữ số (như <strong>0.06 = 6%</strong>) giá trị mới nhỏ đi!',
+        tr3Btn: 'Chứng Minh 0.6 = 3/5 Trên 3D',
+        tr4Tag: 'Bẫy 4: Mẫu Lớn Không Có Nghĩa Phân Số Lớn',
+        tr4Text: 'Chia càng nhiều phần thì mỗi lát càng mỏng! So sánh <strong>1/20 (5%)</strong> với <strong>1/4 (25%)</strong> — chia thành 20 phần khiến mỗi lát nhỏ hơn 5 lần so với phần tư.',
+        tr4Btn: 'So Sánh 1/20 vs 1/4 Trên 3D',
+        skillSimplify: 'Rút Gọn ƯCLN',
+        skillGrid: 'Đọc Lưới 3D FDP',
+        skillCompare: 'So Sánh Hỗn Hợp FDP'
+      }
+    };
+
+    function t(key) {
+      var pack = I18N[state.lang] || I18N.en;
+      return pack[key] !== undefined ? pack[key] : (I18N.en[key] || key);
+    }
+
+    // =========================================================================
+    // 2. MATHS HELPERS
+    // =========================================================================
+    function gcd(a, b) {
+      a = Math.abs(Math.round(a));
+      b = Math.abs(Math.round(b));
+      while (b !== 0) {
+        var tmp = b;
+        b = a % b;
+        a = tmp;
+      }
+      return a || 1;
+    }
+
+    function formatDecimalShort(pct) {
+      if (pct === 0) return '0';
+      if (pct === 100) return '1';
+      if (pct % 10 === 0) return (pct / 100).toFixed(1);
+      return (pct / 100).toFixed(2);
+    }
+
+    function formatDecimalTwo(pct) {
+      return (pct / 100).toFixed(2);
+    }
+
+    function getCompPct(slot) {
+      if (slot.fmt === 'frac') {
+        return Math.round((slot.num * 100) / slot.den);
+      }
+      return Math.round(slot.pct);
+    }
+
+    function formatCompValue(slot) {
+      if (slot.fmt === 'frac') {
+        return slot.num + '/' + slot.den;
+      }
+      if (slot.fmt === 'pct') {
+        return Math.round(slot.pct) + '%';
+      }
+      var p = Math.round(slot.pct);
+      if (p === 0) return '0';
+      if (p === 100) return '1';
+      if (slot.dp === 1 && p % 10 === 0) return (p / 100).toFixed(1);
+      return (p / 100).toFixed(2);
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API SFX ENGINE (OFFLINE SYNTHESISED)
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          audioCtx = new Ctx();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Ignore audio errors
+      }
+    }
+
+    function playClick() {
+      playTone(540, 0.06, 'triangle', 0.09, 0);
+    }
+
+    function playMorphChord() {
+      playTone(392, 0.22, 'triangle', 0.11, 0);
+      playTone(493.88, 0.24, 'triangle', 0.11, 0.07);
+      playTone(587.33, 0.28, 'sine', 0.12, 0.14);
+      playTone(783.99, 0.36, 'sine', 0.12, 0.21);
+    }
+
+    function playLaserToggle(isOn) {
+      if (isOn) {
+        playTone(420, 0.12, 'sawtooth', 0.06, 0);
+        playTone(840, 0.18, 'sine', 0.09, 0.06);
+      } else {
+        playTone(620, 0.1, 'sine', 0.07, 0);
+        playTone(340, 0.14, 'triangle', 0.07, 0.05);
+      }
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.16, 'triangle', 0.13, 0);
+      playTone(659.25, 0.16, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.16, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D SCENE ENGINE
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+
+    // Groups
+    var converterGroup = null;
+    var fractionBarGroup = null;
+    var hcfOverlayGroup = null;
+    var hcfBeamsGroup = null;
+    var hundredGridGroup = null;
+    var cylinderGroup = null;
+    var comparatorGroup = null;
+    var xrayGroup = null;
+
+    // Dynamic mesh references
+    var gridCubes = [];
+    var barSegments = [];
+    var barBuiltDen = -1;
+    var hcfBuiltSimpDen = -1;
+    var hcfOverlaySegments = [];
+    var cylLiquidMesh = null;
+    var cylTopRingMesh = null;
+    var cylBubbles = [];
+
+    // Comparator mesh references
+    var beaconAGroup = null;
+    var beaconBGroup = null;
+    var beaconASprite = null;
+    var beaconBSprite = null;
+    var xrayBeamMesh = null;
+    var xrayDropA = null;
+    var xrayDropB = null;
+    var xrayCenterSprite = null;
+    var compCurrentXA = -4.6;
+    var compCurrentXB = -4.6;
+    var compCurrentZA = -0.32;
+    var compCurrentZB = 0.32;
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual orbit state (if OrbitControls CDN unavailable)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.35,
+      phi: 1.05,
+      radius: 12.2,
+      target: null
+    };
+
+    function createTextSprite(text, bgColor, borderColor, textColor, scaleW, scaleH) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      var ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 256, 96);
+
+      // Rounded pill
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(10 + r, 10);
+      ctx.lineTo(246 - r, 10);
+      ctx.quadraticCurveTo(246, 10, 246, 10 + r);
+      ctx.lineTo(246, 86 - r);
+      ctx.quadraticCurveTo(246, 86, 246 - r, 86);
+      ctx.lineTo(10 + r, 86);
+      ctx.quadraticCurveTo(10, 86, 10, 86 - r);
+      ctx.lineTo(10, 10 + r);
+      ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#22d3ee';
+      ctx.stroke();
+
+      ctx.font = 'bold 42px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.fillText(text, 128, 50);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 1.65, scaleH || 0.62, 1);
+      return sprite;
+    }
+
+    function updateSpriteTexture(sprite, text, bgColor, borderColor, textColor) {
+      if (!sprite || !sprite.material || !sprite.material.map) return;
+      var canvas = sprite.material.map.image;
+      var ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(10 + r, 10);
+      ctx.lineTo(246 - r, 10);
+      ctx.quadraticCurveTo(246, 10, 246, 10 + r);
+      ctx.lineTo(246, 86 - r);
+      ctx.quadraticCurveTo(246, 86, 246 - r, 86);
+      ctx.lineTo(10 + r, 86);
+      ctx.quadraticCurveTo(10, 86, 10, 86 - r);
+      ctx.lineTo(10, 10 + r);
+      ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#22d3ee';
+      ctx.stroke();
+
+      ctx.font = 'bold 40px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.fillText(text, 128, 50);
+
+      sprite.material.map.needsUpdate = true;
+    }
+
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('vaultCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js not loaded');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+        camera.position.set(2.4, 5.4, 10.6);
+        renderer.setSize(w, h, false);
+
+        // Lighting
+        var hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.95);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        dirLight.position.set(7, 12, 9);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var cyanRim = new THREE.PointLight(0x22d3ee, 1.2, 24);
+        cyanRim.position.set(-7, 5, 5);
+        scene.add(cyanRim);
+
+        var magentaRim = new THREE.PointLight(0xd946ef, 1.0, 24);
+        magentaRim.position.set(7, 5, -4);
+        scene.add(magentaRim);
+
+        // Vault Floor Plinth & Subtle Grid
+        var floorGeo = new THREE.CylinderGeometry(7.2, 7.6, 0.35, 64);
+        var floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          metalness: 0.45,
+          roughness: 0.35
+        });
+        var floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.position.set(0, -0.22, 0);
+        floorMesh.receiveShadow = true;
+        scene.add(floorMesh);
+
+        var ringGeo = new THREE.TorusGeometry(7.25, 0.045, 12, 96);
+        var ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
+        var floorRing = new THREE.Mesh(ringGeo, ringMat);
+        floorRing.rotation.x = Math.PI / 2;
+        floorRing.position.y = -0.04;
+        scene.add(floorRing);
+
+        var gridHelper = new THREE.GridHelper(12, 24, 0x1e3a8a, 0x1e293b);
+        gridHelper.position.y = -0.035;
+        scene.add(gridHelper);
+
+        // Build Mode 1 & Mode 2 3D Groups
+        buildConverterScene();
+        buildComparatorScene();
+
+        // Setup OrbitControls or Pointer Fallback
+        camTargetPos = new THREE.Vector3(2.4, 5.4, 10.6);
+        camTargetLook = new THREE.Vector3(0, 1.35, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 5.5;
+          orbitControls.maxDistance = 19.5;
+          orbitControls.maxPolarAngle = Math.PI * 0.485;
+          orbitControls.target.set(0, 1.35, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        // Responsive Resize
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(0, 1.35, 0);
+      el.addEventListener('pointerdown', function (e) {
+        camLerpActive = false;
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.2, Math.min(1.48, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function (e) {
+        fallbackOrbit.active = false;
+        if (el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+          try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camLerpActive = false;
+        fallbackOrbit.radius = Math.max(6, Math.min(18, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      updateFallbackCamera();
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // =========================================================================
+    // 5. BUILD MODE 1: 3D FRACTION BAR + 10×10 GRID + POWER CYLINDER
+    // =========================================================================
+    function buildConverterScene() {
+      converterGroup = new THREE.Group();
+      scene.add(converterGroup);
+
+      // --- A. 3D Segmented Fraction Bar Mount (Back-Left Elevated) ---
+      fractionBarGroup = new THREE.Group();
+      fractionBarGroup.position.set(-1.35, 2.55, -1.55);
+      converterGroup.add(fractionBarGroup);
+
+      // Backing rail for Fraction Bar
+      var barRailGeo = new THREE.BoxGeometry(5.55, 0.14, 0.92);
+      var barRailMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
+      var barRail = new THREE.Mesh(barRailGeo, barRailMat);
+      barRail.position.set(0, -0.36, 0);
+      fractionBarGroup.add(barRail);
+
+      // End-posts for Fraction Bar
+      var postGeo = new THREE.CylinderGeometry(0.08, 0.12, 2.55, 16);
+      var postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+      var leftPost = new THREE.Mesh(postGeo, postMat);
+      leftPost.position.set(-2.68, -1.55, 0);
+      fractionBarGroup.add(leftPost);
+      var rightPost = new THREE.Mesh(postGeo, postMat);
+      rightPost.position.set(2.68, -1.55, 0);
+      fractionBarGroup.add(rightPost);
+
+      // HCF Overlay Bar Group (directly above Fraction Bar)
+      hcfOverlayGroup = new THREE.Group();
+      hcfOverlayGroup.position.set(-1.35, 3.55, -1.55);
+      converterGroup.add(hcfOverlayGroup);
+
+      // Energy Merge Beams between Fraction Bar and HCF Overlay
+      hcfBeamsGroup = new THREE.Group();
+      hcfBeamsGroup.position.set(-1.35, 3.05, -1.55);
+      converterGroup.add(hcfBeamsGroup);
+
+      // --- B. 3D 10×10 Hundredths Cube-Grid (Front-Left Deck) ---
+      hundredGridGroup = new THREE.Group();
+      hundredGridGroup.position.set(-1.35, 0.08, 1.35);
+      converterGroup.add(hundredGridGroup);
+
+      var gridBaseGeo = new THREE.BoxGeometry(4.85, 0.16, 4.45);
+      var gridBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.4 });
+      var gridBase = new THREE.Mesh(gridBaseGeo, gridBaseMat);
+      gridBase.position.set(0, -0.02, 0);
+      gridBase.receiveShadow = true;
+      hundredGridGroup.add(gridBase);
+
+      var gridRimGeo = new THREE.BoxGeometry(4.95, 0.06, 4.55);
+      var gridRimMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.35 });
+      var gridRim = new THREE.Mesh(gridRimGeo, gridRimMat);
+      gridRim.position.set(0, -0.07, 0);
+      hundredGridGroup.add(gridRim);
+
+      // 100 individual hundredth cubes (10 columns = tenths, 10 rows per column)
+      gridCubes = [];
+      var cubeGeo = new THREE.BoxGeometry(0.36, 0.24, 0.34);
+      var colStep = 0.44;
+      var rowStep = 0.40;
+      var startX = -((9 * colStep) / 2);
+      var startZ = -((9 * rowStep) / 2);
+
+      for (var c = 0; c < 10; c++) {
+        for (var r = 0; r < 10; r++) {
+          var mat = new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            emissive: 0x000000,
+            emissiveIntensity: 0.0,
+            metalness: 0.25,
+            roughness: 0.3
+          });
+          var cube = new THREE.Mesh(cubeGeo, mat);
+          cube.position.set(startX + c * colStep, 0.14, startZ + r * rowStep);
+          cube.castShadow = true;
+          cube.userData = { index: c * 10 + r, targetY: 0.14, lit: false };
+          hundredGridGroup.add(cube);
+          gridCubes.push(cube);
+        }
+      }
+
+      // --- C. 3D Percentage Power Cylinder (Right Vault Chamber) ---
+      cylinderGroup = new THREE.Group();
+      cylinderGroup.position.set(3.45, 0.02, 0.05);
+      converterGroup.add(cylinderGroup);
+
+      var cylBaseGeo = new THREE.CylinderGeometry(1.12, 1.24, 0.3, 40);
+      var cylBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.28 });
+      var cylBase = new THREE.Mesh(cylBaseGeo, cylBaseMat);
+      cylBase.position.y = 0.15;
+      cylinderGroup.add(cylBase);
+
+      var cylTopCap = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.18, 40), cylBaseMat);
+      cylTopCap.position.y = 4.28;
+      cylinderGroup.add(cylTopCap);
+
+      // Translucent Glass Containment Wall (height 3.8 from y=0.34 to y=4.14)
+      var glassGeo = new THREE.CylinderGeometry(0.92, 0.92, 3.84, 40, 1, true);
+      var glassMat = new THREE.MeshPhongMaterial({
+        color: 0x93c5fd,
+        transparent: true,
+        opacity: 0.16,
+        shininess: 90,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      var glassWall = new THREE.Mesh(glassGeo, glassMat);
+      glassWall.position.y = 2.26;
+      cylinderGroup.add(glassWall);
+
+      // Calibrated Neon Rings at 0%, 25%, 50%, 75%, 100%
+      var ringLevels = [0, 0.25, 0.5, 0.75, 1.0];
+      for (var rl = 0; rl < ringLevels.length; rl++) {
+        var fracY = 0.34 + ringLevels[rl] * 3.8;
+        var isMajor = (rl === 0 || rl === 2 || rl === 4);
+        var calRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.96, isMajor ? 0.032 : 0.018, 10, 48),
+          new THREE.MeshBasicMaterial({ color: isMajor ? 0xf472b6 : 0x38bdf8, transparent: true, opacity: isMajor ? 0.85 : 0.5 })
+        );
+        calRing.rotation.x = Math.PI / 2;
+        calRing.position.y = fracY;
+        cylinderGroup.add(calRing);
+      }
+
+      // Inner Glowing Plasma Liquid Column
+      var liqGeo = new THREE.CylinderGeometry(0.82, 0.82, 1.0, 36);
+      var liqMat = new THREE.MeshStandardMaterial({
+        color: 0xd946ef,
+        emissive: 0xa21caf,
+        emissiveIntensity: 0.65,
+        metalness: 0.15,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.88
+      });
+      cylLiquidMesh = new THREE.Mesh(liqGeo, liqMat);
+      cylLiquidMesh.position.y = 0.34 + 0.5;
+      cylinderGroup.add(cylLiquidMesh);
+
+      // Glowing Meniscus Ring on top of plasma
+      cylTopRingMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.81, 0.04, 12, 40),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      cylTopRingMesh.rotation.x = Math.PI / 2;
+      cylTopRingMesh.position.y = 2.0;
+      cylinderGroup.add(cylTopRingMesh);
+
+      // Rising Energy Bubbles inside cylinder
+      cylBubbles = [];
+      var bubGeo = new THREE.SphereGeometry(0.065, 12, 12);
+      var bubMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.75 });
+      for (var b = 0; b < 10; b++) {
+        var bub = new THREE.Mesh(bubGeo, bubMat);
+        var ang = (b / 10) * Math.PI * 2;
+        var rad = 0.2 + (b % 3) * 0.2;
+        bub.position.set(Math.cos(ang) * rad, 0.5 + b * 0.2, Math.sin(ang) * rad);
+        bub.userData = { speed: 0.45 + (b % 4) * 0.18, ang: ang, rad: rad, phase: b * 0.7 };
+        cylinderGroup.add(bub);
+        cylBubbles.push(bub);
+      }
+    }
+
+    function rebuildFractionBarGeometry(den) {
+      if (!fractionBarGroup) return;
+      // Remove previous dynamic bar segments
+      for (var i = 0; i < barSegments.length; i++) {
+        fractionBarGroup.remove(barSegments[i]);
+        if (barSegments[i].geometry) barSegments[i].geometry.dispose();
+        if (barSegments[i].material) barSegments[i].material.dispose();
+      }
+      barSegments = [];
+      barBuiltDen = den;
+
+      var totalW = 5.2;
+      var gap = den >= 25 ? 0.025 : (den >= 10 ? 0.045 : 0.075);
+      var segW = (totalW - gap * (den - 1)) / den;
+      var startX = -totalW / 2 + segW / 2;
+
+      for (var s = 0; s < den; s++) {
+        var geo = new THREE.BoxGeometry(Math.max(segW, 0.04), 0.54, 0.68);
+        var mat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          emissive: 0x000000,
+          emissiveIntensity: 0.0,
+          metalness: 0.25,
+          roughness: 0.28
+        });
+        var mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(startX + s * (segW + gap), 0, 0);
+        mesh.castShadow = true;
+        fractionBarGroup.add(mesh);
+        barSegments.push(mesh);
+      }
+    }
+
+    function rebuildHcfOverlayGeometry(simpDen, numSimp, hcf) {
+      if (!hcfOverlayGroup || !hcfBeamsGroup) return;
+      while (hcfOverlayGroup.children.length > 0) {
+        var child = hcfOverlayGroup.children[0];
+        hcfOverlayGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      }
+      while (hcfBeamsGroup.children.length > 0) {
+        var beam = hcfBeamsGroup.children[0];
+        hcfBeamsGroup.remove(beam);
+        if (beam.geometry) beam.geometry.dispose();
+        if (beam.material) beam.material.dispose();
+      }
+      hcfOverlaySegments = [];
+      hcfBuiltSimpDen = simpDen;
+
+      var totalW = 5.2;
+      var gap = simpDen >= 25 ? 0.025 : (simpDen >= 10 ? 0.045 : 0.075);
+      var segW = (totalW - gap * (simpDen - 1)) / simpDen;
+      var startX = -totalW / 2 + segW / 2;
+
+      for (var s = 0; s < simpDen; s++) {
+        var isLit = s < numSimp;
+        var geo = new THREE.BoxGeometry(Math.max(segW, 0.05), 0.38, 0.52);
+        var mat = new THREE.MeshStandardMaterial({
+          color: isLit ? 0xf59e0b : 0x334155,
+          emissive: isLit ? 0xd97706 : 0x000000,
+          emissiveIntensity: isLit ? 0.65 : 0.0,
+          metalness: 0.35,
+          roughness: 0.22,
+          transparent: true,
+          opacity: isLit ? 0.96 : 0.38
+        });
+        var mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(startX + s * (segW + gap), 0, 0);
+        hcfOverlayGroup.add(mesh);
+        hcfOverlaySegments.push(mesh);
+
+        // Energy beam connecting merged group to simplified golden bar
+        if (isLit && hcf > 1) {
+          var beamGeo = new THREE.CylinderGeometry(0.03, 0.08, 0.72, 12);
+          var beamMat = new THREE.MeshBasicMaterial({
+            color: 0xfbbf24,
+            transparent: true,
+            opacity: 0.35
+          });
+          var bMesh = new THREE.Mesh(beamGeo, beamMat);
+          bMesh.position.set(startX + s * (segW + gap), 0, 0);
+          hcfBeamsGroup.add(bMesh);
+        }
+      }
+    }
+
+    function syncConverter3DVisuals(num, den, showOverlay, hideBarForGridRound) {
+      if (!webglReady || !converterGroup) return;
+      var pct = Math.round((num * 100) / den);
+      var h = gcd(num, den);
+      var sNum = num / h;
+      var sDen = den / h;
+
+      // Fraction Bar
+      if (fractionBarGroup) {
+        fractionBarGroup.visible = !hideBarForGridRound;
+      }
+      if (barBuiltDen !== den) {
+        rebuildFractionBarGeometry(den);
+      }
+      for (var i = 0; i < barSegments.length; i++) {
+        var lit = i < num;
+        var mat = barSegments[i].material;
+        if (lit) {
+          mat.color.setHex(0x06b6d4);
+          mat.emissive.setHex(0x0891b2);
+          mat.emissiveIntensity = 0.6;
+        } else {
+          mat.color.setHex(0x1e293b);
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0.0;
+        }
+      }
+
+      // HCF Overlay Bar
+      var shouldShowOverlay = showOverlay && !hideBarForGridRound;
+      if (shouldShowOverlay) {
+        rebuildHcfOverlayGeometry(sDen, sNum, h);
+      }
+      if (hcfOverlayGroup) hcfOverlayGroup.visible = shouldShowOverlay;
+      if (hcfBeamsGroup) hcfBeamsGroup.visible = shouldShowOverlay && h > 1;
+
+      // 10×10 Hundredths Grid target states
+      for (var c = 0; c < gridCubes.length; c++) {
+        var isLit = c < pct;
+        gridCubes[c].userData.lit = isLit;
+        gridCubes[c].userData.targetY = isLit ? 0.32 : 0.14;
+        var cMat = gridCubes[c].material;
+        if (isLit) {
+          // Subtle alternate tint per tenth column so groups of 10 stand out!
+          var colIdx = Math.floor(c / 10);
+          var evenCol = (colIdx % 2 === 0);
+          cMat.color.setHex(evenCol ? 0x10b981 : 0x14b8a6);
+          cMat.emissive.setHex(evenCol ? 0x059669 : 0x0d9488);
+          cMat.emissiveIntensity = 0.58;
+        } else {
+          cMat.color.setHex(0x1e293b);
+          cMat.emissive.setHex(0x000000);
+          cMat.emissiveIntensity = 0.0;
+        }
+      }
+
+      // Percentage Power Cylinder target height stored in userData
+      if (cylLiquidMesh) {
+        cylLiquidMesh.userData.targetFrac = Math.max(0.015, pct / 100);
+      }
+    }
+
+    // =========================================================================
+    // 6. BUILD MODE 2: 3D NUMBER-LINE COMPARATOR (0 TO 1 TRACK)
+    // =========================================================================
+    function buildComparatorScene() {
+      comparatorGroup = new THREE.Group();
+      comparatorGroup.visible = false;
+      scene.add(comparatorGroup);
+
+      // Calibrated 0 to 1 Track Beam (x from -4.6 to +4.6, length = 9.2)
+      var trackBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(9.6, 0.24, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.32 })
+      );
+      trackBeam.position.set(0, 1.35, 0);
+      trackBeam.receiveShadow = true;
+      comparatorGroup.add(trackBeam);
+
+      // Twin Neon Guide Rails
+      var railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+      var railFront = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.04, 0.05), railMat);
+      railFront.position.set(0, 1.49, 0.58);
+      comparatorGroup.add(railFront);
+      var railBack = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.04, 0.05), railMat);
+      railBack.position.set(0, 1.49, -0.58);
+      comparatorGroup.add(railBack);
+
+      // Track Support Pillars
+      var supGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.35, 16);
+      var supMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+      var supPositions = [-4.5, 0, 4.5];
+      for (var sp = 0; sp < supPositions.length; sp++) {
+        var sup = new THREE.Mesh(supGeo, supMat);
+        sup.position.set(supPositions[sp], 0.65, 0);
+        comparatorGroup.add(sup);
+      }
+
+      // Tenth Ticks (0.0 to 1.0) + Milestone Plaques (0, 0.25, 0.5, 0.75, 1)
+      for (var k = 0; k <= 10; k++) {
+        var tx = -4.6 + (k / 10) * 9.2;
+        var major = (k === 0 || k === 5 || k === 10);
+        var tick = new THREE.Mesh(
+          new THREE.BoxGeometry(major ? 0.07 : 0.035, major ? 0.16 : 0.09, 1.38),
+          new THREE.MeshBasicMaterial({ color: major ? 0xfbbf24 : 0x64748b })
+        );
+        tick.position.set(tx, 1.5, 0);
+        comparatorGroup.add(tick);
+      }
+
+      var milestones = [
+        { val: 0, lbl: '0' },
+        { val: 0.25, lbl: '0.25' },
+        { val: 0.5, lbl: '0.5' },
+        { val: 0.75, lbl: '0.75' },
+        { val: 1.0, lbl: '1' }
+      ];
+      for (var m = 0; m < milestones.length; m++) {
+        var mx = -4.6 + milestones[m].val * 9.2;
+        var spLabel = createTextSprite(milestones[m].lbl, 'rgba(15,23,42,0.9)', '#475569', '#e2e8f0', 1.0, 0.38);
+        spLabel.position.set(mx, 1.0, 0.92);
+        comparatorGroup.add(spLabel);
+      }
+
+      // Beacon A (Cyan Glowing Crystal Marker)
+      beaconAGroup = new THREE.Group();
+      var coneA = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.62, 6),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.75, metalness: 0.3, roughness: 0.2 })
+      );
+      coneA.rotation.x = Math.PI;
+      coneA.position.y = 0.35;
+      beaconAGroup.add(coneA);
+
+      var orbA = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.85 })
+      );
+      orbA.position.y = 0.92;
+      orbA.name = 'spinGem';
+      beaconAGroup.add(orbA);
+
+      beaconASprite = createTextSprite('0.4', 'rgba(8, 51, 68, 0.94)', '#22d3ee', '#ecfeff', 1.45, 0.55);
+      beaconASprite.position.set(0, 1.62, 0);
+      beaconAGroup.add(beaconASprite);
+
+      beaconAGroup.position.set(-4.6, 1.52, -0.32);
+      comparatorGroup.add(beaconAGroup);
+
+      // Beacon B (Amber Glowing Crystal Marker)
+      beaconBGroup = new THREE.Group();
+      var coneB = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.62, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.75, metalness: 0.3, roughness: 0.2 })
+      );
+      coneB.rotation.x = Math.PI;
+      coneB.position.y = 0.35;
+      beaconBGroup.add(coneB);
+
+      var orbB = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
+      );
+      orbB.position.y = 0.92;
+      orbB.name = 'spinGem';
+      beaconBGroup.add(orbB);
+
+      beaconBSprite = createTextSprite('4%', 'rgba(69, 26, 3, 0.94)', '#fbbf24', '#fffbeb', 1.45, 0.55);
+      beaconBSprite.position.set(0, 1.62, 0);
+      beaconBGroup.add(beaconBSprite);
+
+      beaconBGroup.position.set(-4.6, 1.52, 0.32);
+      comparatorGroup.add(beaconBGroup);
+
+      // X-Ray % Bridge Laser Group (STRICTLY HIDDEN DURING ARCADE!)
+      xrayGroup = new THREE.Group();
+      comparatorGroup.add(xrayGroup);
+
+      // Lower Holographic % Ruler Bar
+      var pctBar = new THREE.Mesh(
+        new THREE.BoxGeometry(9.2, 0.08, 0.26),
+        new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.45 })
+      );
+      pctBar.position.set(0, 0.32, 0);
+      xrayGroup.add(pctBar);
+
+      // Laser Bridge Beam between Beacon A and Beacon B
+      xrayBeamMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.0, 16),
+        new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.9 })
+      );
+      xrayBeamMesh.rotation.z = Math.PI / 2;
+      xrayBeamMesh.position.set(0, 2.44, 0);
+      xrayGroup.add(xrayBeamMesh);
+
+      // Vertical Drop Pillars down to % Ruler
+      xrayDropA = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.04, 1.12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8 })
+      );
+      xrayDropA.position.set(0, 0.9, -0.32);
+      xrayGroup.add(xrayDropA);
+
+      xrayDropB = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.04, 1.12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.8 })
+      );
+      xrayDropB.position.set(0, 0.9, 0.32);
+      xrayGroup.add(xrayDropB);
+
+      // Central Comparison Badge Sprite
+      xrayCenterSprite = createTextSprite('40% > 4%', 'rgba(59, 7, 100, 0.94)', '#e879f9', '#fef08a', 2.3, 0.72);
+      xrayCenterSprite.position.set(0, 3.65, 0);
+      xrayGroup.add(xrayCenterSprite);
+    }
+
+    // =========================================================================
+    // 7. ANIMATION LOOP (60 FPS)
+    // =========================================================================
+    var clockStart = Date.now();
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var elapsed = (Date.now() - clockStart) * 0.001;
+
+      // Camera smooth lerp
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.09);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, 0.09);
+          orbitControls.update();
+        } else {
+          camera.lookAt(camTargetLook);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+        }
+      } else if (orbitControls) {
+        orbitControls.update();
+      }
+
+      // Mode 1 Animations
+      if (converterGroup && converterGroup.visible) {
+        // Hundredths cubes spring height
+        for (var i = 0; i < gridCubes.length; i++) {
+          var cube = gridCubes[i];
+          var ty = cube.userData.targetY;
+          cube.position.y += (ty - cube.position.y) * 0.16;
+        }
+
+        // Percentage cylinder liquid smooth rise + bubbles
+        if (cylLiquidMesh) {
+          var tf = cylLiquidMesh.userData.targetFrac || 0.5;
+          var targetH = Math.max(0.06, tf * 3.8);
+          var curH = cylLiquidMesh.scale.y;
+          var nextH = curH + (targetH - curH) * 0.12;
+          cylLiquidMesh.scale.y = nextH;
+          cylLiquidMesh.position.y = 0.34 + nextH / 2;
+
+          if (cylTopRingMesh) {
+            cylTopRingMesh.position.y = 0.34 + nextH + Math.sin(elapsed * 4) * 0.015;
+          }
+
+          for (var b = 0; b < cylBubbles.length; b++) {
+            var bub = cylBubbles[b];
+            var maxBubY = 0.34 + Math.max(0.18, nextH - 0.12);
+            bub.position.y += 0.012 * bub.userData.speed;
+            if (bub.position.y > maxBubY) {
+              bub.position.y = 0.42;
+            }
+            bub.visible = nextH > 0.25;
+            bub.position.x = Math.cos(bub.userData.ang + elapsed * 0.6) * bub.userData.rad;
+            bub.position.z = Math.sin(bub.userData.ang + elapsed * 0.6) * bub.userData.rad;
+          }
+        }
+
+        // HCF Auto-Simplify Overlay Animation
+        if (state.hcfAnimActive && hcfOverlayGroup) {
+          state.hcfAnimTimer += 0.028;
+          var p = Math.min(1, state.hcfAnimTimer);
+          var ease = 1 - Math.pow(1 - p, 3);
+          hcfOverlayGroup.position.y = 2.6 + ease * 0.95;
+          hcfOverlayGroup.scale.setScalar(0.92 + ease * 0.08);
+          if (hcfBeamsGroup) {
+            for (var bi = 0; bi < hcfBeamsGroup.children.length; bi++) {
+              hcfBeamsGroup.children[bi].material.opacity = 0.15 + Math.sin(p * Math.PI) * 0.55;
+            }
+          }
+          if (p >= 1) {
+            state.hcfAnimActive = false;
+            hcfOverlayGroup.position.y = 3.55;
+            hcfOverlayGroup.scale.setScalar(1);
+          }
+        } else if (hcfOverlayGroup && hcfOverlayGroup.visible) {
+          hcfOverlayGroup.position.y = 3.55 + Math.sin(elapsed * 2.2) * 0.04;
+        }
+      }
+
+      // Mode 2 / Arcade Comparison Animations
+      if (comparatorGroup && comparatorGroup.visible && beaconAGroup && beaconBGroup) {
+        var targetXA = -4.6;
+        var targetXB = -4.6;
+        var targetZA = -0.32;
+        var targetZB = 0.32;
+        var showXrayNow = false;
+
+        if (state.arcadeActive || state.mode === 'arcade') {
+          var round = ARCADE_ROUNDS[state.arcadeRoundIdx];
+          if (round && round.type === 'compare') {
+            if (state.arcadeRevealComp) {
+              targetXA = -4.6 + (round.pctA / 100) * 9.2;
+              targetXB = -4.6 + (round.pctB / 100) * 9.2;
+              targetZA = -0.32;
+              targetZB = 0.32;
+            } else {
+              // Parked cleanly on mystery neutral side pedestals before answering so position never leaks!
+              targetXA = -1.6;
+              targetXB = 1.6;
+              targetZA = 1.55;
+              targetZB = 1.55;
+            }
+          }
+          // STRICT ANTI-SPOILER: X-Ray % Bridge ALWAYS OFF during state.arcadeActive === true!
+          showXrayNow = false;
+        } else {
+          var pA = getCompPct(state.compA);
+          var pB = getCompPct(state.compB);
+          targetXA = -4.6 + (pA / 100) * 9.2;
+          targetXB = -4.6 + (pB / 100) * 9.2;
+          showXrayNow = state.xrayBridge;
+        }
+
+        compCurrentXA += (targetXA - compCurrentXA) * 0.14;
+        compCurrentXB += (targetXB - compCurrentXB) * 0.14;
+        compCurrentZA += (targetZA - compCurrentZA) * 0.14;
+        compCurrentZB += (targetZB - compCurrentZB) * 0.14;
+
+        beaconAGroup.position.set(compCurrentXA, 1.52, compCurrentZA);
+        beaconBGroup.position.set(compCurrentXB, 1.52, compCurrentZB);
+
+        var gemA = beaconAGroup.getObjectByName('spinGem');
+        var gemB = beaconBGroup.getObjectByName('spinGem');
+        if (gemA) {
+          gemA.rotation.y = elapsed * 1.6;
+          gemA.position.y = 0.92 + Math.sin(elapsed * 3) * 0.05;
+        }
+        if (gemB) {
+          gemB.rotation.y = -elapsed * 1.6;
+          gemB.position.y = 0.92 + Math.cos(elapsed * 3) * 0.05;
+        }
+
+        if (xrayGroup) {
+          xrayGroup.visible = showXrayNow;
+          if (showXrayNow) {
+            var span = Math.abs(compCurrentXB - compCurrentXA);
+            var midX = (compCurrentXA + compCurrentXB) / 2;
+            xrayBeamMesh.position.x = midX;
+            xrayBeamMesh.scale.y = Math.max(0.08, span);
+            xrayBeamMesh.visible = span > 0.06;
+            xrayDropA.position.x = compCurrentXA;
+            xrayDropB.position.x = compCurrentXB;
+            xrayCenterSprite.position.x = midX;
+            xrayCenterSprite.position.y = 3.55 + Math.sin(elapsed * 2.5) * 0.05;
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 8. CAMERA PRESETS
+    // =========================================================================
+    window.setCameraView = function (view) {
+      playClick();
+      if (!webglReady || !camera) return;
+
+      var btnIds = ['camBtn3D', 'camBtnFront', 'camBtnTop'];
+      for (var i = 0; i < btnIds.length; i++) {
+        var el = document.getElementById(btnIds[i]);
+        if (!el) continue;
+        var active = (view === 'iso' && i === 0) || (view === 'reset' && i === 0) || (view === 'front' && i === 1) || (view === 'top' && i === 2);
+        el.className = active
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 border border-cyan-500/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70';
+      }
+
+      var isComp = (state.mode === 'comparator') || (state.arcadeActive && ARCADE_ROUNDS[state.arcadeRoundIdx] && ARCADE_ROUNDS[state.arcadeRoundIdx].type === 'compare');
+
+      if (view === 'front') {
+        camTargetPos = isComp ? new THREE.Vector3(0, 2.5, 11.4) : new THREE.Vector3(0.4, 2.5, 11.6);
+        camTargetLook = isComp ? new THREE.Vector3(0, 1.75, 0) : new THREE.Vector3(0.3, 1.65, 0);
+      } else if (view === 'top') {
+        camTargetPos = isComp ? new THREE.Vector3(0, 11.8, 2.2) : new THREE.Vector3(0.2, 12.2, 2.8);
+        camTargetLook = new THREE.Vector3(0, 0.5, 0);
+      } else {
+        // iso / reset
+        camTargetPos = isComp ? new THREE.Vector3(0.5, 4.9, 10.6) : new THREE.Vector3(2.4, 5.4, 10.6);
+        camTargetLook = isComp ? new THREE.Vector3(0, 1.6, 0) : new THREE.Vector3(0.1, 1.35, 0);
+      }
+      camLerpActive = true;
+    };
+
+    // =========================================================================
+    // 9. ANTI-SPOILER LOCK & MODE SWITCHING
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      var locked = state.arcadeActive === true;
+      var hideHud = locked || state.mode === 'arcade';
+
+      var lowerExp = document.getElementById('lowerExplorerSection');
+      var hudReadout = document.getElementById('hudReadoutCard');
+      var hudBottom = document.getElementById('hudBottomStrip');
+      var hudArcade = document.getElementById('hudArcadeBar');
+      var legendStrip = document.getElementById('stageLegendStrip');
+
+      if (lowerExp) lowerExp.classList.toggle('hidden', locked);
+      if (hudReadout) hudReadout.classList.toggle('hidden', hideHud);
+      if (hudBottom) hudBottom.classList.toggle('hidden', hideHud);
+      if (legendStrip) legendStrip.classList.toggle('hidden', hideHud);
+      if (hudArcade) hudArcade.classList.toggle('hidden', !locked);
+
+      if (hideHud && xrayGroup) {
+        xrayGroup.visible = false;
+      }
+    }
+
+    window.setMode = function (newMode) {
+      playClick();
+      state.mode = newMode;
+
+      // Update header mode buttons
+      var map = {
+        converter: 'modeBtnConverter',
+        comparator: 'modeBtnComparator',
+        arcade: 'modeBtnArcade'
+      };
+      var keys = ['converter', 'comparator', 'arcade'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var btn = document.getElementById(map[k]);
+        if (!btn) continue;
+        if (k === newMode) {
+          btn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 shadow';
+        } else {
+          btn.className = 'tactile-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      }
+
+      document.getElementById('panelConverter').classList.toggle('hidden', newMode !== 'converter');
+      document.getElementById('panelComparator').classList.toggle('hidden', newMode !== 'comparator');
+      document.getElementById('panelArcade').classList.toggle('hidden', newMode !== 'arcade');
+
+      if (newMode === 'arcade') {
+        var bEl = document.getElementById('hudBanner');
+        if (bEl) bEl.classList.add('hidden');
+        startArcade();
+      } else {
+        stopArcadeTimer();
+        state.arcadeActive = false;
+        syncAntiSpoilerUI();
+        var bEl2 = document.getElementById('hudBanner');
+        if (bEl2) bEl2.classList.add('hidden');
+        if (converterGroup) converterGroup.visible = (newMode === 'converter');
+        if (comparatorGroup) comparatorGroup.visible = (newMode === 'comparator');
+        if (newMode === 'converter') {
+          updateConverterUI();
+        } else {
+          updateComparatorUI();
+        }
+        window.setCameraView('iso');
+      }
+    };
+
+    // =========================================================================
+    // 10. MODE 1: CONVERTER LOGIC
+    // =========================================================================
+    function renderDenominatorButtons() {
+      var wrap = document.getElementById('denButtonsWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < VALID_DENOMINATORS.length; i++) {
+        var d = VALID_DENOMINATORS[i];
+        var active = (d === state.den);
+        var cls = active
+          ? 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-cyan-600 text-white shadow-md border-2 border-cyan-700 mono-num'
+          : 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-slate-100 hover:bg-cyan-50 text-slate-700 border border-slate-200 mono-num';
+        html += '<button type="button" onclick="selectDenominator(' + d + ')" class="' + cls + '">' + d + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectDenominator = function (newDen) {
+      playClick();
+      var prevRatio = state.num / state.den;
+      state.den = newDen;
+      state.num = Math.max(1, Math.min(newDen, Math.round(prevRatio * newDen)));
+      renderDenominatorButtons();
+      updateConverterUI();
+    };
+
+    window.onNumeratorSlide = function (val) {
+      state.num = Math.max(1, Math.min(state.den, parseInt(val, 10) || 1));
+      updateConverterUI();
+    };
+
+    window.stepNumerator = function (delta) {
+      playClick();
+      state.num = Math.max(1, Math.min(state.den, state.num + delta));
+      updateConverterUI();
+    };
+
+    window.loadConverterPreset = function (n, d) {
+      playClick();
+      state.den = d;
+      state.num = n;
+      renderDenominatorButtons();
+      updateConverterUI();
+    };
+
+    window.triggerHcfAnimation = function () {
+      var h = gcd(state.num, state.den);
+      var sNum = state.num / h;
+      var sDen = state.den / h;
+      var banner = document.getElementById('hudBanner');
+
+      if (h > 1) {
+        playMorphChord();
+        state.showHcfOverlay = true;
+        state.hcfAnimActive = true;
+        state.hcfAnimTimer = 0;
+        updateConverterUI();
+        if (banner && !state.arcadeActive) {
+          banner.textContent = state.lang === 'vi'
+            ? ('✨ ' + state.num + '/' + state.den + ' ÷ ' + h + '/' + h + ' = ' + sNum + '/' + sDen + ' (ƯCLN = ' + h + ')')
+            : ('✨ ' + state.num + '/' + state.den + ' ÷ ' + h + '/' + h + ' = ' + sNum + '/' + sDen + ' (HCF = ' + h + ')');
+          banner.classList.remove('hidden');
+        }
+      } else {
+        playCorrectSfx();
+        state.showHcfOverlay = true;
+        updateConverterUI();
+        if (banner && !state.arcadeActive) {
+          banner.textContent = '✅ ' + t('alreadySimplest');
+          banner.classList.remove('hidden');
+        }
+      }
+    };
+
+    window.toggleHcfOverlay = function () {
+      playClick();
+      state.showHcfOverlay = !state.showHcfOverlay;
+      updateConverterUI();
+    };
+
+    function updateConverterUI() {
+      var num = state.num;
+      var den = state.den;
+      var pct = Math.round((num * 100) / den);
+      var h = gcd(num, den);
+      var sNum = num / h;
+      var sDen = den / h;
+      var scaleTo100 = 100 / den;
+      var decShort = formatDecimalShort(pct);
+      var decTwo = formatDecimalTwo(pct);
+
+      // Sliders & readouts
+      var slider = document.getElementById('numSlider');
+      if (slider) {
+        slider.max = String(den);
+        slider.value = String(num);
+      }
+      var halfTick = document.getElementById('numHalfTick');
+      var maxTick = document.getElementById('numMaxTick');
+      if (halfTick) halfTick.textContent = String(Math.round(den / 2));
+      if (maxTick) maxTick.textContent = String(den);
+
+      document.getElementById('numFractionReadout').textContent = num + ' / ' + den;
+      document.getElementById('convLivePctBadge').textContent = pct + '%';
+
+      document.getElementById('tripValFrac').textContent = num + '/' + den;
+      document.getElementById('tripValSimp').textContent = h > 1 ? ('= ' + sNum + '/' + sDen) : t('simplestForm');
+      document.getElementById('tripValDec').textContent = decShort;
+      document.getElementById('tripValDec2').textContent = '= ' + decTwo;
+      document.getElementById('tripValPct').textContent = pct + '%';
+      document.getElementById('tripValHund').textContent = pct + '/100';
+
+      document.getElementById('hcfStepBadge').textContent = (state.lang === 'vi' ? 'ƯCLN(' : 'HCF(') + num + ', ' + den + ') = ' + h;
+      document.getElementById('btnOverlayLabel').textContent = state.showHcfOverlay ? t('overlayOn') : t('overlayOff');
+
+      // Maths Secret Card
+      var secretEl = document.getElementById('secretConvText');
+      if (secretEl) {
+        if (state.lang === 'vi') {
+          secretEl.textContent = h > 1
+            ? ('Nhân cả tử và mẫu của ' + num + '/' + den + ' với ' + scaleTo100 + ' để ra ' + pct + '/100 (= ' + decTwo + ' = ' + pct + '%), hoặc chia cho ƯCLN ' + h + ' để rút gọn tối giản thành ' + sNum + '/' + sDen + '!')
+            : ('Nhân cả tử và mẫu của ' + num + '/' + den + ' với ' + scaleTo100 + ' để ra ' + pct + '/100 (= ' + decTwo + ' = ' + pct + '%). Vì ƯCLN(' + num + ', ' + den + ') = 1 nên phân số này đã tối giản!');
+        } else {
+          secretEl.textContent = h > 1
+            ? ('Scale ' + num + '/' + den + ' by ×' + scaleTo100 + ' to reach ' + pct + '/100 (= ' + decTwo + ' = ' + pct + '%), or divide top and bottom by HCF ' + h + ' to lock the simplest form ' + sNum + '/' + sDen + '!')
+            : ('Scale ' + num + '/' + den + ' by ×' + scaleTo100 + ' to reach ' + pct + '/100 (= ' + decTwo + ' = ' + pct + '%). Because HCF(' + num + ', ' + den + ') = 1, this fraction is already in simplest form!');
+        }
+      }
+
+      // HUD Readouts (only visible when !state.arcadeActive)
+      if (!state.arcadeActive && state.mode === 'converter') {
+        document.getElementById('hudModePill').textContent = t('hudModeConv');
+        document.getElementById('hudSecondaryPill').textContent = (state.lang === 'vi' ? 'ƯCLN = ' : 'HCF = ') + h;
+        var eqStr = h > 1
+          ? (num + '/' + den + ' = ' + sNum + '/' + sDen + ' = ' + decTwo + ' = ' + pct + '%')
+          : (num + '/' + den + ' = ' + decTwo + ' = ' + pct + '%');
+        document.getElementById('hudMainEquation').textContent = eqStr;
+        document.getElementById('hudStageTip').textContent = t('hudTipConv');
+        document.getElementById('hudStatusBadge').textContent = pct + ' / 100 ' + t('cubesLit');
+
+        document.getElementById('subLblBar').textContent = t('subLblBar');
+        document.getElementById('subValBar').textContent = h > 1 ? (num + '/' + den + ' ➔ ' + sNum + '/' + sDen) : (num + '/' + den);
+        document.getElementById('subLblGrid').textContent = t('subLblGrid');
+        document.getElementById('subValGrid').textContent = decTwo + ' (' + pct + '/100)';
+        document.getElementById('subLblCyl').textContent = t('subLblCyl');
+        document.getElementById('subValCyl').textContent = pct + '%';
+
+        syncConverter3DVisuals(num, den, state.showHcfOverlay, false);
+      }
+    }
+
+    // =========================================================================
+    // 11. MODE 2: NUMBER-LINE COMPARATOR LOGIC
+    // =========================================================================
+    window.setCompFormat = function (which, fmt) {
+      playClick();
+      var slot = which === 'A' ? state.compA : state.compB;
+      var curPct = getCompPct(slot);
+      slot.fmt = fmt;
+      if (fmt === 'frac') {
+        slot.num = Math.round((curPct / 100) * slot.den);
+      } else {
+        slot.pct = curPct;
+        slot.dp = (curPct % 10 === 0) ? 1 : 2;
+      }
+      updateComparatorUI();
+    };
+
+    window.onCompFracDen = function (which, val) {
+      playClick();
+      var slot = which === 'A' ? state.compA : state.compB;
+      var prevPct = getCompPct(slot);
+      slot.den = parseInt(val, 10) || 5;
+      slot.num = Math.max(0, Math.min(slot.den, Math.round((prevPct / 100) * slot.den)));
+      updateComparatorUI();
+    };
+
+    window.onCompFracNum = function (which, val) {
+      var slot = which === 'A' ? state.compA : state.compB;
+      slot.num = Math.max(0, Math.min(slot.den, parseInt(val, 10) || 0));
+      updateComparatorUI();
+    };
+
+    window.onCompPctSlide = function (which, val) {
+      var slot = which === 'A' ? state.compA : state.compB;
+      slot.pct = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+      slot.dp = (slot.pct % 10 === 0) ? 1 : 2;
+      updateComparatorUI();
+    };
+
+    window.loadCompPreset = function (fmtA, valA, denOrDpA, fmtB, valB, denOrDpB) {
+      playClick();
+      state.compA.fmt = fmtA;
+      if (fmtA === 'frac') {
+        state.compA.num = valA;
+        state.compA.den = denOrDpA;
+      } else {
+        state.compA.pct = valA;
+        state.compA.dp = denOrDpA;
+      }
+
+      state.compB.fmt = fmtB;
+      if (fmtB === 'frac') {
+        state.compB.num = valB;
+        state.compB.den = denOrDpB;
+      } else {
+        state.compB.pct = valB;
+        state.compB.dp = denOrDpB;
+      }
+      updateComparatorUI();
+    };
+
+    window.swapComparatorValues = function () {
+      playClick();
+      var tmp = JSON.parse(JSON.stringify(state.compA));
+      state.compA = JSON.parse(JSON.stringify(state.compB));
+      state.compB = tmp;
+      updateComparatorUI();
+    };
+
+    window.toggleXrayBridge = function () {
+      state.xrayBridge = !state.xrayBridge;
+      playLaserToggle(state.xrayBridge);
+      updateComparatorUI();
+    };
+
+    function syncCompControlBlock(which) {
+      var slot = which === 'A' ? state.compA : state.compB;
+      var activeBg = which === 'A' ? 'bg-cyan-600 text-white shadow' : 'bg-amber-600 text-white shadow';
+      var inactiveBg = 'text-slate-600 hover:bg-slate-100';
+
+      document.getElementById('fmt' + which + 'Frac').className = 'tactile-btn py-1 rounded-lg text-xs font-bold ' + (slot.fmt === 'frac' ? activeBg : inactiveBg);
+      document.getElementById('fmt' + which + 'Dec').className = 'tactile-btn py-1 rounded-lg text-xs font-bold ' + (slot.fmt === 'dec' ? activeBg : inactiveBg);
+      document.getElementById('fmt' + which + 'Pct').className = 'tactile-btn py-1 rounded-lg text-xs font-bold ' + (slot.fmt === 'pct' ? activeBg : inactiveBg);
+
+      document.getElementById('comp' + which + 'FracWrap').classList.toggle('hidden', slot.fmt !== 'frac');
+      document.getElementById('comp' + which + 'PctWrap').classList.toggle('hidden', slot.fmt === 'frac');
+
+      document.getElementById('comp' + which + 'DenSelect').value = String(slot.den);
+      var numSl = document.getElementById('comp' + which + 'NumSlider');
+      numSl.max = String(slot.den);
+      numSl.value = String(slot.num);
+      document.getElementById('comp' + which + 'NumVal').textContent = String(slot.num);
+      document.getElementById('comp' + which + 'PctSlider').value = String(slot.pct);
+      document.getElementById('comp' + which + 'Display').textContent = formatCompValue(slot);
+    }
+
+    function updateComparatorUI() {
+      syncCompControlBlock('A');
+      syncCompControlBlock('B');
+
+      var strA = formatCompValue(state.compA);
+      var strB = formatCompValue(state.compB);
+      var pA = getCompPct(state.compA);
+      var pB = getCompPct(state.compB);
+      var sym = pA < pB ? '<' : (pA > pB ? '>' : '=');
+      var gap = Math.abs(pA - pB);
+
+      document.getElementById('btnXrayLabel').textContent = state.xrayBridge ? t('xrayOn') : t('xrayOff');
+
+      var exprEl = document.getElementById('compResultExpr');
+      if (state.xrayBridge) {
+        exprEl.innerHTML = '<span class="text-cyan-300">' + strA + '</span>'
+          + '<span class="mx-2 px-2.5 py-0.5 rounded-xl bg-fuchsia-500/30 border border-fuchsia-400/50 text-amber-300">' + sym + '</span>'
+          + '<span class="text-amber-300">' + strB + '</span>';
+        document.getElementById('compResultSub').textContent = gap === 0
+          ? (t('xrayGapPrefix') + ' ' + pA + '% = ' + pB + '% — ' + t('xrayExactMatch'))
+          : (t('xrayGapPrefix') + ' ' + pA + '% vs ' + pB + '% (' + t('xrayGapOf') + ' ' + gap + '%)');
+      } else {
+        exprEl.innerHTML = '<span class="text-cyan-300">' + strA + '</span>'
+          + '<span class="mx-2 px-2.5 py-0.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-400">?</span>'
+          + '<span class="text-amber-300">' + strB + '</span>';
+        document.getElementById('compResultSub').textContent = t('xrayHiddenNote');
+      }
+
+      if (!state.arcadeActive && state.mode === 'comparator') {
+        document.getElementById('hudModePill').textContent = t('hudModeComp');
+        document.getElementById('hudSecondaryPill').textContent = state.xrayBridge ? (pA + '% ' + sym + ' ' + pB + '%') : 'X-Ray OFF';
+        document.getElementById('hudMainEquation').textContent = state.xrayBridge
+          ? (strA + '  ' + sym + '  ' + strB)
+          : (strA + '  vs  ' + strB);
+        document.getElementById('hudStageTip').textContent = t('hudTipComp');
+        document.getElementById('hudStatusBadge').textContent = state.xrayBridge
+          ? (t('xrayGapOf') + ': ' + gap + '%')
+          : 'X-Ray OFF';
+
+        document.getElementById('subLblBar').textContent = t('compALbl');
+        document.getElementById('subValBar').textContent = state.xrayBridge ? (strA + ' (' + pA + '%)') : strA;
+        document.getElementById('subLblGrid').textContent = t('compResultHeading');
+        document.getElementById('subValGrid').textContent = state.xrayBridge ? sym : '?';
+        document.getElementById('subLblCyl').textContent = t('compBLbl');
+        document.getElementById('subValCyl').textContent = state.xrayBridge ? (strB + ' (' + pB + '%)') : strB;
+
+        // Update 3D beacon sprites
+        updateSpriteTexture(beaconASprite, strA, 'rgba(8, 51, 68, 0.94)', '#22d3ee', '#ecfeff');
+        updateSpriteTexture(beaconBSprite, strB, 'rgba(69, 26, 3, 0.94)', '#fbbf24', '#fffbeb');
+        updateSpriteTexture(xrayCenterSprite, pA + '% ' + sym + ' ' + pB + '%', 'rgba(59, 7, 100, 0.94)', '#e879f9', '#fef08a');
+      }
+    }
+
+    // =========================================================================
+    // 12. MODE 3: 8-ROUND FDP VAULT ARCADE (STRICT ANTI-SPOILER!)
+    // =========================================================================
+    var ARCADE_ROUNDS = [
+      {
+        id: 1,
+        type: 'simplify',
+        skillKey: 'skillSimplify',
+        num: 12,
+        den: 20,
+        correct: '3/5',
+        choices: ['3/5', '6/10', '2/5', '4/5'],
+        promptEn: 'Simplify 12/20 to its simplest form!',
+        promptVi: 'Rút gọn phân số 12/20 về dạng tối giản!',
+        subEn: 'Inspect the 3D segmented bar and divide top and bottom by their Highest Common Factor.',
+        subVi: 'Quan sát thanh phân số 3D và chia cả tử và mẫu cho Ước Chung Lớn Nhất (ƯCLN).',
+        hintEn: 'Find the largest whole number that divides evenly into both the numerator and denominator without leaving any remainder.',
+        hintVi: 'Hãy tìm số tự nhiên lớn nhất chia hết cho cả tử số và mẫu số để rút gọn gọn nhất trong một bước.',
+        explainEn: 'HCF(12, 20) = 4. Dividing both parts by 4 gives 3/5 (whereas 6/10 can still be divided by 2).',
+        explainVi: 'ƯCLN(12, 20) = 4. Chia cả tử và mẫu cho 4 ta được 3/5 (còn 6/10 vẫn chia tiếp được cho 2).'
+      },
+      {
+        id: 2,
+        type: 'compare',
+        skillKey: 'skillCompare',
+        lblA: '0.4',
+        lblB: '4%',
+        pctA: 40,
+        pctB: 4,
+        correct: '>',
+        choices: ['<', '=', '>'],
+        promptEn: 'Compare:  0.4   [ ? ]   4%',
+        promptVi: 'So sánh:  0.4   [ ? ]   4%',
+        subEn: 'Watch out for the classic place-value trap! Choose <, =, or >.',
+        subVi: 'Cẩn thận chiếc bẫy hàng thập phân kinh điển! Chọn dấu <, = hoặc >.',
+        hintEn: 'Rewrite the decimal as hundredths first so both values speak the exact same percentage language.',
+        hintVi: 'Hãy viết lại số thập phân dưới dạng phần trăm (mẫu 100) để cả hai giá trị cùng đơn vị trước khi so sánh.',
+        explainEn: '0.4 equals 4 tenths = 40 hundredths = 40%, while 4% = 0.04. Therefore 0.4 > 4%!',
+        explainVi: '0.4 bằng 4 phần mười = 40 phần trăm = 40%, trong khi 4% = 0.04. Vì vậy 0.4 > 4%!'
+      },
+      {
+        id: 3,
+        type: 'grid',
+        skillKey: 'skillGrid',
+        num: 3,
+        den: 4,
+        correct: '3/4 = 0.75 = 75%',
+        choices: ['3/4 = 0.75 = 75%', '3/5 = 0.60 = 60%', '7/10 = 0.70 = 70%', '4/5 = 0.80 = 80%'],
+        promptEn: 'Which FDP triple matches the lit 3D Hundredths Grid & Power Cylinder?',
+        promptVi: 'Bộ ba FDP nào khớp chính xác với Lưới 3D và Trụ Năng Lượng đang sáng?',
+        subEn: 'Orbit the 3D 10×10 grid: count full columns of ten cubes plus the extra single cubes!',
+        subVi: 'Xoay lưới 10×10 3D để đếm số cột đầy 10 khối và số khối lẻ còn lại!',
+        hintEn: 'Count how many full columns of ten cubes are glowing, then add the leftover cubes in the next column to find the exact percentage.',
+        hintVi: 'Đếm số cột đầy mười khối đang sáng, rồi cộng thêm các khối lẻ ở cột kế tiếp để ra số phần trăm chính xác.',
+        explainEn: '7 full columns + 5 extra cubes = 75 out of 100 cubes = 75% = 0.75 = 3/4!',
+        explainVi: '7 cột đầy + 5 khối lẻ = 75 trên 100 khối = 75% = 0.75 = 3/4!'
+      },
+      {
+        id: 4,
+        type: 'compare',
+        skillKey: 'skillCompare',
+        lblA: '0.6',
+        lblB: '3/5',
+        pctA: 60,
+        pctB: 60,
+        correct: '=',
+        choices: ['<', '=', '>'],
+        promptEn: 'Compare:  0.6   [ ? ]   3/5',
+        promptVi: 'So sánh:  0.6   [ ? ]   3/5',
+        subEn: 'Convert both values to hundredths or percentages before picking <, =, or >.',
+        subVi: 'Quy đổi cả hai về phần trăm trước khi chọn <, = hoặc >.',
+        hintEn: 'Scale the fraction up so its denominator becomes one hundred, then compare with the decimal written to two decimal places.',
+        hintVi: 'Hãy quy mẫu số của phân số về một trăm, sau đó đối chiếu với số thập phân viết đến hàng phần trăm.',
+        explainEn: '0.6 = 0.60 = 60%, and 3/5 = 60/100 = 60%. They land on the exact same point: 0.6 = 3/5!',
+        explainVi: '0.6 = 0.60 = 60%, và 3/5 = 60/100 = 60%. Cả hai nằm trùng một điểm: 0.6 = 3/5!'
+      },
+      {
+        id: 5,
+        type: 'simplify',
+        skillKey: 'skillSimplify',
+        num: 15,
+        den: 25,
+        correct: '3/5',
+        choices: ['3/5', '5/10', '3/4', '2/5'],
+        promptEn: 'Simplify 15/25 to its simplest form!',
+        promptVi: 'Rút gọn phân số 15/25 về dạng tối giản!',
+        subEn: 'Look for the Highest Common Factor shared by both numbers on the 3D bar.',
+        subVi: 'Tìm Ước Chung Lớn Nhất của cả tử số và mẫu số trên thanh 3D.',
+        hintEn: 'Both numbers end in the same digit, which gives a big clue about their common factor!',
+        hintVi: 'Cả tử số và mẫu số đều có chữ số tận cùng giống nhau — dấu hiệu chia hết rất rõ ràng!',
+        explainEn: 'HCF(15, 25) = 5. Dividing both top and bottom by 5 gives 3/5 (= 0.6 = 60%).',
+        explainVi: 'ƯCLN(15, 25) = 5. Chia cả tử và mẫu cho 5 ta được 3/5 (= 0.6 = 60%).'
+      },
+      {
+        id: 6,
+        type: 'grid',
+        skillKey: 'skillGrid',
+        num: 7,
+        den: 20,
+        correct: '7/20 = 0.35 = 35%',
+        choices: ['7/20 = 0.35 = 35%', '3/10 = 0.30 = 30%', '2/5 = 0.40 = 40%', '7/25 = 0.28 = 28%'],
+        promptEn: 'Match the glowing 3D Hundredths Grid & Cylinder to its exact FDP triple!',
+        promptVi: 'Chọn bộ ba FDP khớp chính xác với Lưới 3D và Trụ Năng Lượng đang sáng!',
+        subEn: 'Orbit and count the glowing tenth columns and extra hundredth cubes carefully.',
+        subVi: 'Xoay mô hình và đếm kỹ số cột phần mười cùng số khối phần trăm lẻ.',
+        hintEn: 'Count the full glowing columns first, then count the half-filled column next to them to determine the exact hundredths.',
+        hintVi: 'Đếm số cột sáng đầy trước, sau đó đếm thêm các khối sáng ở cột tiếp theo để xác định số phần trăm.',
+        explainEn: '3 full columns + 5 extra cubes = 35/100 = 0.35 = 35%. Dividing 35/100 by HCF 5 gives 7/20!',
+        explainVi: '3 cột đầy + 5 khối lẻ = 35/100 = 0.35 = 35%. Rút gọn 35/100 cho 5 ta được 7/20!'
+      },
+      {
+        id: 7,
+        type: 'simplify',
+        skillKey: 'skillSimplify',
+        num: 35,
+        den: 50,
+        correct: '7/10',
+        choices: ['7/10', '7/20', '3/5', '4/5'],
+        promptEn: 'Simplify 35/50 to its simplest form!',
+        promptVi: 'Rút gọn phân số 35/50 về dạng tối giản!',
+        subEn: 'Use the Highest Common Factor to merge the 50 segments cleanly.',
+        subVi: 'Dùng Ước Chung Lớn Nhất để gộp 50 đoạn nhỏ thành dạng tối giản.',
+        hintEn: 'Think of the times table that contains both numbers cleanly, then check that your final numerator and denominator share no factor other than one.',
+        hintVi: 'Nghĩ xem bảng nhân nào chứa cả hai số này, rồi kiểm tra kết quả cuối cùng đã không thể chia chung cho số nào khác một nữa.',
+        explainEn: 'HCF(35, 50) = 5. Dividing top and bottom by 5 produces 7/10 (= 0.70 = 70%).',
+        explainVi: 'ƯCLN(35, 50) = 5. Chia cả tử và mẫu cho 5 ta được 7/10 (= 0.70 = 70%).'
+      },
+      {
+        id: 8,
+        type: 'compare',
+        skillKey: 'skillCompare',
+        lblA: '18/25',
+        lblB: '70%',
+        pctA: 72,
+        pctB: 70,
+        correct: '>',
+        choices: ['<', '=', '>'],
+        promptEn: 'Boss Round — Compare:  18/25   [ ? ]   70%',
+        promptVi: 'Vòng Trùm Cuối — So sánh:  18/25   [ ? ]   70%',
+        subEn: 'A super close vault challenge! Scale the fraction to 100 before choosing <, =, or >.',
+        subVi: 'Thử thách cực sát nút! Hãy quy mẫu số về 100 trước khi chọn <, = hoặc >.',
+        hintEn: 'Scale the denominator up to one hundred by multiplying top and bottom by the exact same whole number.',
+        hintVi: 'Nhân cả tử và mẫu của phân số với cùng một thừa số để mẫu số thành một trăm rồi so sánh trực tiếp.',
+        explainEn: 'Multiply 18/25 by 4/4 to get 72/100 = 72%. Since 72% beats 70% by 2%, 18/25 > 70%!',
+        explainVi: 'Nhân cả tử và mẫu của 18/25 với 4 ta được 72/100 = 72%. Vì 72% lớn hơn 70% đúng 2%, nên 18/25 > 70%!'
+      }
+    ];
+
+    function shuffleCopy(arr) {
+      var copy = arr.slice();
+      for (var i = copy.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    function stopArcadeTimer() {
+      if (state.arcadeTimerInterval) {
+        clearInterval(state.arcadeTimerInterval);
+        state.arcadeTimerInterval = null;
+      }
+    }
+
+    function updateArcadeTimerDisplay() {
+      var el = document.getElementById('hudArcadeTimer');
+      if (!el) return;
+      var sec = Math.max(0, Math.floor((Date.now() - state.arcadeStartTime) / 1000));
+      state.arcadeElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    window.startArcade = function () {
+      stopArcadeTimer();
+      state.arcadeActive = true;
+      state.arcadeRoundIdx = 0;
+      state.arcadeScore = 0;
+      state.arcadeStreak = 0;
+      state.arcadeAnswered = false;
+      state.arcadeHintOpen = false;
+      state.arcadeResults = [];
+      state.arcadeStartTime = Date.now();
+      state.arcadeElapsedSec = 0;
+
+      // STRICT ANTI-SPOILER LOCK ENGAGED FOR ENTIRE 8-ROUND RUN!
+      syncAntiSpoilerUI();
+
+      document.getElementById('arcadeSummaryBox').classList.add('hidden');
+      document.getElementById('arcadeQuestionBox').classList.remove('hidden');
+
+      state.arcadeTimerInterval = setInterval(updateArcadeTimerDisplay, 500);
+      updateArcadeTimerDisplay();
+      loadArcadeRound(0);
+    };
+
+    function renderArcadeDots() {
+      var wrap = document.getElementById('arcadeDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < ARCADE_ROUNDS.length; i++) {
+        var res = state.arcadeResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) {
+          cls += 'bg-emerald-500';
+        } else if (res === false) {
+          cls += 'bg-rose-500';
+        } else if (i === state.arcadeRoundIdx) {
+          cls += 'bg-fuchsia-500 ring-2 ring-fuchsia-300';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function loadArcadeRound(idx) {
+      var round = ARCADE_ROUNDS[idx];
+      if (!round) return;
+
+      state.arcadeRoundIdx = idx;
+      state.arcadeAnswered = false;
+      state.arcadeHintOpen = false;
+      state.arcadeRevealComp = false;
+      state.arcadeRevealHcf = false;
+
+      // Guarantee Anti-Spoiler stays strictly engaged
+      syncAntiSpoilerUI();
+      renderArcadeDots();
+
+      document.getElementById('arcScorePill').textContent = state.arcadeScore + ' / 8';
+      document.getElementById('arcStreakPill').textContent = '🔥 ' + state.arcadeStreak;
+      document.getElementById('hudArcadeRound').textContent = t('arcRoundOf') + ' ' + (idx + 1) + ' / 8';
+      document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+      document.getElementById('hudArcadeShield').textContent = t('arcShieldHud');
+
+      document.getElementById('arcadeRoundLabel').textContent = t('arcRoundOf') + ' ' + (idx + 1) + ' ' + t('arcOf') + ' 8';
+      document.getElementById('arcadeSkillTag').textContent = t(round.skillKey);
+      document.getElementById('arcadePrompt').textContent = state.lang === 'vi' ? round.promptVi : round.promptEn;
+      document.getElementById('arcadeSubPrompt').textContent = state.lang === 'vi' ? round.subVi : round.subEn;
+
+      // Hint box reset (pure strategy, ZERO numeric spoilers)
+      var hintBox = document.getElementById('arcadeHintBox');
+      hintBox.classList.add('hidden');
+      hintBox.textContent = state.lang === 'vi' ? round.hintVi : round.hintEn;
+
+      // Feedback box reset
+      document.getElementById('arcadeFeedbackBox').classList.add('hidden');
+
+      // Choices
+      var choicesWrap = document.getElementById('arcadeChoices');
+      var displayChoices = round.type === 'compare' ? round.choices : shuffleCopy(round.choices);
+      choicesWrap.className = round.type === 'compare'
+        ? 'grid grid-cols-3 gap-2.5'
+        : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+
+      var btnHtml = '';
+      for (var c = 0; c < displayChoices.length; c++) {
+        var val = displayChoices[c];
+        var safeVal = val.replace(/'/g, '&#39;');
+        btnHtml += '<button type="button" data-choice="' + safeVal + '" onclick="submitArcadeChoice(this)" class="tactile-btn py-3 px-4 rounded-2xl bg-slate-100 hover:bg-indigo-50 border-2 border-slate-300 hover:border-indigo-400 font-display font-bold ' + (round.type === 'compare' ? 'text-2xl' : 'text-base') + ' text-slate-900 shadow-sm mono-num">' + val + '</button>';
+      }
+      choicesWrap.innerHTML = btnHtml;
+
+      // Configure clean visual-only 3D stage for this round (ZERO numeric leaks!)
+      if (round.type === 'compare') {
+        if (converterGroup) converterGroup.visible = false;
+        if (comparatorGroup) comparatorGroup.visible = true;
+        if (xrayGroup) xrayGroup.visible = false;
+        updateSpriteTexture(beaconASprite, round.lblA, 'rgba(8, 51, 68, 0.94)', '#22d3ee', '#ecfeff');
+        updateSpriteTexture(beaconBSprite, round.lblB, 'rgba(69, 26, 3, 0.94)', '#fbbf24', '#fffbeb');
+        window.setCameraView('iso');
+      } else if (round.type === 'simplify') {
+        if (converterGroup) converterGroup.visible = true;
+        if (comparatorGroup) comparatorGroup.visible = false;
+        // Show segmented fraction bar + grid + cylinder visually, HIDE HCF overlay until answered!
+        syncConverter3DVisuals(round.num, round.den, false, false);
+        window.setCameraView('iso');
+      } else if (round.type === 'grid') {
+        if (converterGroup) converterGroup.visible = true;
+        if (comparatorGroup) comparatorGroup.visible = false;
+        // Hide fraction bar so pupil reads purely from 10×10 Hundredths Grid & Power Cylinder!
+        syncConverter3DVisuals(round.num, round.den, false, true);
+        window.setCameraView('iso');
+      }
+    }
+
+    window.toggleArcadeHint = function () {
+      playClick();
+      state.arcadeHintOpen = !state.arcadeHintOpen;
+      document.getElementById('arcadeHintBox').classList.toggle('hidden', !state.arcadeHintOpen);
+    };
+
+    window.submitArcadeChoice = function (btnEl) {
+      if (state.arcadeAnswered || !state.arcadeActive) return;
+      state.arcadeAnswered = true;
+
+      var round = ARCADE_ROUNDS[state.arcadeRoundIdx];
+      var chosen = btnEl.getAttribute('data-choice');
+      var isCorrect = (chosen === round.correct);
+
+      state.arcadeResults[state.arcadeRoundIdx] = isCorrect;
+      if (isCorrect) {
+        state.arcadeScore += 1;
+        state.arcadeStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.arcadeStreak = 0;
+        playWrongSfx();
+      }
+
+      // Highlight buttons
+      var allBtns = document.getElementById('arcadeChoices').querySelectorAll('button');
+      for (var i = 0; i < allBtns.length; i++) {
+        var b = allBtns[i];
+        b.disabled = true;
+        var bVal = b.getAttribute('data-choice');
+        if (bVal === round.correct) {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-emerald-500 text-white border-2 border-emerald-700 font-display font-bold ' + (round.type === 'compare' ? 'text-2xl' : 'text-base') + ' shadow-md mono-num';
+        } else if (b === btnEl && !isCorrect) {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-rose-500 text-white border-2 border-rose-700 font-display font-bold ' + (round.type === 'compare' ? 'text-2xl' : 'text-base') + ' shadow-md mono-num';
+        } else {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-slate-100 text-slate-400 border-2 border-slate-200 font-display font-bold ' + (round.type === 'compare' ? 'text-2xl' : 'text-base') + ' mono-num';
+        }
+      }
+
+      // Visual 3D payoff AFTER answer while keeping Anti-Spoiler HUD & Explorer strictly hidden!
+      if (round.type === 'compare') {
+        state.arcadeRevealComp = true;
+      } else if (round.type === 'simplify') {
+        state.arcadeRevealHcf = true;
+        state.hcfAnimActive = true;
+        state.hcfAnimTimer = 0;
+        syncConverter3DVisuals(round.num, round.den, true, false);
+      }
+
+      // Update live counters & dots
+      renderArcadeDots();
+      document.getElementById('arcScorePill').textContent = state.arcadeScore + ' / 8';
+      document.getElementById('arcStreakPill').textContent = '🔥 ' + state.arcadeStreak;
+      document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+
+      // Feedback card
+      var fbBox = document.getElementById('arcadeFeedbackBox');
+      var fbTitle = document.getElementById('arcadeFeedbackTitle');
+      var fbText = document.getElementById('arcadeFeedbackText');
+      var nextBtn = document.getElementById('arcadeNextBtn');
+
+      fbBox.className = isCorrect
+        ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+        : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+      fbTitle.textContent = isCorrect ? ('✅ ' + t('arcCorrectTitle')) : ('💡 ' + t('arcWrongTitle'));
+      fbText.textContent = state.lang === 'vi' ? round.explainVi : round.explainEn;
+      nextBtn.textContent = (state.arcadeRoundIdx >= ARCADE_ROUNDS.length - 1) ? t('arcFinishBtn') : t('arcNextBtn');
+      fbBox.classList.remove('hidden');
+
+      // Double-ensure Lower Explorer & Readouts remain hidden during feedback!
+      syncAntiSpoilerUI();
+    };
+
+    window.nextArcadeRound = function () {
+      playClick();
+      if (state.arcadeRoundIdx + 1 < ARCADE_ROUNDS.length) {
+        loadArcadeRound(state.arcadeRoundIdx + 1);
+      } else {
+        finishArcadeRun();
+      }
+    };
+
+    function renderArcadeSummary() {
+      var score = state.arcadeScore;
+      var trophy = score >= 7 ? '🏆' : (score >= 5 ? '🌟' : '🧭');
+      var heading = score >= 7 ? t('arcSummaryChamp') : (score >= 5 ? t('arcSummaryGreat') : t('arcSummaryGood'));
+
+      document.getElementById('arcadeTrophyIcon').textContent = trophy;
+      document.getElementById('arcadeSummaryHeading').textContent = heading;
+      document.getElementById('arcadeSummaryScore').textContent = state.lang === 'vi'
+        ? ('Điểm số: ' + score + ' / 8 · Thời gian: ' + state.arcadeElapsedSec + ' giây')
+        : ('Score: ' + score + ' / 8 · Time: ' + state.arcadeElapsedSec + ' seconds');
+
+      // Skill breakdown across the 3 types
+      var buckets = {
+        simplify: { ok: 0, tot: 0, key: 'skillSimplify' },
+        grid: { ok: 0, tot: 0, key: 'skillGrid' },
+        compare: { ok: 0, tot: 0, key: 'skillCompare' }
+      };
+      for (var i = 0; i < ARCADE_ROUNDS.length; i++) {
+        var r = ARCADE_ROUNDS[i];
+        buckets[r.type].tot += 1;
+        if (state.arcadeResults[i]) buckets[r.type].ok += 1;
+      }
+
+      var bKeys = ['simplify', 'grid', 'compare'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">'
+          + '<div class="text-[10px] font-bold uppercase text-cyan-300">' + t(b.key) + '</div>'
+          + '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>'
+          + '</div>';
+      }
+      document.getElementById('arcadeSkillBreakdown').innerHTML = bdHtml;
+    }
+
+    function finishArcadeRun() {
+      stopArcadeTimer();
+      playVictorySfx();
+      // Keep arcadeActive false ONLY now that all 8 rounds are completely finished
+      state.arcadeActive = false;
+      syncAntiSpoilerUI();
+
+      document.getElementById('arcadeQuestionBox').classList.add('hidden');
+      document.getElementById('arcadeSummaryBox').classList.remove('hidden');
+      renderArcadeSummary();
+    }
+
+    // =========================================================================
+    // 13. LOWER EXPLORER TABS & LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var active = (i === tabNum);
+        if (btn) {
+          btn.className = active
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !active);
+      }
+    };
+
+    window.launchConverterFromExplorer = function (n, d) {
+      state.den = d;
+      state.num = n;
+      state.showHcfOverlay = true;
+      window.setMode('converter');
+      renderDenominatorButtons();
+      updateConverterUI();
+      window.triggerHcfAnimation();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchCompFromExplorer = function (fmtA, valA, denOrDpA, fmtB, valB, denOrDpB) {
+      state.xrayBridge = true;
+      window.setMode('comparator');
+      window.loadCompPreset(fmtA, valA, denOrDpA, fmtB, valB, denOrDpB);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 14. BILINGUAL LANGUAGE TOGGLE & AUDIO MUTE
+    // =========================================================================
+    function applyLanguage() {
+      document.documentElement.lang = t('htmlLang');
+      document.title = t('pageTitle');
+
+      var textIds = {
+        headerTitle: 'headerTitle',
+        headerSubtitle: 'headerSubtitle',
+        modeBtnConverter: 'modeConverter',
+        modeBtnComparator: 'modeComparator',
+        modeBtnArcade: 'modeArcade',
+        langLabel: 'langLabel',
+        camBtn3D: 'cam3D',
+        camBtnFront: 'camFront',
+        camBtnTop: 'camTop',
+        camBtnReset: 'camReset',
+        fallbackHeading: 'fallbackHeading',
+        fallbackDesc: 'fallbackDesc',
+        legBar: 'legBar',
+        legHcf: 'legHcf',
+        legGrid: 'legGrid',
+        legCyl: 'legCyl',
+        convTitle: 'convTitle',
+        convSub: 'convSub',
+        denLabel: 'denLabel',
+        numLabel: 'numLabel',
+        presetConvLabel: 'presetConvLabel',
+        btnHcfLabel: 'btnHcfLabel',
+        tripleTitle: 'tripleTitle',
+        tripLblFrac: 'tripLblFrac',
+        tripLblDec: 'tripLblDec',
+        tripLblPct: 'tripLblPct',
+        secretConvHeading: 'secretConvHeading',
+        compTitle: 'compTitle',
+        compSub: 'compSub',
+        btnSwapAB: 'btnSwap',
+        compPresetLbl: 'compPresetLbl',
+        compALbl: 'compALbl',
+        compBLbl: 'compBLbl',
+        fmtAFrac: 'fmtFrac',
+        fmtADec: 'fmtDec',
+        fmtAPct: 'fmtPct',
+        fmtBFrac: 'fmtFrac',
+        fmtBDec: 'fmtDec',
+        fmtBPct: 'fmtPct',
+        compADenTxt: 'denShort',
+        compBDenTxt: 'denShort',
+        compResultHeading: 'compResultHeading',
+        arcTitle: 'arcTitle',
+        arcSub: 'arcSub',
+        arcadeHintBtn: 'arcHintBtn',
+        arcadeLockStatus: 'arcLockStatus',
+        btnPlayAgain: 'arcPlayAgain',
+        btnBackSandbox: 'arcBackSandbox',
+        expMainTitle: 'expMainTitle',
+        expTabBtn1: 'expTab1',
+        expTabBtn2: 'expTab2',
+        expTabBtn3: 'expTab3',
+        bm1Title: 'bm1Title',
+        bm1Btn: 'bm1Btn',
+        bm2Title: 'bm2Title',
+        bm2Btn: 'bm2Btn',
+        bm3Title: 'bm3Title',
+        bm3Btn: 'bm3Btn',
+        bm4Title: 'bm4Title',
+        bm4Btn: 'bm4Btn',
+        cm1Title: 'cm1Title',
+        cm1Btn: 'cm1Btn',
+        cm2Title: 'cm2Title',
+        cm2Btn: 'cm2Btn',
+        cm3Title: 'cm3Title',
+        cm3Btn: 'cm3Btn',
+        tr1Tag: 'tr1Tag',
+        tr1Btn: 'tr1Btn',
+        tr2Tag: 'tr2Tag',
+        tr2Btn: 'tr2Btn',
+        tr3Tag: 'tr3Tag',
+        tr3Btn: 'tr3Btn',
+        tr4Tag: 'tr4Tag',
+        tr4Btn: 'tr4Btn'
+      };
+
+      var idKeys = Object.keys(textIds);
+      for (var i = 0; i < idKeys.length; i++) {
+        var el = document.getElementById(idKeys[i]);
+        if (el) el.textContent = t(textIds[idKeys[i]]);
+      }
+
+      var htmlIds = [
+        'bm1Text', 'bm2Text', 'bm3Text', 'bm4Text',
+        'cm1Text', 'cm2Text', 'cm3Text',
+        'tr1Text', 'tr2Text', 'tr3Text', 'tr4Text'
+      ];
+      for (var j = 0; j < htmlIds.length; j++) {
+        var hEl = document.getElementById(htmlIds[j]);
+        if (hEl) hEl.innerHTML = t(htmlIds[j]);
+      }
+
+      // Mute label
+      document.getElementById('muteLabel').textContent = state.isMuted ? t('sfxOff') : t('sfxOn');
+
+      // Num short labels (preserve strong tag)
+      var numA = state.compA.num;
+      var numB = state.compB.num;
+      document.getElementById('compANumTxt').innerHTML = t('numShort') + ' <strong id="compANumVal">' + numA + '</strong>';
+      document.getElementById('compBNumTxt').innerHTML = t('numShort') + ' <strong id="compBNumVal">' + numB + '</strong>';
+
+      // Refresh active mode dynamic text
+      if (state.mode === 'converter') {
+        updateConverterUI();
+      } else if (state.mode === 'comparator') {
+        updateComparatorUI();
+      } else if (state.mode === 'arcade') {
+        if (state.arcadeActive) {
+          var r = ARCADE_ROUNDS[state.arcadeRoundIdx];
+          if (r) {
+            document.getElementById('hudArcadeRound').textContent = t('arcRoundOf') + ' ' + (state.arcadeRoundIdx + 1) + ' / 8';
+            document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+            document.getElementById('hudArcadeShield').textContent = t('arcShieldHud');
+            document.getElementById('arcadeRoundLabel').textContent = t('arcRoundOf') + ' ' + (state.arcadeRoundIdx + 1) + ' ' + t('arcOf') + ' 8';
+            document.getElementById('arcadeSkillTag').textContent = t(r.skillKey);
+            document.getElementById('arcadePrompt').textContent = state.lang === 'vi' ? r.promptVi : r.promptEn;
+            document.getElementById('arcadeSubPrompt').textContent = state.lang === 'vi' ? r.subVi : r.subEn;
+            document.getElementById('arcadeHintBox').textContent = state.lang === 'vi' ? r.hintVi : r.hintEn;
+            if (state.arcadeAnswered) {
+              var ok = state.arcadeResults[state.arcadeRoundIdx];
+              document.getElementById('arcadeFeedbackTitle').textContent = ok ? ('✅ ' + t('arcCorrectTitle')) : ('💡 ' + t('arcWrongTitle'));
+              document.getElementById('arcadeFeedbackText').textContent = state.lang === 'vi' ? r.explainVi : r.explainEn;
+              document.getElementById('arcadeNextBtn').textContent = (state.arcadeRoundIdx >= ARCADE_ROUNDS.length - 1) ? t('arcFinishBtn') : t('arcNextBtn');
+            }
+          }
+        } else {
+          renderArcadeSummary();
+        }
+      }
+    }
+
+    window.toggleLang = function () {
+      playClick();
+      state.lang = (state.lang === 'en') ? 'vi' : 'en';
+      applyLanguage();
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      var btn = document.getElementById('muteBtn');
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? t('sfxOff') : t('sfxOn');
+      if (btn) btn.setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 15. INITIALISE LAB ON DOM READY
+    // =========================================================================
+    function initLab() {
+      renderDenominatorButtons();
+      init3DScene();
+      applyLanguage();
+      updateConverterUI();
+      updateComparatorUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initLab);
+    } else {
+      initLab();
+    }
+  })();
+  </script>
+</body>
+</html>

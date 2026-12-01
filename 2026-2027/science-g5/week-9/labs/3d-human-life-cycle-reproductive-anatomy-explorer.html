@@ -1,0 +1,3441 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Human Life-Cycle &amp; Reproductive Anatomy Explorer — Cambridge Stage 6 Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lab-bg: #07131e;
+      --lab-panel: #0d1f30;
+      --lab-card: #12293e;
+      --lab-border: rgba(56, 189, 248, 0.24);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 16% 10%, #102a43 0%, #07131e 55%, #040b12 100%);
+      color: #e2f1ff;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(16, 36, 56, 0.93), rgba(10, 24, 38, 0.96));
+      border: 1px solid var(--lab-border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .stage-shell {
+      position: relative;
+      background: radial-gradient(circle at 50% 44%, #0f2c44 0%, #06131f 74%, #03090f 100%);
+      border: 2px solid rgba(56, 189, 248, 0.34);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), inset 0 0 42px rgba(14, 165, 233, 0.14);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.38);
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .mode-pill-active {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6) !important;
+      color: #031520 !important;
+      border-color: #7dd3fc !important;
+      box-shadow: 0 0 22px rgba(20, 184, 166, 0.45), 0 4px 0 rgba(0, 0, 0, 0.3);
+    }
+    .mode-pill-arcade-active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+      color: #1e1302 !important;
+      border-color: #fde68a !important;
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.48), 0 4px 0 rgba(0, 0, 0, 0.3);
+    }
+    .hud-chip {
+      background: rgba(5, 16, 28, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+    .organ-btn-active {
+      border-color: #2dd4bf !important;
+      background: linear-gradient(135deg, rgba(20, 184, 166, 0.28), rgba(14, 116, 144, 0.45)) !important;
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.3), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .toggle-btn-on {
+      border-color: #34d399 !important;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(6, 78, 59, 0.55)) !important;
+      color: #ecfdf5 !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.32), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .puberty-tab-active {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6) !important;
+      color: #031520 !important;
+      border-color: #7dd3fc !important;
+    }
+    .explorer-tab-active {
+      background: linear-gradient(135deg, #0284c7, #0d9488) !important;
+      color: #ffffff !important;
+      border-color: #5eead4 !important;
+    }
+    .badge-unlocked {
+      opacity: 1 !important;
+      border-color: #34d399 !important;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.18), rgba(15, 23, 42, 0.85)) !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.22);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-400 selection:text-slate-950">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+
+    <!-- TOP LAB HEADER -->
+    <header class="glass-panel rounded-3xl px-4 sm:px-5 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-white/95 border border-sky-300/60 flex items-center justify-center p-1 shadow-lg shrink-0 overflow-hidden">
+          <img
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <span class="hidden items-center justify-center text-2xl">🧬</span>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="hdrTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              3D Human Life-Cycle &amp; Reproductive Anatomy Explorer
+            </h1>
+            <span id="hdrUnitPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/20 text-teal-200 border border-teal-400/40">
+              Stage 6 • Unit 1.3 Reproductive System
+            </span>
+          </div>
+          <p id="hdrSubtitle" class="text-xs sm:text-sm text-sky-200/80 mt-0.5">
+            Explore clinical 3D schematics, observe fertilisation &amp; puberty hormones, and complete the 8-round Biology Quiz!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnModeMale" type="button" class="tactile-btn mode-pill-active px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🔵</span><span id="lblModeMale">Male System</span>
+        </button>
+        <button id="btnModeFemale" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🟣</span><span id="lblModeFemale">Female System</span>
+        </button>
+        <button id="btnModePuberty" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>✨</span><span id="lblModePuberty">Puberty &amp; Hormones</span>
+        </button>
+        <button id="btnModeArcade" type="button" class="tactile-btn bg-amber-500/20 text-amber-200 border border-amber-400/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🧪</span><span id="lblModeArcade">Quiz Arcade</span>
+          <span id="headerScoreChip" class="ml-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/25 text-amber-100 text-xs">0/8</span>
+        </button>
+        <button id="btnLang" type="button" aria-label="Switch language between English and Vietnamese" class="tactile-btn bg-indigo-500/25 text-indigo-100 border border-indigo-400/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🇬🇧 EN / VN
+        </button>
+        <button id="btnMute" type="button" aria-label="Toggle sound effects" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🔊 Sound On
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKBENCH -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL CLINICAL BIO-STAGE -->
+      <section class="lg:col-span-7 flex flex-col">
+        <div id="stageContainer" class="stage-shell rounded-3xl overflow-hidden flex-1 min-h-[400px] sm:min-h-[490px] lg:min-h-[560px] relative">
+          <!-- WebGL Canvas Mount -->
+          <div id="canvasHost" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Top-Left Live HUD Badge (Strictly Neutral During Arcade!) -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[66%] pointer-events-none">
+            <div id="hudTitleBadge" class="hud-chip rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+              <span id="hudIcon" class="text-xl">🧬</span>
+              <div class="leading-tight">
+                <div id="hudSubLabel" class="text-[10px] uppercase tracking-wider font-bold text-teal-300">
+                  3D Clinical Schematic
+                </div>
+                <div id="hudMainTitle" class="font-display text-sm sm:text-base font-bold text-white">
+                  Male Reproductive System
+                </div>
+              </div>
+            </div>
+
+            <div id="hudTelemetryRow" class="flex flex-wrap gap-1.5">
+              <span id="hudStatA" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                🎯 Selected: Testes
+              </span>
+              <span id="hudStatB" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                🔬 Cell Motion: Off
+              </span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera Presets -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="cam3D" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">3D</button>
+            <button id="camFront" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Front</button>
+            <button id="camTop" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Top</button>
+            <button id="camReset" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-teal-200 hover:bg-teal-500/30">Reset</button>
+          </div>
+
+          <!-- Bottom-Left Drag & Click Hint -->
+          <div class="absolute bottom-3 left-3 z-10 pointer-events-none">
+            <div id="hudDragHint" class="hud-chip rounded-xl px-3 py-1.5 text-[11px] font-medium text-sky-200/90 flex flex-wrap items-center gap-2">
+              <span>🖱️ Drag to orbit 360°</span>
+              <span class="opacity-40">•</span>
+              <span>🔍 Scroll to zoom</span>
+              <span id="hudClickHintWrap" class="inline-flex items-center gap-2">
+                <span class="opacity-40">•</span>
+                <span id="hudClickHintText">👆 Click any 3D organ</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Live Fertilisation Phase Pill (Female Mode Only, Hidden in Arcade!) -->
+          <div id="hudPhaseBadge" class="hidden absolute bottom-3 right-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-2xl px-3.5 py-2 text-right border border-amber-400/40">
+              <div id="hudPhaseCaption" class="text-[10px] uppercase tracking-wider font-bold text-amber-300">
+                Fertilisation Path
+              </div>
+              <div id="hudPhaseValue" class="font-display text-xs sm:text-sm font-bold text-white">
+                Egg leaves ovary
+              </div>
+            </div>
+          </div>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 z-20 bg-slate-950/95 flex items-center justify-center p-6 text-center">
+            <div class="max-w-md space-y-2">
+              <div class="text-4xl">🧬</div>
+              <h2 id="fallbackTitle" class="font-display text-xl font-bold text-white">3D WebGL View Unavailable</h2>
+              <p id="fallbackDesc" class="text-sm text-sky-200/80">
+                Your browser could not start WebGL graphics. You can still explore all clinical organ cards and complete the quiz!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <aside class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+
+        <!-- PANEL 1: MALE REPRODUCTIVE SYSTEM SCHEMATIC -->
+        <div id="panelMale" class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="maleHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🔵</span><span>Male Schematic Organs</span>
+            </h2>
+            <span id="maleSubTag" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-200 border border-sky-400/25">
+              Click 3D or Button
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button data-organ="testes" type="button" class="male-organ-btn organ-btn-active tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-teal-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-teal-200">01</span>
+              </div>
+              <div id="btnLblTestes" class="font-display font-bold text-sm text-white mt-1.5">Testes</div>
+              <div id="btnSubTestes" class="text-[10px] text-sky-200/75">Paired glands</div>
+            </button>
+
+            <button data-organ="spermDuct" type="button" class="male-organ-btn tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-sky-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-sky-200">02</span>
+              </div>
+              <div id="btnLblSpermDuct" class="font-display font-bold text-sm text-white mt-1.5">Sperm Duct</div>
+              <div id="btnSubSpermDuct" class="text-[10px] text-sky-200/75">Curved tubes</div>
+            </button>
+
+            <button data-organ="penis" type="button" class="male-organ-btn tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-indigo-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-indigo-200">03</span>
+              </div>
+              <div id="btnLblPenis" class="font-display font-bold text-sm text-white mt-1.5">Penis</div>
+              <div id="btnSubPenis" class="text-[10px] text-sky-200/75">Exit structure</div>
+            </button>
+          </div>
+
+          <!-- Microscope Cell Toggle -->
+          <button id="btnToggleSperm" type="button" class="tactile-btn w-full rounded-2xl px-4 py-3 border border-teal-400/45 bg-teal-500/15 text-teal-100 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span class="text-lg">🔬</span>
+              <span id="lblToggleSperm">Microscope Cell Toggle: Animate 3D Sperm</span>
+            </span>
+            <span id="pillToggleSperm" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/80 text-sky-200 border border-sky-400/30">
+              OFF
+            </span>
+          </button>
+
+          <!-- Cambridge Stage 6 Organ Function Card -->
+          <div id="maleFunctionCard" class="rounded-2xl bg-gradient-to-br from-sky-950/90 to-teal-950/75 border border-teal-400/35 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="maleCardTag" class="text-xs font-bold uppercase tracking-wider text-teal-300">
+                📘 Cambridge Stage 6 Function
+              </span>
+              <span id="maleCardOrganChip" class="px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-100 text-[11px] font-bold">
+                Testes
+              </span>
+            </div>
+            <p id="maleCardDesc" class="text-xs sm:text-sm text-sky-100 leading-relaxed"></p>
+            <div id="maleCardCellNote" class="rounded-xl bg-slate-900/65 border border-sky-400/20 px-3 py-2 text-xs text-amber-200/95 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: FEMALE REPRODUCTIVE SYSTEM SCHEMATIC -->
+        <div id="panelFemale" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="femaleHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🟣</span><span>Female Schematic Organs</span>
+            </h2>
+            <span id="femaleSubTag" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/25">
+              4 Clinical Parts
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button data-organ="ovaries" type="button" class="female-organ-btn organ-btn-active tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-amber-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-amber-200">01</span>
+              </div>
+              <div id="btnLblOvaries" class="font-display font-bold text-sm text-white mt-1">Ovaries</div>
+              <div id="btnSubOvaries" class="text-[10px] text-sky-200/75">Almond glands</div>
+            </button>
+
+            <button data-organ="oviduct" type="button" class="female-organ-btn tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-rose-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-rose-200">02</span>
+              </div>
+              <div id="btnLblOviduct" class="font-display font-bold text-sm text-white mt-1">Oviduct</div>
+              <div id="btnSubOviduct" class="text-[10px] text-sky-200/75">Arched tubes</div>
+            </button>
+
+            <button data-organ="uterus" type="button" class="female-organ-btn tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-purple-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-purple-200">03</span>
+              </div>
+              <div id="btnLblUterus" class="font-display font-bold text-sm text-white mt-1">Uterus</div>
+              <div id="btnSubUterus" class="text-[10px] text-sky-200/75">Pear chamber</div>
+            </button>
+
+            <button data-organ="vagina" type="button" class="female-organ-btn tactile-btn rounded-2xl p-2.5 text-left border border-slate-600/60 bg-slate-800/75">
+              <div class="flex items-center justify-between">
+                <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 inline-block shadow"></span>
+                <span class="text-[10px] font-bold text-cyan-200">04</span>
+              </div>
+              <div id="btnLblVagina" class="font-display font-bold text-sm text-white mt-1">Vagina</div>
+              <div id="btnSubVagina" class="text-[10px] text-sky-200/75">Lower passage</div>
+            </button>
+          </div>
+
+          <!-- Ovum & Fertilisation Path Toggle -->
+          <button id="btnToggleFert" type="button" class="tactile-btn w-full rounded-2xl px-4 py-3 border border-amber-400/45 bg-amber-500/15 text-amber-100 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span class="text-lg">✨</span>
+              <span id="lblToggleFert">Ovum &amp; Fertilisation Path Toggle</span>
+            </span>
+            <span id="pillToggleFert" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/80 text-amber-200 border border-amber-400/30">
+              OFF
+            </span>
+          </button>
+
+          <!-- Cambridge Stage 6 Organ Function Card -->
+          <div id="femaleFunctionCard" class="rounded-2xl bg-gradient-to-br from-fuchsia-950/75 to-slate-900/90 border border-fuchsia-400/35 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="femaleCardTag" class="text-xs font-bold uppercase tracking-wider text-fuchsia-300">
+                📘 Cambridge Stage 6 Function
+              </span>
+              <span id="femaleCardOrganChip" class="px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 text-fuchsia-100 text-[11px] font-bold">
+                Ovaries
+              </span>
+            </div>
+            <p id="femaleCardDesc" class="text-xs sm:text-sm text-sky-100 leading-relaxed"></p>
+            <div id="femaleCardCellNote" class="rounded-xl bg-slate-900/65 border border-amber-400/25 px-3 py-2 text-xs text-amber-200/95 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: PUBERTY & HORMONE SIGNAL EXPLORER -->
+        <div id="panelPuberty" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="pubertyHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>✨</span><span>Puberty &amp; Hormone Signals</span>
+            </h2>
+            <button id="btnHormoneBurst" type="button" class="tactile-btn px-3 py-1.5 rounded-xl bg-teal-500/25 border border-teal-400/50 text-teal-100 text-xs font-bold">
+              ⚡ Send Pulse
+            </button>
+          </div>
+
+          <!-- Boys / Both / Girls Toggle -->
+          <div class="grid grid-cols-3 gap-2">
+            <button data-puberty="boys" type="button" class="puberty-tab-btn tactile-btn rounded-xl py-2.5 px-2 border border-sky-400/35 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+              🔵 <span id="lblPubBoys">Boys</span>
+            </button>
+            <button data-puberty="both" type="button" class="puberty-tab-btn puberty-tab-active tactile-btn rounded-xl py-2.5 px-2 border border-sky-400/35 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+              🟢 <span id="lblPubBoth">Both</span>
+            </button>
+            <button data-puberty="girls" type="button" class="puberty-tab-btn tactile-btn rounded-xl py-2.5 px-2 border border-sky-400/35 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+              🟣 <span id="lblPubGirls">Girls</span>
+            </button>
+          </div>
+
+          <!-- Pituitary Hormone Intro Box -->
+          <div class="rounded-2xl bg-slate-900/75 border border-teal-400/30 p-3 space-y-1">
+            <div id="pubertyBrainTitle" class="text-xs font-bold uppercase tracking-wider text-teal-300">
+              🧠 Pituitary Hormone Messengers
+            </div>
+            <p id="pubertyBrainText" class="text-xs text-sky-100/90 leading-relaxed"></p>
+          </div>
+
+          <!-- Dynamic Healthy Growth Milestones List -->
+          <div id="pubertyMilestonesList" class="space-y-2"></div>
+        </div>
+
+        <!-- PANEL 4: 8-ROUND CLINICAL BIOLOGY QUIZ ARCADE (STRICT ANTI-SPOILER!) -->
+        <div id="panelArcade" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div id="arcadeEyebrow" class="text-[11px] uppercase tracking-wider font-bold text-amber-300">
+                Clinical Biology Quiz Arcade
+              </div>
+              <h2 id="arcadeRoundTitle" class="font-display text-lg sm:text-xl font-bold text-white">
+                Round 1 of 8
+              </h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="arcadeScoreBadge" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                Score: 0 / 8
+              </span>
+              <span id="arcadeStreakBadge" class="px-2.5 py-1 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-200 text-xs font-bold">
+                🔥 0
+              </span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Quiz Card -->
+          <div id="arcadeCaseBox" class="space-y-3">
+            <div class="rounded-2xl bg-slate-900/85 border border-amber-400/35 p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span id="arcadeLockPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  🔒 Anti-Spoiler Lock Active
+                </span>
+                <span id="arcadeInspectTip" class="text-[11px] text-sky-300/85 font-medium">
+                  Orbit 3D stage to inspect!
+                </span>
+              </div>
+              <p id="arcadeClueText" class="text-sm text-white font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- 4 Multiple-Choice Options -->
+            <div id="arcadeOptions" class="grid grid-cols-1 gap-2"></div>
+
+            <!-- Instant Clinical Feedback Banner -->
+            <div id="arcadeFeedback" class="hidden rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1"></div>
+
+            <!-- Next Round Button -->
+            <button id="btnNextCase" type="button" class="hidden w-full tactile-btn py-3 rounded-2xl bg-gradient-to-r from-teal-400 to-sky-400 text-slate-950 font-display font-bold text-base">
+              Next Round →
+            </button>
+          </div>
+
+          <!-- Final Quiz Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-teal-950/90 to-slate-900/95 border border-teal-400/45 p-5 text-center space-y-3">
+            <div id="summaryTrophy" class="text-5xl">🏆</div>
+            <h3 id="summaryRank" class="font-display text-2xl font-bold text-white">Stage 6 Biology Master!</h3>
+            <p id="summaryText" class="text-sm text-sky-100 leading-relaxed"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="btnReplayArcade" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btnReturnFreeplay" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-sky-500/25 border border-sky-400/45 text-sky-100 font-display font-bold text-sm">
+                🧬 Back to 3D Explorer
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE DURATION OF state.arcadeActive === true!) -->
+    <section id="lowerExplorerSection" class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-sky-400/20 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button data-tab="atlas" type="button" class="explorer-tab explorer-tab-active tactile-btn px-4 py-2 rounded-xl border border-sky-400/35 text-xs sm:text-sm font-bold">
+            📘 <span id="tabLblAtlas">Organ Atlas</span>
+          </button>
+          <button data-tab="cells" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            🔬 <span id="tabLblCells">Sperm vs Egg &amp; Fertilisation</span>
+          </button>
+          <button data-tab="badges" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            🏅 <span id="tabLblBadges">Lab Field Badges</span>
+          </button>
+        </div>
+        <div id="lowerExplorerHint" class="text-xs text-sky-200/75 font-medium">
+          Click any clinical card to jump straight to that 3D organ!
+        </div>
+      </div>
+
+      <!-- TAB 1: ORGAN ATLAS (7 SCHEMATIC ORGANS) -->
+      <div id="tabAtlas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- TAB 2: SPERM VS EGG & FERTILISATION COMPARISON -->
+      <div id="tabCells" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+        <div class="rounded-2xl bg-slate-900/75 border border-sky-400/30 p-4 space-y-2.5">
+          <h3 id="cmpSpermTitle" class="font-display font-bold text-base text-sky-300 flex items-center gap-2">
+            <span>🔵</span><span>Sperm (Male Sex Cell)</span>
+          </h3>
+          <ul id="cmpSpermList" class="space-y-2 text-xs text-sky-100/90"></ul>
+          <button id="btnJumpSpermAnim" type="button" class="tactile-btn w-full py-2 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-100 text-xs font-bold">
+            Animate 3D Sperm Cells 🔬
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-amber-400/30 p-4 space-y-2.5">
+          <h3 id="cmpEggTitle" class="font-display font-bold text-base text-amber-300 flex items-center gap-2">
+            <span>🟠</span><span>Egg / Ovum (Female Sex Cell)</span>
+          </h3>
+          <ul id="cmpEggList" class="space-y-2 text-xs text-sky-100/90"></ul>
+          <button id="btnJumpFertAnim" type="button" class="tactile-btn w-full py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-100 text-xs font-bold">
+            Watch Ovum &amp; Fertilisation ✨
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-gradient-to-br from-teal-950/80 to-slate-900/90 border border-teal-400/35 p-4 space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <h3 id="cmpFertTitle" class="font-display font-bold text-base text-teal-200 flex items-center gap-2">
+              <span>✨</span><span>Fertilisation &amp; Human Life-Cycle</span>
+            </h3>
+            <ol id="cmpFertSteps" class="space-y-1.5 text-xs text-sky-100/90 list-decimal list-inside"></ol>
+          </div>
+          <button id="btnJumpPubertyMode" type="button" class="tactile-btn w-full py-2 rounded-xl bg-teal-500/25 border border-teal-400/45 text-teal-100 text-xs font-bold">
+            Explore Puberty Hormones ✨
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 3: LAB FIELD BADGES -->
+      <div id="tabBadges" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div id="badgeMale" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🔵</div>
+          <div id="badgeMaleTitle" class="font-display font-bold text-sm text-white">Male Schematic Pro</div>
+          <div id="badgeMaleStatus" class="text-[11px] text-sky-200/80">Inspect all 3 male organs</div>
+        </div>
+        <div id="badgeFemale" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🟣</div>
+          <div id="badgeFemaleTitle" class="font-display font-bold text-sm text-white">Fertilisation Observer</div>
+          <div id="badgeFemaleStatus" class="text-[11px] text-sky-200/80">Inspect female organs &amp; path</div>
+        </div>
+        <div id="badgePuberty" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">✨</div>
+          <div id="badgePubertyTitle" class="font-display font-bold text-sm text-white">Hormone Explorer</div>
+          <div id="badgePubertyStatus" class="text-[11px] text-sky-200/80">Explore Boys, Both &amp; Girls</div>
+        </div>
+        <div id="badgeQuiz" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🏆</div>
+          <div id="badgeQuizTitle" class="font-display font-bold text-sm text-white">Clinical Quiz Star</div>
+          <div id="badgeQuizStatus" class="text-[11px] text-sky-200/80">Complete 8-Round Quiz</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STRICT ANTI-SPOILER LOCK BANNER (SHOWN ONLY WHILE state.arcadeActive === true) -->
+    <div id="arcadeSpoilerBanner" class="hidden glass-panel rounded-2xl px-4 py-3 text-center border border-amber-400/40 bg-amber-950/35">
+      <span id="arcadeSpoilerBannerText" class="text-xs sm:text-sm font-bold text-amber-200">
+        🔒 Clinical Quiz Anti-Spoiler Active: Organ labels, info cards, and the Lower Explorer are hidden for all 8 rounds!
+      </span>
+    </div>
+
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. WEB AUDIO API OFFLINE SOUND SYNTHESISER (ZERO EXTERNAL AUDIO FILES)
+    // =========================================================================
+    var audioCtx = null;
+    var soundMuted = false;
+
+    function getAudioCtx() {
+      if (soundMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playTone(freqStart, freqEnd, duration, type, gainPeak) {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd && freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak || 0.08, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playClick() { playTone(520, 660, 0.07, 'triangle', 0.06); }
+    function playSelect() { playTone(440, 680, 0.12, 'sine', 0.08); }
+    function playPulse() {
+      playTone(380, 760, 0.18, 'sine', 0.07);
+      setTimeout(function () { playTone(580, 920, 0.2, 'triangle', 0.06); }, 70);
+    }
+    function playCorrect() {
+      playTone(523.25, 523.25, 0.11, 'triangle', 0.09);
+      setTimeout(function () { playTone(659.25, 659.25, 0.12, 'triangle', 0.09); }, 95);
+      setTimeout(function () { playTone(783.99, 1046.5, 0.22, 'sine', 0.09); }, 190);
+    }
+    function playWrong() {
+      playTone(260, 185, 0.18, 'sawtooth', 0.05);
+      setTimeout(function () { playTone(195, 145, 0.22, 'sawtooth', 0.05); }, 120);
+    }
+    function playFanfare() {
+      var notes = [523.25, 659.25, 783.99, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        (function (n, idx) {
+          setTimeout(function () { playTone(n, n, 0.24, 'triangle', 0.085); }, idx * 115);
+        })(notes[i], i);
+      }
+    }
+
+    // =========================================================================
+    // 2. BILINGUAL DICTIONARY (STRICT BRITISH ENGLISH + VIETNAMESE)
+    // =========================================================================
+    var I18N = {
+      en: {
+        docTitle: '3D Human Life-Cycle & Reproductive Anatomy Explorer — Cambridge Stage 6 Science',
+        hdrTitle: '3D Human Life-Cycle & Reproductive Anatomy Explorer',
+        hdrUnitPill: 'Stage 6 • Unit 1.3 Reproductive System',
+        hdrSubtitle: 'Explore clinical 3D schematics, observe fertilisation & puberty hormones, and complete the 8-round Biology Quiz!',
+        modeMale: 'Male System',
+        modeFemale: 'Female System',
+        modePuberty: 'Puberty & Hormones',
+        modeArcade: 'Quiz Arcade',
+        langBtn: '🇬🇧 EN → VN',
+        soundOn: '🔊 Sound On',
+        soundMuted: '🔇 Muted',
+        cam3D: '3D',
+        camFront: 'Front',
+        camTop: 'Top',
+        camReset: 'Reset',
+        dragHint: '🖱️ Drag to orbit 360°',
+        zoomHint: '🔍 Scroll to zoom',
+        clickOrganHint: '👆 Click any 3D organ',
+        fallbackTitle: '3D WebGL View Unavailable',
+        fallbackDesc: 'Your browser could not start WebGL graphics. You can still explore all clinical organ cards and complete the quiz!',
+        hudSubClinical: '3D Clinical Schematic',
+        hudSubPuberty: '3D Hormone Signal Model',
+        hudSubArcade: 'Clinical Quiz Scan • Anti-Spoiler Active',
+        hudTitleMale: 'Male Reproductive System',
+        hudTitleFemale: 'Female Reproductive System',
+        hudTitlePuberty: 'Puberty & Hormone Messenger Model',
+        hudTitleArcadePrefix: 'Round ',
+        hudTitleArcadeMid: ' of 8 — Inspect Highlighted 3D View',
+        hudStatSelected: '🎯 Selected: ',
+        hudStatSpermOn: '🔬 3D Sperm Cells: Swimming',
+        hudStatSpermOff: '🔬 3D Sperm Cells: Off',
+        hudStatFertOn: '✨ Fertilisation Path: Active',
+        hudStatFertOff: '✨ Fertilisation Path: Off',
+        hudStatPubertyGroup: '✨ Focus Group: ',
+        hudStatHormoneFlow: '🧠 Pituitary Signals: Streaming',
+        hudStatArcadeA: '🔒 Organ Labels Locked',
+        hudStatArcadeB: '🔍 Orbit 3D Model to Inspect',
+        hudPhaseCaption: 'Fertilisation Path',
+        phase1: '1. Egg (ovum) leaves ovary',
+        phase2: '2. Sperm swims towards oviduct',
+        phase3: '3. Fertilisation pulse in oviduct!',
+        phase4: '4. Fertilised egg settles in uterus',
+        maleHeading: 'Male Schematic Organs',
+        maleSubTag: 'Click 3D or Button',
+        femaleHeading: 'Female Schematic Organs',
+        femaleSubTag: '4 Clinical Parts',
+        pubertyHeading: 'Puberty & Hormone Signals',
+        btnHormoneBurst: '⚡ Send Pulse',
+        lblToggleSperm: 'Microscope Cell Toggle: Animate 3D Sperm',
+        lblToggleFert: 'Ovum & Fertilisation Path Toggle',
+        stateOn: 'ON',
+        stateOff: 'OFF',
+        cardTag: '📘 Cambridge Stage 6 Function',
+        pubBoys: 'Boys',
+        pubBoth: 'Both',
+        pubGirls: 'Girls',
+        pubertyBrainTitle: '🧠 Pituitary Hormone Messengers',
+        pubertyBrainText: 'During puberty (usually between ages 9 and 15), the pituitary gland in the brain sends chemical messengers called hormones through the bloodstream to signal healthy body growth and maturation.',
+        arcadeEyebrow: 'Clinical Biology Quiz Arcade',
+        arcadeRoundPrefix: 'Round ',
+        arcadeRoundOf: ' of 8',
+        arcadeScorePrefix: 'Score: ',
+        arcadeLockPill: '🔒 Anti-Spoiler Lock Active',
+        arcadeInspectTip: 'Orbit 3D stage to inspect!',
+        arcadeNextBtn: 'Next Round →',
+        arcadeFinishBtn: 'View Final Results 🏆',
+        arcadeReplayBtn: '🔄 Play Again',
+        arcadeReturnBtn: '🧬 Back to 3D Explorer',
+        arcadeSpoilerBanner: '🔒 Clinical Quiz Anti-Spoiler Active: Organ labels, info cards, and the Lower Explorer are hidden for all 8 rounds!',
+        feedbackCorrectTag: '✅ Spot On! Clinical Match:',
+        feedbackWrongTag: '🧪 Good Try! Clinical Science Note:',
+        rankGold: 'Chief Stage 6 Biology Explorer!',
+        rankSilver: 'Brilliant Anatomy Investigator!',
+        rankBronze: 'Rising Science Explorer!',
+        summaryLine1: 'You scored ',
+        summaryLine2: ' out of 8 in the Clinical Biology Quiz Arcade! Click below to replay or return to the unlocked 3D Explorer.',
+        tabAtlas: 'Organ Atlas',
+        tabCells: 'Sperm vs Egg & Fertilisation',
+        tabBadges: 'Lab Field Badges',
+        lowerHint: 'Click any clinical card to jump straight to that 3D organ!',
+        jumpBtn: 'Inspect in 3D 🧬',
+        groupMaleTag: 'Male System',
+        groupFemaleTag: 'Female System',
+        cmpSpermTitle: 'Sperm (Male Sex Cell)',
+        cmpSpermItems: [
+          'Microscopic male sex cell produced in millions by the testes.',
+          'Has a small oval head carrying genetic information and a long swimming tail (flagellum).',
+          'Travels along the sperm duct and swims to meet an egg (ovum).'
+        ],
+        cmpSpermBtn: 'Animate 3D Sperm Cells 🔬',
+        cmpEggTitle: 'Egg / Ovum (Female Sex Cell)',
+        cmpEggItems: [
+          'Female sex cell produced and released by the ovaries (usually one each month).',
+          'Much larger than a sperm cell, spherical (round), and contains stored nutrients.',
+          'Does not have a swimming tail; moved gently along the oviduct.'
+        ],
+        cmpEggBtn: 'Watch Ovum & Fertilisation ✨',
+        cmpFertTitle: 'Fertilisation & Human Life-Cycle',
+        cmpFertSteps: [
+          'An ovary releases a ripe egg (ovum) into the arched oviduct.',
+          'Swimming sperm travel through the vagina and uterus into the oviduct.',
+          'One sperm joins with the egg inside the oviduct — this is fertilisation!',
+          'The fertilised egg travels into the pear-shaped uterus, where a baby grows safely.'
+        ],
+        cmpPubertyBtn: 'Explore Puberty Hormones ✨',
+        badgeMaleTitle: 'Male Schematic Pro',
+        badgeFemaleTitle: 'Fertilisation Observer',
+        badgePubertyTitle: 'Hormone Explorer',
+        badgeQuizTitle: 'Clinical Quiz Star',
+        badgeMaleProg: 'Inspected ',
+        badgeFemaleProg: 'Organs & path ',
+        badgePubertyProg: 'Groups viewed ',
+        badgeQuizDone: 'Best score: ',
+        badgeQuizTodo: 'Complete 8-Round Quiz'
+      },
+      vi: {
+        docTitle: 'Khám Phá 3D Vòng Đời & Giải Phẫu Hệ Sinh Sản — Khoa Học Cambridge Giai Đoạn 6',
+        hdrTitle: 'Khám Phá 3D Vòng Đời & Hệ Sinh Sản Người',
+        hdrUnitPill: 'Giai đoạn 6 • Bài 1.3 Hệ Sinh Sản',
+        hdrSubtitle: 'Khám phá sơ đồ giải phẫu 3D khoa học, quan sát thụ tinh & hoóc-môn tuổi dậy thì, và chinh phục 8 vòng Đố Vui Sinh Học!',
+        modeMale: 'Hệ Nam',
+        modeFemale: 'Hệ Nữ',
+        modePuberty: 'Dậy Thì & Hoóc-môn',
+        modeArcade: 'Đố Vui 8 Vòng',
+        langBtn: '🇻🇳 VN → EN',
+        soundOn: '🔊 Bật Âm',
+        soundMuted: '🔇 Tắt Âm',
+        cam3D: '3D',
+        camFront: 'Chính diện',
+        camTop: 'Từ trên',
+        camReset: 'Đặt lại',
+        dragHint: '🖱️ Kéo để xoay 360°',
+        zoomHint: '🔍 Cuộn để phóng to',
+        clickOrganHint: '👆 Nhấn vào cơ quan 3D',
+        fallbackTitle: 'Không Thể Mở Đồ Hoạ 3D WebGL',
+        fallbackDesc: 'Trình duyệt không thể khởi chạy WebGL. Em vẫn có thể xem đầy đủ thẻ kiến thức giải phẫu và tham gia trò chơi đố vui!',
+        hudSubClinical: 'Sơ Đồ Giải Phẫu 3D Khoa Học',
+        hudSubPuberty: 'Mô Hình Tín Hiệu Hoóc-môn 3D',
+        hudSubArcade: 'Quét Trắc Nghiệm 3D • Đã Khoá Gợi Ý',
+        hudTitleMale: 'Hệ Sinh Sản Nam',
+        hudTitleFemale: 'Hệ Sinh Sản Nữ',
+        hudTitlePuberty: 'Mô Hình Dậy Thì & Tín Hiệu Hoóc-môn',
+        hudTitleArcadePrefix: 'Vòng ',
+        hudTitleArcadeMid: ' / 8 — Quan Sát Vùng 3D Đang Phát Sáng',
+        hudStatSelected: '🎯 Đang chọn: ',
+        hudStatSpermOn: '🔬 Tế bào tinh trùng 3D: Đang bơi',
+        hudStatSpermOff: '🔬 Tế bào tinh trùng 3D: Tắt',
+        hudStatFertOn: '✨ Đường đi thụ tinh: Đang chạy',
+        hudStatFertOff: '✨ Đường đi thụ tinh: Tắt',
+        hudStatPubertyGroup: '✨ Nhóm theo dõi: ',
+        hudStatHormoneFlow: '🧠 Tín hiệu tuyến yên: Đang truyền',
+        hudStatArcadeA: '🔒 Đã Ẩn Toàn Bộ Tên Cơ Quan',
+        hudStatArcadeB: '🔍 Xoay Mô Hình 3D Để Quan Sát',
+        hudPhaseCaption: 'Tiến Trình Thụ Tinh',
+        phase1: '1. Trứng rời khỏi buồng trứng',
+        phase2: '2. Tinh trùng bơi vào ống dẫn trứng',
+        phase3: '3. Xung thụ tinh ngay trong ống dẫn trứng!',
+        phase4: '4. Trứng đã thụ tinh về làm tổ ở tử cung',
+        maleHeading: 'Các Cơ Quan Hệ Nam (Sơ Đồ)',
+        maleSubTag: 'Nhấn 3D hoặc Nút',
+        femaleHeading: 'Các Cơ Quan Hệ Nữ (Sơ Đồ)',
+        femaleSubTag: '4 Bộ Phận Chính',
+        pubertyHeading: 'Tuổi Dậy Thì & Tín Hiệu Hoóc-môn',
+        btnHormoneBurst: '⚡ Phát Xung',
+        lblToggleSperm: 'Bật Kính Hiển Vi: Mô Phỏng Tinh Trùng 3D',
+        lblToggleFert: 'Bật Mô Phỏng Trứng & Quá Trình Thụ Tinh',
+        stateOn: 'BẬT',
+        stateOff: 'TẮT',
+        cardTag: '📘 Chức Năng Chuẩn Cambridge Giai Đoạn 6',
+        pubBoys: 'Bạn Nam',
+        pubBoth: 'Cả Hai',
+        pubGirls: 'Bạn Nữ',
+        pubertyBrainTitle: '🧠 Tín Hiệu Hoóc-môn Từ Tuyến Yên',
+        pubertyBrainText: 'Trong tuổi dậy thì (thường từ 9 đến 15 tuổi), tuyến yên ở não gửi các tín hiệu hoá học gọi là hoóc-môn theo dòng máu đi khắp cơ thể để kích thích quá trình phát triển và trưởng thành khoẻ mạnh.',
+        arcadeEyebrow: 'Đấu Trường Trắc Nghiệm Sinh Học',
+        arcadeRoundPrefix: 'Vòng ',
+        arcadeRoundOf: ' / 8',
+        arcadeScorePrefix: 'Điểm: ',
+        arcadeLockPill: '🔒 Đang Bật Chống Lộ Đáp Án',
+        arcadeInspectTip: 'Xoay mô hình 3D để quan sát!',
+        arcadeNextBtn: 'Vòng Tiếp Theo →',
+        arcadeFinishBtn: 'Xem Kết Quả Chung Cuộc 🏆',
+        arcadeReplayBtn: '🔄 Chơi Lại',
+        arcadeReturnBtn: '🧬 Quay Lại Khám Phá 3D',
+        arcadeSpoilerBanner: '🔒 Chế Độ Chống Lộ Đáp Án Đang Bật: Toàn bộ nhãn tên cơ quan, thẻ thông tin và bảng tra cứu phía dưới đã được ẩn suốt cả 8 vòng!',
+        feedbackCorrectTag: '✅ Chính Xác! Giải Thích Khoa Học:',
+        feedbackWrongTag: '🧪 Cố Gắng Lên! Kiến Thức Cần Nhớ:',
+        rankGold: 'Bậc Thầy Sinh Học Giai Đoạn 6!',
+        rankSilver: 'Nhà Khám Phá Giải Phẫu Xuất Sắc!',
+        rankBronze: 'Nhà Khoa Học Trẻ Tiềm Năng!',
+        summaryLine1: 'Em đạt được ',
+        summaryLine2: ' / 8 điểm trong Đấu Trường Sinh Học! Nhấn nút bên dưới để chơi lại hoặc quay về phòng khám phá 3D.',
+        tabAtlas: 'Bản Đồ Cơ Quan',
+        tabCells: 'Tinh Trùng, Trứng & Thụ Tinh',
+        tabBadges: 'Huy Hiệu Phòng Thí Nghiệm',
+        lowerHint: 'Nhấn vào bất kỳ thẻ cơ quan nào để mở thẳng trên sân khấu 3D!',
+        jumpBtn: 'Xem Trong 3D 🧬',
+        groupMaleTag: 'Hệ Sinh Sản Nam',
+        groupFemaleTag: 'Hệ Sinh Sản Nữ',
+        cmpSpermTitle: 'Tinh Trùng (Tế Bào Sinh Dục Nam)',
+        cmpSpermItems: [
+          'Tế bào sinh dục nam siêu nhỏ, được tinh hoàn sản xuất với số lượng hàng triệu.',
+          'Gồm đầu hình bầu dục nhỏ mang thông tin di truyền và đuôi dài giúp bơi linh hoạt.',
+          'Di chuyển dọc theo ống dẫn tinh và bơi đi gặp tế bào trứng.'
+        ],
+        cmpSpermBtn: 'Xem Tinh Trùng Bơi 3D 🔬',
+        cmpEggTitle: 'Trứng / Noãn (Tế Bào Sinh Dục Nữ)',
+        cmpEggItems: [
+          'Tế bào sinh dục nữ do buồng trứng tạo ra và giải phóng (thường mỗi tháng một trứng).',
+          'Kích thước lớn hơn nhiều so với tinh trùng, có dạng hình cầu và chứa chất dinh dưỡng dự trữ.',
+          'Không có đuôi bơi; di chuyển nhẹ nhàng dọc theo ống dẫn trứng.'
+        ],
+        cmpEggBtn: 'Xem Trứng & Thụ Tinh 3D ✨',
+        cmpFertTitle: 'Thụ Tinh & Vòng Đời Con Người',
+        cmpFertSteps: [
+          'Buồng trứng giải phóng một quả trứng chín vào ống dẫn trứng hình vòng cung.',
+          'Tinh trùng bơi qua âm đạo và tử cung để tiến lên ống dẫn trứng.',
+          'Một tinh trùng kết hợp với trứng ngay trong ống dẫn trứng — đây gọi là sự thụ tinh!',
+          'Trứng đã thụ tinh di chuyển xuống tử cung hình quả lê để phát triển an toàn thành em bé.'
+        ],
+        cmpPubertyBtn: 'Khám Phá Hoóc-môn Dậy Thì ✨',
+        badgeMaleTitle: 'Chuyên Gia Hệ Nam',
+        badgeFemaleTitle: 'Nhà Quan Sát Thụ Tinh',
+        badgePubertyTitle: 'Khám Phá Hoóc-môn',
+        badgeQuizTitle: 'Ngôi Sao Trắc Nghiệm',
+        badgeMaleProg: 'Đã xem ',
+        badgeFemaleProg: 'Cơ quan & thụ tinh ',
+        badgePubertyProg: 'Đã xem nhóm ',
+        badgeQuizDone: 'Điểm cao nhất: ',
+        badgeQuizTodo: 'Hoàn thành 8 vòng đố'
+      }
+    };
+
+    // Organ Data (Clinical, Age-Appropriate Cambridge Stage 6)
+    var ORGANS = {
+      testes: {
+        id: 'testes',
+        system: 'male',
+        colourHex: '#14b8a6',
+        dotClass: 'bg-teal-400',
+        name: { en: 'Testes', vi: 'Tinh hoàn' },
+        shortSub: { en: 'Paired oval glands', vi: 'Cặp tuyến bầu dục' },
+        desc: {
+          en: 'The testes are two oval glands in the male reproductive system. Their main job is to produce male sex cells called sperm and release hormones that guide male puberty.',
+          vi: 'Tinh hoàn là hai tuyến hình bầu dục trong hệ sinh sản nam. Chức năng chính là sản xuất tế bào sinh dục nam (tinh trùng) và tiết hoóc-môn điều khiển sự phát triển ở tuổi dậy thì.'
+        },
+        cellNote: {
+          en: 'Microscope Note: Millions of tiny sperm cells (oval head + swimming flagellum tail) are made inside the testes.',
+          vi: 'Góc Kính Hiển Vi: Hàng triệu tế bào tinh trùng siêu nhỏ (đầu bầu dục + đuôi bơi) được tạo ra bên trong tinh hoàn.'
+        }
+      },
+      spermDuct: {
+        id: 'spermDuct',
+        system: 'male',
+        colourHex: '#38bdf8',
+        dotClass: 'bg-sky-400',
+        name: { en: 'Sperm Duct', vi: 'Ống dẫn tinh' },
+        shortSub: { en: 'Curved transport tubes', vi: 'Ống vận chuyển cong' },
+        desc: {
+          en: 'The sperm ducts are curved muscular transport tubes that carry sperm smoothly away from the testes towards the exit channel.',
+          vi: 'Ống dẫn tinh là hai ống cơ uốn cong có nhiệm vụ vận chuyển tinh trùng từ tinh hoàn tiến về ống thoát chung.'
+        },
+        cellNote: {
+          en: 'Try turning on the Microscope Cell Toggle above to watch 3D sperm cells travel along the curved sperm ducts!',
+          vi: 'Hãy bật công tắc Kính Hiển Vi phía trên để quan sát các tế bào tinh trùng 3D di chuyển dọc theo ống dẫn tinh!'
+        }
+      },
+      penis: {
+        id: 'penis',
+        system: 'male',
+        colourHex: '#818cf8',
+        dotClass: 'bg-indigo-400',
+        name: { en: 'Penis', vi: 'Dương vật' },
+        shortSub: { en: 'Exit duct structure', vi: 'Cấu trúc ống thoát' },
+        desc: {
+          en: 'The penis is the external exit structure of the male reproductive system. It contains a central tube (urethra) through which sperm can leave the male body.',
+          vi: 'Dương vật là cấu trúc ống thoát bên ngoài của hệ sinh sản nam, chứa ống trung tâm (niệu đạo) giúp dẫn tinh trùng ra ngoài cơ thể.'
+        },
+        cellNote: {
+          en: 'Clinical Note: The inner channel connects cleanly to the sperm ducts during reproduction.',
+          vi: 'Ghi Chú Y Khoa: Kênh ống bên trong nối liền với ống dẫn tinh để thực hiện chức năng sinh sản.'
+        }
+      },
+      ovaries: {
+        id: 'ovaries',
+        system: 'female',
+        colourHex: '#f59e0b',
+        dotClass: 'bg-amber-400',
+        name: { en: 'Ovaries', vi: 'Buồng trứng' },
+        shortSub: { en: 'Paired almond glands', vi: 'Cặp tuyến hạnh nhân' },
+        desc: {
+          en: 'The ovaries are two almond-shaped glands in the female reproductive system. They store and release female sex cells called eggs (ova) and produce female puberty hormones.',
+          vi: 'Buồng trứng là hai tuyến hình hạt hạnh nhân trong hệ sinh sản nữ. Chúng lưu trữ, giải phóng tế bào sinh dục nữ (trứng/noãn) và tiết hoóc-môn tuổi dậy thì.'
+        },
+        cellNote: {
+          en: 'Microscope Note: An egg (ovum) is spherical and much larger than a sperm cell because it holds nutrients.',
+          vi: 'Góc Kính Hiển Vi: Tế bào trứng (noãn) có dạng hình cầu và lớn hơn tinh trùng rất nhiều vì chứa sẵn chất dinh dưỡng.'
+        }
+      },
+      oviduct: {
+        id: 'oviduct',
+        system: 'female',
+        colourHex: '#fb7185',
+        dotClass: 'bg-rose-400',
+        name: { en: 'Oviduct', vi: 'Ống dẫn trứng' },
+        shortSub: { en: 'Arched connecting tubes', vi: 'Ống nối hình vòm' },
+        desc: {
+          en: 'The oviducts are two arched tubes connecting the ovaries to the uterus. They carry released eggs towards the uterus, and this is where fertilisation normally happens!',
+          vi: 'Ống dẫn trứng là hai ống hình vòng cung nối buồng trứng với tử cung. Ống đưa trứng tiến về tử cung, và đây chính là nơi sự thụ tinh thường diễn ra!'
+        },
+        cellNote: {
+          en: 'Key Fact: Fertilisation happens inside the oviduct when a single swimming sperm joins with an egg (ovum).',
+          vi: 'Kiến Thức Trọng Tâm: Sự thụ tinh diễn ra ngay trong ống dẫn trứng khi một tinh trùng bơi tới kết hợp với trứng.'
+        }
+      },
+      uterus: {
+        id: 'uterus',
+        system: 'female',
+        colourHex: '#c084fc',
+        dotClass: 'bg-purple-400',
+        name: { en: 'Uterus', vi: 'Tử cung' },
+        shortSub: { en: 'Pear-shaped chamber', vi: 'Buồng cơ hình quả lê' },
+        desc: {
+          en: 'The uterus (also called the womb) is a central pear-shaped muscular chamber. If an egg is fertilised, it settles in the soft lining of the uterus and grows safely into a baby.',
+          vi: 'Tử cung (còn gọi là dạ con) là khoang cơ hình quả lê nằm ở trung tâm. Khi trứng được thụ tinh, phôi sẽ bám vào lớp niêm mạc mềm của tử cung và lớn lên an toàn thành em bé.'
+        },
+        cellNote: {
+          en: 'Growth Fact: Strong, stretchy muscle walls protect the developing baby for about 9 months.',
+          vi: 'Sự Phát Triển: Thành cơ dẻo dai và vững chắc bảo vệ thai nhi phát triển trong khoảng 9 tháng.'
+        }
+      },
+      vagina: {
+        id: 'vagina',
+        system: 'female',
+        colourHex: '#22d3ee',
+        dotClass: 'bg-cyan-400',
+        name: { en: 'Vagina', vi: 'Âm đạo' },
+        shortSub: { en: 'Lower muscular passage', vi: 'Đường ống cơ phía dưới' },
+        desc: {
+          en: 'The vagina is the lower muscular passage leading from the uterus to the outside of the female body. It allows sperm to enter and is also the birth canal for a baby.',
+          vi: 'Âm đạo là đường ống cơ phía dưới nối từ tử cung ra ngoài cơ thể nữ, là nơi tiếp nhận tinh trùng và cũng là đường sinh giúp em bé chào đời.'
+        },
+        cellNote: {
+          en: 'Clinical Note: Its flexible muscular walls connect smoothly to the neck of the uterus.',
+          vi: 'Ghi Chú Y Khoa: Thành ống cơ đàn hồi nối trực tiếp với cổ tử cung phía trên.'
+        }
+      }
+    };
+
+    var PUBERTY_DATA = {
+      boys: {
+        accent: 'border-sky-400/35 bg-sky-950/55',
+        items: [
+          {
+            icon: '🎙️',
+            title: { en: 'Voice Deepens', vi: 'Giọng Nói Trầm Hơn' },
+            text: { en: 'Hormones cause the voice box (larynx) to grow larger, making the voice break and gradually sound deeper.', vi: 'Hoóc-môn làm thanh quản phát triển lớn hơn, khiến giọng nói vỡ tiếng và dần trầm ấm hơn.' }
+          },
+          {
+            icon: '💪',
+            title: { en: 'Broader Shoulders & Muscles', vi: 'Vai Rộng & Cơ Bắp Phát Triển' },
+            text: { en: 'Shoulders widen and body muscles strengthen as the skeleton grows taller.', vi: 'Bờ vai mở rộng hơn và hệ cơ bắp khoẻ khoắn hơn cùng với đà tăng chiều cao.' }
+          },
+          {
+            icon: '🧬',
+            title: { en: 'Facial Hair & Sperm Production', vi: 'Râu Lông Mặt & Tạo Tinh Trùng' },
+            text: { en: 'Soft hair begins to grow on the face and chest, and the testes begin producing sperm cells.', vi: 'Lông tơ bắt đầu mọc ở mặt và ngực; tinh hoàn bắt đầu sản xuất tế bào tinh trùng.' }
+          }
+        ]
+      },
+      both: {
+        accent: 'border-emerald-400/35 bg-emerald-950/50',
+        items: [
+          {
+            icon: '📏',
+            title: { en: 'Rapid Growth Spurt', vi: 'Tăng Trưởng Chiều Cao Nhanh' },
+            text: { en: 'Bones lengthen quickly as hormones from the brain trigger a major height growth spurt.', vi: 'Hệ xương dài ra nhanh chóng nhờ hoóc-môn từ não kích hoạt giai đoạn tăng vọt chiều cao.' }
+          },
+          {
+            icon: '🧴',
+            title: { en: 'Active Sweat & Oil Glands', vi: 'Tuyến Mồ Hôi & Dầu Hoạt Động Mạnh' },
+            text: { en: 'Skin produces more natural oil and sweat, so daily washing and good hygiene become extra important.', vi: 'Da tiết nhiều dầu tự nhiên và mồ hôi hơn, nên tắm rửa hằng ngày và giữ vệ sinh cá nhân rất quan trọng.' }
+          },
+          {
+            icon: '🌱',
+            title: { en: 'Body Hair & Emotional Growth', vi: 'Lông Cơ Thể & Trưởng Thành Cảm Xúc' },
+            text: { en: 'Hair grows under the arms and around the pubic region, and feelings can shift more intensely as the brain matures.', vi: 'Lông mọc ở vùng nách và vùng kín; cảm xúc cũng trở nên phong phú và sâu sắc hơn khi não bộ trưởng thành.' }
+          }
+        ]
+      },
+      girls: {
+        accent: 'border-fuchsia-400/35 bg-fuchsia-950/50',
+        items: [
+          {
+            icon: '🌸',
+            title: { en: 'Ovaries Begin Releasing Eggs', vi: 'Buồng Trứng Bắt Đầu Rụng Trứng' },
+            text: { en: 'Hormone signals prompt the ovaries to mature and release one egg (ovum) approximately each month.', vi: 'Tín hiệu hoóc-môn kích hoạt buồng trứng trưởng thành và giải phóng một quả trứng mỗi tháng.' }
+          },
+          {
+            icon: '🗓️',
+            title: { en: 'Menstruation (Monthly Cycle)', vi: 'Chu Kỳ Kinh Nguyệt Hằng Tháng' },
+            text: { en: 'The lining of the uterus prepares each month; when an egg is not fertilised, the lining sheds naturally.', vi: 'Niêm mạc tử cung chuẩn bị mỗi tháng; nếu trứng không thụ tinh, lớp niêm mạc sẽ bong ra một cách tự nhiên.' }
+          },
+          {
+            icon: '✨',
+            title: { en: 'Hips Widen & Breasts Develop', vi: 'Hông Nở Rộng & Ngực Phát Triển' },
+            text: { en: 'The pelvis and hips gradually widen and breasts develop as healthy signs of growing into adulthood.', vi: 'Khung xương chậu và hông dần nở rộng, vùng ngực phát triển — dấu hiệu khoẻ mạnh của quá trình trưởng thành.' }
+          }
+        ]
+      }
+    };
+
+    // 8-Round Clinical Biology Quiz Arcade (Covers ALL 7 organs, Sperm vs Egg, Fertilisation site, Puberty!)
+    var ARCADE_ROUNDS = [
+      {
+        scene: 'male',
+        highlightOrgan: 'testes',
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [0, 0.3, 6.2],
+        camLook: [0, -0.5, 0],
+        clue: {
+          en: 'Inspect the pulsing golden paired oval glands on the 3D schematic. Which reproductive organs produce millions of tiny male sex cells (sperm)?',
+          vi: 'Quan sát cặp tuyến hình bầu dục đang phát sáng màu vàng trên sơ đồ 3D. Cơ quan sinh sản nào sản xuất hàng triệu tế bào sinh dục nam (tinh trùng)?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Testes', vi: 'Tinh hoàn' } },
+          { id: 'b', text: { en: 'Ovaries', vi: 'Buồng trứng' } },
+          { id: 'c', text: { en: 'Uterus', vi: 'Tử cung' } },
+          { id: 'd', text: { en: 'Oviducts', vi: 'Ống dẫn trứng' } }
+        ],
+        correct: 'a',
+        explain: {
+          en: 'The testes are paired oval glands that produce male sex cells (sperm) and male puberty hormones.',
+          vi: 'Tinh hoàn là cặp tuyến bầu dục sản xuất tế bào sinh dục nam (tinh trùng) và hoóc-môn dậy thì ở nam.'
+        }
+      },
+      {
+        scene: 'male',
+        highlightOrgan: 'spermDuct',
+        showSperm: true,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [1.4, 1.0, 6.4],
+        camLook: [0, 0.2, 0],
+        clue: {
+          en: 'Watch the glowing curved transport tubes carrying microscopic swimming cells upwards from the glands. What is the correct scientific name for these tubes?',
+          vi: 'Quan sát hai ống vận chuyển uốn cong đang phát sáng đưa các tế bào siêu nhỏ đi lên từ tuyến. Tên khoa học chính xác của bộ phận này là gì?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Oviduct', vi: 'Ống dẫn trứng' } },
+          { id: 'b', text: { en: 'Sperm duct', vi: 'Ống dẫn tinh' } },
+          { id: 'c', text: { en: 'Vagina', vi: 'Âm đạo' } },
+          { id: 'd', text: { en: 'Uterus', vi: 'Tử cung' } }
+        ],
+        correct: 'b',
+        explain: {
+          en: 'The sperm ducts are curved tubes that transport sperm smoothly from the testes towards the exit channel.',
+          vi: 'Ống dẫn tinh là các ống cong vận chuyển tinh trùng từ tinh hoàn tiến tới ống thoát.'
+        }
+      },
+      {
+        scene: 'male',
+        highlightOrgan: 'penis',
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [-1.5, -0.3, 6.0],
+        camLook: [0, -0.9, 0],
+        clue: {
+          en: 'Look at the highlighted central exit duct structure at the lower front of this 3D schematic. Which organ carries sperm out of the male body?',
+          vi: 'Hãy nhìn cấu trúc ống thoát trung tâm đang phát sáng ở phía dưới mô hình 3D này. Cơ quan nào dẫn tinh trùng ra ngoài cơ thể nam?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Ovary', vi: 'Buồng trứng' } },
+          { id: 'b', text: { en: 'Vagina', vi: 'Âm đạo' } },
+          { id: 'c', text: { en: 'Penis', vi: 'Dương vật' } },
+          { id: 'd', text: { en: 'Oviduct', vi: 'Ống dẫn trứng' } }
+        ],
+        correct: 'c',
+        explain: {
+          en: 'The penis is the external exit structure containing the central channel through which sperm leaves the male body.',
+          vi: 'Dương vật là cấu trúc thoát ngoài chứa kênh dẫn trung tâm đưa tinh trùng ra khỏi cơ thể nam.'
+        }
+      },
+      {
+        scene: 'female',
+        highlightOrgan: 'ovaries',
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [0, 0.8, 6.5],
+        camLook: [0, 0.3, 0],
+        clue: {
+          en: 'Inspect the paired almond-shaped glands glowing on the left and right. Which organs store and release large, round female sex cells (eggs / ova)?',
+          vi: 'Quan sát cặp tuyến hình hạt hạnh nhân đang phát sáng ở hai bên trái phải. Cơ quan nào lưu trữ và giải phóng tế bào sinh dục nữ hình cầu lớn (trứng/noãn)?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Testes — producing swimming sperm', vi: 'Tinh hoàn — tạo tinh trùng có đuôi bơi' } },
+          { id: 'b', text: { en: 'Ovaries — releasing round eggs (ova)', vi: 'Buồng trứng — giải phóng trứng (noãn) hình cầu' } },
+          { id: 'c', text: { en: 'Sperm ducts — storing nutrients', vi: 'Ống dẫn tinh — dự trữ chất dinh dưỡng' } },
+          { id: 'd', text: { en: 'Uterus — producing sperm tails', vi: 'Tử cung — tạo đuôi cho tinh trùng' } }
+        ],
+        correct: 'b',
+        explain: {
+          en: 'The ovaries release round eggs (ova), which are much larger than tiny swimming sperm cells and do not have a tail.',
+          vi: 'Buồng trứng giải phóng trứng (noãn) hình cầu; trứng lớn hơn rất nhiều so với tinh trùng và không có đuôi bơi.'
+        }
+      },
+      {
+        scene: 'female',
+        highlightOrgan: 'oviduct',
+        showSperm: false,
+        showFert: true,
+        pubertyGroup: 'both',
+        camPos: [1.3, 1.3, 6.4],
+        camLook: [0.3, 0.7, 0],
+        clue: {
+          en: 'Watch the glowing golden burst where a swimming cell meets a round cell inside the highlighted arched tube! Name this tube and the event occurring there.',
+          vi: 'Quan sát tia sáng vàng rực khi một tế bào có đuôi bơi gặp một tế bào hình cầu bên trong ống hình vòm đang phát sáng! Hãy gọi đúng tên ống và hiện tượng này.'
+        },
+        options: [
+          { id: 'a', text: { en: 'Oviduct — where fertilisation happens', vi: 'Ống dẫn trứng — nơi diễn ra sự thụ tinh' } },
+          { id: 'b', text: { en: 'Vagina — where eggs are produced', vi: 'Âm đạo — nơi tạo ra tế bào trứng' } },
+          { id: 'c', text: { en: 'Sperm duct — where a baby grows', vi: 'Ống dẫn tinh — nơi em bé phát triển' } },
+          { id: 'd', text: { en: 'Testes — where fertilisation happens', vi: 'Tinh hoàn — nơi diễn ra sự thụ tinh' } }
+        ],
+        correct: 'a',
+        explain: {
+          en: 'Fertilisation occurs inside the oviduct when a single swimming sperm joins with an egg (ovum)!',
+          vi: 'Sự thụ tinh diễn ra bên trong ống dẫn trứng khi một tinh trùng bơi tới kết hợp với một quả trứng!'
+        }
+      },
+      {
+        scene: 'female',
+        highlightOrgan: 'uterus',
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [0, 0.3, 6.1],
+        camLook: [0, 0.1, 0],
+        clue: {
+          en: 'Examine the central pear-shaped muscular chamber pulsing in the middle of the 3D schematic. Which organ protects a fertilised egg as it develops into a baby?',
+          vi: 'Quan sát buồng cơ hình quả lê đang phát sáng ở chính giữa mô hình 3D. Cơ quan nào bảo vệ trứng đã thụ tinh lớn lên thành em bé?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Ovary', vi: 'Buồng trứng' } },
+          { id: 'b', text: { en: 'Oviduct', vi: 'Ống dẫn trứng' } },
+          { id: 'c', text: { en: 'Uterus', vi: 'Tử cung' } },
+          { id: 'd', text: { en: 'Penis', vi: 'Dương vật' } }
+        ],
+        correct: 'c',
+        explain: {
+          en: 'The uterus (womb) is the central pear-shaped muscular chamber where a fertilised egg settles and grows into a baby.',
+          vi: 'Tử cung là buồng cơ hình quả lê ở trung tâm, nơi trứng đã thụ tinh làm tổ và phát triển thành em bé.'
+        }
+      },
+      {
+        scene: 'female',
+        highlightOrgan: 'vagina',
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [-1.2, -0.7, 6.1],
+        camLook: [0, -1.2, 0],
+        clue: {
+          en: 'Look at the highlighted lower muscular passage beneath the central pear-shaped chamber. Which structure connects the uterus to the outside of the body?',
+          vi: 'Hãy quan sát đường ống cơ phía dưới buồng hình quả lê đang phát sáng. Cấu trúc nào nối tử cung với bên ngoài cơ thể?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Sperm duct', vi: 'Ống dẫn tinh' } },
+          { id: 'b', text: { en: 'Vagina', vi: 'Âm đạo' } },
+          { id: 'c', text: { en: 'Oviduct', vi: 'Ống dẫn trứng' } },
+          { id: 'd', text: { en: 'Testis', vi: 'Tinh hoàn' } }
+        ],
+        correct: 'b',
+        explain: {
+          en: 'The vagina is the lower muscular passage linking the uterus to the outside of the female body.',
+          vi: 'Âm đạo là đường ống cơ phía dưới nối tử cung với bên ngoài cơ thể nữ.'
+        }
+      },
+      {
+        scene: 'puberty',
+        highlightOrgan: null,
+        showSperm: false,
+        showFert: false,
+        pubertyGroup: 'both',
+        camPos: [0.6, 0.9, 7.6],
+        camLook: [0, 0.2, 0],
+        clue: {
+          en: 'Watch the glowing chemical messengers launching from the brain down the bloodstream arcs! Which set of puberty changes happens in BOTH boys and girls?',
+          vi: 'Quan sát các tín hiệu hoá học phát sáng phóng đi từ não dọc theo các vòng mạch máu! Nhóm thay đổi tuổi dậy thì nào xảy ra ở CẢ bạn nam và bạn nữ?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Growth spurt, body hair, and active oil/sweat glands', vi: 'Tăng vọt chiều cao, mọc lông cơ thể và tuyến dầu/mồ hôi hoạt động mạnh' } },
+          { id: 'b', text: { en: 'Menstruation and releasing eggs from ovaries', vi: 'Chu kỳ kinh nguyệt và buồng trứng rụng trứng' } },
+          { id: 'c', text: { en: 'Growing a beard and producing sperm cells', vi: 'Mọc râu cằm và bắt đầu sản xuất tinh trùng' } },
+          { id: 'd', text: { en: 'Stopping all bone growth immediately', vi: 'Ngừng hoàn toàn sự phát triển của xương ngay lập tức' } }
+        ],
+        correct: 'a',
+        explain: {
+          en: 'Hormones from the brain trigger growth spurts, underarm/pubic hair, and more active oil & sweat glands in BOTH boys and girls!',
+          vi: 'Hoóc-môn từ não kích hoạt sự tăng vọt chiều cao, mọc lông cơ thể và tăng hoạt động tuyến dầu/mồ hôi ở CẢ nam và nữ!'
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    var state = {
+      lang: 'en',
+      mode: 'male', // 'male' | 'female' | 'puberty' | 'arcade'
+      arcadeActive: false, // STRICT ANTI-SPOILER FLAG!
+      selectedMaleOrgan: 'testes',
+      selectedFemaleOrgan: 'ovaries',
+      showSpermAnim: false,
+      showFertAnim: false,
+      pubertyGroup: 'both', // 'boys' | 'both' | 'girls'
+      fertCycle: 0, // 0..1 continuous fertilisation cycle
+      fertPhaseIndex: 0,
+      hormoneBoost: 0,
+      arcadeIndex: 0,
+      arcadeScore: 0,
+      arcadeBestScore: 0,
+      arcadeStreak: 0,
+      arcadeAnswered: false,
+      arcadeFinished: false,
+      lowerTab: 'atlas',
+      progress: {
+        maleVisited: { testes: true, spermDuct: false, penis: false },
+        femaleVisited: { ovaries: false, oviduct: false, uterus: false, vagina: false },
+        usedSpermAnim: false,
+        usedFertAnim: false,
+        pubertyVisited: { boys: false, both: false, girls: false },
+        completedQuiz: false
+      }
+    };
+
+    var dom = {
+      hdrTitle: document.getElementById('hdrTitle'),
+      hdrUnitPill: document.getElementById('hdrUnitPill'),
+      hdrSubtitle: document.getElementById('hdrSubtitle'),
+      btnModeMale: document.getElementById('btnModeMale'),
+      btnModeFemale: document.getElementById('btnModeFemale'),
+      btnModePuberty: document.getElementById('btnModePuberty'),
+      btnModeArcade: document.getElementById('btnModeArcade'),
+      lblModeMale: document.getElementById('lblModeMale'),
+      lblModeFemale: document.getElementById('lblModeFemale'),
+      lblModePuberty: document.getElementById('lblModePuberty'),
+      lblModeArcade: document.getElementById('lblModeArcade'),
+      headerScoreChip: document.getElementById('headerScoreChip'),
+      btnLang: document.getElementById('btnLang'),
+      btnMute: document.getElementById('btnMute'),
+      stageContainer: document.getElementById('stageContainer'),
+      canvasHost: document.getElementById('canvasHost'),
+      webglFallback: document.getElementById('webglFallback'),
+      fallbackTitle: document.getElementById('fallbackTitle'),
+      fallbackDesc: document.getElementById('fallbackDesc'),
+      hudIcon: document.getElementById('hudIcon'),
+      hudSubLabel: document.getElementById('hudSubLabel'),
+      hudMainTitle: document.getElementById('hudMainTitle'),
+      hudStatA: document.getElementById('hudStatA'),
+      hudStatB: document.getElementById('hudStatB'),
+      hudDragHint: document.getElementById('hudDragHint'),
+      hudClickHintWrap: document.getElementById('hudClickHintWrap'),
+      hudClickHintText: document.getElementById('hudClickHintText'),
+      hudPhaseBadge: document.getElementById('hudPhaseBadge'),
+      hudPhaseCaption: document.getElementById('hudPhaseCaption'),
+      hudPhaseValue: document.getElementById('hudPhaseValue'),
+      cam3D: document.getElementById('cam3D'),
+      camFront: document.getElementById('camFront'),
+      camTop: document.getElementById('camTop'),
+      camReset: document.getElementById('camReset'),
+      panelMale: document.getElementById('panelMale'),
+      panelFemale: document.getElementById('panelFemale'),
+      panelPuberty: document.getElementById('panelPuberty'),
+      panelArcade: document.getElementById('panelArcade'),
+      maleHeading: document.getElementById('maleHeading'),
+      maleSubTag: document.getElementById('maleSubTag'),
+      btnLblTestes: document.getElementById('btnLblTestes'),
+      btnSubTestes: document.getElementById('btnSubTestes'),
+      btnLblSpermDuct: document.getElementById('btnLblSpermDuct'),
+      btnSubSpermDuct: document.getElementById('btnSubSpermDuct'),
+      btnLblPenis: document.getElementById('btnLblPenis'),
+      btnSubPenis: document.getElementById('btnSubPenis'),
+      btnToggleSperm: document.getElementById('btnToggleSperm'),
+      lblToggleSperm: document.getElementById('lblToggleSperm'),
+      pillToggleSperm: document.getElementById('pillToggleSperm'),
+      maleCardTag: document.getElementById('maleCardTag'),
+      maleCardOrganChip: document.getElementById('maleCardOrganChip'),
+      maleCardDesc: document.getElementById('maleCardDesc'),
+      maleCardCellNote: document.getElementById('maleCardCellNote'),
+      femaleHeading: document.getElementById('femaleHeading'),
+      femaleSubTag: document.getElementById('femaleSubTag'),
+      btnLblOvaries: document.getElementById('btnLblOvaries'),
+      btnSubOvaries: document.getElementById('btnSubOvaries'),
+      btnLblOviduct: document.getElementById('btnLblOviduct'),
+      btnSubOviduct: document.getElementById('btnSubOviduct'),
+      btnLblUterus: document.getElementById('btnLblUterus'),
+      btnSubUterus: document.getElementById('btnSubUterus'),
+      btnLblVagina: document.getElementById('btnLblVagina'),
+      btnSubVagina: document.getElementById('btnSubVagina'),
+      btnToggleFert: document.getElementById('btnToggleFert'),
+      lblToggleFert: document.getElementById('lblToggleFert'),
+      pillToggleFert: document.getElementById('pillToggleFert'),
+      femaleCardTag: document.getElementById('femaleCardTag'),
+      femaleCardOrganChip: document.getElementById('femaleCardOrganChip'),
+      femaleCardDesc: document.getElementById('femaleCardDesc'),
+      femaleCardCellNote: document.getElementById('femaleCardCellNote'),
+      pubertyHeading: document.getElementById('pubertyHeading'),
+      btnHormoneBurst: document.getElementById('btnHormoneBurst'),
+      lblPubBoys: document.getElementById('lblPubBoys'),
+      lblPubBoth: document.getElementById('lblPubBoth'),
+      lblPubGirls: document.getElementById('lblPubGirls'),
+      pubertyBrainTitle: document.getElementById('pubertyBrainTitle'),
+      pubertyBrainText: document.getElementById('pubertyBrainText'),
+      pubertyMilestonesList: document.getElementById('pubertyMilestonesList'),
+      arcadeEyebrow: document.getElementById('arcadeEyebrow'),
+      arcadeRoundTitle: document.getElementById('arcadeRoundTitle'),
+      arcadeScoreBadge: document.getElementById('arcadeScoreBadge'),
+      arcadeStreakBadge: document.getElementById('arcadeStreakBadge'),
+      arcadeDots: document.getElementById('arcadeDots'),
+      arcadeCaseBox: document.getElementById('arcadeCaseBox'),
+      arcadeLockPill: document.getElementById('arcadeLockPill'),
+      arcadeInspectTip: document.getElementById('arcadeInspectTip'),
+      arcadeClueText: document.getElementById('arcadeClueText'),
+      arcadeOptions: document.getElementById('arcadeOptions'),
+      arcadeFeedback: document.getElementById('arcadeFeedback'),
+      btnNextCase: document.getElementById('btnNextCase'),
+      arcadeSummaryBox: document.getElementById('arcadeSummaryBox'),
+      summaryTrophy: document.getElementById('summaryTrophy'),
+      summaryRank: document.getElementById('summaryRank'),
+      summaryText: document.getElementById('summaryText'),
+      btnReplayArcade: document.getElementById('btnReplayArcade'),
+      btnReturnFreeplay: document.getElementById('btnReturnFreeplay'),
+      lowerExplorerSection: document.getElementById('lowerExplorerSection'),
+      arcadeSpoilerBanner: document.getElementById('arcadeSpoilerBanner'),
+      arcadeSpoilerBannerText: document.getElementById('arcadeSpoilerBannerText'),
+      tabLblAtlas: document.getElementById('tabLblAtlas'),
+      tabLblCells: document.getElementById('tabLblCells'),
+      tabLblBadges: document.getElementById('tabLblBadges'),
+      lowerExplorerHint: document.getElementById('lowerExplorerHint'),
+      tabAtlas: document.getElementById('tabAtlas'),
+      tabCells: document.getElementById('tabCells'),
+      tabBadges: document.getElementById('tabBadges'),
+      cmpSpermTitle: document.getElementById('cmpSpermTitle'),
+      cmpSpermList: document.getElementById('cmpSpermList'),
+      btnJumpSpermAnim: document.getElementById('btnJumpSpermAnim'),
+      cmpEggTitle: document.getElementById('cmpEggTitle'),
+      cmpEggList: document.getElementById('cmpEggList'),
+      btnJumpFertAnim: document.getElementById('btnJumpFertAnim'),
+      cmpFertTitle: document.getElementById('cmpFertTitle'),
+      cmpFertSteps: document.getElementById('cmpFertSteps'),
+      btnJumpPubertyMode: document.getElementById('btnJumpPubertyMode'),
+      badgeMale: document.getElementById('badgeMale'),
+      badgeFemale: document.getElementById('badgeFemale'),
+      badgePuberty: document.getElementById('badgePuberty'),
+      badgeQuiz: document.getElementById('badgeQuiz'),
+      badgeMaleTitle: document.getElementById('badgeMaleTitle'),
+      badgeFemaleTitle: document.getElementById('badgeFemaleTitle'),
+      badgePubertyTitle: document.getElementById('badgePubertyTitle'),
+      badgeQuizTitle: document.getElementById('badgeQuizTitle'),
+      badgeMaleStatus: document.getElementById('badgeMaleStatus'),
+      badgeFemaleStatus: document.getElementById('badgeFemaleStatus'),
+      badgePubertyStatus: document.getElementById('badgePubertyStatus'),
+      badgeQuizStatus: document.getElementById('badgeQuizStatus')
+    };
+
+    // =========================================================================
+    // 4. THREE.JS 3D SCENE, CLINICAL SCHEMATICS & ANIMATIONS
+    // =========================================================================
+    var scene = null;
+    var camera = null;
+    var renderer = null;
+    var controls = null;
+    var webglReady = false;
+    var clock = null;
+    var raycaster = null;
+    var pointerVec = null;
+
+    var rootMale = null;
+    var rootFemale = null;
+    var rootPuberty = null;
+    var pedestalGroup = null;
+    var bgParticles = null;
+
+    // Organ mesh registries for clean raycasting & pulsing highlights
+    var clickableMaleMeshes = [];
+    var clickableFemaleMeshes = [];
+    var organMaterials = {}; // organId -> array of materials
+    var organHighlightRings = {}; // organId -> glowing ring mesh
+
+    // Male Sperm Animation Pool + Magnified 3D Sperm Preview
+    var spermFlowGroup = null;
+    var spermDuctCurveLeft = null;
+    var spermDuctCurveRight = null;
+    var spermSwimmers = []; // { group, tailSegs, curve, offset, speed }
+    var bigSpermShowcase = null;
+    var bigSpermTailSegs = [];
+
+    // Female Ovum & Fertilisation Path Pool
+    var fertFlowGroup = null;
+    var ovumPathCurve = null;
+    var fertSpermCurve = null;
+    var fertOvumMesh = null;
+    var fertOvumAura = null;
+    var fertSpermGroup = null;
+    var fertSpermTailSegs = [];
+    var fertPulseRingA = null;
+    var fertPulseRingB = null;
+    var fertSparkles = [];
+    var lastFertPulseTriggered = false;
+
+    // Puberty & Hormone Explorer Pool
+    var pituitaryGlow = null;
+    var hormoneArcs = []; // { curve, groupKey, tubeMesh, targetBeacon, particles }
+    var pubertyTargetRings = { boys: [], both: [], girls: [] };
+
+    // Smooth camera lerp state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback custom drag orbit (if OrbitControls CDN fails)
+    var fallbackOrbit = {
+      active: false,
+      dragging: false,
+      theta: 0.32,
+      phi: 1.38,
+      radius: 6.8,
+      lastX: 0,
+      lastY: 0,
+      target: null
+    };
+
+    // Pointer click vs drag guard for raycasting
+    var pointerDownPos = { x: 0, y: 0 };
+
+    function registerOrganMesh(mesh, organId, list) {
+      mesh.userData.organId = organId;
+      list.push(mesh);
+      if (!organMaterials[organId]) organMaterials[organId] = [];
+      if (mesh.material && organMaterials[organId].indexOf(mesh.material) === -1) {
+        mesh.material.userData.baseEmissive = mesh.material.emissive ? mesh.material.emissive.getHex() : 0x000000;
+        mesh.material.userData.baseEmissiveIntensity = mesh.material.emissiveIntensity || 0.25;
+        organMaterials[organId].push(mesh.material);
+      }
+    }
+
+    function createSpermCellModel(scaleVal, colourHex) {
+      var g = new THREE.Group();
+      var headGeo = new THREE.SphereGeometry(0.14 * scaleVal, 18, 14);
+      headGeo.scale(1.0, 1.0, 1.48);
+      var headMat = new THREE.MeshStandardMaterial({
+        color: colourHex || 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+        metalness: 0.1
+      });
+      var head = new THREE.Mesh(headGeo, headMat);
+      g.add(head);
+
+      var neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055 * scaleVal, 0.042 * scaleVal, 0.14 * scaleVal, 10),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+      );
+      neck.rotation.x = Math.PI / 2;
+      neck.position.z = -0.22 * scaleVal;
+      g.add(neck);
+
+      var tailSegs = [];
+      var segMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.7,
+        roughness: 0.3
+      });
+      for (var i = 0; i < 8; i++) {
+        var r = Math.max(0.012, (0.042 - i * 0.004) * scaleVal);
+        var seg = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), segMat);
+        seg.position.set(0, 0, (-0.30 - i * 0.085) * scaleVal);
+        g.add(seg);
+        tailSegs.push({ mesh: seg, idx: i, baseZ: seg.position.z, scale: scaleVal });
+      }
+      return { group: g, tailSegs: tailSegs };
+    }
+
+    function createHighlightRing(radius, colourHex, pos) {
+      var ring = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.045, 14, 48),
+        new THREE.MeshBasicMaterial({
+          color: colourHex,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      ring.position.set(pos[0], pos[1], pos[2]);
+      ring.visible = false;
+      return ring;
+    }
+
+    function buildPedestalAndBackdrop() {
+      pedestalGroup = new THREE.Group();
+
+      // Sleek holographic lab base disc
+      var disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.65, 2.85, 0.12, 48),
+        new THREE.MeshStandardMaterial({
+          color: 0x0c2438,
+          emissive: 0x07263d,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+          metalness: 0.65,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      disc.position.y = -2.45;
+      pedestalGroup.add(disc);
+
+      var ringOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(2.75, 0.032, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+      );
+      ringOuter.rotation.x = Math.PI / 2;
+      ringOuter.position.y = -2.38;
+      pedestalGroup.add(ringOuter);
+
+      var ringInner = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.02, 10, 48),
+        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.35 })
+      );
+      ringInner.rotation.x = Math.PI / 2;
+      ringInner.position.y = -2.37;
+      pedestalGroup.add(ringInner);
+
+      scene.add(pedestalGroup);
+
+      // Subtle floating bio-lab ambient particles
+      var pCount = 90;
+      var pGeo = new THREE.BufferGeometry();
+      var positions = new Float32Array(pCount * 3);
+      for (var i = 0; i < pCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 14;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 9;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      var pMat = new THREE.PointsMaterial({
+        color: 0x7dd3fc,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.42
+      });
+      bgParticles = new THREE.Points(pGeo, pMat);
+      scene.add(bgParticles);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 1: MALE REPRODUCTIVE SYSTEM 3D CLINICAL SCHEMATIC
+    // -------------------------------------------------------------------------
+    function buildMaleSchematic() {
+      rootMale = new THREE.Group();
+
+      // Subtle translucent clinical reference frame (pelvic schematic outline)
+      var frameRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.05, 0.022, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18 })
+      );
+      frameRing.position.set(0, 0.15, -0.35);
+      rootMale.add(frameRing);
+
+      // Translucent bladder reference silhouette (non-clickable background landmark for textbook clarity)
+      var refOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.68, 24, 20),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x1e3a5f,
+          transparent: true,
+          opacity: 0.18,
+          roughness: 0.4,
+          depthWrite: false
+        })
+      );
+      refOrb.position.set(0, 0.95, -0.22);
+      rootMale.add(refOrb);
+
+      // 1. TESTES (Paired smooth oval glands, warm emerald-teal)
+      var testesMat = new THREE.MeshStandardMaterial({
+        color: 0x14b8a6,
+        emissive: 0x0f766e,
+        emissiveIntensity: 0.32,
+        roughness: 0.28,
+        metalness: 0.12
+      });
+      var capMat = new THREE.MeshStandardMaterial({
+        color: 0x2dd4bf,
+        emissive: 0x0d9488,
+        emissiveIntensity: 0.28,
+        roughness: 0.32,
+        metalness: 0.1
+      });
+      var sideSigns = [-1, 1];
+      for (var s = 0; s < sideSigns.length; s++) {
+        var sx = sideSigns[s];
+        var testisGeo = new THREE.SphereGeometry(0.46, 28, 22);
+        testisGeo.scale(0.84, 1.18, 0.84);
+        var testisMesh = new THREE.Mesh(testisGeo, testesMat);
+        testisMesh.position.set(sx * 0.92, -1.25, 0.0);
+        registerOrganMesh(testisMesh, 'testes', clickableMaleMeshes);
+        rootMale.add(testisMesh);
+
+        // Crescent epididymis cap hugging the outer edge cleanly
+        var capCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(sx * 1.05, -0.76, 0.04),
+          new THREE.Vector3(sx * 1.32, -1.08, 0.04),
+          new THREE.Vector3(sx * 1.24, -1.56, 0.02)
+        ]);
+        var capMesh = new THREE.Mesh(new THREE.TubeGeometry(capCurve, 20, 0.11, 12, false), capMat);
+        registerOrganMesh(capMesh, 'testes', clickableMaleMeshes);
+        rootMale.add(capMesh);
+      }
+
+      var testesRing = createHighlightRing(1.52, 0xfbbf24, [0, -1.25, 0]);
+      testesRing.scale.set(1.05, 0.65, 1);
+      rootMale.add(testesRing);
+      organHighlightRings.testes = testesRing;
+
+      // 2. SPERM DUCTS (Graceful symmetric arched transport tubes, bright sky-blue)
+      var ductMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.34,
+        roughness: 0.25,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88
+      });
+
+      spermDuctCurveLeft = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.24, -1.52, 0.02),
+        new THREE.Vector3(-1.58, -0.55, 0.08),
+        new THREE.Vector3(-1.55, 0.88, 0.08),
+        new THREE.Vector3(-0.92, 1.66, 0.02),
+        new THREE.Vector3(-0.22, 1.05, 0.06),
+        new THREE.Vector3(-0.08, 0.25, 0.14)
+      ]);
+      spermDuctCurveRight = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.24, -1.52, 0.02),
+        new THREE.Vector3(1.58, -0.55, 0.08),
+        new THREE.Vector3(1.55, 0.88, 0.08),
+        new THREE.Vector3(0.92, 1.66, 0.02),
+        new THREE.Vector3(0.22, 1.05, 0.06),
+        new THREE.Vector3(0.08, 0.25, 0.14)
+      ]);
+
+      var ductLeft = new THREE.Mesh(new THREE.TubeGeometry(spermDuctCurveLeft, 48, 0.135, 14, false), ductMat);
+      var ductRight = new THREE.Mesh(new THREE.TubeGeometry(spermDuctCurveRight, 48, 0.135, 14, false), ductMat);
+      registerOrganMesh(ductLeft, 'spermDuct', clickableMaleMeshes);
+      registerOrganMesh(ductRight, 'spermDuct', clickableMaleMeshes);
+      rootMale.add(ductLeft);
+      rootMale.add(ductRight);
+
+      // Small junction collar where both sperm ducts meet cleanly
+      var junctionMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 20, 16),
+        ductMat
+      );
+      junctionMesh.position.set(0, 0.28, 0.12);
+      registerOrganMesh(junctionMesh, 'spermDuct', clickableMaleMeshes);
+      rootMale.add(junctionMesh);
+
+      var ductRing = createHighlightRing(1.75, 0xfbbf24, [0, 0.72, 0.08]);
+      ductRing.scale.set(1.05, 0.72, 1);
+      rootMale.add(ductRing);
+      organHighlightRings.spermDuct = ductRing;
+
+      // 3. PENIS (Clean clinical geometric exit duct structure — translucent outer sheath + glowing inner channel)
+      var exitSheathMat = new THREE.MeshStandardMaterial({
+        color: 0x818cf8,
+        emissive: 0x4338ca,
+        emissiveIntensity: 0.30,
+        roughness: 0.32,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.72
+      });
+      var exitInnerMat = new THREE.MeshStandardMaterial({
+        color: 0xc7d2fe,
+        emissive: 0x6366f1,
+        emissiveIntensity: 0.55,
+        roughness: 0.25
+      });
+
+      var exitCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.22, 0.16),
+        new THREE.Vector3(0, -0.35, 0.42),
+        new THREE.Vector3(0, -1.08, 0.52),
+        new THREE.Vector3(0, -1.72, 0.52)
+      ]);
+      var exitOuter = new THREE.Mesh(new THREE.TubeGeometry(exitCurve, 28, 0.27, 18, false), exitSheathMat);
+      var exitInner = new THREE.Mesh(new THREE.TubeGeometry(exitCurve, 28, 0.085, 12, false), exitInnerMat);
+      var exitCap = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 16), exitSheathMat);
+      exitCap.position.set(0, -1.72, 0.52);
+
+      registerOrganMesh(exitOuter, 'penis', clickableMaleMeshes);
+      registerOrganMesh(exitInner, 'penis', clickableMaleMeshes);
+      registerOrganMesh(exitCap, 'penis', clickableMaleMeshes);
+      rootMale.add(exitOuter);
+      rootMale.add(exitInner);
+      rootMale.add(exitCap);
+
+      var penisRing = createHighlightRing(0.56, 0xfbbf24, [0, -0.82, 0.48]);
+      penisRing.rotation.x = Math.PI / 2;
+      rootMale.add(penisRing);
+      organHighlightRings.penis = penisRing;
+
+      // 4. MICROSCOPE 3D SPERM CELL SWIMMING FLOW + MAGNIFIED SHOWCASE
+      spermFlowGroup = new THREE.Group();
+      spermFlowGroup.visible = false;
+
+      for (var i = 0; i < 10; i++) {
+        var useLeft = (i % 2 === 0);
+        var cell = createSpermCellModel(0.75, 0x7dd3fc);
+        spermFlowGroup.add(cell.group);
+        spermSwimmers.push({
+          group: cell.group,
+          tailSegs: cell.tailSegs,
+          curve: useLeft ? spermDuctCurveLeft : spermDuctCurveRight,
+          offset: (i * 0.19) % 1,
+          speed: 0.24 + (i % 3) * 0.03
+        });
+      }
+
+      // Magnified 3D Microscope Lens Bubble with Large Swimming Sperm Cell (Side Showcase)
+      bigSpermShowcase = new THREE.Group();
+      bigSpermShowcase.position.set(2.45, 0.85, 0.35);
+
+      var lensSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.92, 28, 22),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x0ea5e9,
+          transparent: true,
+          opacity: 0.14,
+          roughness: 0.15,
+          depthWrite: false
+        })
+      );
+      bigSpermShowcase.add(lensSphere);
+
+      var lensRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.03, 12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      );
+      bigSpermShowcase.add(lensRim);
+
+      var bigCell = createSpermCellModel(1.9, 0xbae6fd);
+      bigCell.group.rotation.y = Math.PI / 2;
+      bigCell.group.position.set(0.18, 0, 0);
+      bigSpermShowcase.add(bigCell.group);
+      bigSpermTailSegs = bigCell.tailSegs;
+
+      spermFlowGroup.add(bigSpermShowcase);
+      rootMale.add(spermFlowGroup);
+
+      scene.add(rootMale);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 2: FEMALE REPRODUCTIVE SYSTEM 3D CLINICAL SCHEMATIC
+    // -------------------------------------------------------------------------
+    function buildFemaleSchematic() {
+      rootFemale = new THREE.Group();
+
+      // Subtle clinical frame ring
+      var fFrame = new THREE.Mesh(
+        new THREE.TorusGeometry(2.25, 0.022, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.18 })
+      );
+      fFrame.position.set(0, 0.15, -0.35);
+      rootFemale.add(fFrame);
+
+      // 1. OVARIES (Paired smooth almond-shaped golden-amber glands)
+      var ovaryMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.34,
+        roughness: 0.28,
+        metalness: 0.12
+      });
+      var follicleMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfbbf24,
+        emissiveIntensity: 0.55
+      });
+
+      var oSides = [-1, 1];
+      for (var os = 0; os < oSides.length; os++) {
+        var ox = oSides[os];
+        var ovaryGeo = new THREE.SphereGeometry(0.42, 26, 20);
+        ovaryGeo.scale(1.18, 0.78, 0.75);
+        var ovaryMesh = new THREE.Mesh(ovaryGeo, ovaryMat);
+        ovaryMesh.position.set(ox * 1.98, 0.72, 0.0);
+        ovaryMesh.rotation.z = ox * -0.25;
+        registerOrganMesh(ovaryMesh, 'ovaries', clickableFemaleMeshes);
+        rootFemale.add(ovaryMesh);
+
+        // Delicate translucent support ligament connecting ovary neatly towards uterus
+        var ligCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(ox * 0.78, 0.55, -0.05),
+          new THREE.Vector3(ox * 1.38, 0.62, -0.04),
+          new THREE.Vector3(ox * 1.78, 0.68, -0.02)
+        ]);
+        var ligMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(ligCurve, 14, 0.045, 8, false),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, transparent: true, opacity: 0.45 })
+        );
+        rootFemale.add(ligMesh);
+
+        // Tiny follicle pearls inside/on ovary
+        for (var fp = 0; fp < 3; fp++) {
+          var fDot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), follicleMat);
+          fDot.position.set(ox * (1.85 + fp * 0.14), 0.72 + (fp - 1) * 0.11, 0.28);
+          registerOrganMesh(fDot, 'ovaries', clickableFemaleMeshes);
+          rootFemale.add(fDot);
+        }
+      }
+
+      var ovaryRingL = createHighlightRing(0.68, 0xfbbf24, [-1.98, 0.72, 0]);
+      var ovaryRingR = createHighlightRing(0.68, 0xfbbf24, [1.98, 0.72, 0]);
+      var ovaryRingGroup = new THREE.Group();
+      ovaryRingGroup.add(ovaryRingL);
+      ovaryRingGroup.add(ovaryRingR);
+      ovaryRingL.visible = true;
+      ovaryRingR.visible = true;
+      ovaryRingGroup.visible = false;
+      rootFemale.add(ovaryRingGroup);
+      organHighlightRings.ovaries = ovaryRingGroup;
+
+      // 2. OVIDUCTS (Graceful arched coral-rose connecting tubes with flared funnel rim)
+      var oviductMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.32,
+        roughness: 0.26,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.84
+      });
+
+      var oviductCurveLeft = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.62, 0.92, 0.0),
+        new THREE.Vector3(-1.32, 1.38, 0.04),
+        new THREE.Vector3(-2.08, 1.35, 0.04),
+        new THREE.Vector3(-2.32, 0.98, 0.02)
+      ]);
+      var oviductCurveRight = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.62, 0.92, 0.0),
+        new THREE.Vector3(1.32, 1.38, 0.04),
+        new THREE.Vector3(2.08, 1.35, 0.04),
+        new THREE.Vector3(2.32, 0.98, 0.02)
+      ]);
+
+      var oviL = new THREE.Mesh(new THREE.TubeGeometry(oviductCurveLeft, 40, 0.145, 16, false), oviductMat);
+      var oviR = new THREE.Mesh(new THREE.TubeGeometry(oviductCurveRight, 40, 0.145, 16, false), oviductMat);
+      registerOrganMesh(oviL, 'oviduct', clickableFemaleMeshes);
+      registerOrganMesh(oviR, 'oviduct', clickableFemaleMeshes);
+      rootFemale.add(oviL);
+      rootFemale.add(oviR);
+
+      // Flared funnel openings arching over each ovary
+      for (var fs = 0; fs < oSides.length; fs++) {
+        var fx = oSides[fs];
+        var funnel = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.34, 18, 1, true),
+          new THREE.MeshStandardMaterial({
+            color: 0xfda4af,
+            emissive: 0xe11d48,
+            emissiveIntensity: 0.3,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85
+          })
+        );
+        funnel.position.set(fx * 2.26, 0.90, 0.02);
+        funnel.rotation.z = fx * -0.55;
+        registerOrganMesh(funnel, 'oviduct', clickableFemaleMeshes);
+        rootFemale.add(funnel);
+      }
+
+      var oviductRing = createHighlightRing(0.82, 0xfbbf24, [1.55, 1.32, 0.05]);
+      oviductRing.scale.set(1.25, 0.72, 1);
+      rootFemale.add(oviductRing);
+      organHighlightRings.oviduct = oviductRing;
+
+      // 3. UTERUS (Central pear-shaped muscular chamber via LatheGeometry)
+      var uterusProfile = [
+        new THREE.Vector2(0.01, 1.18),
+        new THREE.Vector2(0.45, 1.16),
+        new THREE.Vector2(0.84, 0.98),
+        new THREE.Vector2(0.92, 0.62),
+        new THREE.Vector2(0.76, 0.14),
+        new THREE.Vector2(0.48, -0.34),
+        new THREE.Vector2(0.34, -0.68)
+      ];
+      var uterusGeo = new THREE.LatheGeometry(uterusProfile, 36);
+      var uterusMat = new THREE.MeshStandardMaterial({
+        color: 0xc084fc,
+        emissive: 0x7e22ce,
+        emissiveIntensity: 0.32,
+        roughness: 0.28,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.74,
+        side: THREE.DoubleSide
+      });
+      var uterusMesh = new THREE.Mesh(uterusGeo, uterusMat);
+      uterusMesh.scale.set(1.0, 1.0, 0.72);
+      registerOrganMesh(uterusMesh, 'uterus', clickableFemaleMeshes);
+      rootFemale.add(uterusMesh);
+
+      // Soft inner lining silhouette inside the translucent pear-shaped chamber
+      var liningGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(0.01, 0.92),
+        new THREE.Vector2(0.54, 0.78),
+        new THREE.Vector2(0.56, 0.42),
+        new THREE.Vector2(0.30, -0.18),
+        new THREE.Vector2(0.16, -0.58)
+      ], 28);
+      var liningMesh = new THREE.Mesh(
+        liningGeo,
+        new THREE.MeshStandardMaterial({
+          color: 0xf5d0fe,
+          emissive: 0xa855f7,
+          emissiveIntensity: 0.4,
+          transparent: true,
+          opacity: 0.52
+        })
+      );
+      liningMesh.scale.set(1.0, 1.0, 0.62);
+      registerOrganMesh(liningMesh, 'uterus', clickableFemaleMeshes);
+      rootFemale.add(liningMesh);
+
+      var uterusRing = createHighlightRing(1.05, 0xfbbf24, [0, 0.36, 0]);
+      rootFemale.add(uterusRing);
+      organHighlightRings.uterus = uterusRing;
+
+      // 4. VAGINA (Clean lower muscular cylindrical passage, cyan-teal)
+      var vaginaMat = new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x0e7490,
+        emissiveIntensity: 0.32,
+        roughness: 0.3,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.80,
+        side: THREE.DoubleSide
+      });
+      var vaginaProfile = [
+        new THREE.Vector2(0.32, -0.66),
+        new THREE.Vector2(0.38, -1.05),
+        new THREE.Vector2(0.42, -1.55),
+        new THREE.Vector2(0.48, -1.96)
+      ];
+      var vaginaMesh = new THREE.Mesh(new THREE.LatheGeometry(vaginaProfile, 30), vaginaMat);
+      vaginaMesh.scale.set(1.0, 1.0, 0.78);
+      registerOrganMesh(vaginaMesh, 'vagina', clickableFemaleMeshes);
+      rootFemale.add(vaginaMesh);
+
+      var vaginaRing = createHighlightRing(0.62, 0xfbbf24, [0, -1.32, 0]);
+      vaginaRing.rotation.x = Math.PI / 2;
+      rootFemale.add(vaginaRing);
+      organHighlightRings.vagina = vaginaRing;
+
+      // 5. OVUM & FERTILISATION PATH ANIMATION (Egg from Right Ovary -> Oviduct Meeting -> Uterus)
+      fertFlowGroup = new THREE.Group();
+      fertFlowGroup.visible = false;
+
+      // Ovum path: Right Ovary -> Right Oviduct midpoint (fertilisation!) -> Central Uterus chamber
+      ovumPathCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.98, 0.78, 0.14),
+        new THREE.Vector3(2.26, 1.08, 0.16),
+        new THREE.Vector3(1.98, 1.38, 0.16),
+        new THREE.Vector3(1.42, 1.36, 0.16), // Meeting zone around t = 0.50!
+        new THREE.Vector3(0.75, 1.02, 0.14),
+        new THREE.Vector3(0.18, 0.52, 0.12),
+        new THREE.Vector3(0.0, 0.32, 0.10)
+      ]);
+
+      // Single Sperm path: Vagina -> Uterus -> Right Oviduct midpoint (meets egg at t = 0.50!)
+      fertSpermCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, -1.85, 0.15),
+        new THREE.Vector3(0.0, -0.95, 0.15),
+        new THREE.Vector3(0.14, 0.05, 0.16),
+        new THREE.Vector3(0.55, 0.85, 0.16),
+        new THREE.Vector3(1.05, 1.24, 0.16),
+        new THREE.Vector3(1.42, 1.36, 0.16)
+      ]);
+
+      // Large glowing spherical Egg (Ovum)
+      var ovumGroup = new THREE.Group();
+      fertOvumMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 24, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.72,
+          roughness: 0.2
+        })
+      );
+      ovumGroup.add(fertOvumMesh);
+
+      fertOvumAura = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 20, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false
+        })
+      );
+      ovumGroup.add(fertOvumAura);
+      fertFlowGroup.add(ovumGroup);
+      fertFlowGroup.userData.ovumGroup = ovumGroup;
+
+      // Single swimming 3D Sperm cell
+      var fSperm = createSpermCellModel(0.85, 0x38bdf8);
+      fertSpermGroup = fSperm.group;
+      fertSpermTailSegs = fSperm.tailSegs;
+      fertFlowGroup.add(fertSpermGroup);
+
+      // Fertilisation Pulse Rings right at the Oviduct meeting point (1.42, 1.36, 0.18)
+      fertPulseRingA = new THREE.Mesh(
+        new THREE.TorusGeometry(0.30, 0.045, 12, 36),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
+      );
+      fertPulseRingA.position.set(1.42, 1.36, 0.18);
+      fertFlowGroup.add(fertPulseRingA);
+
+      fertPulseRingB = new THREE.Mesh(
+        new THREE.TorusGeometry(0.22, 0.035, 12, 36),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 })
+      );
+      fertPulseRingB.position.set(1.42, 1.36, 0.18);
+      fertFlowGroup.add(fertPulseRingB);
+
+      // Celebratory sparkle orbs radiating from fertilisation site
+      for (var sk = 0; sk < 12; sk++) {
+        var ang = (sk / 12) * Math.PI * 2;
+        var spOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 8, 8),
+          new THREE.MeshBasicMaterial({ color: sk % 2 === 0 ? 0x34d399 : 0xfde047, transparent: true, opacity: 0 })
+        );
+        spOrb.position.set(1.42, 1.36, 0.18);
+        fertFlowGroup.add(spOrb);
+        fertSparkles.push({ mesh: spOrb, vx: Math.cos(ang), vy: Math.sin(ang), vz: (Math.random() - 0.5) * 0.5 });
+      }
+
+      rootFemale.add(fertFlowGroup);
+      rootFemale.visible = false;
+      scene.add(rootFemale);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 3: PUBERTY & HORMONE SIGNAL 3D HUMAN SILHOUETTE
+    // -------------------------------------------------------------------------
+    function buildPubertyExplorer() {
+      rootPuberty = new THREE.Group();
+
+      var bodyMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.32,
+        roughness: 0.25,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
+      });
+
+      var wireMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.12
+      });
+
+      function addBodyPart(geo, pos, rot, scale) {
+        var m = new THREE.Mesh(geo, bodyMat);
+        m.position.set(pos[0], pos[1], pos[2]);
+        if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+        if (scale) m.scale.set(scale[0], scale[1], scale[2]);
+        rootPuberty.add(m);
+
+        var w = new THREE.Mesh(geo, wireMat);
+        w.position.copy(m.position);
+        w.rotation.copy(m.rotation);
+        w.scale.copy(m.scale);
+        rootPuberty.add(w);
+      }
+
+      // Clean futuristic holographic silhouette
+      // Head
+      addBodyPart(new THREE.SphereGeometry(0.52, 24, 20), [0, 1.92, 0], null, [0.92, 1.06, 0.95]);
+      // Neck
+      addBodyPart(new THREE.CylinderGeometry(0.18, 0.22, 0.34, 16), [0, 1.32, 0]);
+      // Upper torso / shoulders
+      addBodyPart(new THREE.CylinderGeometry(0.68, 0.52, 1.25, 22), [0, 0.55, 0], null, [1.12, 1.0, 0.62]);
+      // Pelvis / hips
+      addBodyPart(new THREE.CylinderGeometry(0.52, 0.58, 0.62, 22), [0, -0.35, 0], null, [1.08, 1.0, 0.66]);
+      // Arms
+      addBodyPart(new THREE.CylinderGeometry(0.14, 0.12, 1.48, 14), [-0.96, 0.32, 0], [0, 0, -0.18]);
+      addBodyPart(new THREE.CylinderGeometry(0.14, 0.12, 1.48, 14), [0.96, 0.32, 0], [0, 0, 0.18]);
+      // Legs
+      addBodyPart(new THREE.CylinderGeometry(0.20, 0.14, 1.72, 16), [-0.30, -1.48, 0]);
+      addBodyPart(new THREE.CylinderGeometry(0.20, 0.14, 1.72, 16), [0.30, -1.48, 0]);
+
+      // Pituitary Gland Beacon inside the brain area!
+      var pitGroup = new THREE.Group();
+      pitGroup.position.set(0, 1.96, 0.04);
+
+      pituitaryGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      pitGroup.add(pituitaryGlow);
+
+      var pitHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.38, depthWrite: false })
+      );
+      pitGroup.add(pitHalo);
+      rootPuberty.add(pitGroup);
+
+      // Helper to build glowing bloodstream hormone arcs from Brain -> Target Body Zone
+      function createHormoneArc(points, groupKey, colourHex, targetPos, ringRadius) {
+        var curve = new THREE.CatmullRomCurve3(points);
+        var tubeMat = new THREE.MeshBasicMaterial({
+          color: colourHex,
+          transparent: true,
+          opacity: 0.48
+        });
+        var tubeMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.032, 10, false), tubeMat);
+        rootPuberty.add(tubeMesh);
+
+        // Glowing target milestone ring on the silhouette
+        var beacon = new THREE.Mesh(
+          new THREE.TorusGeometry(ringRadius || 0.28, 0.035, 10, 32),
+          new THREE.MeshBasicMaterial({ color: colourHex, transparent: true, opacity: 0.85 })
+        );
+        beacon.position.set(targetPos[0], targetPos[1], targetPos[2]);
+        rootPuberty.add(beacon);
+
+        var particles = [];
+        for (var p = 0; p < 5; p++) {
+          var orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.075, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+          );
+          rootPuberty.add(orb);
+          particles.push({ mesh: orb, offset: p / 5, speed: 0.34 + p * 0.015 });
+        }
+
+        var entry = {
+          curve: curve,
+          groupKey: groupKey,
+          tubeMesh: tubeMesh,
+          targetBeacon: beacon,
+          particles: particles
+        };
+        hormoneArcs.push(entry);
+        pubertyTargetRings[groupKey].push(entry);
+      }
+
+      // BOTH arcs (Growth spurt bones, underarms/skin, central maturation) — Emerald-Teal
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(-0.32, 1.25, 0.25),
+        new THREE.Vector3(-0.42, 0.15, 0.28),
+        new THREE.Vector3(-0.32, -1.25, 0.22)
+      ], 'both', 0x34d399, [-0.30, -1.32, 0.22], 0.26);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.32, 1.25, 0.25),
+        new THREE.Vector3(0.42, 0.15, 0.28),
+        new THREE.Vector3(0.32, -1.25, 0.22)
+      ], 'both', 0x34d399, [0.30, -1.32, 0.22], 0.26);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.0, 0.95, 0.32),
+        new THREE.Vector3(0.0, -0.32, 0.34)
+      ], 'both', 0x2dd4bf, [0, -0.35, 0.36], 0.34);
+
+      // BOYS arcs (Voice box / larynx + Broader shoulders) — Sky-Blue
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.0, 1.62, 0.26),
+        new THREE.Vector3(0.0, 1.32, 0.26)
+      ], 'boys', 0x38bdf8, [0, 1.32, 0.26], 0.22);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(-0.55, 1.48, 0.22),
+        new THREE.Vector3(-0.84, 0.96, 0.18)
+      ], 'boys', 0x38bdf8, [-0.84, 0.96, 0.18], 0.28);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.55, 1.48, 0.22),
+        new THREE.Vector3(0.84, 0.96, 0.18)
+      ], 'boys', 0x38bdf8, [0.84, 0.96, 0.18], 0.28);
+
+      // GIRLS arcs (Chest maturation + Wider hips & ovaries readiness) — Warm Rose-Magenta
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(-0.36, 1.15, 0.32),
+        new THREE.Vector3(-0.52, -0.35, 0.32)
+      ], 'girls', 0xf472b6, [-0.54, -0.38, 0.32], 0.30);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.36, 1.15, 0.32),
+        new THREE.Vector3(0.52, -0.35, 0.32)
+      ], 'girls', 0xf472b6, [0.54, -0.38, 0.32], 0.30);
+
+      createHormoneArc([
+        new THREE.Vector3(0, 1.94, 0.05),
+        new THREE.Vector3(0.0, 1.25, 0.36),
+        new THREE.Vector3(0.0, 0.65, 0.38)
+      ], 'girls', 0xfbbf24, [0, 0.65, 0.38], 0.32);
+
+      rootPuberty.visible = false;
+      scene.add(rootPuberty);
+    }
+
+    // -------------------------------------------------------------------------
+    // THREE.JS INITIALISATION, RESIZE & RAYCASTING
+    // -------------------------------------------------------------------------
+    function setCameraSmooth(posArr, lookArr) {
+      if (!camera) return;
+      camTargetPos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
+      camTargetLook = new THREE.Vector3(lookArr[0], lookArr[1], lookArr[2]);
+      camLerpActive = true;
+    }
+
+    function setCameraPreset(preset) {
+      playClick();
+      var baseDist = (state.mode === 'puberty' || (state.arcadeActive && ARCADE_ROUNDS[state.arcadeIndex].scene === 'puberty')) ? 7.6 : 6.4;
+      if (preset === 'front') {
+        setCameraSmooth([0, 0.25, baseDist], [0, 0.05, 0]);
+      } else if (preset === 'top') {
+        setCameraSmooth([0, baseDist * 0.98, 1.1], [0, 0, 0]);
+      } else {
+        setCameraSmooth([1.45, 0.85, baseDist], [0, 0.05, 0]);
+      }
+    }
+
+    function handleResize() {
+      if (!webglReady || !renderer || !camera || !dom.stageContainer) return;
+      var w = dom.stageContainer.clientWidth || 640;
+      var h = dom.stageContainer.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function attachPointerHandlers() {
+      var canvasEl = renderer.domElement;
+
+      canvasEl.addEventListener('pointerdown', function (e) {
+        pointerDownPos.x = e.clientX;
+        pointerDownPos.y = e.clientY;
+        if (fallbackOrbit.active) {
+          fallbackOrbit.dragging = true;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          camLerpActive = false;
+          try { canvasEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      canvasEl.addEventListener('pointermove', function (e) {
+        if (fallbackOrbit.active && fallbackOrbit.dragging) {
+          var dx = e.clientX - fallbackOrbit.lastX;
+          var dy = e.clientY - fallbackOrbit.lastY;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          fallbackOrbit.theta -= dx * 0.008;
+          fallbackOrbit.phi = Math.max(0.25, Math.min(Math.PI - 0.25, fallbackOrbit.phi - dy * 0.008));
+          updateFallbackCamera();
+          return;
+        }
+        // Subtle hover cursor over clickable organs ONLY when NOT in arcade!
+        if (state.arcadeActive || (state.mode !== 'male' && state.mode !== 'female')) {
+          canvasEl.style.cursor = 'grab';
+          return;
+        }
+        var hit = performOrganRaycast(e);
+        canvasEl.style.cursor = hit ? 'pointer' : 'grab';
+      });
+
+      canvasEl.addEventListener('pointerup', function (e) {
+        if (fallbackOrbit.active) {
+          fallbackOrbit.dragging = false;
+        }
+        // Ignore clicks during strict Anti-Spoiler Arcade mode!
+        if (state.arcadeActive) return;
+        if (state.mode !== 'male' && state.mode !== 'female') return;
+
+        var dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 7) return; // User was orbiting, not clicking
+
+        var organId = performOrganRaycast(e);
+        if (organId) {
+          selectOrgan(organId);
+        }
+      });
+
+      function endFallbackOrbitDrag() {
+        if (fallbackOrbit.active) {
+          fallbackOrbit.dragging = false;
+        }
+      }
+      canvasEl.addEventListener('pointercancel', endFallbackOrbitDrag);
+      canvasEl.addEventListener('lostpointercapture', endFallbackOrbitDrag);
+
+      if (fallbackOrbit.active) {
+        canvasEl.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          fallbackOrbit.radius = Math.max(3.6, Math.min(11.5, fallbackOrbit.radius + e.deltaY * 0.005));
+          updateFallbackCamera();
+        }, { passive: false });
+      }
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var x = fallbackOrbit.target.x + r * Math.sin(fallbackOrbit.phi) * Math.sin(fallbackOrbit.theta);
+      var y = fallbackOrbit.target.y + r * Math.cos(fallbackOrbit.phi);
+      var z = fallbackOrbit.target.z + r * Math.sin(fallbackOrbit.phi) * Math.cos(fallbackOrbit.theta);
+      camera.position.set(x, y, z);
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function performOrganRaycast(e) {
+      if (!raycaster || !camera || !renderer) return null;
+      var rect = renderer.domElement.getBoundingClientRect();
+      pointerVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerVec, camera);
+      var targetList = state.mode === 'male' ? clickableMaleMeshes : clickableFemaleMeshes;
+      var hits = raycaster.intersectObjects(targetList, false);
+      if (hits && hits.length > 0 && hits[0].object && hits[0].object.userData.organId) {
+        return hits[0].object.userData.organId;
+      }
+      return null;
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js failed to load');
+        }
+        var w = dom.stageContainer.clientWidth || 640;
+        var h = dom.stageContainer.clientHeight || 480;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+        camera.position.set(1.45, 0.85, 6.4);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        dom.canvasHost.innerHTML = '';
+        dom.canvasHost.appendChild(renderer.domElement);
+
+        // Balanced clinical 3-point lighting
+        var hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.95);
+        scene.add(hemiLight);
+
+        var keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        keyLight.position.set(5, 7, 6);
+        scene.add(keyLight);
+
+        var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        rimLight.position.set(-5, 2, -4);
+        scene.add(rimLight);
+
+        var warmFill = new THREE.PointLight(0xf59e0b, 0.42, 14);
+        warmFill.position.set(2.5, -2.0, 3.5);
+        scene.add(warmFill);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.enablePan = false;
+          controls.minDistance = 3.6;
+          controls.maxDistance = 11.5;
+          controls.target.set(0, 0.05, 0);
+          controls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+        } else {
+          fallbackOrbit.active = true;
+          fallbackOrbit.target = new THREE.Vector3(0, 0.05, 0);
+          updateFallbackCamera();
+        }
+
+        clock = new THREE.Clock();
+        raycaster = new THREE.Raycaster();
+        pointerVec = new THREE.Vector2();
+
+        buildPedestalAndBackdrop();
+        buildMaleSchematic();
+        buildFemaleSchematic();
+        buildPubertyExplorer();
+        attachPointerHandlers();
+
+        webglReady = true;
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(handleResize).observe(dom.stageContainer);
+        }
+
+        applySceneVisibility();
+        animate();
+      } catch (err) {
+        webglReady = false;
+        dom.webglFallback.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. SCENE VISIBILITY, HIGHLIGHTING & ANIMATION LOOP
+    // =========================================================================
+    function getActiveHighlightOrgan() {
+      if (state.arcadeActive) {
+        var r = ARCADE_ROUNDS[state.arcadeIndex];
+        return r ? r.highlightOrgan : null;
+      }
+      if (state.mode === 'male') return state.selectedMaleOrgan;
+      if (state.mode === 'female') return state.selectedFemaleOrgan;
+      return null;
+    }
+
+    function applySceneVisibility() {
+      if (!webglReady) return;
+      var activeScene = state.arcadeActive ? ARCADE_ROUNDS[state.arcadeIndex].scene : state.mode;
+
+      rootMale.visible = (activeScene === 'male');
+      rootFemale.visible = (activeScene === 'female');
+      rootPuberty.visible = (activeScene === 'puberty');
+
+      var spermOn = state.arcadeActive ? ARCADE_ROUNDS[state.arcadeIndex].showSperm : state.showSpermAnim;
+      var fertOn = state.arcadeActive ? ARCADE_ROUNDS[state.arcadeIndex].showFert : state.showFertAnim;
+      var pubGroup = state.arcadeActive ? ARCADE_ROUNDS[state.arcadeIndex].pubertyGroup : state.pubertyGroup;
+
+      if (spermFlowGroup) {
+        spermFlowGroup.visible = (activeScene === 'male' && spermOn);
+        // Hide side showcase bubble during arcade if not needed, keep duct swimming clear
+        if (bigSpermShowcase) bigSpermShowcase.visible = !state.arcadeActive;
+      }
+      if (fertFlowGroup) {
+        fertFlowGroup.visible = (activeScene === 'female' && fertOn);
+      }
+
+      // Highlight active organ rings
+      var hlOrgan = getActiveHighlightOrgan();
+      var ringKeys = Object.keys(organHighlightRings);
+      for (var rk = 0; rk < ringKeys.length; rk++) {
+        var key = ringKeys[rk];
+        organHighlightRings[key].visible = (key === hlOrgan);
+      }
+
+      // Update Puberty arc visibilities by selected Boys / Both / Girls group
+      for (var ha = 0; ha < hormoneArcs.length; ha++) {
+        var arc = hormoneArcs[ha];
+        var showArc = (pubGroup === 'both') ? (arc.groupKey === 'both') : (arc.groupKey === pubGroup || arc.groupKey === 'both');
+        arc.tubeMesh.visible = showArc;
+        arc.targetBeacon.visible = showArc;
+        for (var hp = 0; hp < arc.particles.length; hp++) {
+          arc.particles[hp].mesh.visible = showArc;
+        }
+      }
+    }
+
+    function updateOrganGlows(elapsed) {
+      var hlOrgan = getActiveHighlightOrgan();
+      var pulse = 0.55 + Math.sin(elapsed * 5.2) * 0.28;
+      var keys = Object.keys(organMaterials);
+      for (var i = 0; i < keys.length; i++) {
+        var id = keys[i];
+        var mats = organMaterials[id];
+        var isHL = (id === hlOrgan);
+        for (var j = 0; j < mats.length; j++) {
+          var m = mats[j];
+          if (isHL) {
+            if (state.arcadeActive) {
+              m.emissive.setHex(0xf59e0b);
+              m.emissiveIntensity = 0.55 + pulse * 0.45;
+            } else {
+              m.emissive.setHex(m.userData.baseEmissive || 0x0ea5e9);
+              m.emissiveIntensity = 0.58 + pulse * 0.35;
+            }
+          } else {
+            m.emissive.setHex(m.userData.baseEmissive || 0x000000);
+            m.emissiveIntensity = m.userData.baseEmissiveIntensity || 0.25;
+          }
+        }
+      }
+
+      if (hlOrgan && organHighlightRings[hlOrgan]) {
+        var ring = organHighlightRings[hlOrgan];
+        var s = 1.0 + Math.sin(elapsed * 4.5) * 0.06;
+        if (hlOrgan === 'testes') ring.scale.set(1.05 * s, 0.65 * s, 1);
+        else if (hlOrgan === 'spermDuct') ring.scale.set(1.05 * s, 0.72 * s, 1);
+        else if (hlOrgan === 'oviduct') ring.scale.set(1.25 * s, 0.72 * s, 1);
+        else ring.scale.set(s, s, s);
+      }
+    }
+
+    function animateSpermCells(t, dt) {
+      if (!spermFlowGroup || !spermFlowGroup.visible) return;
+      for (var i = 0; i < spermSwimmers.length; i++) {
+        var sw = spermSwimmers[i];
+        sw.offset = (sw.offset + dt * sw.speed) % 1;
+        var pos = sw.curve.getPointAt(sw.offset);
+        var tan = sw.curve.getTangentAt(sw.offset);
+        sw.group.position.copy(pos);
+        sw.group.lookAt(pos.clone().add(tan));
+
+        for (var ts = 0; ts < sw.tailSegs.length; ts++) {
+          var seg = sw.tailSegs[ts];
+          seg.mesh.position.x = Math.sin(t * 16 + seg.idx * 0.75 + i) * 0.032 * seg.scale * (seg.idx / 6);
+        }
+      }
+      if (bigSpermShowcase && bigSpermShowcase.visible) {
+        bigSpermShowcase.position.y = 0.85 + Math.sin(t * 2.2) * 0.08;
+        for (var bt = 0; bt < bigSpermTailSegs.length; bt++) {
+          var bseg = bigSpermTailSegs[bt];
+          bseg.mesh.position.x = Math.sin(t * 13 + bseg.idx * 0.7) * 0.055 * bseg.scale * (bseg.idx / 6);
+        }
+      }
+    }
+
+    function animateFertilisationPath(t, dt) {
+      if (!fertFlowGroup || !fertFlowGroup.visible) return;
+      state.fertCycle = (state.fertCycle + dt * 0.13) % 1;
+      var c = state.fertCycle;
+
+      var ovumGroup = fertFlowGroup.userData.ovumGroup;
+      var ovumT = Math.min(1, c * 1.05);
+      var ovPos = ovumPathCurve.getPointAt(ovumT);
+      ovumGroup.position.copy(ovPos);
+      ovumGroup.rotation.y = t * 1.1;
+
+      // Determine current biological phase (0..3)
+      var newPhase = 0;
+      if (c < 0.24) newPhase = 0;
+      else if (c < 0.48) newPhase = 1;
+      else if (c < 0.64) newPhase = 2;
+      else newPhase = 3;
+
+      if (newPhase !== state.fertPhaseIndex) {
+        state.fertPhaseIndex = newPhase;
+        updateFertPhaseHud();
+      }
+
+      // Sperm swims from vagina -> uterus -> meets egg at c = 0.48!
+      if (c < 0.50) {
+        fertSpermGroup.visible = true;
+        var spT = Math.min(1, c / 0.49);
+        var spPos = fertSpermCurve.getPointAt(spT);
+        var spTan = fertSpermCurve.getTangentAt(Math.min(0.99, spT));
+        fertSpermGroup.position.copy(spPos);
+        fertSpermGroup.lookAt(spPos.clone().add(spTan));
+        for (var ts = 0; ts < fertSpermTailSegs.length; ts++) {
+          var seg = fertSpermTailSegs[ts];
+          seg.mesh.position.x = Math.sin(t * 18 + seg.idx * 0.8) * 0.036 * seg.scale * (seg.idx / 6);
+        }
+        lastFertPulseTriggered = false;
+      } else {
+        fertSpermGroup.visible = false;
+      }
+
+      // Fertilisation Pulse Glow inside Oviduct (c between 0.48 and 0.68)
+      if (c >= 0.48 && c <= 0.68) {
+        if (!lastFertPulseTriggered) {
+          lastFertPulseTriggered = true;
+          if (!state.arcadeActive) playPulse();
+        }
+        var pNorm = (c - 0.48) / 0.20;
+        var fade = Math.sin(pNorm * Math.PI);
+        fertPulseRingA.scale.setScalar(0.8 + pNorm * 2.1);
+        fertPulseRingA.material.opacity = fade * 0.9;
+        fertPulseRingB.scale.setScalar(0.6 + pNorm * 1.55);
+        fertPulseRingB.material.opacity = fade * 0.95;
+
+        // Ovum turns radiant emerald-gold upon fertilisation!
+        fertOvumMesh.material.emissive.setHex(0x10b981);
+        fertOvumAura.material.color.setHex(0x6ee7b7);
+        fertOvumAura.scale.setScalar(1.12 + Math.sin(t * 10) * 0.08);
+
+        for (var sk = 0; sk < fertSparkles.length; sk++) {
+          var sp = fertSparkles[sk];
+          var dist = 0.12 + pNorm * 0.72;
+          sp.mesh.position.set(1.42 + sp.vx * dist, 1.36 + sp.vy * dist, 0.18 + sp.vz * dist);
+          sp.mesh.material.opacity = fade;
+        }
+      } else {
+        fertPulseRingA.material.opacity = 0;
+        fertPulseRingB.material.opacity = 0;
+        for (var sk2 = 0; sk2 < fertSparkles.length; sk2++) {
+          fertSparkles[sk2].mesh.material.opacity = 0;
+        }
+        if (c < 0.48) {
+          fertOvumMesh.material.emissive.setHex(0xf59e0b);
+          fertOvumAura.material.color.setHex(0xfef08a);
+          fertOvumAura.scale.setScalar(1.0);
+        } else {
+          // Fertilised egg travels warmly into the uterus!
+          fertOvumMesh.material.emissive.setHex(0x10b981);
+          fertOvumAura.material.color.setHex(0x6ee7b7);
+          fertOvumAura.scale.setScalar(1.1 + Math.sin(t * 5) * 0.06);
+        }
+      }
+    }
+
+    function animatePubertyHormones(t, dt) {
+      if (!rootPuberty || !rootPuberty.visible) return;
+      if (state.hormoneBoost > 0) {
+        state.hormoneBoost = Math.max(0, state.hormoneBoost - dt * 0.9);
+      }
+      var speedMult = 1 + state.hormoneBoost * 1.8;
+
+      if (pituitaryGlow) {
+        var ps = 1 + Math.sin(t * 6.5) * 0.18 + state.hormoneBoost * 0.25;
+        pituitaryGlow.scale.setScalar(ps);
+      }
+
+      for (var i = 0; i < hormoneArcs.length; i++) {
+        var arc = hormoneArcs[i];
+        if (!arc.tubeMesh.visible) continue;
+        arc.targetBeacon.rotation.z = t * 1.4;
+        var bScale = 1 + Math.sin(t * 4.5 + i) * 0.12;
+        arc.targetBeacon.scale.setScalar(bScale);
+
+        for (var p = 0; p < arc.particles.length; p++) {
+          var part = arc.particles[p];
+          part.offset = (part.offset + dt * part.speed * speedMult) % 1;
+          var pos = arc.curve.getPointAt(part.offset);
+          part.mesh.position.copy(pos);
+          var pScale = (0.75 + Math.sin(part.offset * Math.PI) * 0.55) * (1 + state.hormoneBoost * 0.3);
+          part.mesh.scale.setScalar(pScale);
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var t = clock.getElapsedTime();
+
+      // Smooth camera preset transition
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.09);
+        if (controls) {
+          controls.target.lerp(camTargetLook, 0.09);
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.09);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+        }
+      }
+
+      if (controls) controls.update();
+      if (bgParticles) bgParticles.rotation.y = t * 0.03;
+
+      updateOrganGlows(t);
+      animateSpermCells(t, dt);
+      animateFertilisationPath(t, dt);
+      animatePubertyHormones(t, dt);
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 6. UI RENDERING, BILINGUAL SYNC & STRICT ANTI-SPOILER ENFORCEMENT
+    // =========================================================================
+    function tStr(key) {
+      return I18N[state.lang][key];
+    }
+
+    function updateFertPhaseHud() {
+      // NEVER show phase spoiler badge during Arcade!
+      if (state.arcadeActive || state.mode !== 'female' || !state.showFertAnim) {
+        dom.hudPhaseBadge.classList.add('hidden');
+        return;
+      }
+      dom.hudPhaseBadge.classList.remove('hidden');
+      dom.hudPhaseCaption.textContent = tStr('hudPhaseCaption');
+      var phaseKeys = ['phase1', 'phase2', 'phase3', 'phase4'];
+      dom.hudPhaseValue.textContent = tStr(phaseKeys[state.fertPhaseIndex] || 'phase1');
+    }
+
+    function renderLowerAtlasCards() {
+      var order = ['testes', 'spermDuct', 'penis', 'ovaries', 'oviduct', 'uterus', 'vagina'];
+      var html = '';
+      for (var i = 0; i < order.length; i++) {
+        var o = ORGANS[order[i]];
+        var isMale = (o.system === 'male');
+        var borderCls = isMale ? 'border-sky-400/30' : 'border-fuchsia-400/30';
+        var pillCls = isMale ? 'bg-sky-500/20 text-sky-200' : 'bg-fuchsia-500/20 text-fuchsia-200';
+        var btnCls = isMale ? 'bg-sky-500/20 border-sky-400/40 text-sky-100' : 'bg-fuchsia-500/20 border-fuchsia-400/40 text-fuchsia-100';
+        var groupTxt = isMale ? tStr('groupMaleTag') : tStr('groupFemaleTag');
+
+        html += '<div class="rounded-2xl bg-slate-900/75 border ' + borderCls + ' p-3.5 flex flex-col justify-between gap-2.5">';
+        html += '  <div class="space-y-1.5">';
+        html += '    <div class="flex items-center justify-between">';
+        html += '      <span class="w-4 h-4 rounded-full ' + o.dotClass + ' inline-block shadow"></span>';
+        html += '      <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ' + pillCls + '">' + groupTxt + '</span>';
+        html += '    </div>';
+        html += '    <h3 class="font-display font-bold text-base text-white">' + o.name[state.lang] + '</h3>';
+        html += '    <p class="text-xs text-sky-100/85 leading-relaxed">' + o.desc[state.lang] + '</p>';
+        html += '  </div>';
+        html += '  <button data-jump-organ="' + o.id + '" type="button" class="tactile-btn w-full py-1.5 rounded-xl border ' + btnCls + ' text-xs font-bold">' + tStr('jumpBtn') + '</button>';
+        html += '</div>';
+      }
+      dom.tabAtlas.innerHTML = html;
+
+      var jumpButtons = dom.tabAtlas.querySelectorAll('[data-jump-organ]');
+      for (var j = 0; j < jumpButtons.length; j++) {
+        jumpButtons[j].addEventListener('click', function () {
+          var oid = this.getAttribute('data-jump-organ');
+          jumpToOrganFromAtlas(oid);
+        });
+      }
+    }
+
+    function renderComparisonTab() {
+      dom.cmpSpermTitle.innerHTML = '<span>🔵</span><span>' + tStr('cmpSpermTitle') + '</span>';
+      var sItems = tStr('cmpSpermItems');
+      var sHtml = '';
+      for (var i = 0; i < sItems.length; i++) {
+        sHtml += '<li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">' + sItems[i] + '</li>';
+      }
+      dom.cmpSpermList.innerHTML = sHtml;
+      dom.btnJumpSpermAnim.textContent = tStr('cmpSpermBtn');
+
+      dom.cmpEggTitle.innerHTML = '<span>🟠</span><span>' + tStr('cmpEggTitle') + '</span>';
+      var eItems = tStr('cmpEggItems');
+      var eHtml = '';
+      for (var j = 0; j < eItems.length; j++) {
+        eHtml += '<li class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">' + eItems[j] + '</li>';
+      }
+      dom.cmpEggList.innerHTML = eHtml;
+      dom.btnJumpFertAnim.textContent = tStr('cmpEggBtn');
+
+      dom.cmpFertTitle.innerHTML = '<span>✨</span><span>' + tStr('cmpFertTitle') + '</span>';
+      var fSteps = tStr('cmpFertSteps');
+      var fHtml = '';
+      for (var k = 0; k < fSteps.length; k++) {
+        fHtml += '<li class="p-1.5 rounded-lg bg-slate-900/60 border border-teal-400/20">' + fSteps[k] + '</li>';
+      }
+      dom.cmpFertSteps.innerHTML = fHtml;
+      dom.btnJumpPubertyMode.textContent = tStr('cmpPubertyBtn');
+    }
+
+    function renderBadgesTab() {
+      var mCount = 0;
+      if (state.progress.maleVisited.testes) mCount++;
+      if (state.progress.maleVisited.spermDuct) mCount++;
+      if (state.progress.maleVisited.penis) mCount++;
+      var mDone = (mCount === 3 && state.progress.usedSpermAnim);
+      dom.badgeMale.classList.toggle('badge-unlocked', mDone);
+      dom.badgeMaleTitle.textContent = tStr('badgeMaleTitle');
+      dom.badgeMaleStatus.textContent = tStr('badgeMaleProg') + mCount + '/3' + (state.progress.usedSpermAnim ? ' • 🔬✓' : '');
+
+      var fCount = 0;
+      if (state.progress.femaleVisited.ovaries) fCount++;
+      if (state.progress.femaleVisited.oviduct) fCount++;
+      if (state.progress.femaleVisited.uterus) fCount++;
+      if (state.progress.femaleVisited.vagina) fCount++;
+      var fDone = (fCount === 4 && state.progress.usedFertAnim);
+      dom.badgeFemale.classList.toggle('badge-unlocked', fDone);
+      dom.badgeFemaleTitle.textContent = tStr('badgeFemaleTitle');
+      dom.badgeFemaleStatus.textContent = tStr('badgeFemaleProg') + fCount + '/4' + (state.progress.usedFertAnim ? ' • ✨✓' : '');
+
+      var pCount = 0;
+      if (state.progress.pubertyVisited.boys) pCount++;
+      if (state.progress.pubertyVisited.both) pCount++;
+      if (state.progress.pubertyVisited.girls) pCount++;
+      var pDone = (pCount === 3);
+      dom.badgePuberty.classList.toggle('badge-unlocked', pDone);
+      dom.badgePubertyTitle.textContent = tStr('badgePubertyTitle');
+      dom.badgePubertyStatus.textContent = tStr('badgePubertyProg') + pCount + '/3';
+
+      dom.badgeQuiz.classList.toggle('badge-unlocked', state.progress.completedQuiz);
+      dom.badgeQuizTitle.textContent = tStr('badgeQuizTitle');
+      dom.badgeQuizStatus.textContent = state.progress.completedQuiz
+        ? (tStr('badgeQuizDone') + state.arcadeBestScore + '/8')
+        : tStr('badgeQuizTodo');
+    }
+
+    function renderPubertyCards() {
+      var group = PUBERTY_DATA[state.pubertyGroup];
+      var html = '';
+      for (var i = 0; i < group.items.length; i++) {
+        var it = group.items[i];
+        html += '<div class="rounded-2xl border ' + group.accent + ' p-3 flex items-start gap-2.5">';
+        html += '  <span class="text-xl shrink-0 mt-0.5">' + it.icon + '</span>';
+        html += '  <div class="space-y-0.5">';
+        html += '    <div class="font-display font-bold text-sm text-white">' + it.title[state.lang] + '</div>';
+        html += '    <p class="text-xs text-sky-100/90 leading-relaxed">' + it.text[state.lang] + '</p>';
+        html += '  </div>';
+        html += '</div>';
+      }
+      dom.pubertyMilestonesList.innerHTML = html;
+    }
+
+    function updateHUDAndPanels() {
+      // Sync document.documentElement.lang cleanly!
+      document.documentElement.lang = (state.lang === 'vi') ? 'vi' : 'en-GB';
+      document.title = tStr('docTitle');
+
+      // Header text
+      dom.hdrTitle.textContent = tStr('hdrTitle');
+      dom.hdrUnitPill.textContent = tStr('hdrUnitPill');
+      dom.hdrSubtitle.textContent = tStr('hdrSubtitle');
+      dom.lblModeMale.textContent = tStr('modeMale');
+      dom.lblModeFemale.textContent = tStr('modeFemale');
+      dom.lblModePuberty.textContent = tStr('modePuberty');
+      dom.lblModeArcade.textContent = tStr('modeArcade');
+      dom.btnLang.textContent = tStr('langBtn');
+      dom.btnMute.textContent = soundMuted ? tStr('soundMuted') : tStr('soundOn');
+      dom.headerScoreChip.textContent = (state.arcadeActive ? state.arcadeScore : state.arcadeBestScore) + '/8';
+
+      // Camera & fallback text
+      dom.cam3D.textContent = tStr('cam3D');
+      dom.camFront.textContent = tStr('camFront');
+      dom.camTop.textContent = tStr('camTop');
+      dom.camReset.textContent = tStr('camReset');
+      dom.fallbackTitle.textContent = tStr('fallbackTitle');
+      dom.fallbackDesc.textContent = tStr('fallbackDesc');
+
+      // Drag hint bar (Hide "Click any 3D organ" hint during Arcade so pupils don't expect labels)
+      dom.hudDragHint.firstElementChild.textContent = tStr('dragHint');
+      dom.hudDragHint.children[2].textContent = tStr('zoomHint');
+      dom.hudClickHintText.textContent = tStr('clickOrganHint');
+      dom.hudClickHintWrap.classList.toggle('hidden', state.arcadeActive || state.mode === 'puberty');
+
+      // Mode pill styling
+      var modeBtns = [
+        { el: dom.btnModeMale, id: 'male' },
+        { el: dom.btnModeFemale, id: 'female' },
+        { el: dom.btnModePuberty, id: 'puberty' },
+        { el: dom.btnModeArcade, id: 'arcade' }
+      ];
+      for (var mb = 0; mb < modeBtns.length; mb++) {
+        var b = modeBtns[mb];
+        b.el.classList.remove('mode-pill-active', 'mode-pill-arcade-active');
+        if (state.mode === b.id) {
+          b.el.classList.add(b.id === 'arcade' ? 'mode-pill-arcade-active' : 'mode-pill-active');
+        }
+      }
+
+      // Panel visibility
+      dom.panelMale.classList.toggle('hidden', state.mode !== 'male' || state.arcadeActive);
+      dom.panelFemale.classList.toggle('hidden', state.mode !== 'female' || state.arcadeActive);
+      dom.panelPuberty.classList.toggle('hidden', state.mode !== 'puberty' || state.arcadeActive);
+      dom.panelArcade.classList.toggle('hidden', !state.arcadeActive);
+
+      // CRITICAL ANTI-SPOILER ENFORCEMENT:
+      // For the ENTIRE duration of state.arcadeActive === true, hide the entire Lower Explorer,
+      // all 3D organ name badges, info cards, and fertilisation phase spoilers!
+      dom.lowerExplorerSection.classList.toggle('hidden', state.arcadeActive);
+      dom.arcadeSpoilerBanner.classList.toggle('hidden', !state.arcadeActive);
+      dom.arcadeSpoilerBannerText.textContent = tStr('arcadeSpoilerBanner');
+
+      // HUD Labels
+      if (state.arcadeActive) {
+        dom.hudIcon.textContent = '🔒';
+        dom.hudSubLabel.textContent = tStr('hudSubArcade');
+        dom.hudMainTitle.textContent = tStr('hudTitleArcadePrefix') + (state.arcadeIndex + 1) + tStr('hudTitleArcadeMid');
+        dom.hudStatA.textContent = tStr('hudStatArcadeA');
+        dom.hudStatB.textContent = tStr('hudStatArcadeB');
+        dom.hudPhaseBadge.classList.add('hidden');
+      } else if (state.mode === 'male') {
+        var mOrg = ORGANS[state.selectedMaleOrgan];
+        dom.hudIcon.textContent = '🔵';
+        dom.hudSubLabel.textContent = tStr('hudSubClinical');
+        dom.hudMainTitle.textContent = tStr('hudTitleMale');
+        dom.hudStatA.textContent = tStr('hudStatSelected') + mOrg.name[state.lang];
+        dom.hudStatB.textContent = state.showSpermAnim ? tStr('hudStatSpermOn') : tStr('hudStatSpermOff');
+        dom.hudPhaseBadge.classList.add('hidden');
+      } else if (state.mode === 'female') {
+        var fOrg = ORGANS[state.selectedFemaleOrgan];
+        dom.hudIcon.textContent = '🟣';
+        dom.hudSubLabel.textContent = tStr('hudSubClinical');
+        dom.hudMainTitle.textContent = tStr('hudTitleFemale');
+        dom.hudStatA.textContent = tStr('hudStatSelected') + fOrg.name[state.lang];
+        dom.hudStatB.textContent = state.showFertAnim ? tStr('hudStatFertOn') : tStr('hudStatFertOff');
+        updateFertPhaseHud();
+      } else if (state.mode === 'puberty') {
+        var pLabelMap = { boys: tStr('pubBoys'), both: tStr('pubBoth'), girls: tStr('pubGirls') };
+        dom.hudIcon.textContent = '✨';
+        dom.hudSubLabel.textContent = tStr('hudSubPuberty');
+        dom.hudMainTitle.textContent = tStr('hudTitlePuberty');
+        dom.hudStatA.textContent = tStr('hudStatPubertyGroup') + pLabelMap[state.pubertyGroup];
+        dom.hudStatB.textContent = tStr('hudStatHormoneFlow');
+        dom.hudPhaseBadge.classList.add('hidden');
+      }
+
+      // Male panel content
+      dom.maleHeading.innerHTML = '<span>🔵</span><span>' + tStr('maleHeading') + '</span>';
+      dom.maleSubTag.textContent = tStr('maleSubTag');
+      dom.btnLblTestes.textContent = ORGANS.testes.name[state.lang];
+      dom.btnSubTestes.textContent = ORGANS.testes.shortSub[state.lang];
+      dom.btnLblSpermDuct.textContent = ORGANS.spermDuct.name[state.lang];
+      dom.btnSubSpermDuct.textContent = ORGANS.spermDuct.shortSub[state.lang];
+      dom.btnLblPenis.textContent = ORGANS.penis.name[state.lang];
+      dom.btnSubPenis.textContent = ORGANS.penis.shortSub[state.lang];
+      dom.lblToggleSperm.textContent = tStr('lblToggleSperm');
+      dom.pillToggleSperm.textContent = state.showSpermAnim ? tStr('stateOn') : tStr('stateOff');
+      dom.btnToggleSperm.classList.toggle('toggle-btn-on', state.showSpermAnim);
+
+      var mSel = ORGANS[state.selectedMaleOrgan];
+      dom.maleCardTag.textContent = tStr('cardTag');
+      dom.maleCardOrganChip.textContent = mSel.name[state.lang];
+      dom.maleCardDesc.textContent = mSel.desc[state.lang];
+      dom.maleCardCellNote.textContent = mSel.cellNote[state.lang];
+
+      var mBtns = document.querySelectorAll('.male-organ-btn');
+      for (var mi = 0; mi < mBtns.length; mi++) {
+        mBtns[mi].classList.toggle('organ-btn-active', mBtns[mi].getAttribute('data-organ') === state.selectedMaleOrgan);
+      }
+
+      // Female panel content
+      dom.femaleHeading.innerHTML = '<span>🟣</span><span>' + tStr('femaleHeading') + '</span>';
+      dom.femaleSubTag.textContent = tStr('femaleSubTag');
+      dom.btnLblOvaries.textContent = ORGANS.ovaries.name[state.lang];
+      dom.btnSubOvaries.textContent = ORGANS.ovaries.shortSub[state.lang];
+      dom.btnLblOviduct.textContent = ORGANS.oviduct.name[state.lang];
+      dom.btnSubOviduct.textContent = ORGANS.oviduct.shortSub[state.lang];
+      dom.btnLblUterus.textContent = ORGANS.uterus.name[state.lang];
+      dom.btnSubUterus.textContent = ORGANS.uterus.shortSub[state.lang];
+      dom.btnLblVagina.textContent = ORGANS.vagina.name[state.lang];
+      dom.btnSubVagina.textContent = ORGANS.vagina.shortSub[state.lang];
+      dom.lblToggleFert.textContent = tStr('lblToggleFert');
+      dom.pillToggleFert.textContent = state.showFertAnim ? tStr('stateOn') : tStr('stateOff');
+      dom.btnToggleFert.classList.toggle('toggle-btn-on', state.showFertAnim);
+
+      var fSel = ORGANS[state.selectedFemaleOrgan];
+      dom.femaleCardTag.textContent = tStr('cardTag');
+      dom.femaleCardOrganChip.textContent = fSel.name[state.lang];
+      dom.femaleCardDesc.textContent = fSel.desc[state.lang];
+      dom.femaleCardCellNote.textContent = fSel.cellNote[state.lang];
+
+      var fBtns = document.querySelectorAll('.female-organ-btn');
+      for (var fi = 0; fi < fBtns.length; fi++) {
+        fBtns[fi].classList.toggle('organ-btn-active', fBtns[fi].getAttribute('data-organ') === state.selectedFemaleOrgan);
+      }
+
+      // Puberty panel content
+      dom.pubertyHeading.innerHTML = '<span>✨</span><span>' + tStr('pubertyHeading') + '</span>';
+      dom.btnHormoneBurst.textContent = tStr('btnHormoneBurst');
+      dom.lblPubBoys.textContent = tStr('pubBoys');
+      dom.lblPubBoth.textContent = tStr('pubBoth');
+      dom.lblPubGirls.textContent = tStr('pubGirls');
+      dom.pubertyBrainTitle.textContent = tStr('pubertyBrainTitle');
+      dom.pubertyBrainText.textContent = tStr('pubertyBrainText');
+
+      var pBtns = document.querySelectorAll('.puberty-tab-btn');
+      for (var pi = 0; pi < pBtns.length; pi++) {
+        pBtns[pi].classList.toggle('puberty-tab-active', pBtns[pi].getAttribute('data-puberty') === state.pubertyGroup);
+      }
+      renderPubertyCards();
+
+      // Lower Explorer content (only populated/visible when NOT in arcade)
+      dom.tabLblAtlas.textContent = tStr('tabAtlas');
+      dom.tabLblCells.textContent = tStr('tabCells');
+      dom.tabLblBadges.textContent = tStr('tabBadges');
+      dom.lowerExplorerHint.textContent = tStr('lowerHint');
+      renderLowerAtlasCards();
+      renderComparisonTab();
+      renderBadgesTab();
+
+      // If Arcade is currently active, re-render active round text cleanly for bilingual toggle!
+      if (state.arcadeActive) {
+        renderArcadePanelContent();
+      }
+    }
+
+    // =========================================================================
+    // 7. 8-ROUND CLINICAL BIOLOGY QUIZ ARCADE ENGINE (STRICT ANTI-SPOILER)
+    // =========================================================================
+    function startArcadeRound(idx) {
+      state.mode = 'arcade';
+      state.arcadeActive = true; // LOCKED FOR ENTIRE 8-ROUND DURATION!
+      state.arcadeIndex = idx;
+      state.arcadeAnswered = false;
+      state.arcadeFinished = false;
+      state.fertCycle = 0.25;
+
+      var round = ARCADE_ROUNDS[idx];
+      applySceneVisibility();
+      setCameraSmooth(round.camPos, round.camLook);
+      updateHUDAndPanels();
+    }
+
+    function renderArcadePanelContent() {
+      dom.arcadeEyebrow.textContent = tStr('arcadeEyebrow');
+      dom.arcadeRoundTitle.textContent = tStr('arcadeRoundPrefix') + (state.arcadeIndex + 1) + tStr('arcadeRoundOf');
+      dom.arcadeScoreBadge.textContent = tStr('arcadeScorePrefix') + state.arcadeScore + ' / 8';
+      dom.arcadeStreakBadge.textContent = '🔥 ' + state.arcadeStreak;
+      dom.arcadeLockPill.textContent = tStr('arcadeLockPill');
+      dom.arcadeInspectTip.textContent = tStr('arcadeInspectTip');
+      dom.btnReplayArcade.textContent = tStr('arcadeReplayBtn');
+      dom.btnReturnFreeplay.textContent = tStr('arcadeReturnBtn');
+
+      // Render progress dots
+      var dotsHtml = '';
+      for (var d = 0; d < ARCADE_ROUNDS.length; d++) {
+        var dotCls = 'bg-slate-700 border-slate-600';
+        if (d < state.arcadeIndex) dotCls = 'bg-teal-400 border-teal-200';
+        else if (d === state.arcadeIndex && !state.arcadeFinished) dotCls = 'bg-amber-400 border-amber-200 scale-110';
+        else if (state.arcadeFinished) dotCls = 'bg-teal-400 border-teal-200';
+        dotsHtml += '<span class="h-2.5 flex-1 rounded-full border transition-all ' + dotCls + '"></span>';
+      }
+      dom.arcadeDots.innerHTML = dotsHtml;
+
+      if (state.arcadeFinished) {
+        dom.arcadeCaseBox.classList.add('hidden');
+        dom.arcadeSummaryBox.classList.remove('hidden');
+        if (state.arcadeScore >= 7) {
+          dom.summaryTrophy.textContent = '🏆';
+          dom.summaryRank.textContent = tStr('rankGold');
+        } else if (state.arcadeScore >= 5) {
+          dom.summaryTrophy.textContent = '🥈';
+          dom.summaryRank.textContent = tStr('rankSilver');
+        } else {
+          dom.summaryTrophy.textContent = '🔬';
+          dom.summaryRank.textContent = tStr('rankBronze');
+        }
+        dom.summaryText.textContent = tStr('summaryLine1') + state.arcadeScore + tStr('summaryLine2');
+        return;
+      }
+
+      dom.arcadeCaseBox.classList.remove('hidden');
+      dom.arcadeSummaryBox.classList.add('hidden');
+
+      var round = ARCADE_ROUNDS[state.arcadeIndex];
+      dom.arcadeClueText.textContent = round.clue[state.lang];
+
+      // Render 4 options
+      var optsHtml = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var i = 0; i < round.options.length; i++) {
+        var opt = round.options[i];
+        var cls = 'border-slate-600/70 bg-slate-800/85 text-sky-100 hover:border-amber-400/70';
+        if (state.arcadeAnswered) {
+          if (opt.id === round.correct) {
+            cls = 'border-emerald-400 bg-emerald-500/25 text-emerald-100';
+          } else if (opt.id === state.lastChosenOptId && opt.id !== round.correct) {
+            cls = 'border-rose-400 bg-rose-500/25 text-rose-100';
+          } else {
+            cls = 'border-slate-700 bg-slate-900/60 text-slate-400';
+          }
+        }
+        var disAttr = state.arcadeAnswered ? ' disabled' : '';
+        optsHtml += '<button data-opt="' + opt.id + '" type="button"' + disAttr + ' class="arcade-opt-btn tactile-btn w-full rounded-xl px-3.5 py-2.5 border text-left text-xs sm:text-sm font-semibold flex items-center gap-2.5 ' + cls + '">';
+        optsHtml += '  <span class="w-6 h-6 rounded-lg bg-slate-900/80 border border-sky-400/30 flex items-center justify-center text-xs font-bold shrink-0">' + letters[i] + '</span>';
+        optsHtml += '  <span>' + opt.text[state.lang] + '</span>';
+        optsHtml += '</button>';
+      }
+      dom.arcadeOptions.innerHTML = optsHtml;
+
+      var optBtns = dom.arcadeOptions.querySelectorAll('.arcade-opt-btn');
+      for (var ob = 0; ob < optBtns.length; ob++) {
+        optBtns[ob].addEventListener('click', function () {
+          handleArcadeAnswer(this.getAttribute('data-opt'));
+        });
+      }
+
+      if (state.arcadeAnswered) {
+        var wasRight = (state.lastChosenOptId === round.correct);
+        dom.arcadeFeedback.classList.remove('hidden');
+        dom.arcadeFeedback.className = 'rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1 ' +
+          (wasRight
+            ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-100'
+            : 'bg-rose-950/70 border-rose-400/50 text-rose-100');
+        dom.arcadeFeedback.innerHTML =
+          '<div class="font-bold">' + (wasRight ? tStr('feedbackCorrectTag') : tStr('feedbackWrongTag')) + '</div>' +
+          '<div>' + round.explain[state.lang] + '</div>';
+
+        dom.btnNextCase.classList.remove('hidden');
+        dom.btnNextCase.textContent = (state.arcadeIndex + 1 < ARCADE_ROUNDS.length)
+          ? tStr('arcadeNextBtn')
+          : tStr('arcadeFinishBtn');
+      } else {
+        dom.arcadeFeedback.classList.add('hidden');
+        dom.btnNextCase.classList.add('hidden');
+      }
+    }
+
+    function handleArcadeAnswer(chosenId) {
+      if (!state.arcadeActive || state.arcadeAnswered) return;
+      var round = ARCADE_ROUNDS[state.arcadeIndex];
+      state.arcadeAnswered = true;
+      state.lastChosenOptId = chosenId;
+
+      if (chosenId === round.correct) {
+        state.arcadeScore += 1;
+        state.arcadeStreak += 1;
+        playCorrect();
+      } else {
+        state.arcadeStreak = 0;
+        playWrong();
+      }
+      if (state.arcadeScore > state.arcadeBestScore) {
+        state.arcadeBestScore = state.arcadeScore;
+      }
+      // NOTE: state.arcadeActive REMAINS true! Lower Explorer & organ labels STAY STRICTLY HIDDEN!
+      dom.headerScoreChip.textContent = state.arcadeScore + '/8';
+      renderArcadePanelContent();
+    }
+
+    function showArcadeSummary() {
+      state.arcadeFinished = true;
+      state.progress.completedQuiz = true;
+      if (state.arcadeScore > state.arcadeBestScore) {
+        state.arcadeBestScore = state.arcadeScore;
+      }
+      playFanfare();
+      // Keep anti-spoiler lock active until user clicks "Back to 3D Explorer" or switches mode
+      renderArcadePanelContent();
+      renderBadgesTab();
+    }
+
+    // =========================================================================
+    // 8. INTERACTION HELPERS & EVENT LISTENERS
+    // =========================================================================
+    function selectOrgan(organId) {
+      if (state.arcadeActive) return;
+      var o = ORGANS[organId];
+      if (!o) return;
+      playSelect();
+      if (o.system === 'male') {
+        state.selectedMaleOrgan = organId;
+        state.progress.maleVisited[organId] = true;
+      } else {
+        state.selectedFemaleOrgan = organId;
+        state.progress.femaleVisited[organId] = true;
+      }
+      applySceneVisibility();
+      updateHUDAndPanels();
+    }
+
+    function switchMode(newMode) {
+      playClick();
+      if (newMode === 'arcade') {
+        state.arcadeScore = 0;
+        state.arcadeStreak = 0;
+        state.lastChosenOptId = null;
+        startArcadeRound(0);
+        return;
+      }
+      state.mode = newMode;
+      state.arcadeActive = false; // Unlock Explorer panels & organ labels!
+      if (newMode === 'female') {
+        state.progress.femaleVisited[state.selectedFemaleOrgan] = true;
+      } else if (newMode === 'puberty') {
+        state.progress.pubertyVisited[state.pubertyGroup] = true;
+      }
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+    }
+
+    function jumpToOrganFromAtlas(organId) {
+      var o = ORGANS[organId];
+      if (!o) return;
+      playSelect();
+      state.arcadeActive = false;
+      state.mode = o.system;
+      if (o.system === 'male') {
+        state.selectedMaleOrgan = organId;
+        state.progress.maleVisited[organId] = true;
+      } else {
+        state.selectedFemaleOrgan = organId;
+        state.progress.femaleVisited[organId] = true;
+      }
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Header mode buttons
+    dom.btnModeMale.addEventListener('click', function () { switchMode('male'); });
+    dom.btnModeFemale.addEventListener('click', function () { switchMode('female'); });
+    dom.btnModePuberty.addEventListener('click', function () { switchMode('puberty'); });
+    dom.btnModeArcade.addEventListener('click', function () { switchMode('arcade'); });
+
+    // Bilingual EN / VN Toggle
+    dom.btnLang.addEventListener('click', function () {
+      playClick();
+      state.lang = (state.lang === 'en') ? 'vi' : 'en';
+      updateHUDAndPanels();
+    });
+
+    // Audio Mute Toggle
+    dom.btnMute.addEventListener('click', function () {
+      soundMuted = !soundMuted;
+      dom.btnMute.textContent = soundMuted ? tStr('soundMuted') : tStr('soundOn');
+      if (!soundMuted) playClick();
+    });
+
+    // Camera Presets
+    dom.cam3D.addEventListener('click', function () { setCameraPreset('3d'); });
+    dom.camFront.addEventListener('click', function () { setCameraPreset('front'); });
+    dom.camTop.addEventListener('click', function () { setCameraPreset('top'); });
+    dom.camReset.addEventListener('click', function () { setCameraPreset('reset'); });
+
+    // Male organ buttons
+    var maleBtns = document.querySelectorAll('.male-organ-btn');
+    for (var mbi = 0; mbi < maleBtns.length; mbi++) {
+      maleBtns[mbi].addEventListener('click', function () {
+        selectOrgan(this.getAttribute('data-organ'));
+      });
+    }
+
+    // Male Microscope Sperm Toggle
+    dom.btnToggleSperm.addEventListener('click', function () {
+      if (state.arcadeActive) return;
+      state.showSpermAnim = !state.showSpermAnim;
+      if (state.showSpermAnim) {
+        state.progress.usedSpermAnim = true;
+        playPulse();
+      } else {
+        playClick();
+      }
+      applySceneVisibility();
+      updateHUDAndPanels();
+    });
+
+    // Female organ buttons
+    var femaleBtns = document.querySelectorAll('.female-organ-btn');
+    for (var fbi = 0; fbi < femaleBtns.length; fbi++) {
+      femaleBtns[fbi].addEventListener('click', function () {
+        selectOrgan(this.getAttribute('data-organ'));
+      });
+    }
+
+    // Female Ovum & Fertilisation Path Toggle
+    dom.btnToggleFert.addEventListener('click', function () {
+      if (state.arcadeActive) return;
+      state.showFertAnim = !state.showFertAnim;
+      if (state.showFertAnim) {
+        state.fertCycle = 0.02;
+        state.fertPhaseIndex = 0;
+        state.progress.usedFertAnim = true;
+        playPulse();
+      } else {
+        playClick();
+      }
+      applySceneVisibility();
+      updateHUDAndPanels();
+    });
+
+    // Puberty group toggles (Boys / Both / Girls)
+    var pubBtns = document.querySelectorAll('.puberty-tab-btn');
+    for (var pbi = 0; pbi < pubBtns.length; pbi++) {
+      pubBtns[pbi].addEventListener('click', function () {
+        if (state.arcadeActive) return;
+        playSelect();
+        state.pubertyGroup = this.getAttribute('data-puberty');
+        state.progress.pubertyVisited[state.pubertyGroup] = true;
+        state.hormoneBoost = 1.1;
+        applySceneVisibility();
+        updateHUDAndPanels();
+      });
+    }
+
+    // Puberty Send Hormone Pulse button
+    dom.btnHormoneBurst.addEventListener('click', function () {
+      if (state.arcadeActive) return;
+      playPulse();
+      state.hormoneBoost = 1.9;
+    });
+
+    // Arcade navigation buttons
+    dom.btnNextCase.addEventListener('click', function () {
+      playClick();
+      if (state.arcadeIndex + 1 < ARCADE_ROUNDS.length) {
+        startArcadeRound(state.arcadeIndex + 1);
+      } else {
+        showArcadeSummary();
+      }
+    });
+
+    dom.btnReplayArcade.addEventListener('click', function () {
+      playClick();
+      state.arcadeScore = 0;
+      state.arcadeStreak = 0;
+      state.lastChosenOptId = null;
+      startArcadeRound(0);
+    });
+
+    dom.btnReturnFreeplay.addEventListener('click', function () {
+      switchMode('male');
+    });
+
+    // Lower Explorer tabs
+    var expTabs = document.querySelectorAll('.explorer-tab');
+    for (var et = 0; et < expTabs.length; et++) {
+      expTabs[et].addEventListener('click', function () {
+        playClick();
+        var target = this.getAttribute('data-tab');
+        state.lowerTab = target;
+        for (var k = 0; k < expTabs.length; k++) {
+          expTabs[k].classList.remove('explorer-tab-active');
+          expTabs[k].classList.add('bg-slate-800/80', 'text-sky-100');
+        }
+        this.classList.add('explorer-tab-active');
+        this.classList.remove('bg-slate-800/80', 'text-sky-100');
+        dom.tabAtlas.classList.toggle('hidden', target !== 'atlas');
+        dom.tabCells.classList.toggle('hidden', target !== 'cells');
+        dom.tabBadges.classList.toggle('hidden', target !== 'badges');
+      });
+    }
+
+    // Lower Comparison Quick-Jump Action Buttons
+    dom.btnJumpSpermAnim.addEventListener('click', function () {
+      state.arcadeActive = false;
+      state.mode = 'male';
+      state.selectedMaleOrgan = 'spermDuct';
+      state.showSpermAnim = true;
+      state.progress.maleVisited.spermDuct = true;
+      state.progress.usedSpermAnim = true;
+      playPulse();
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    dom.btnJumpFertAnim.addEventListener('click', function () {
+      state.arcadeActive = false;
+      state.mode = 'female';
+      state.selectedFemaleOrgan = 'oviduct';
+      state.showFertAnim = true;
+      state.fertCycle = 0.02;
+      state.progress.femaleVisited.oviduct = true;
+      state.progress.usedFertAnim = true;
+      playPulse();
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    dom.btnJumpPubertyMode.addEventListener('click', function () {
+      switchMode('puberty');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Boot 3D Clinical Lab
+    initThree();
+    updateHUDAndPanels();
+  })();
+  </script>
+</body>
+</html>

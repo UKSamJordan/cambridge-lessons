@@ -1,0 +1,4032 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Solution Mixing, Pollution &amp; Recovery Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #ecfeff 0%, #f0fdf4 50%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.15);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.2);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.15);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Run-off Dose Range Slider */
+    input[type="range"].dose-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e 0%, #eab308 50%, #ef4444 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].dose-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #0d9488;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].dose-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 525px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #e0f2fe 0%, #ccfbf1 52%, #e0e7ff 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.85), 0 18px 38px -12px rgba(13, 148, 136, 0.25);
+      touch-action: none;
+      user-select: none;
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 410px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.94);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+    }
+
+    .chamber-pill-active {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.34);
+    }
+    .chamber-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    @keyframes xrayPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(192, 38, 211, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(192, 38, 211, 0); }
+    }
+    .xray-active-glow {
+      animation: xrayPulse 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-teal-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden shrink-0">
+          <img src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+               alt="School Logo"
+               class="w-full h-full object-contain p-1"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <div class="hidden w-full h-full items-center justify-center bg-gradient-to-br from-sky-500 to-teal-500 text-white text-xl">🧪</div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="hdr-unit-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-teal-100 text-teal-800 border border-teal-200">
+              Stage 5 Science • Unit 3.4 Solutions
+            </span>
+            <span id="hdr-mode-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+              3D Sandbox &amp; Arcade
+            </span>
+          </div>
+          <h1 id="hdr-title" class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Solution Mixing, Pollution &amp; Recovery Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Bilingual EN / VN Toggle -->
+        <button id="btn-lang" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-indigo-200"
+          aria-label="Switch language between English and Vietnamese">
+          <span id="lang-flag">🇬🇧</span>
+          <span id="lang-label">EN</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- Arcade Launcher -->
+        <button id="btn-arcade-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span>🎮</span>
+          <span id="arcade-toggle-text">Solutions Arcade</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/8</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-CHAMBER MODE SWITCHER (Hidden during Arcade Mode to prevent spoiler/distraction) -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-chamber-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky chamber-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0">⚖️</span>
+        <div class="min-w-0">
+          <div id="m1-tab-title" class="font-display font-bold text-sm leading-tight">1. Solubility &amp; Balance</div>
+          <div id="m1-tab-sub" class="text-[11px] opacity-90 truncate">Water vs Oil • 6 Solids</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0">🔬</span>
+        <div class="min-w-0">
+          <div id="m2-tab-title" class="font-display font-bold text-sm leading-tight">2. Particle Zoom Chamber</div>
+          <div id="m2-tab-sub" class="text-[11px] opacity-80 truncate">Uniform Solution vs Sediment</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0">🔥</span>
+        <div class="min-w-0">
+          <div id="m3-tab-title" class="font-display font-bold text-sm leading-tight">3. Two-Step Recovery</div>
+          <div id="m3-tab-sub" class="text-[11px] opacity-80 truncate">Filter Sand + Evaporate Salt</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-4" type="button" data-chamber="4"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0">🌊</span>
+        <div class="min-w-0">
+          <div id="m4-tab-title" class="font-display font-bold text-sm leading-tight">4. River Pollution Lab</div>
+          <div id="m4-tab-sub" class="text-[11px] opacity-80 truncate">Farm Run-off &amp; X-Ray Vision</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (STRICTLY HIDDEN during entire Arcade!) -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon">💧</span>
+                <span id="hud-primary-text">Water (100 g) • Ready to Mix</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-teal-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Balance: 100 g</span>
+              </div>
+            </div>
+
+            <!-- Neutral Arcade Lock Pill (Shown ONLY during Arcade) -->
+            <div id="hud-arcade-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span>🔒</span>
+              <span id="hud-arcade-lock-text">Lab Scan Active • Inspect 3D Model</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 transition">3D</button>
+              <button type="button" data-cam="front" id="cam-btn-front" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Front</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-sky-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2">🧪</div>
+            <h3 id="webgl-err-title" class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p id="webgl-err-body" class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Caption & Legend Strip (STRICTLY HIDDEN during entire Arcade!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-teal-700">Tip: Drag to spin the 3D bench from any angle!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 8-ROUND ARCADE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (STRICTLY HIDDEN during entire Arcade!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: SOLUBILITY & SOLVENT TESTER -->
+          <div id="controls-chamber-1" class="bg-white rounded-3xl p-5 border-2 border-sky-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="c1-heading" class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>⚖️</span> Solubility &amp; Solvent Tester
+              </h2>
+              <span id="c1-mass-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-base border border-sky-200">
+                100 g
+              </span>
+            </div>
+
+            <!-- Step 1: Choose Solvent -->
+            <div>
+              <div id="c1-solvent-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Step 1: Choose Solvent (Liquid)
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-solvent-water" type="button" data-solvent="water"
+                  class="solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-sky-600 text-white border-2 border-sky-600 font-bold text-xs text-left flex items-center gap-2">
+                  <span class="text-xl">💧</span>
+                  <div>
+                    <div id="solv-water-name">Water</div>
+                    <div id="solv-water-sub" class="text-[10px] opacity-90 font-medium">Universal Solvent (100 g)</div>
+                  </div>
+                </button>
+                <button id="btn-solvent-oil" type="button" data-solvent="oil"
+                  class="solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-200 font-bold text-xs text-left flex items-center gap-2">
+                  <span class="text-xl">🌻</span>
+                  <div>
+                    <div id="solv-oil-name">Cooking Oil</div>
+                    <div id="solv-oil-sub" class="text-[10px] opacity-80 font-medium">Oil Solvent (92 g)</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Step 2: Scoop 1 of 6 Solids -->
+            <div>
+              <div id="c1-solid-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Step 2: Scoop a Solid (+15 g)
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" data-solid="sugar" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">🍬</div>
+                  <div id="solid-lbl-sugar">Sugar</div>
+                </button>
+                <button type="button" data-solid="salt" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">🧂</div>
+                  <div id="solid-lbl-salt">Table Salt</div>
+                </button>
+                <button type="button" data-solid="coffee" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-amber-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">☕</div>
+                  <div id="solid-lbl-coffee">Instant Coffee</div>
+                </button>
+                <button type="button" data-solid="sand" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-amber-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">🏖️</div>
+                  <div id="solid-lbl-sand">River Sand</div>
+                </button>
+                <button type="button" data-solid="chalk" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">🪨</div>
+                  <div id="solid-lbl-chalk">Crushed Chalk</div>
+                </button>
+                <button type="button" data-solid="fertiliser" class="solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg leading-none mb-0.5">🌱</div>
+                  <div id="solid-lbl-fertiliser">Soluble Fertiliser</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Step 3: Stir & Reset -->
+            <div class="grid grid-cols-3 gap-2 pt-0.5">
+              <button id="btn-stir-beaker" type="button"
+                class="col-span-2 btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-display font-semibold text-sm sm:text-base flex items-center justify-center gap-2">
+                <span>🥄</span>
+                <span id="c1-stir-text">Stir Beaker</span>
+              </button>
+              <button id="btn-reset-m1" type="button"
+                class="btn-chunky py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-200 font-bold text-xs flex items-center justify-center gap-1">
+                <span>🔄</span>
+                <span id="c1-reset-text">Reset</span>
+              </button>
+            </div>
+
+            <!-- Live Mass Conservation Readout Card -->
+            <div class="bg-slate-900 text-emerald-300 rounded-2xl p-3.5 border-2 border-slate-700 shadow-inner">
+              <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-1">
+                <span id="c1-bal-title">Digital Mass Balance</span>
+                <span id="c1-bal-status" class="text-sky-300">Mass Conserved!</span>
+              </div>
+              <div id="c1-mass-equation" class="font-mono text-base sm:text-lg font-bold tracking-wide text-emerald-300">
+                100 g + 0 g = 100 g
+              </div>
+              <div id="c1-mass-sub" class="text-[11px] text-slate-300 mt-0.5">
+                Solvent (100 g) + Solid (0 g) = Total Mass (100 g)
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 2 CONTROLS: PARTICLE ZOOM CHAMBER -->
+          <div id="controls-chamber-2" class="hidden bg-white rounded-3xl p-5 border-2 border-indigo-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="c2-heading" class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🔬</span> Particle Zoom Chamber
+              </h2>
+              <span id="c2-state-badge" class="px-3 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-display font-bold text-xs sm:text-sm border border-indigo-200">
+                Uniform Solution
+              </span>
+            </div>
+
+            <!-- Compare Model Buttons -->
+            <div>
+              <div id="c2-model-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Select Microscopic View
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-pzoom-solution" type="button" data-pmodel="solution"
+                  class="pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-left">
+                  <div class="text-lg mb-0.5">✨</div>
+                  <div id="c2-opt-sol">Uniform Solution</div>
+                  <div id="c2-opt-sol-sub" class="text-[10px] opacity-90 font-normal">Salt / Sugar evenly dispersed</div>
+                </button>
+                <button id="btn-pzoom-suspension" type="button" data-pmodel="suspension"
+                  class="pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-200 font-bold text-xs text-left">
+                  <div class="text-lg mb-0.5">🪨</div>
+                  <div id="c2-opt-insol">Insoluble Suspension</div>
+                  <div id="c2-opt-insol-sub" class="text-[10px] opacity-80 font-normal">Sand / Chalk clusters sink</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Interactive Particle Tools -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="btn-shake-particles" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span>🌀</span>
+                <span id="c2-shake-text">Swirl / Shake Beaker</span>
+              </button>
+              <button id="btn-glow-solute" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border-2 border-amber-300 font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span>💡</span>
+                <span id="c2-glow-text">Solute Glow: ON</span>
+              </button>
+            </div>
+
+            <!-- Water Temperature Speed Toggle -->
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div id="c2-temp-lbl" class="text-xs font-bold text-slate-800">Water Temperature</div>
+                <div id="c2-temp-note" class="text-[11px] text-slate-500">Warm water particles move faster!</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button id="btn-temp-cool" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white">❄️ Cool</button>
+                <button id="btn-temp-warm" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">🔥 Warm</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: TWO-STEP RECOVERY BENCH -->
+          <div id="controls-chamber-3" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="c3-heading" class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🔥</span> Two-Step Recovery Bench
+              </h2>
+              <span id="c3-phase-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs sm:text-sm border border-emerald-200">
+                Mixed Beaker
+              </span>
+            </div>
+
+            <!-- Progress Step Pills -->
+            <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
+              <div id="c3-pill-0" class="py-1.5 px-2 rounded-xl bg-sky-100 text-sky-900 border border-sky-300">1. Salt + Sand</div>
+              <div id="c3-pill-1" class="py-1.5 px-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200">2. Filter Sand</div>
+              <div id="c3-pill-2" class="py-1.5 px-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200">3. Evaporate Salt</div>
+            </div>
+
+            <!-- Step 1 & Step 2 Buttons -->
+            <div class="space-y-2.5">
+              <button id="btn-m3-filter" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white font-display font-semibold text-sm sm:text-base flex items-center justify-center gap-2">
+                <span>🔽</span>
+                <span id="c3-filter-btn-text">Step 1: Pour Through Filter Funnel</span>
+              </button>
+
+              <button id="btn-m3-evaporate" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-display font-semibold text-sm sm:text-base flex items-center justify-center gap-2">
+                <span>🔥</span>
+                <span id="c3-evap-btn-text">Step 2: Switch On Gentle Heater</span>
+              </button>
+
+              <button id="btn-m3-reset" type="button"
+                class="w-full btn-chunky py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5">
+                <span>🔄</span>
+                <span id="c3-reset-btn-text">Reset Salt + Sand + Water Mixture</span>
+              </button>
+            </div>
+
+            <!-- Live Bench Tracker -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="bg-amber-50/80 rounded-2xl p-3 border border-amber-200">
+                <div id="c3-res-lbl" class="font-bold text-amber-900">Filter Paper Residue</div>
+                <div id="c3-res-val" class="text-slate-600 mt-0.5 font-semibold">Waiting to pour...</div>
+              </div>
+              <div class="bg-rose-50/80 rounded-2xl p-3 border border-rose-200">
+                <div id="c3-crys-lbl" class="font-bold text-rose-900">Evaporating Dish</div>
+                <div id="c3-crys-val" class="text-slate-600 mt-0.5 font-semibold">Empty dish</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 4 CONTROLS: RIVER POLLUTION SIMULATOR -->
+          <div id="controls-chamber-4" class="hidden bg-white rounded-3xl p-5 border-2 border-teal-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="c4-heading" class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span>🌊</span> River Pollution Simulator
+              </h2>
+              <span id="c4-river-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs sm:text-sm border border-emerald-200">
+                Clean River
+              </span>
+            </div>
+
+            <!-- Farm Chemical Toggles -->
+            <div>
+              <div id="c4-chem-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Step 1: Farmland Chemicals
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-toggle-fert" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>🌱</span>
+                  <span id="c4-fert-text">Fertilisers: ON</span>
+                </button>
+                <button id="btn-toggle-pest" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-fuchsia-600 text-white border-2 border-fuchsia-600 font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span>🐛</span>
+                  <span id="c4-pest-text">Pesticides: ON</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Dose Level Slider -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold text-slate-600">
+                <span id="c4-dose-lbl">Chemical Dose on Slope</span>
+                <span id="c4-dose-val" class="text-rose-600">Heavy Excess</span>
+              </div>
+              <input id="dose-slider" type="range" min="0" max="100" step="10" value="80" class="dose-slider" aria-label="Farmland chemical dose percentage" />
+            </div>
+
+            <!-- Rain + Chemical X-Ray Vision -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="btn-trigger-rain" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span id="c4-rain-icon">🌧️</span>
+                <span id="c4-rain-text">Trigger Rainfall</span>
+              </button>
+              <button id="btn-xray-vision" type="button"
+                class="btn-chunky py-3 px-4 rounded-2xl bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-950 border-2 border-fuchsia-300 font-display font-semibold text-sm flex items-center justify-center gap-2">
+                <span>🔬</span>
+                <span id="c4-xray-text">Chemical X-Ray: OFF</span>
+              </button>
+            </div>
+
+            <!-- River Health Bar + Reset -->
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span id="c4-health-lbl" class="text-slate-700">Aquatic Life Health</span>
+                <span id="c4-health-pct" class="text-emerald-700">100%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="c4-health-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 100%;"></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span id="c4-health-note" class="text-[11px] text-slate-600">Fish swimming freely; river is clean.</span>
+                <button id="btn-reset-river" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-700 shrink-0">
+                  🔄 <span id="c4-reset-text">Reset</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (Hidden during Arcade!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-teal-50 via-white to-sky-50 rounded-3xl p-5 border-2 border-teal-200 shadow-md">
+            <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+              <span id="secret-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-teal-600 text-white">
+                Science Secret
+              </span>
+              <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                Water: The Universal Solvent
+              </h3>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Scoop any solid into the beaker and press Stir! Soluble solids break into tiny particles that spread evenly through water without disappearing — notice the digital balance mass stays conserved!
+            </p>
+          </div>
+        </div>
+
+        <!-- MODE 5: 8-ROUND SOLUTIONS & POLLUTION ARCADE PANEL (Replaces Sandbox Panel during Arcade!) -->
+        <div id="arcade-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="arcade-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Round 1 of 8
+              </span>
+              <h2 id="arcade-panel-title" class="font-display text-xl font-bold text-slate-900 mt-1">
+                🏆 Solutions &amp; Pollution Arcade
+              </h2>
+            </div>
+            <div class="text-right">
+              <div id="arcade-score-lbl" class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="arcade-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 8</div>
+            </div>
+          </div>
+
+          <!-- 8 Progress Dots -->
+          <div id="arcade-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="arcade-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/85 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span>🔎</span>
+                <span id="arcade-clue-lbl">Lab Observation Clue</span>
+              </div>
+              <p id="arcade-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="arcade-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Shown only after submitting an answer) -->
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="arcade-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="arcade-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-arcade-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-arcade-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white font-display font-bold text-sm">
+                Next Challenge ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary -->
+          <div id="arcade-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl">🏆</div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Solution Scientist!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span id="summary-score-lbl" class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">8 / 8</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-arcade-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm">
+                🔁 Play Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-sm">
+                🧪 Explore Free-Play Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE DURATION OF state.arcadeActive === true!) -->
+    <section id="lower-explorer" class="bg-white rounded-3xl border-2 border-slate-200/80 shadow-lg overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" id="lower-tab-explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🔬 Explore Unit 3.4 Key Ideas
+          </button>
+          <button type="button" data-tab="compare" id="lower-tab-compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            📊 Solubility &amp; Recovery Fair Test
+          </button>
+          <button type="button" data-tab="challenge" id="lower-tab-challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🎮 Arcade Mission Hub
+          </button>
+        </div>
+        <span id="lower-curriculum-tag" class="text-xs font-semibold text-slate-500">Cambridge Primary Stage 5 • Unit 3.4 Solutions</span>
+      </div>
+
+      <!-- TAB 1: EXPLORE -->
+      <div id="tab-panel-explore" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-sky-50/75 border border-sky-200 p-4 space-y-2">
+          <div class="text-2xl">🧪</div>
+          <h3 id="exp-c1-title" class="font-display font-bold text-base text-sky-950">Solute + Solvent = Solution</h3>
+          <p id="exp-c1-body" class="text-xs text-slate-700 leading-relaxed">
+            A <strong>soluble</strong> solid (the <strong>solute</strong>, like sugar or salt) dissolves in a liquid (the <strong>solvent</strong>, usually water) to form a uniform, transparent <strong>solution</strong>. Water is called the <em>universal solvent</em>, but solids behave differently in other solvents such as cooking oil!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-indigo-50/75 border border-indigo-200 p-4 space-y-2">
+          <div class="text-2xl">⚖️</div>
+          <h3 id="exp-c2-title" class="font-display font-bold text-base text-indigo-950">Particles Stay &amp; Mass Is Conserved</h3>
+          <p id="exp-c2-body" class="text-xs text-slate-700 leading-relaxed">
+            Dissolved solids do <strong>not</strong> vanish! Solute particles spread evenly into the spaces between solvent particles. That is why <strong>100 g of water + 15 g of sugar = 115 g</strong> on the digital balance!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-4 space-y-2">
+          <div class="text-2xl">🔥</div>
+          <h3 id="exp-c3-title" class="font-display font-bold text-base text-emerald-950">Two-Step Reversible Recovery</h3>
+          <p id="exp-c3-body" class="text-xs text-slate-700 leading-relaxed">
+            Use a <strong>filter funnel</strong> to trap insoluble sand (residue) while salty water (filtrate) drips through. Then gently <strong>evaporate</strong> the liquid water into water vapour so solid salt crystals grow back!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-fuchsia-50/75 border border-fuchsia-200 p-4 space-y-2">
+          <div class="text-2xl">🌊</div>
+          <h3 id="exp-c4-title" class="font-display font-bold text-base text-fuchsia-950">Invisible Dissolved Pollution</h3>
+          <p id="exp-c4-body" class="text-xs text-slate-700 leading-relaxed">
+            Clear-looking water is not always clean! Rain dissolves soluble farm <strong>fertilisers</strong> and <strong>pesticides</strong> into invisible solutions that wash into rivers and harm fish and aquatic plants.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE -->
+      <div id="tab-panel-compare" class="hidden p-5 space-y-5">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th id="tbl-h1" class="p-3 rounded-tl-xl font-bold">Solid Tested (15 g)</th>
+                <th id="tbl-h2" class="p-3 font-bold">In Water (100 g)</th>
+                <th id="tbl-h3" class="p-3 font-bold">In Cooking Oil (92 g)</th>
+                <th id="tbl-h4" class="p-3 rounded-tr-xl font-bold">Best Separation Method (from Water)</th>
+              </tr>
+            </thead>
+            <tbody id="compare-table-body" class="divide-y divide-slate-200">
+              <!-- Rendered dynamically for clean EN/VN switching -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-indigo-200 bg-indigo-50/55 p-4">
+            <h4 id="cmp-box1-title" class="font-display font-bold text-indigo-950 mb-1.5">🔽 Filtration vs 🔥 Evaporation</h4>
+            <ul id="cmp-box1-list" class="text-xs text-slate-700 space-y-1.5 list-disc pl-4"></ul>
+          </div>
+          <div class="rounded-2xl border border-teal-200 bg-teal-50/55 p-4">
+            <h4 id="cmp-box2-title" class="font-display font-bold text-teal-950 mb-1.5">🧪 Fair Test Rules</h4>
+            <ul id="cmp-box2-list" class="text-xs text-slate-700 space-y-1.5 list-disc pl-4"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHALLENGE LAUNCHER -->
+      <div id="tab-panel-challenge" class="hidden p-5 flex flex-col md:flex-row items-center justify-between gap-5">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+            <span>🛡️</span>
+            <span id="hub-anti-badge">Strict Anti-Spoiler Lab Mode Enabled</span>
+          </div>
+          <h3 id="hub-title" class="font-display text-2xl font-bold text-slate-900">Ready for the 8-Round Solutions &amp; Pollution Arcade?</h3>
+          <p id="hub-desc" class="text-sm text-slate-600 leading-relaxed">
+            Inspect live 3D experiments across all four lab stations! While the Arcade is running, every answer readout, study card, and caption hides automatically so you prove your real scientific thinking.
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1 text-xs font-bold">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              <span id="hub-best-lbl">Best Score:</span>
+              <span id="best-score-val" class="text-amber-600 ml-1">0 / 8</span>
+            </span>
+            <span id="hub-topics-pill" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              Topics: Solubility • Solute &amp; Solvent • Mass • Recovery • River Pollution
+            </span>
+          </div>
+        </div>
+        <button id="btn-launch-arcade-lower" type="button"
+          class="btn-chunky shrink-0 px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-lg flex items-center gap-2">
+          <span>🚀</span>
+          <span id="hub-start-btn">Start 8-Round Arcade</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. BILINGUAL DICTIONARY (Strict British English & Vietnamese)
+       ========================================================================= */
+    var I18N = {
+      en: {
+        htmlLang: 'en-GB',
+        langFlag: '🇬🇧',
+        langLabel: 'EN',
+        hdrUnit: 'Stage 5 Science • Unit 3.4 Solutions',
+        hdrMode: '3D Sandbox & Arcade',
+        hdrTitle: '3D Solution Mixing, Pollution & Recovery Lab',
+        soundOn: 'Sound On',
+        soundOff: 'Muted',
+        arcadeTogglePlay: 'Solutions Arcade',
+        arcadeToggleActive: 'Exit Arcade',
+        m1Title: '1. Solubility & Balance',
+        m1Sub: 'Water vs Oil • 6 Solids',
+        m2Title: '2. Particle Zoom Chamber',
+        m2Sub: 'Uniform Solution vs Sediment',
+        m3Title: '3. Two-Step Recovery',
+        m3Sub: 'Filter Sand + Evaporate Salt',
+        m4Title: '4. River Pollution Lab',
+        m4Sub: 'Farm Run-off & X-Ray Vision',
+        arcadeLockText: 'Lab Scan Active • Inspect 3D Model',
+        cam3d: '3D',
+        camFront: 'Front',
+        camTop: 'Top',
+        camReset: '↺ Reset',
+        dragHint: '🖱️ Drag to Orbit • Scroll to Zoom',
+        legendTip: 'Tip: Drag to spin the 3D bench from any angle!',
+        webglTitle: '3D Graphics Need WebGL',
+        webglBody: 'Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.',
+        c1Heading: '⚖️ Solubility & Solvent Tester',
+        c1SolventLbl: 'Step 1: Choose Solvent (Liquid)',
+        solvWaterName: 'Water',
+        solvWaterSub: 'Universal Solvent (100 g)',
+        solvOilName: 'Cooking Oil',
+        solvOilSub: 'Oil Solvent (92 g)',
+        c1SolidLbl: 'Step 2: Scoop a Solid (+15 g)',
+        c1StirText: 'Stir Beaker',
+        c1StirringText: 'Stirring...',
+        c1ResetText: 'Reset',
+        c1BalTitle: 'Digital Mass Balance',
+        c1BalStatus: 'Mass Conserved!',
+        solids: {
+          sugar: 'Sugar',
+          salt: 'Table Salt',
+          coffee: 'Instant Coffee',
+          sand: 'River Sand',
+          chalk: 'Crushed Chalk',
+          fertiliser: 'Soluble Fertiliser'
+        },
+        c2Heading: '🔬 Particle Zoom Chamber',
+        c2ModelLbl: 'Select Microscopic View',
+        c2OptSol: 'Uniform Solution',
+        c2OptSolSub: 'Salt / Sugar evenly dispersed',
+        c2OptInsol: 'Insoluble Suspension',
+        c2OptInsolSub: 'Sand / Chalk clusters sink',
+        c2ShakeText: 'Swirl / Shake Beaker',
+        c2GlowOn: 'Solute Glow: ON',
+        c2GlowOff: 'Solute Glow: OFF',
+        c2TempLbl: 'Water Temperature',
+        c2TempNote: 'Warm water particles move faster!',
+        c2Cool: '❄️ Cool',
+        c2Warm: '🔥 Warm',
+        c3Heading: '🔥 Two-Step Recovery Bench',
+        c3Pill0: '1. Salt + Sand',
+        c3Pill1: '2. Filter Sand',
+        c3Pill2: '3. Evaporate Salt',
+        c3FilterBtn: 'Step 1: Pour Through Filter Funnel',
+        c3FilteringBtn: 'Filtering Sand Residue...',
+        c3EvapBtn: 'Step 2: Switch On Gentle Heater',
+        c3EvapingBtn: 'Evaporating Water Vapour...',
+        c3ResetBtn: 'Reset Salt + Sand + Water Mixture',
+        c3ResLbl: 'Filter Paper Residue',
+        c3CrysLbl: 'Evaporating Dish',
+        c3Phase0: 'Mixed Beaker',
+        c3Phase1: 'Filtering...',
+        c3Phase2: 'Sand Trapped!',
+        c3Phase3: 'Evaporating...',
+        c3Phase4: 'Salt Recovered!',
+        c3ResWait: 'Waiting to pour...',
+        c3ResTrapped: 'Wet sand trapped (insoluble)',
+        c3CrysEmpty: 'Empty dish',
+        c3CrysReady: 'Clear salty filtrate ready',
+        c3CrysGrowing: 'Water vapour rising...',
+        c3CrysDone: 'Sparkling salt crystals!',
+        c4Heading: '🌊 River Pollution Simulator',
+        c4ChemLbl: 'Step 1: Farmland Chemicals',
+        c4FertOn: 'Fertilisers: ON',
+        c4FertOff: 'Fertilisers: OFF',
+        c4PestOn: 'Pesticides: ON',
+        c4PestOff: 'Pesticides: OFF',
+        c4DoseLbl: 'Chemical Dose on Slope',
+        c4DoseClean: 'Clean Farm (0%)',
+        c4DoseMod: 'Moderate Dose',
+        c4DoseHeavy: 'Heavy Excess',
+        c4RainStart: 'Trigger Rainfall',
+        c4RainStop: 'Stop Rainfall',
+        c4XrayOn: 'Chemical X-Ray: ON',
+        c4XrayOff: 'Chemical X-Ray: OFF',
+        c4HealthLbl: 'Aquatic Life Health',
+        c4Reset: 'Reset',
+        c4RiverClean: 'Clean River',
+        c4RiverLookClear: 'Looks Clear (Hidden Run-off!)',
+        c4RiverHarm: 'Polluted Run-off!',
+        c4NoteClean: 'Fish swimming freely; river water is clean and healthy.',
+        c4NoteHidden: 'River looks crystal-clear, but dissolved chemicals are entering! Try X-Ray Vision!',
+        c4NoteHarm: 'Excess dissolved fertilisers & pesticides stress fish and dull aquatic plants!',
+        secretBadge: 'Science Secret',
+        arcadeTitle: '🏆 Solutions & Pollution Arcade',
+        arcadeScoreLbl: 'SCORE',
+        arcadeClueLbl: 'Lab Observation Clue',
+        arcadeBackBtn: '← Back to Sandbox',
+        arcadeNextBtn: 'Next Challenge ➔',
+        arcadeFinishBtn: 'See Final Trophy ➔',
+        summaryScoreLbl: 'Final Score:',
+        summaryReplay: '🔁 Play Again',
+        summarySandbox: '🧪 Explore Free-Play Lab',
+        lowerExplore: '🔬 Explore Unit 3.4 Key Ideas',
+        lowerCompare: '📊 Solubility & Recovery Fair Test',
+        lowerChallenge: '🎮 Arcade Mission Hub',
+        lowerTag: 'Cambridge Primary Stage 5 • Unit 3.4 Solutions',
+        expC1Title: 'Solute + Solvent = Solution',
+        expC1Body: 'A <strong>soluble</strong> solid (the <strong>solute</strong>, like sugar or salt) dissolves in a liquid (the <strong>solvent</strong>, usually water) to form a uniform, transparent <strong>solution</strong>. Water is called the <em>universal solvent</em>, yet solids behave differently in other solvents such as cooking oil!',
+        expC2Title: 'Particles Stay & Mass Is Conserved',
+        expC2Body: 'Dissolved solids do <strong>not</strong> vanish! Solute particles spread evenly into the spaces between solvent particles. That is why <strong>100 g of water + 15 g of sugar = 115 g</strong> on the digital balance!',
+        expC3Title: 'Two-Step Reversible Recovery',
+        expC3Body: 'Use a <strong>filter funnel</strong> to trap insoluble sand (residue) while salty water (filtrate) drips through. Then gently <strong>evaporate</strong> the liquid water into water vapour so solid salt crystals grow back!',
+        expC4Title: 'Invisible Dissolved Pollution',
+        expC4Body: 'Clear-looking water is not always clean! Rain dissolves soluble farm <strong>fertilisers</strong> and <strong>pesticides</strong> into invisible solutions that wash into rivers and harm fish and aquatic plants.',
+        tblH1: 'Solid Tested (15 g)',
+        tblH2: 'In Water (100 g)',
+        tblH3: 'In Cooking Oil (92 g)',
+        tblH4: 'Best Separation Method (from Water)',
+        cmpBox1Title: '🔽 Filtration vs 🔥 Evaporation',
+        cmpBox1Items: [
+          '<strong>Filtration:</strong> Separates an <strong>insoluble</strong> solid (like river sand or chalk) from water. Solid stays on the filter paper as residue.',
+          '<strong>Evaporation:</strong> Recovers a <strong>soluble</strong> solid (like table salt) from a solution. Liquid water turns into invisible water vapour and solid crystals remain!'
+        ],
+        cmpBox2Title: '🧪 Fair Test Rules for Solubility',
+        cmpBox2Items: [
+          'Keep the <strong>volume of solvent</strong> (100 ml), <strong>mass of solid</strong> (15 g), <strong>temperature</strong>, and <strong>stirring time</strong> the same.',
+          'Change <strong>only one variable</strong> at a time — either the type of solid or the type of solvent (water vs cooking oil).'
+        ],
+        hubAntiBadge: 'Strict Anti-Spoiler Lab Mode Enabled',
+        hubTitle: 'Ready for the 8-Round Solutions & Pollution Arcade?',
+        hubDesc: 'Inspect live 3D experiments across all four lab stations! While the Arcade is running, every answer readout, study card, and caption hides automatically so you prove your real scientific thinking.',
+        hubBestLbl: 'Best Score:',
+        hubTopicsPill: 'Topics: Solubility • Solute & Solvent • Mass • Recovery • River Pollution',
+        hubStartBtn: 'Start 8-Round Arcade',
+        tblRows: [
+          ['🍬 Sugar', '✅ Soluble (clear colourless solution)', '❌ Insoluble (sinks to bottom)', '🔥 Evaporation'],
+          ['🧂 Table Salt', '✅ Soluble (clear colourless solution)', '❌ Insoluble (sinks to bottom)', '🔥 Evaporation'],
+          ['☕ Instant Coffee', '✅ Soluble (uniform transparent brown)', '❌ Insoluble (clumps & sinks)', '🔥 Evaporation'],
+          ['🏖️ River Sand', '❌ Insoluble (sinks as sediment)', '❌ Insoluble (sinks as sediment)', '🔽 Filtration'],
+          ['🪨 Crushed Chalk', '❌ Insoluble (cloudy then settles)', '❌ Insoluble (settles at bottom)', '🔽 Filtration'],
+          ['🌱 Soluble Fertiliser', '✅ Soluble (uniform faint tint)', '❌ Insoluble (sinks to bottom)', '🔥 Evaporation']
+        ]
+      },
+      vi: {
+        htmlLang: 'vi',
+        langFlag: '🇻🇳',
+        langLabel: 'VN',
+        hdrUnit: 'Khoa học Lớp 4 (Stage 5) • Bài 3.4 Dung dịch',
+        hdrMode: 'Phòng thí nghiệm 3D & Đấu trường',
+        hdrTitle: 'Phòng Thí Nghiệm 3D: Dung Dịch, Ô Nhiễm & Tách Chất',
+        soundOn: 'Bật âm thanh',
+        soundOff: 'Tắt tiếng',
+        arcadeTogglePlay: 'Đấu trường Dung dịch',
+        arcadeToggleActive: 'Thoát Đấu trường',
+        m1Title: '1. Độ Tan & Cân Điện Tử',
+        m1Sub: 'Nước vs Dầu ăn • 6 Chất rắn',
+        m2Title: '2. Buồng Phóng Đại Hạt',
+        m2Sub: 'Dung dịch đồng nhất vs Cặn lắng',
+        m3Title: '3. Bàn Tách Chất 2 Bước',
+        m3Sub: 'Lọc Cát + Làm Bay Hơi Thu Muối',
+        m4Title: '4. Mô Phỏng Ô Nhiễm Sông',
+        m4Sub: 'Nước chảy tràn & Tia X Hóa chất',
+        arcadeLockText: 'Đang Quét Thí Nghiệm • Hãy Quan Sát Mô Hình 3D',
+        cam3d: '3D',
+        camFront: 'Mặt trước',
+        camTop: 'Từ trên',
+        camReset: '↺ Đặt lại',
+        dragHint: '🖱️ Kéo để xoay 3D • Cuộn để phóng to',
+        legendTip: 'Mẹo: Kéo xoay mô hình 3D để quan sát kỹ mọi góc độ!',
+        webglTitle: 'Đồ họa 3D cần WebGL',
+        webglBody: 'Trình duyệt của bạn chưa bật WebGL. Hãy tải lại trang hoặc dùng Chrome, Edge hay Safari có bật tăng tốc phần cứng.',
+        c1Heading: '⚖️ Thử Nghiệm Độ Tan & Dung Môi',
+        c1SolventLbl: 'Bước 1: Chọn Dung môi (Chất lỏng)',
+        solvWaterName: 'Nước',
+        solvWaterSub: 'Dung môi phổ biến (100 g)',
+        solvOilName: 'Dầu ăn',
+        solvOilSub: 'Dung môi dầu (92 g)',
+        c1SolidLbl: 'Bước 2: Múc 1 Chất rắn (+15 g)',
+        c1StirText: 'Khuấy Cốc Thí Nghiệm',
+        c1StirringText: 'Đang khuấy...',
+        c1ResetText: 'Làm mới',
+        c1BalTitle: 'Cân Khối Lượng Điện Tử',
+        c1BalStatus: 'Bảo toàn khối lượng!',
+        solids: {
+          sugar: 'Đường',
+          salt: 'Muối ăn',
+          coffee: 'Cà phê hòa tan',
+          sand: 'Cát sông',
+          chalk: 'Phấn nghiền',
+          fertiliser: 'Phân bón hòa tan'
+        },
+        c2Heading: '🔬 Buồng Phóng Đại Hạt 3D',
+        c2ModelLbl: 'Chọn Chế Độ Quan Sát Vi Mô',
+        c2OptSol: 'Dung dịch đồng nhất',
+        c2OptSolSub: 'Hạt muối / đường phân tán đều',
+        c2OptInsol: 'Hỗn dịch không tan',
+        c2OptInsolSub: 'Cụm cát / phấn nặng lắng đáy',
+        c2ShakeText: 'Khuấy / Lắc Cốc',
+        c2GlowOn: 'Phát sáng Chất tan: BẬT',
+        c2GlowOff: 'Phát sáng Chất tan: TẮT',
+        c2TempLbl: 'Nhiệt độ nước',
+        c2TempNote: 'Hạt nước ấm chuyển động nhanh hơn!',
+        c2Cool: '❄️ Mát',
+        c2Warm: '🔥 Ấm',
+        c3Heading: '🔥 Bàn Thu Hồi 2 Bước',
+        c3Pill0: '1. Muối + Cát',
+        c3Pill1: '2. Lọc Cát',
+        c3Pill2: '3. Bay hơi thu Muối',
+        c3FilterBtn: 'Bước 1: Đổ Qua Phễu Lọc',
+        c3FilteringBtn: 'Đang lọc cặn cát...',
+        c3EvapBtn: 'Bước 2: Bật Đèn Đun Nhẹ',
+        c3EvapingBtn: 'Nước đang bay hơi...',
+        c3ResetBtn: 'Làm lại Hỗn hợp Muối + Cát + Nước',
+        c3ResLbl: 'Bã trên Giấy lọc',
+        c3CrysLbl: 'Chén Bay hơi',
+        c3Phase0: 'Hỗn hợp ban đầu',
+        c3Phase1: 'Đang lọc...',
+        c3Phase2: 'Đã giữ lại Cát!',
+        c3Phase3: 'Đang bay hơi...',
+        c3Phase4: 'Đã thu hồi Muối!',
+        c3ResWait: 'Chờ đổ qua phễu...',
+        c3ResTrapped: 'Cát ướt bị giữ lại (không tan)',
+        c3CrysEmpty: 'Chén còn trống',
+        c3CrysReady: 'Nước muối lọc trong sẵn sàng',
+        c3CrysGrowing: 'Hơi nước đang bốc lên...',
+        c3CrysDone: 'Tinh thể muối trắng lấp lánh!',
+        c4Heading: '🌊 Mô Phỏng Ô Nhiễm Dòng Sông',
+        c4ChemLbl: 'Bước 1: Hóa chất Nông nghiệp',
+        c4FertOn: 'Phân bón: BẬT',
+        c4FertOff: 'Phân bón: TẮT',
+        c4PestOn: 'Thuốc trừ sâu: BẬT',
+        c4PestOff: 'Thuốc trừ sâu: TẮT',
+        c4DoseLbl: 'Lượng hóa chất trên sườn đồi',
+        c4DoseClean: 'Trang trại sạch (0%)',
+        c4DoseMod: 'Lượng vừa phải',
+        c4DoseHeavy: 'Dư thừa quá mức',
+        c4RainStart: 'Tạo Cơn Mưa',
+        c4RainStop: 'Tắt Mưa',
+        c4XrayOn: 'Tia X Hóa chất: BẬT',
+        c4XrayOff: 'Tia X Hóa chất: TẮT',
+        c4HealthLbl: 'Sức khỏe Sinh vật Nước',
+        c4Reset: 'Làm mới',
+        c4RiverClean: 'Dòng sông sạch',
+        c4RiverLookClear: 'Trông trong vắt (Ô nhiễm ẩn!)',
+        c4RiverHarm: 'Nước chảy tràn ô nhiễm!',
+        c4NoteClean: 'Cá bơi khỏe mạnh; nước sông trong sạch.',
+        c4NoteHidden: 'Nước sông trông rất trong nhưng hóa chất tan đã ngấm vào! Hãy bật Tia X!',
+        c4NoteHarm: 'Phân bón & thuốc trừ sâu hòa tan dư thừa làm cá yếu đi và cây thủy sinh úa màu!',
+        secretBadge: 'Bí mật Khoa học',
+        arcadeTitle: '🏆 Đấu Trường Dung Dịch & Ô Nhiễm',
+        arcadeScoreLbl: 'ĐIỂM',
+        arcadeClueLbl: 'Gợi ý Quan sát Thí nghiệm',
+        arcadeBackBtn: '← Về Phòng thí nghiệm',
+        arcadeNextBtn: 'Thử thách Tiếp theo ➔',
+        arcadeFinishBtn: 'Xem Cúp Tổng Kết ➔',
+        summaryScoreLbl: 'Tổng Điểm:',
+        summaryReplay: '🔁 Chơi Lại',
+        summarySandbox: '🧪 Khám Phá Tự Do',
+        lowerExplore: '🔬 Khám phá Kiến thức Bài 3.4',
+        lowerCompare: '📊 Bảng So sánh & Thí nghiệm Công bằng',
+        lowerChallenge: '🎮 Trung tâm Nhiệm vụ Đấu trường',
+        lowerTag: 'Cambridge Primary Stage 5 • Bài 3.4 Dung dịch',
+        expC1Title: 'Chất tan + Dung môi = Dung dịch',
+        expC1Body: 'Chất rắn <strong>hòa tan</strong> (<strong>chất tan</strong>, như đường hay muối) tan trong chất lỏng (<strong>dung môi</strong>, thường là nước) tạo thành <strong>dung dịch</strong> trong suốt đồng nhất. Nước là <em>dung môi phổ biến</em>, nhưng chất rắn có thể không tan trong dầu ăn!',
+        expC2Title: 'Hạt vẫn tồn tại & Bảo toàn Khối lượng',
+        expC2Body: 'Chất rắn hòa tan <strong>không</strong> hề biến mất! Các hạt chất tan xen đều vào khoảng trống giữa các hạt dung môi. Vì vậy <strong>100 g nước + 15 g đường = 115 g</strong> trên cân điện tử!',
+        expC3Title: 'Thu hồi Thuận nghịch 2 Bước',
+        expC3Body: 'Dùng <strong>phễu lọc</strong> để giữ lại cát không tan (bã lọc) trong khi nước muối (nước lọc) chảy qua. Sau đó đun nhẹ cho nước <strong>bay hơi</strong> thành hơi nước để tinh thể muối rắn kết tinh trở lại!',
+        expC4Title: 'Ô nhiễm Hòa tan Vô hình',
+        expC4Body: 'Nước trông trong suốt chưa chắc đã sạch! Nước mưa hòa tan <strong>phân bón</strong> và <strong>thuốc trừ sâu</strong> thành dung dịch vô hình chảy xuống sông, gây hại cho cá và thực vật thủy sinh.',
+        tblH1: 'Chất rắn thử nghiệm (15 g)',
+        tblH2: 'Trong Nước (100 g)',
+        tblH3: 'Trong Dầu ăn (92 g)',
+        tblH4: 'Cách tách tốt nhất (từ Nước)',
+        cmpBox1Title: '🔽 Lọc vs 🔥 Làm bay hơi',
+        cmpBox1Items: [
+          '<strong>Lọc (Filtration):</strong> Tách chất rắn <strong>không tan</strong> (như cát sông hay phấn) khỏi nước. Chất rắn bị giữ lại trên giấy lọc.',
+          '<strong>Làm bay hơi (Evaporation):</strong> Thu hồi chất rắn <strong>hòa tan</strong> (như muối ăn) từ dung dịch. Nước hóa thành hơi nước vô hình, để lại tinh thể muối rắn!'
+        ],
+        cmpBox2Title: '🧪 Quy tắc Thí nghiệm Công bằng',
+        cmpBox2Items: [
+          'Giữ nguyên <strong>thể tích dung môi</strong> (100 ml), <strong>khối lượng chất rắn</strong> (15 g), <strong>nhiệt độ</strong> và <strong>thời gian khuấy</strong>.',
+          'Chỉ thay đổi <strong>một yếu tố duy nhất</strong> mỗi lần — loại chất rắn hoặc loại dung môi (nước vs dầu ăn).'
+        ],
+        hubAntiBadge: 'Chế độ Chống Lộ Đáp Án Nghiêm Ngặt',
+        hubTitle: 'Sẵn sàng cho Đấu trường 8 Vòng về Dung dịch & Ô nhiễm?',
+        hubDesc: 'Quan sát trực tiếp các thí nghiệm 3D ở cả 4 khu vực! Trong suốt Đấu trường, toàn bộ chỉ số gợi ý, thẻ bài học và bảng cân đáp án sẽ tự động ẩn để bạn tự chứng minh tư duy khoa học.',
+        hubBestLbl: 'Điểm Cao Nhất:',
+        hubTopicsPill: 'Chủ đề: Độ tan • Chất tan & Dung môi • Khối lượng • Tách chất • Ô nhiễm sông',
+        hubStartBtn: 'Bắt đầu Đấu trường 8 Vòng',
+        tblRows: [
+          ['🍬 Đường', '✅ Hòa tan (dung dịch trong không màu)', '❌ Không tan (lắng xuống đáy)', '🔥 Làm bay hơi'],
+          ['🧂 Muối ăn', '✅ Hòa tan (dung dịch trong không màu)', '❌ Không tan (lắng xuống đáy)', '🔥 Làm bay hơi'],
+          ['☕ Cà phê hòa tan', '✅ Hòa tan (nâu trong suốt đồng nhất)', '❌ Không tan (vón cục & lắng đáy)', '🔥 Làm bay hơi'],
+          ['🏖️ Cát sông', '❌ Không tan (lắng cặn ở đáy)', '❌ Không tan (lắng cặn ở đáy)', '🔽 Lọc qua phễu'],
+          ['🪨 Phấn nghiền', '❌ Không tan (đục rồi lắng đáy)', '❌ Không tan (lắng xuống đáy)', '🔽 Lọc qua phễu'],
+          ['🌱 Phân bón hòa tan', '✅ Hòa tan (trong ánh xanh nhạt)', '❌ Không tan (lắng xuống đáy)', '🔥 Làm bay hơi']
+        ]
+      }
+    };
+
+    /* =========================================================================
+       2. SOLID PROPERTIES TABLE
+       ========================================================================= */
+    var SOLIDS_DATA = {
+      sugar: {
+        id: 'sugar', icon: '🍬', mass: 15,
+        grainColor: 0xffffff,
+        waterSoluble: true, oilSoluble: false,
+        waterTint: 0xbae6fd, waterOpacity: 0.34,
+        oilTint: 0xfacc15,
+        cloudy: false
+      },
+      salt: {
+        id: 'salt', icon: '🧂', mass: 15,
+        grainColor: 0xf1f5f9,
+        waterSoluble: true, oilSoluble: false,
+        waterTint: 0xcffafe, waterOpacity: 0.34,
+        oilTint: 0xfacc15,
+        cloudy: false
+      },
+      coffee: {
+        id: 'coffee', icon: '☕', mass: 15,
+        grainColor: 0x451a03,
+        waterSoluble: true, oilSoluble: false,
+        waterTint: 0x78350f, waterOpacity: 0.62,
+        oilTint: 0xeab308,
+        cloudy: false
+      },
+      sand: {
+        id: 'sand', icon: '🏖️', mass: 15,
+        grainColor: 0xd97706,
+        waterSoluble: false, oilSoluble: false,
+        waterTint: 0xbae6fd, waterOpacity: 0.36,
+        oilTint: 0xfacc15,
+        cloudy: false
+      },
+      chalk: {
+        id: 'chalk', icon: '🪨', mass: 15,
+        grainColor: 0xf8fafc,
+        waterSoluble: false, oilSoluble: false,
+        waterTint: 0xe2e8f0, waterOpacity: 0.68,
+        oilTint: 0xfde047,
+        cloudy: true
+      },
+      fertiliser: {
+        id: 'fertiliser', icon: '🌱', mass: 15,
+        grainColor: 0x10b981,
+        waterSoluble: true, oilSoluble: false,
+        waterTint: 0x6ee7b7, waterOpacity: 0.42,
+        oilTint: 0xfacc15,
+        cloudy: false
+      }
+    };
+
+    /* =========================================================================
+       3. LAB APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      lang: 'en',
+      muted: false,
+      chamber: 1,
+      activeTab: 'explore',
+
+      // Mode 1: Solubility & Digital Balance
+      solvent: 'water', // 'water' (100g) or 'oil' (92g)
+      solid: null,      // null or key of SOLIDS_DATA
+      solidMass: 0,
+      stirring: false,
+      stirProgress: 0,
+      stirred: false,
+      pourAnim: 0,
+
+      // Mode 2: Particle Zoom Chamber
+      pModel: 'solution', // 'solution' or 'suspension'
+      soluteGlow: true,
+      warmWater: false,
+      shakeTimer: 0,
+
+      // Mode 3: Two-Step Recovery Bench
+      m3Phase: 0, // 0=mixed, 1=filtering, 2=filtered, 3=evaporating, 4=recovered
+      m3FilterProg: 0,
+      m3EvapProg: 0,
+
+      // Mode 4: River Pollution Simulator
+      useFert: true,
+      usePest: true,
+      dose: 80,
+      raining: false,
+      riverPollution: 0, // 0 to 1
+      xrayOn: false,
+
+      // Mode 5: 8-Round Anti-Spoiler Arcade
+      arcadeActive: false,
+      arcadeRound: 0,
+      arcadeScore: 0,
+      arcadeBest: 0,
+      arcadeAnswered: false,
+      arcadeResults: [],
+      arcadeBalanceMask: null // e.g., 'MYSTERY' or 'CALC_100_15'
+    };
+
+    /* =========================================================================
+       4. WEB AUDIO API SYNTHESISER (Offline Procedural SFX)
+       ========================================================================= */
+    var audioCtx = null;
+    function getAudioCtx() {
+      if (state.muted) return null;
+      try {
+        if (!audioCtx) {
+          var AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtor) audioCtx = new AudioCtor();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type, vol, slideTo) {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(vol || 0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playSfx(kind) {
+      if (state.muted) return;
+      if (kind === 'click') {
+        playTone(520, 0.07, 'triangle', 0.06, 680);
+      } else if (kind === 'scoop') {
+        playTone(320, 0.09, 'sine', 0.07, 480);
+        setTimeout(function () { playTone(440, 0.1, 'triangle', 0.06, 300); }, 70);
+      } else if (kind === 'stir') {
+        playTone(260, 0.16, 'sine', 0.06, 420);
+        setTimeout(function () { playTone(380, 0.18, 'sine', 0.06, 540); }, 140);
+      } else if (kind === 'drip') {
+        playTone(680, 0.08, 'sine', 0.05, 980);
+      } else if (kind === 'heat') {
+        playTone(180, 0.25, 'sawtooth', 0.035, 240);
+        setTimeout(function () { playTone(560, 0.2, 'sine', 0.05, 880); }, 200);
+      } else if (kind === 'rain') {
+        playTone(340, 0.15, 'triangle', 0.05, 210);
+      } else if (kind === 'xray') {
+        playTone(440, 0.12, 'sine', 0.06, 880);
+        setTimeout(function () { playTone(880, 0.18, 'triangle', 0.05, 1180); }, 90);
+      } else if (kind === 'correct') {
+        playTone(523.25, 0.12, 'triangle', 0.09);
+        setTimeout(function () { playTone(659.25, 0.12, 'triangle', 0.09); }, 100);
+        setTimeout(function () { playTone(783.99, 0.24, 'triangle', 0.1); }, 200);
+      } else if (kind === 'wrong') {
+        playTone(240, 0.18, 'sawtooth', 0.06, 175);
+        setTimeout(function () { playTone(185, 0.22, 'sawtooth', 0.06, 145); }, 160);
+      } else if (kind === 'victory') {
+        var notes = [523.25, 659.25, 783.99, 1046.5];
+        for (var i = 0; i < notes.length; i++) {
+          (function (idx) {
+            setTimeout(function () { playTone(notes[idx], 0.22, 'triangle', 0.09); }, idx * 120);
+          })(i);
+        }
+      }
+    }
+
+    /* =========================================================================
+       5. 8-ROUND ANTI-SPOILER ARCADE CHALLENGES (Bilingual EN & VN)
+       ========================================================================= */
+    var ARCADE_ROUNDS = [
+      {
+        id: 1,
+        chamber: 1,
+        setup: function () {
+          state.solvent = 'water';
+          state.solid = 'salt';
+          state.solidMass = 15;
+          state.stirred = true;
+          state.stirring = false;
+          state.stirProgress = 1;
+          state.arcadeBalanceMask = 'MYSTERY';
+          syncM1VisualsImmediate();
+        },
+        proof: function () {
+          triggerStirAnimation();
+        },
+        en: {
+          clue: 'Observe the 3D beaker of water! After stirring in 15 g of white table salt, the liquid is completely clear and uniform with NO grains sitting on the bottom. What word describes a solid like table salt in water?',
+          options: [
+            'Soluble — it dissolves evenly in water',
+            'Insoluble — it cannot dissolve in water',
+            'Residue — it always stays trapped on paper',
+            'Water vapour — it turned straight into a gas'
+          ],
+          correct: 0,
+          okTitle: 'Brilliant observation!',
+          okBody: 'Table salt is soluble in water. Its particles spread evenly between the water particles to form a clear, uniform solution.',
+          badTitle: 'Look closely at the bottom of the beaker!',
+          badBody: 'There is no sediment pile because table salt is soluble — it dissolved evenly into the water to make a clear solution.'
+        },
+        vi: {
+          clue: 'Quan sát cốc nước 3D! Sau khi khuấy 15 g muối ăn trắng vào nước, chất lỏng trong suốt đồng nhất và KHÔNG có hạt lắng ở đáy. Từ nào mô tả chất rắn như muối ăn trong nước?',
+          options: [
+            'Hòa tan (Soluble) — nó tan đều trong nước',
+            'Không tan (Insoluble) — không thể tan trong nước',
+            'Bã lọc (Residue) — luôn nằm lại trên giấy lọc',
+            'Hơi nước (Water vapour) — đã biến thành chất khí'
+          ],
+          correct: 0,
+          okTitle: 'Quan sát tuyệt vời!',
+          okBody: 'Muối ăn là chất hòa tan trong nước. Các hạt muối phân tán đều giữa các hạt nước tạo thành dung dịch trong suốt đồng nhất.',
+          badTitle: 'Hãy nhìn kỹ đáy cốc thí nghiệm!',
+          badBody: 'Không hề có cặn lắng ở đáy vì muối ăn là chất hòa tan — nó đã tan đều vào nước tạo thành dung dịch trong suốt.'
+        }
+      },
+      {
+        id: 2,
+        chamber: 1,
+        setup: function () {
+          state.solvent = 'water';
+          state.solid = 'coffee';
+          state.solidMass = 15;
+          state.stirred = true;
+          state.stirring = false;
+          state.stirProgress = 1;
+          state.arcadeBalanceMask = 'MYSTERY';
+          syncM1VisualsImmediate();
+        },
+        proof: function () {
+          triggerStirAnimation();
+        },
+        en: {
+          clue: 'Look at the 3D beaker! Dark brown instant coffee granules dissolved into warm water to make a uniform transparent brown solution. Which substance is the SOLVENT?',
+          options: [
+            'Instant coffee granules',
+            'Water — the liquid that does the dissolving',
+            'The glass stirring rod',
+            'The digital mass balance'
+          ],
+          correct: 1,
+          okTitle: 'Spot on!',
+          okBody: 'The solvent is the liquid that dissolves the solid (water). The instant coffee is the solute, and together they make a solution!',
+          badTitle: 'Remember: Solute dissolves IN a Solvent!',
+          badBody: 'Water is the solvent (the liquid doing the dissolving), while instant coffee is the solute that dissolves into it.'
+        },
+        vi: {
+          clue: 'Hãy quan sát cốc 3D! Các hạt cà phê hòa tan màu nâu sẫm đã tan vào nước tạo thành dung dịch nâu trong suốt đồng nhất. Chất nào là DUNG MÔI (Solvent)?',
+          options: [
+            'Các hạt cà phê hòa tan',
+            'Nước — chất lỏng thực hiện việc hòa tan',
+            'Chiếc đũa khuấy thủy tinh',
+            'Chiếc cân khối lượng điện tử'
+          ],
+          correct: 1,
+          okTitle: 'Chính xác tuyệt đối!',
+          okBody: 'Dung môi là chất lỏng hòa tan chất rắn (nước). Cà phê là chất tan (solute), và cả hai tạo thành dung dịch!',
+          badTitle: 'Hãy nhớ: Chất tan hòa tan TRONG Dung môi!',
+          badBody: 'Nước là dung môi (chất lỏng làm tan), còn cà phê hòa tan chính là chất tan.'
+        }
+      },
+      {
+        id: 3,
+        chamber: 1,
+        setup: function () {
+          state.solvent = 'water';
+          state.solid = 'sugar';
+          state.solidMass = 15;
+          state.stirred = true;
+          state.stirring = false;
+          state.stirProgress = 1;
+          state.arcadeBalanceMask = 'CALC_100_15';
+          syncM1VisualsImmediate();
+        },
+        proof: function () {
+          state.arcadeBalanceMask = 'REVEAL_115';
+          updateBalanceLCD();
+        },
+        en: {
+          clue: 'Check the 3D balance screen: we started with 100 g of pure water and stirred in 15 g of white sugar until it looked completely clear. What total mass MUST the digital balance read now?',
+          options: [
+            '100 g — because the sugar vanished',
+            '85 g — because dissolving makes liquids lighter',
+            '115 g — because the dissolved sugar particles are still inside',
+            '15 g — because only the sugar has mass'
+          ],
+          correct: 2,
+          okTitle: 'Mass Conservation Master!',
+          okBody: '100 g + 15 g = 115 g! Sugar particles never disappear when they dissolve; they stay inside the beaker between the water particles.',
+          badTitle: 'Nothing vanished from the beaker!',
+          badBody: 'Mass is conserved: 100 g of water + 15 g of dissolved sugar equals 115 g on the digital balance!'
+        },
+        vi: {
+          clue: 'Nhìn màn hình cân 3D: ban đầu có 100 g nước tinh khiết, sau đó khuấy tan 15 g đường trắng cho đến khi dung dịch trong suốt. Cân điện tử BẮT BUỘC phải hiển thị tổng khối lượng bao nhiêu?',
+          options: [
+            '100 g — vì đường đã biến mất hoàn toàn',
+            '85 g — vì hòa tan làm chất lỏng nhẹ đi',
+            '115 g — vì các hạt đường hòa tan vẫn còn bên trong cốc',
+            '15 g — vì chỉ có đường mới có khối lượng'
+          ],
+          correct: 2,
+          okTitle: 'Bậc thầy Bảo toàn Khối lượng!',
+          okBody: '100 g + 15 g = 115 g! Hạt đường không hề biến mất khi tan; chúng vẫn ở bên trong cốc xen giữa các hạt nước.',
+          badTitle: 'Không có gì biến mất khỏi cốc cả!',
+          badBody: 'Khối lượng được bảo toàn: 100 g nước + 15 g đường hòa tan bằng đúng 115 g trên cân điện tử!'
+        }
+      },
+      {
+        id: 4,
+        chamber: 1,
+        setup: function () {
+          state.solvent = 'oil';
+          state.solid = 'sugar';
+          state.solidMass = 15;
+          state.stirred = true;
+          state.stirring = false;
+          state.stirProgress = 1;
+          state.arcadeBalanceMask = 'MYSTERY';
+          syncM1VisualsImmediate();
+        },
+        proof: function () {
+          triggerStirAnimation();
+        },
+        en: {
+          clue: 'Inspect the 3D beaker carefully! We scooped 15 g of sugar into golden COOKING OIL and stirred thoroughly, yet a white pile of sugar still sits at the bottom. What does this fair test prove?',
+          options: [
+            'Sugar is insoluble in every liquid on Earth',
+            'A solid that dissolves in water may be insoluble in a different solvent like oil',
+            'Stirring turns sugar into river sand',
+            'Cooking oil is the universal solvent'
+          ],
+          correct: 1,
+          okTitle: 'Superb Fair Test Reasoning!',
+          okBody: 'Solubility depends on BOTH the solid and the solvent! Sugar dissolves easily in water (the universal solvent) but is insoluble in cooking oil.',
+          badTitle: 'Compare water vs cooking oil!',
+          badBody: 'Sugar dissolves well in water, yet stays undissolved at the bottom of cooking oil. Different solvents dissolve different solids!'
+        },
+        vi: {
+          clue: 'Quan sát thật kỹ cốc 3D! Ta múc 15 g đường vào DẦU ĂN màu vàng và khuấy rất kỹ, nhưng vẫn còn đống đường trắng nằm dưới đáy. Thí nghiệm công bằng này chứng minh điều gì?',
+          options: [
+            'Đường không tan trong bất kỳ chất lỏng nào trên Trái Đất',
+            'Một chất rắn tan trong nước có thể không tan trong dung môi khác như dầu ăn',
+            'Khuấy làm đường biến thành cát sông',
+            'Dầu ăn là dung môi phổ biến nhất'
+          ],
+          correct: 1,
+          okTitle: 'Lập luận Thí nghiệm Công bằng xuất sắc!',
+          okBody: 'Độ tan phụ thuộc vào CẢ chất rắn lẫn dung môi! Đường dễ tan trong nước nhưng lại không tan trong dầu ăn.',
+          badTitle: 'Hãy so sánh nước và dầu ăn!',
+          badBody: 'Đường tan tốt trong nước nhưng không tan ở đáy dầu ăn. Các dung môi khác nhau sẽ hòa tan những chất rắn khác nhau!'
+        }
+      },
+      {
+        id: 5,
+        chamber: 2,
+        setup: function () {
+          state.pModel = 'solution';
+          state.soluteGlow = true;
+          state.warmWater = false;
+          state.shakeTimer = 0;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.shakeTimer = 2.0;
+        },
+        en: {
+          clue: 'Spin around the 3D Particle Zoom Chamber! You can see blue water particles moving around bright glowing solute particles spread evenly everywhere. What does this particle model explain?',
+          options: [
+            'Dissolved solute particles split up and spread evenly between solvent particles',
+            'Dissolved solute particles sink into a heavy solid rock at the floor',
+            'Dissolved solute particles vanish into nothingness',
+            'Water particles freeze into solid ice cubes'
+          ],
+          correct: 0,
+          okTitle: 'Microscopic Vision Unlocked!',
+          okBody: 'In a uniform solution, tiny solute particles spread evenly into the spaces between solvent particles — they are still there, just too tiny to see with naked eyes!',
+          badTitle: 'Look where the glowing spheres are!',
+          badBody: 'The glowing solute spheres are spread evenly throughout the blue water particles — never vanished and never clumped at the bottom!'
+        },
+        vi: {
+          clue: 'Hãy xoay quan sát Buồng Phóng Đại Hạt 3D! Em thấy các hạt nước màu xanh chuyển động quanh những hạt chất tan phát sáng phân bố đều khắp nơi. Mô hình hạt này giải thích điều gì?',
+          options: [
+            'Các hạt chất tan tách nhỏ và phân bố đều vào khoảng trống giữa các hạt dung môi',
+            'Các hạt chất tan kết thành khối đá nặng chìm dưới đáy',
+            'Các hạt chất tan biến mất hoàn toàn vào hư không',
+            'Các hạt nước đóng băng thành viên đá rắn'
+          ],
+          correct: 0,
+          okTitle: 'Kính hiển vi Khoa học xuất sắc!',
+          okBody: 'Trong dung dịch đồng nhất, các hạt chất tan siêu nhỏ xen đều vào khoảng trống giữa các hạt dung môi — chúng vẫn tồn tại chứ không biến mất!',
+          badTitle: 'Hãy nhìn vị trí các hạt phát sáng!',
+          badBody: 'Các hạt chất tan phát sáng phân tán đều khắp giữa các hạt nước màu xanh — chúng không biến mất và cũng không lắng tụ dưới đáy!'
+        }
+      },
+      {
+        id: 6,
+        chamber: 3,
+        setup: function () {
+          state.m3Phase = 0;
+          state.m3FilterProg = 0;
+          state.m3EvapProg = 0;
+          syncM3Visuals();
+        },
+        proof: function () {
+          startM3Filter();
+        },
+        en: {
+          clue: 'Look at Step 1 on the 3D Recovery Bench: a beaker holds a mixture of dissolved SALT, insoluble SAND, and WATER ready to pour into the filter funnel. What will the filter paper trap?',
+          options: [
+            'Only the dissolved salt crystals',
+            'Only the insoluble sand (residue), while salty water passes through',
+            'Both the salt and the sand together',
+            'Only pure water vapour gas'
+          ],
+          correct: 1,
+          okTitle: 'Clean Filtration!',
+          okBody: 'Sand grains are insoluble and too large to fit through the tiny pores of filter paper, so sand is trapped as residue while dissolved salt passes straight through in the salty filtrate!',
+          badTitle: 'Watch the filter funnel live proof!',
+          badBody: 'Filter paper traps ONLY insoluble solids like sand. Dissolved salt particles are tiny enough to pass right through with the water!'
+        },
+        vi: {
+          clue: 'Quan sát Bước 1 trên Bàn Thu Hồi 3D: cốc chứa hỗn hợp MUỐI tan, CÁT không tan và NƯỚC sẵn sàng đổ qua phễu lọc. Giấy lọc sẽ giữ lại thứ gì?',
+          options: [
+            'Chỉ giữ lại các tinh thể muối đã hòa tan',
+            'Chỉ giữ lại cát không tan (bã lọc), còn nước muối chảy xuyên qua',
+            'Giữ lại cả muối lẫn cát cùng nhau',
+            'Chỉ giữ lại khí hơi nước tinh khiết'
+          ],
+          correct: 1,
+          okTitle: 'Lọc tách chuẩn xác!',
+          okBody: 'Hạt cát không tan và quá lớn so với lỗ li ti của giấy lọc nên bị giữ lại thành bã lọc, còn hạt muối hòa tan siêu nhỏ chảy xuyên qua theo nước lọc!',
+          badTitle: 'Hãy xem phễu lọc hoạt động!',
+          badBody: 'Giấy lọc CHỈ giữ lại chất rắn không tan như cát. Hạt muối đã tan quá nhỏ nên đi xuyên qua giấy lọc cùng với nước!'
+        }
+      },
+      {
+        id: 7,
+        chamber: 3,
+        setup: function () {
+          state.m3Phase = 2;
+          state.m3FilterProg = 1;
+          state.m3EvapProg = 0;
+          syncM3Visuals();
+        },
+        proof: function () {
+          startM3Evaporate();
+        },
+        en: {
+          clue: 'The sand is gone and clear salty water now sits in the 3D Evaporating Dish on the right. How can we recover the solid salt crystals back from this solution?',
+          options: [
+            'Pour it through a second filter funnel',
+            'Gently heat the dish to evaporate the liquid water into vapour, leaving salt crystals behind',
+            'Add extra cooking oil and stir slowly',
+            'Wait in the dark without changing anything for five seconds'
+          ],
+          correct: 1,
+          okTitle: 'Reversible Change Proven!',
+          okBody: 'Gentle heating evaporates liquid water into water vapour, leaving sparkling solid salt crystals behind in the dish — proving dissolving is a reversible change!',
+          badTitle: 'Watch the gentle heater in action!',
+          badBody: 'Because salt is dissolved, filtration cannot catch it. Gently heating evaporates the liquid water so solid salt crystals grow back!'
+        },
+        vi: {
+          clue: 'Cát đã được lọc bỏ và nước muối trong vắt đang nằm trong Chén Bay Hơi 3D bên phải. Làm thế nào để thu hồi lại tinh thể muối rắn từ dung dịch này?',
+          options: [
+            'Đổ nó qua thêm một phễu giấy lọc thứ hai',
+            'Đun nhẹ chén để nước lỏng bay hơi thành hơi nước, để lại tinh thể muối rắn',
+            'Đổ thêm dầu ăn và khuấy chậm',
+            'Để trong bóng tối 5 giây không làm gì cả'
+          ],
+          correct: 1,
+          okTitle: 'Chứng minh Biến đổi Thuận nghịch!',
+          okBody: 'Đun nhẹ làm nước lỏng bay hơi thành hơi nước, để lại tinh thể muối rắn lấp lánh trong chén — chứng tỏ sự hòa tan là biến đổi thuận nghịch!',
+          badTitle: 'Hãy xem ngọn lửa đun nhẹ hoạt động!',
+          badBody: 'Vì muối đã hòa tan nên giấy lọc không giữ được. Đun nhẹ giúp nước bay hơi để tinh thể muối rắn kết tinh trở lại!'
+        }
+      },
+      {
+        id: 8,
+        chamber: 4,
+        setup: function () {
+          state.useFert = true;
+          state.usePest = true;
+          state.dose = 90;
+          state.raining = true;
+          state.riverPollution = 0.85;
+          state.xrayOn = false; // River looks clear to the naked eye!
+          syncM4Visuals();
+        },
+        proof: function () {
+          state.xrayOn = true;
+          playSfx('xray');
+          syncM4Visuals();
+        },
+        en: {
+          clue: 'Inspect the 3D river valley after rain washed over farmland treated with soluble fertilisers and pesticides. The river water still LOOKS clear! Why is this river actually polluted?',
+          options: [
+            'It is not polluted — clear water is always 100% pure and safe',
+            'Soluble fertilisers and pesticides dissolved invisibly into the water and still harm aquatic life',
+            'Rainwater turns farm chemicals into harmless golden sand pebbles',
+            'Fish enjoy drinking concentrated farm pesticides'
+          ],
+          correct: 1,
+          okTitle: 'Environmental Science Champion!',
+          okBody: 'Look at the Chemical X-Ray proof! Soluble fertilisers and pesticides dissolve into invisible solutions that run off into rivers, harming fish and aquatic plants even when the water looks clear!',
+          badTitle: 'Check the Chemical X-Ray Reveal!',
+          badBody: 'Clear water is NOT always clean! Soluble fertilisers and pesticides dissolve invisibly in rainwater run-off and still damage fish and water plants.'
+        },
+        vi: {
+          clue: 'Quan sát thung lũng sông 3D sau cơn mưa rửa trôi vùng đất nông trại có bón phân hóa học và thuốc trừ sâu hòa tan. Nước sông trông VẪN TRONG VẮT! Vì sao dòng sông này thực chất đang bị ô nhiễm?',
+          options: [
+            'Sông không bị ô nhiễm — nước trong luôn sạch tinh khiết 100%',
+            'Phân bón và thuốc trừ sâu hòa tan vô hình vào nước và vẫn gây hại cho sinh vật thủy sinh',
+            'Nước mưa biến hóa chất nông nghiệp thành sỏi cát vô hại',
+            'Cá rất thích uống thuốc trừ sâu đậm đặc'
+          ],
+          correct: 1,
+          okTitle: 'Nhà Vô địch Khoa học Môi trường!',
+          okBody: 'Hãy xem bằng chứng Tia X Hóa chất! Phân bón và thuốc trừ sâu hòa tan thành dung dịch vô hình chảy xuống sông, gây hại cho cá và cây thủy sinh dù nước trông vẫn trong!',
+          badTitle: 'Hãy nhìn màn hình Tia X Hóa chất bật sáng!',
+          badBody: 'Nước trông trong KHÔNG có nghĩa là sạch! Phân bón và thuốc trừ sâu hòa tan vô hình theo nước mưa chảy tràn và gây hại cho cá cùng thực vật dưới nước.'
+        }
+      }
+    ];
+
+    /* =========================================================================
+       6. THREE.JS 3D SCENE SETUP (4 DISTINCT RICH 3D CHAMBERS)
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var controls = null;
+    var clock = null;
+    var webglReady = false;
+
+    // Root chamber groups
+    var groupM1 = null;
+    var groupM2 = null;
+    var groupM3 = null;
+    var groupM4 = null;
+
+    // Mode 1 3D refs
+    var m1LCDCanvas = null;
+    var m1LCDCtx = null;
+    var m1LCDTex = null;
+    var m1LiquidMesh = null;
+    var m1MeniscusMesh = null;
+    var m1RodGroup = null;
+    var m1ScoopGroup = null;
+    var m1Grains = [];
+    var m1SedimentMound = null;
+
+    // Mode 2 3D refs
+    var m2WaterParticles = [];
+    var m2SoluteParticles = [];
+    var m2HaloMeshes = [];
+
+    // Mode 3 3D refs
+    var m3SourceBeaker = null;
+    var m3SourceLiquid = null;
+    var m3PourStream = null;
+    var m3SandResidue = null;
+    var m3Drips = [];
+    var m3FlaskLiquid = null;
+    var m3DishLiquid = null;
+    var m3FlameOuter = null;
+    var m3FlameInner = null;
+    var m3VapourPuffs = [];
+    var m3SaltCrystals = [];
+
+    // Mode 4 3D refs
+    var m4RiverMesh = null;
+    var m4RiverGlowMesh = null;
+    var m4FarmChemicals = [];
+    var m4RainDrops = [];
+    var m4RunoffStreaks = [];
+    var m4XrayParticles = [];
+    var m4FishList = [];
+    var m4PlantList = [];
+    var m4Clouds = [];
+
+    // Camera transition target
+    var camAnim = {
+      active: false,
+      pos: null,
+      target: null
+    };
+
+    function getChamberCameraPreset(ch, view) {
+      var presets = {
+        1: {
+          '3d':    { pos: [4.2, 3.6, 5.4], target: [0, 1.35, 0] },
+          'front': { pos: [0, 2.2, 6.2],   target: [0, 1.35, 0] },
+          'top':   { pos: [0, 7.2, 1.4],   target: [0, 1.0, 0] }
+        },
+        2: {
+          '3d':    { pos: [4.0, 2.5, 4.8], target: [0, 1.5, 0] },
+          'front': { pos: [0, 1.8, 5.8],   target: [0, 1.5, 0] },
+          'top':   { pos: [0, 6.8, 0.9],   target: [0, 1.5, 0] }
+        },
+        3: {
+          '3d':    { pos: [0.4, 3.8, 7.4], target: [0, 1.45, 0] },
+          'front': { pos: [0, 2.2, 7.8],   target: [0, 1.45, 0] },
+          'top':   { pos: [0, 8.2, 1.6],   target: [0, 1.2, 0] }
+        },
+        4: {
+          '3d':    { pos: [5.4, 4.6, 6.2], target: [0, 0.9, 0] },
+          'front': { pos: [0.2, 3.2, 7.8], target: [0, 0.9, 0] },
+          'top':   { pos: [0, 8.8, 1.8],   target: [0, 0.6, 0] }
+        }
+      };
+      var cSet = presets[ch] || presets[1];
+      return cSet[view] || cSet['3d'];
+    }
+
+    function moveCameraTo(view) {
+      if (!camera || !controls) return;
+      var p = getChamberCameraPreset(state.chamber, view);
+      camAnim.pos = new THREE.Vector3(p.pos[0], p.pos[1], p.pos[2]);
+      camAnim.target = new THREE.Vector3(p.target[0], p.target[1], p.target[2]);
+      camAnim.active = true;
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('THREE not loaded');
+        }
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth || 640, stageEl.clientHeight || 500);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        clock = new THREE.Clock();
+
+        camera = new THREE.PerspectiveCamera(42, (stageEl.clientWidth || 640) / (stageEl.clientHeight || 500), 0.1, 100);
+        camera.position.set(4.2, 3.6, 5.4);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.6;
+          controls.maxDistance = 14;
+          controls.maxPolarAngle = Math.PI * 0.48;
+          controls.target.set(0, 1.35, 0);
+          controls.addEventListener('start', function () {
+            camAnim.active = false;
+          });
+        }
+
+        // Studio Lights
+        var hemi = new THREE.HemisphereLight(0xf0f9ff, 0xcbd5e1, 0.92);
+        hemi.position.set(0, 12, 0);
+        scene.add(hemi);
+
+        var dir = new THREE.DirectionalLight(0xffffff, 0.95);
+        dir.position.set(6, 10, 7);
+        dir.castShadow = true;
+        dir.shadow.mapSize.width = 1024;
+        dir.shadow.mapSize.height = 1024;
+        dir.shadow.camera.near = 1;
+        dir.shadow.camera.far = 28;
+        dir.shadow.camera.left = -7;
+        dir.shadow.camera.right = 7;
+        dir.shadow.camera.top = 7;
+        dir.shadow.camera.bottom = -7;
+        scene.add(dir);
+
+        var rim = new THREE.DirectionalLight(0x99f6e4, 0.45);
+        rim.position.set(-6, 4, -5);
+        scene.add(rim);
+
+        // Shared soft circular lab floor shadow catcher
+        var benchMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.05 });
+        var benchTop = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.35, 48), benchMat);
+        benchTop.position.y = -0.18;
+        benchTop.receiveShadow = true;
+        scene.add(benchTop);
+
+        var benchTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(5.65, 0.06, 12, 64),
+          new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.4, metalness: 0.25 })
+        );
+        benchTrim.rotation.x = Math.PI / 2;
+        benchTrim.position.y = -0.01;
+        scene.add(benchTrim);
+
+        // Build all 4 chamber 3D scenes
+        buildChamber1();
+        buildChamber2();
+        buildChamber3();
+        buildChamber4();
+
+        setChamberVisibility();
+        webglReady = true;
+
+        window.addEventListener('resize', handleResize);
+        animate();
+      } catch (err) {
+        console.warn('WebGL fallback triggered:', err);
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 500;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 1: 3D SOLUBILITY BEAKER & DIGITAL MASS BALANCE
+       ------------------------------------------------------------------------- */
+    function buildChamber1() {
+      groupM1 = new THREE.Group();
+      scene.add(groupM1);
+
+      // Digital Balance Body
+      var scaleBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.1 });
+      var scaleBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.52, 3.5), scaleBodyMat);
+      scaleBase.position.set(0, 0.26, 0.15);
+      scaleBase.castShadow = true;
+      scaleBase.receiveShadow = true;
+      groupM1.add(scaleBase);
+
+      var scaleAccent = new THREE.Mesh(
+        new THREE.BoxGeometry(3.26, 0.1, 3.56),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
+      );
+      scaleAccent.position.set(0, 0.08, 0.15);
+      groupM1.add(scaleAccent);
+
+      // Silver Weighing Pan
+      var panMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.68 });
+      var panStem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.16, 24), panMat);
+      panStem.position.set(0, 0.56, -0.1);
+      groupM1.add(panStem);
+
+      var panTop = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.25, 0.1, 40), panMat);
+      panTop.position.set(0, 0.66, -0.1);
+      panTop.castShadow = true;
+      panTop.receiveShadow = true;
+      groupM1.add(panTop);
+
+      // Tilted Digital LCD Panel with CanvasTexture
+      m1LCDCanvas = document.createElement('canvas');
+      m1LCDCanvas.width = 512;
+      m1LCDCanvas.height = 192;
+      m1LCDCtx = m1LCDCanvas.getContext('2d');
+      m1LCDTex = new THREE.CanvasTexture(m1LCDCanvas);
+
+      var lcdHousing = new THREE.Mesh(
+        new THREE.BoxGeometry(2.45, 0.72, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      lcdHousing.position.set(0, 0.42, 1.72);
+      lcdHousing.rotation.x = -0.52;
+      lcdHousing.castShadow = true;
+      groupM1.add(lcdHousing);
+
+      var lcdScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.18, 0.56),
+        new THREE.MeshBasicMaterial({ map: m1LCDTex })
+      );
+      lcdScreen.position.set(0, 0.54, 1.88);
+      lcdScreen.rotation.x = -0.52;
+      groupM1.add(lcdScreen);
+
+      // Glass Beaker sitting on pan
+      var beakerGroup = new THREE.Group();
+      beakerGroup.position.set(0, 0.71, -0.1);
+      groupM1.add(beakerGroup);
+
+      var glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.08,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      var beakerWall = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.0, 2.35, 36, 1, true), glassMat);
+      beakerWall.position.y = 1.18;
+      beakerGroup.add(beakerWall);
+
+      var beakerFloor = new THREE.Mesh(new THREE.CylinderGeometry(0.99, 0.99, 0.08, 32), glassMat);
+      beakerFloor.position.y = 0.04;
+      beakerGroup.add(beakerFloor);
+
+      var beakerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.04, 12, 40),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, roughness: 0.1 })
+      );
+      beakerRim.rotation.x = Math.PI / 2;
+      beakerRim.position.y = 2.35;
+      beakerGroup.add(beakerRim);
+
+      // Measurement ticks painted on front of beaker
+      var tickMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.55 });
+      for (var t = 1; t <= 4; t++) {
+        var tick = new THREE.Mesh(new THREE.BoxGeometry(t % 2 === 0 ? 0.34 : 0.2, 0.025, 0.02), tickMat);
+        tick.position.set(0, 0.42 * t, 1.03);
+        beakerGroup.add(tick);
+      }
+
+      // Solvent Liquid inside Beaker
+      var liqMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.12,
+        metalness: 0.05,
+        depthWrite: false
+      });
+      m1LiquidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.92, 1.5, 32), liqMat);
+      m1LiquidMesh.position.y = 0.82;
+      beakerGroup.add(m1LiquidMesh);
+
+      var menMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.08,
+        side: THREE.DoubleSide
+      });
+      m1MeniscusMesh = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), menMat);
+      m1MeniscusMesh.rotation.x = -Math.PI / 2;
+      m1MeniscusMesh.position.y = 1.57;
+      beakerGroup.add(m1MeniscusMesh);
+
+      // Sediment Mound (for insoluble solids at beaker floor)
+      var moundGeo = new THREE.ConeGeometry(0.76, 0.34, 24);
+      var moundMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 });
+      m1SedimentMound = new THREE.Mesh(moundGeo, moundMat);
+      m1SedimentMound.position.y = 0.24;
+      m1SedimentMound.scale.set(0.01, 0.01, 0.01);
+      m1SedimentMound.visible = false;
+      beakerGroup.add(m1SedimentMound);
+
+      // 72 Individual Solid Grains for Pouring / Swirling / Dissolving
+      var grainGeo = new THREE.DodecahedronGeometry(0.065, 0);
+      for (var g = 0; g < 72; g++) {
+        var gMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+        var grain = new THREE.Mesh(grainGeo, gMat);
+        grain.visible = false;
+        var ang = (g / 72) * Math.PI * 2 + (g % 5) * 0.4;
+        var rad = 0.12 + ((g * 37) % 100) / 100 * 0.62;
+        grain.userData = {
+          baseAngle: ang,
+          baseRad: rad,
+          baseY: 0.14 + ((g * 19) % 100) / 100 * 0.16,
+          speed: 1.5 + (g % 7) * 0.22,
+          phase: g * 0.31
+        };
+        beakerGroup.add(grain);
+        m1Grains.push(grain);
+      }
+
+      // 3D Glass Stirring Rod
+      m1RodGroup = new THREE.Group();
+      m1RodGroup.position.set(0, 0.71, -0.1);
+      var rodMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 3.1, 16),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78, roughness: 0.1, metalness: 0.2 })
+      );
+      rodMesh.position.set(0.35, 1.85, 0);
+      rodMesh.rotation.z = -0.16;
+      m1RodGroup.add(rodMesh);
+      var rodTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2 })
+      );
+      rodTip.position.set(0.6, 3.35, 0);
+      m1RodGroup.add(rodTip);
+      groupM1.add(m1RodGroup);
+
+      // Animated Scoop Spoon (appears briefly when scooping a solid)
+      m1ScoopGroup = new THREE.Group();
+      m1ScoopGroup.position.set(1.5, 3.5, -0.1);
+      var spoonHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.06, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.3 })
+      );
+      spoonHandle.position.x = 0.55;
+      m1ScoopGroup.add(spoonHandle);
+      var spoonBowl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 16, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.25, side: THREE.DoubleSide })
+      );
+      m1ScoopGroup.add(spoonBowl);
+      m1ScoopGroup.visible = false;
+      groupM1.add(m1ScoopGroup);
+
+      updateBalanceLCD();
+    }
+
+    function updateBalanceLCD() {
+      if (!m1LCDCtx || !m1LCDTex) return;
+      var ctx = m1LCDCtx;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = '#14b8a6';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 176);
+
+      if (state.arcadeActive) {
+        if (state.arcadeBalanceMask === 'CALC_100_15') {
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.lang === 'vi' ? 'CÂN ĐIỆN TỬ (BẢO MẬT)' : 'DIGITAL BALANCE (QUIZ)', 256, 56);
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 50px monospace';
+          ctx.fillText('100 g + 15 g = ? g', 256, 132);
+        } else if (state.arcadeBalanceMask === 'REVEAL_115') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.lang === 'vi' ? 'KHỐI LƯỢNG BẢO TOÀN!' : 'MASS CONSERVED!', 256, 56);
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 50px monospace';
+          ctx.fillText('100 g + 15 g = 115 g', 256, 132);
+        } else {
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 34px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.lang === 'vi' ? 'CHẾ ĐỘ ĐẤU TRƯỜNG' : 'ARCADE SCAN MODE', 256, 82);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 26px monospace';
+          ctx.fillText(state.lang === 'vi' ? 'QUAN SÁT CỐC 3D' : 'INSPECT 3D BEAKER', 256, 136);
+        }
+      } else {
+        var solvMass = state.solvent === 'water' ? 100 : 92;
+        var total = solvMass + state.solidMass;
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.lang === 'vi' ? 'CÂN ĐIỆN TỬ • ĐƠN VỊ: GRAM' : 'DIGITAL MASS BALANCE • GRAMS', 256, 48);
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 48px monospace';
+        ctx.fillText(solvMass + ' g + ' + state.solidMass + ' g = ' + total + ' g', 256, 126);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText(state.lang === 'vi' ? 'TỔNG KHỐI LƯỢNG KHÔNG ĐỔI' : 'TOTAL MASS CONSERVED', 256, 166);
+      }
+      m1LCDTex.needsUpdate = true;
+    }
+
+    function syncM1VisualsImmediate() {
+      if (!m1LiquidMesh) return;
+      var isWater = state.solvent === 'water';
+      var solidInfo = state.solid ? SOLIDS_DATA[state.solid] : null;
+      var solubleNow = solidInfo ? (isWater ? solidInfo.waterSoluble : solidInfo.oilSoluble) : false;
+
+      // Liquid appearance
+      if (!solidInfo || !state.stirred) {
+        m1LiquidMesh.material.color.setHex(isWater ? 0x38bdf8 : 0xfacc15);
+        m1LiquidMesh.material.opacity = isWater ? 0.32 : 0.62;
+        m1MeniscusMesh.material.color.setHex(isWater ? 0x7dd3fc : 0xfde047);
+      } else if (solubleNow) {
+        m1LiquidMesh.material.color.setHex(solidInfo.waterTint);
+        m1LiquidMesh.material.opacity = solidInfo.waterOpacity;
+        m1MeniscusMesh.material.color.setHex(solidInfo.waterTint);
+      } else {
+        m1LiquidMesh.material.color.setHex(isWater ? (solidInfo.cloudy ? 0xe2e8f0 : 0x38bdf8) : solidInfo.oilTint);
+        m1LiquidMesh.material.opacity = isWater ? (solidInfo.cloudy ? 0.56 : 0.36) : 0.65;
+        m1MeniscusMesh.material.color.setHex(isWater ? (solidInfo.cloudy ? 0xf1f5f9 : 0x7dd3fc) : 0xfde047);
+      }
+
+      // Grains & sediment mound
+      for (var i = 0; i < m1Grains.length; i++) {
+        var g = m1Grains[i];
+        if (!solidInfo) {
+          g.visible = false;
+        } else {
+          g.material.color.setHex(solidInfo.grainColor);
+          if (state.stirred && solubleNow) {
+            g.visible = false;
+          } else {
+            g.visible = true;
+            g.scale.set(1, 1, 1);
+            var u = g.userData;
+            g.position.set(Math.cos(u.baseAngle) * u.baseRad, u.baseY, Math.sin(u.baseAngle) * u.baseRad);
+          }
+        }
+      }
+
+      if (solidInfo && !solubleNow) {
+        m1SedimentMound.visible = true;
+        m1SedimentMound.material.color.setHex(solidInfo.grainColor);
+        var sc = state.stirred ? 1.0 : 0.72;
+        m1SedimentMound.scale.set(sc, sc, sc);
+      } else {
+        m1SedimentMound.visible = false;
+      }
+      updateBalanceLCD();
+    }
+
+    function triggerStirAnimation() {
+      if (!state.solid) return;
+      state.stirring = true;
+      state.stirProgress = 0;
+      playSfx('stir');
+      updateUI();
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 2: 3D PARTICLE ZOOM CHAMBER
+       ------------------------------------------------------------------------- */
+    function buildChamber2() {
+      groupM2 = new THREE.Group();
+      scene.add(groupM2);
+
+      // Microscope-style glowing cylindrical chamber
+      var ringMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.25 });
+      var botRing = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.12, 16, 48), ringMat);
+      botRing.rotation.x = Math.PI / 2;
+      botRing.position.y = 0.16;
+      groupM2.add(botRing);
+
+      var topRing = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.12, 16, 48), ringMat);
+      topRing.rotation.x = Math.PI / 2;
+      topRing.position.y = 3.16;
+      groupM2.add(topRing);
+
+      // 4 Slim vertical frame pillars
+      var pillarGeo = new THREE.CylinderGeometry(0.045, 0.045, 3.0, 12);
+      for (var p = 0; p < 4; p++) {
+        var ang = (p * Math.PI) / 2 + Math.PI / 4;
+        var pil = new THREE.Mesh(pillarGeo, ringMat);
+        pil.position.set(Math.cos(ang) * 2.05, 1.66, Math.sin(ang) * 2.05);
+        groupM2.add(pil);
+      }
+
+      // Translucent glass zoom sleeve
+      var chamberWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.02, 2.02, 2.98, 40, 1, true),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.16,
+          roughness: 0.1,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      chamberWall.position.y = 1.66;
+      groupM2.add(chamberWall);
+
+      var floorDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(2.0, 40),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+      );
+      floorDisc.rotation.x = -Math.PI / 2;
+      floorDisc.position.y = 0.12;
+      groupM2.add(floorDisc);
+
+      // 105 Solvent (Water) Spheres
+      var waterGeo = new THREE.SphereGeometry(0.13, 14, 14);
+      var waterMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.72,
+        roughness: 0.18,
+        metalness: 0.05
+      });
+      for (var w = 0; w < 105; w++) {
+        var wm = new THREE.Mesh(waterGeo, waterMat);
+        var r = 0.2 + Math.sqrt((w + 0.5) / 105) * 1.6;
+        var theta = w * 2.39996;
+        var y = 0.45 + ((w * 29) % 100) / 100 * 2.4;
+        wm.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        wm.userData = {
+          baseR: r,
+          baseTheta: theta,
+          baseY: y,
+          vx: (Math.random() - 0.5) * 0.7,
+          vy: (Math.random() - 0.5) * 0.5,
+          vz: (Math.random() - 0.5) * 0.7,
+          phase: w * 0.41
+        };
+        groupM2.add(wm);
+        m2WaterParticles.push(wm);
+      }
+
+      // 36 Solute / Insoluble Solid Particles
+      var solGeo = new THREE.SphereGeometry(0.15, 16, 16);
+      var haloGeo = new THREE.RingGeometry(0.19, 0.24, 20);
+      for (var s = 0; s < 36; s++) {
+        var sMat = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.45,
+          roughness: 0.25
+        });
+        var sm = new THREE.Mesh(solGeo, sMat);
+        var sr = 0.28 + Math.sqrt((s + 0.5) / 36) * 1.45;
+        var st = s * 2.39996 + 0.7;
+        var sy = 0.55 + ((s * 43) % 100) / 100 * 2.2;
+        sm.userData = {
+          solR: sr,
+          solTheta: st,
+          solY: sy,
+          sedR: 0.15 + ((s * 17) % 100) / 100 * 1.35,
+          sedTheta: s * 0.9,
+          sedY: 0.28 + (s % 3) * 0.16,
+          phase: s * 0.55
+        };
+        sm.position.set(Math.cos(st) * sr, sy, Math.sin(st) * sr);
+        groupM2.add(sm);
+        m2SoluteParticles.push(sm);
+
+        var halo = new THREE.Mesh(
+          haloGeo,
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        sm.add(halo);
+        m2HaloMeshes.push(halo);
+      }
+
+      syncM2Visuals();
+    }
+
+    function syncM2Visuals() {
+      var isSol = state.pModel === 'solution';
+      for (var i = 0; i < m2SoluteParticles.length; i++) {
+        var sm = m2SoluteParticles[i];
+        var halo = m2HaloMeshes[i];
+        if (isSol) {
+          sm.material.color.setHex(0xf59e0b);
+          sm.material.emissive.setHex(0xd97706);
+          sm.material.emissiveIntensity = state.soluteGlow ? 0.55 : 0.1;
+          sm.scale.set(0.95, 0.95, 0.95);
+          halo.visible = state.soluteGlow;
+        } else {
+          sm.material.color.setHex(0xb45309);
+          sm.material.emissive.setHex(0x78350f);
+          sm.material.emissiveIntensity = 0.08;
+          sm.scale.set(1.38, 1.25, 1.38);
+          halo.visible = false;
+        }
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 3: 3D TWO-STEP RECOVERY BENCH (FILTER + EVAPORATE)
+       ------------------------------------------------------------------------- */
+    function buildChamber3() {
+      groupM3 = new THREE.Group();
+      scene.add(groupM3);
+
+      var metalMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.3 });
+      var glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.3, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false
+      });
+
+      /* --- LEFT STATION: FILTRATION (x = -1.9) --- */
+      var leftX = -1.85;
+      // Retort Stand Base & Rod
+      var standBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 1.4), metalMat);
+      standBase.position.set(leftX - 0.4, 0.07, -0.35);
+      standBase.castShadow = true;
+      groupM3.add(standBase);
+
+      var standRod = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.6, 12), metalMat);
+      standRod.position.set(leftX - 0.95, 1.85, -0.5);
+      groupM3.add(standRod);
+
+      var clampArm = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 0.08), metalMat);
+      clampArm.position.set(leftX - 0.45, 2.25, -0.25);
+      clampArm.rotation.y = -0.35;
+      groupM3.add(clampArm);
+
+      var clampRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 12, 32), metalMat);
+      clampRing.rotation.x = Math.PI / 2;
+      clampRing.position.set(leftX, 2.25, 0);
+      groupM3.add(clampRing);
+
+      // Filter Funnel (glass cone + stem)
+      var funnelCone = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.12, 0.92, 28, 1, true), glassMat);
+      funnelCone.position.set(leftX, 2.38, 0);
+      groupM3.add(funnelCone);
+
+      var funnelStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.65, 16, 1, true), glassMat);
+      funnelStem.position.set(leftX, 1.62, 0);
+      groupM3.add(funnelStem);
+
+      // White Filter Paper Cone inside funnel
+      var paperMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
+      var filterPaper = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.04, 0.82, 24, 1, true), paperMat);
+      filterPaper.position.set(leftX, 2.42, 0);
+      groupM3.add(filterPaper);
+
+      // Growing Sand Residue inside Filter Paper
+      m3SandResidue = new THREE.Mesh(
+        new THREE.ConeGeometry(0.46, 0.36, 20),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.92 })
+      );
+      m3SandResidue.position.set(leftX, 2.32, 0);
+      m3SandResidue.rotation.x = Math.PI;
+      m3SandResidue.scale.set(0.01, 0.01, 0.01);
+      m3SandResidue.visible = false;
+      groupM3.add(m3SandResidue);
+
+      // Conical Flask under Funnel
+      var flaskBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.78, 1.15, 28, 1, true), glassMat);
+      flaskBody.position.set(leftX, 0.68, 0);
+      groupM3.add(flaskBody);
+      var flaskNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.38, 20, 1, true), glassMat);
+      flaskNeck.position.set(leftX, 1.44, 0);
+      groupM3.add(flaskNeck);
+
+      m3FlaskLiquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.48, 0.72, 0.62, 24),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, roughness: 0.1 })
+      );
+      m3FlaskLiquid.position.set(leftX, 0.42, 0);
+      m3FlaskLiquid.scale.set(1, 0.02, 1);
+      m3FlaskLiquid.visible = false;
+      groupM3.add(m3FlaskLiquid);
+
+      // Source Beaker (holds Salt+Sand+Water mixture above funnel)
+      m3SourceBeaker = new THREE.Group();
+      m3SourceBeaker.position.set(leftX - 0.95, 3.35, 0);
+      var srcWall = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.5, 1.05, 24, 1, true), glassMat);
+      m3SourceBeaker.add(srcWall);
+      m3SourceLiquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.49, 0.46, 0.65, 20),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, transparent: true, opacity: 0.58, roughness: 0.3 })
+      );
+      m3SourceLiquid.position.y = -0.15;
+      m3SourceBeaker.add(m3SourceLiquid);
+      groupM3.add(m3SourceBeaker);
+
+      // Pouring Stream
+      m3PourStream = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.08, 0.95, 12),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, transparent: true, opacity: 0.65 })
+      );
+      m3PourStream.position.set(leftX - 0.22, 2.95, 0);
+      m3PourStream.rotation.z = 0.22;
+      m3PourStream.visible = false;
+      groupM3.add(m3PourStream);
+
+      // Filtrate Falling Drips
+      var dripGeo = new THREE.SphereGeometry(0.06, 10, 10);
+      var dripMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+      for (var d = 0; d < 6; d++) {
+        var drip = new THREE.Mesh(dripGeo, dripMat);
+        drip.position.set(leftX, 1.3 - d * 0.16, 0);
+        drip.userData = { offset: d / 6 };
+        drip.visible = false;
+        groupM3.add(drip);
+        m3Drips.push(drip);
+      }
+
+      /* --- RIGHT STATION: EVAPORATING DISH & GENTLE HEATER (x = +1.9) --- */
+      var rightX = 1.9;
+      // Tripod Stand
+      var tripodRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.055, 12, 32), metalMat);
+      tripodRing.rotation.x = Math.PI / 2;
+      tripodRing.position.set(rightX, 1.52, 0);
+      groupM3.add(tripodRing);
+
+      for (var lg = 0; lg < 3; lg++) {
+        var la = (lg * Math.PI * 2) / 3 + 0.3;
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.62, 10), metalMat);
+        leg.position.set(rightX + Math.cos(la) * 0.86, 0.76, Math.sin(la) * 0.86);
+        leg.rotation.z = -Math.cos(la) * 0.12;
+        leg.rotation.x = Math.sin(la) * 0.12;
+        groupM3.add(leg);
+      }
+
+      // Wire Gauze Pad
+      var gauze = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.05, 1.75),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7, metalness: 0.4 })
+      );
+      gauze.position.set(rightX, 1.56, 0);
+      groupM3.add(gauze);
+
+      // White Ceramic Evaporating Dish
+      var dishMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, side: THREE.DoubleSide });
+      var dishMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.92, 28, 16, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44),
+        dishMat
+      );
+      dishMesh.position.set(rightX, 2.46, 0);
+      dishMesh.castShadow = true;
+      groupM3.add(dishMesh);
+
+      // Salty Filtrate Pool in Dish
+      m3DishLiquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.74, 0.46, 0.22, 24),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52, roughness: 0.1 })
+      );
+      m3DishLiquid.position.set(rightX, 1.74, 0);
+      m3DishLiquid.visible = false;
+      groupM3.add(m3DishLiquid);
+
+      // Gentle Heater / Lab Burner below Tripod
+      var burnerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.22, 20), metalMat);
+      burnerBase.position.set(rightX, 0.11, 0);
+      groupM3.add(burnerBase);
+      var burnerTube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.65, 16), metalMat);
+      burnerTube.position.set(rightX, 0.54, 0);
+      groupM3.add(burnerTube);
+
+      // Animated Flame Cones
+      m3FlameOuter = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.68, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
+      );
+      m3FlameOuter.position.set(rightX, 1.18, 0);
+      m3FlameOuter.visible = false;
+      groupM3.add(m3FlameOuter);
+
+      m3FlameInner = new THREE.Mesh(
+        new THREE.ConeGeometry(0.13, 0.42, 16),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 })
+      );
+      m3FlameInner.position.set(rightX, 1.06, 0);
+      m3FlameInner.visible = false;
+      groupM3.add(m3FlameInner);
+
+      // Rising Water Vapour Puffs
+      var vapGeo = new THREE.SphereGeometry(0.14, 12, 12);
+      for (var v = 0; v < 22; v++) {
+        var vMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45 });
+        var puff = new THREE.Mesh(vapGeo, vMat);
+        puff.userData = {
+          offX: (Math.random() - 0.5) * 0.9,
+          offZ: (Math.random() - 0.5) * 0.9,
+          phase: v / 22
+        };
+        puff.visible = false;
+        groupM3.add(puff);
+        m3VapourPuffs.push(puff);
+      }
+
+      // 42 Sparkling White Cubic Salt Crystals growing in Dish
+      var crysGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+      var crysMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.15 });
+      for (var c = 0; c < 42; c++) {
+        var crys = new THREE.Mesh(crysGeo, crysMat);
+        var cr = Math.sqrt((c + 0.5) / 42) * 0.56;
+        var ca = c * 2.39996;
+        crys.position.set(rightX + Math.cos(ca) * cr, 1.66 + (cr * cr) * 0.35, Math.sin(ca) * cr);
+        crys.rotation.set(c * 0.4, c * 0.7, c * 0.2);
+        crys.scale.set(0.01, 0.01, 0.01);
+        crys.visible = false;
+        groupM3.add(crys);
+        m3SaltCrystals.push(crys);
+      }
+
+      syncM3Visuals();
+    }
+
+    function syncM3Visuals() {
+      if (!m3SourceBeaker) return;
+      var ph = state.m3Phase;
+      var fp = state.m3FilterProg;
+      var ep = state.m3EvapProg;
+
+      // Source beaker tilt & liquid
+      m3SourceBeaker.rotation.z = ph === 1 ? -0.92 : 0;
+      m3SourceBeaker.position.x = ph === 1 ? -2.35 : -2.8;
+      m3SourceLiquid.visible = ph === 0 || (ph === 1 && fp < 0.92);
+      if (ph === 1) {
+        var rem = Math.max(0.08, 1 - fp);
+        m3SourceLiquid.scale.set(1, rem, 1);
+      } else {
+        m3SourceLiquid.scale.set(1, 1, 1);
+      }
+
+      m3PourStream.visible = ph === 1 && fp < 0.88;
+
+      // Sand residue on filter paper
+      if (fp > 0.05) {
+        m3SandResidue.visible = true;
+        var rs = Math.min(1, fp);
+        m3SandResidue.scale.set(rs, rs, rs);
+      } else {
+        m3SandResidue.visible = false;
+      }
+
+      // Drips
+      for (var d = 0; d < m3Drips.length; d++) {
+        m3Drips[d].visible = ph === 1;
+      }
+
+      // Conical flask liquid
+      if (fp > 0.1 && ph < 3) {
+        m3FlaskLiquid.visible = true;
+        var fl = Math.min(1, fp);
+        m3FlaskLiquid.scale.set(1, fl, 1);
+        m3FlaskLiquid.position.y = 0.14 + fl * 0.3;
+      } else if (ph >= 3) {
+        m3FlaskLiquid.visible = true;
+        m3FlaskLiquid.scale.set(1, 0.25, 1);
+        m3FlaskLiquid.position.y = 0.22;
+      } else {
+        m3FlaskLiquid.visible = false;
+      }
+
+      // Dish liquid
+      if (ph === 2) {
+        m3DishLiquid.visible = true;
+        m3DishLiquid.scale.set(1, 1, 1);
+      } else if (ph === 3) {
+        var drem = Math.max(0.04, 1 - ep);
+        m3DishLiquid.visible = ep < 0.95;
+        m3DishLiquid.scale.set(0.6 + 0.4 * drem, drem, 0.6 + 0.4 * drem);
+      } else {
+        m3DishLiquid.visible = false;
+      }
+
+      // Flame & Vapour
+      var heating = ph === 3;
+      m3FlameOuter.visible = heating;
+      m3FlameInner.visible = heating;
+      for (var v = 0; v < m3VapourPuffs.length; v++) {
+        m3VapourPuffs[v].visible = heating;
+      }
+
+      // Salt crystals
+      var crysFactor = ph === 4 ? 1 : (ph === 3 ? Math.max(0, (ep - 0.3) / 0.7) : 0);
+      for (var c = 0; c < m3SaltCrystals.length; c++) {
+        if (crysFactor > 0.02) {
+          m3SaltCrystals[c].visible = true;
+          m3SaltCrystals[c].scale.set(crysFactor, crysFactor, crysFactor);
+        } else {
+          m3SaltCrystals[c].visible = false;
+        }
+      }
+    }
+
+    function startM3Filter() {
+      if (state.m3Phase === 1) return;
+      state.m3Phase = 1;
+      state.m3FilterProg = 0;
+      state.m3EvapProg = 0;
+      playSfx('drip');
+      syncM3Visuals();
+      updateUI();
+    }
+
+    function startM3Evaporate() {
+      if (state.m3Phase === 3) return;
+      state.m3FilterProg = 1;
+      state.m3Phase = 3;
+      state.m3EvapProg = 0;
+      playSfx('heat');
+      syncM3Visuals();
+      updateUI();
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 4: 3D RIVER POLLUTION SIMULATOR
+       ------------------------------------------------------------------------- */
+    function buildChamber4() {
+      groupM4 = new THREE.Group();
+      scene.add(groupM4);
+
+      // Base diorama slab
+      var earthMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+      var slab = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.45, 5.2), earthMat);
+      slab.position.set(0, 0.22, 0);
+      slab.receiveShadow = true;
+      groupM4.add(slab);
+
+      // Sloped Farmland Hillside on Left (x from -3.7 to +0.2)
+      var hillGeo = new THREE.BoxGeometry(4.2, 1.35, 5.0);
+      var hillMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.85 });
+      var hill = new THREE.Mesh(hillGeo, hillMat);
+      hill.position.set(-1.8, 0.95, 0);
+      hill.rotation.z = -0.26;
+      hill.receiveShadow = true;
+      groupM4.add(hill);
+
+      // Ploughed Soil Crop Ridges + Leafy Crops
+      var soilMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.95 });
+      var leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+      for (var row = 0; row < 4; row++) {
+        var rz = -1.6 + row * 1.05;
+        var ridge = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 0.42), soilMat);
+        ridge.position.set(-1.7, 1.62, rz);
+        ridge.rotation.z = -0.26;
+        groupM4.add(ridge);
+
+        for (var col = 0; col < 5; col++) {
+          var cx = -2.75 + col * 0.55;
+          var cy = 1.98 - col * 0.145;
+          var plant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17, 0), leafMat);
+          plant.position.set(cx, cy, rz);
+          groupM4.add(plant);
+        }
+      }
+
+      // Cute Miniature Red Barn on Upper Hillside
+      var barn = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.75, 1.05),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+      );
+      barn.position.set(-3.15, 2.38, -1.55);
+      barn.castShadow = true;
+      groupM4.add(barn);
+
+      var roof = new THREE.Mesh(
+        new THREE.ConeGeometry(0.76, 0.55, 4),
+        new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 })
+      );
+      roof.position.set(-3.15, 3.02, -1.55);
+      roof.rotation.y = Math.PI / 4;
+      groupM4.add(roof);
+
+      // Soluble Fertiliser (emerald) & Pesticide (magenta) Granules on Soil
+      var chemGeo = new THREE.SphereGeometry(0.075, 10, 10);
+      for (var ch = 0; ch < 44; ch++) {
+        var isFert = ch % 2 === 0;
+        var cMat = new THREE.MeshStandardMaterial({
+          color: isFert ? 0x10b981 : 0xd946ef,
+          emissive: isFert ? 0x059669 : 0xa21caf,
+          emissiveIntensity: 0.35
+        });
+        var cm = new THREE.Mesh(chemGeo, cMat);
+        var cx2 = -2.9 + ((ch * 23) % 100) / 100 * 2.4;
+        var cz2 = -1.9 + ((ch * 37) % 100) / 100 * 3.8;
+        var cy2 = 1.72 + (-cx2 - 1.5) * 0.27;
+        cm.position.set(cx2, cy2, cz2);
+        cm.userData = { isFert: isFert };
+        groupM4.add(cm);
+        m4FarmChemicals.push(cm);
+      }
+
+      // River Channel Bed & Far Bank (x from +0.2 to +3.7)
+      var bedMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.9 });
+      var riverBed = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.25, 5.0), bedMat);
+      riverBed.position.set(1.55, 0.45, 0);
+      groupM4.add(riverBed);
+
+      var farBank = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.85, 5.0),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 })
+      );
+      farBank.position.set(3.25, 0.76, 0);
+      groupM4.add(farBank);
+
+      // Clear-Looking Translucent River Water Volume
+      var riverMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.1,
+        metalness: 0.08,
+        depthWrite: false
+      });
+      m4RiverMesh = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.56, 4.96), riverMat);
+      m4RiverMesh.position.set(1.52, 0.84, 0);
+      groupM4.add(m4RiverMesh);
+
+      // X-Ray Diagnostic Highlight Surface inside River
+      m4RiverGlowMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.42, 0.54, 4.92),
+        new THREE.MeshBasicMaterial({ color: 0x4c1d95, transparent: true, opacity: 0.35, depthWrite: false })
+      );
+      m4RiverGlowMesh.position.set(1.52, 0.84, 0);
+      m4RiverGlowMesh.visible = false;
+      groupM4.add(m4RiverGlowMesh);
+
+      // 10 Swaying Aquatic Plants inside River
+      var stemGeo = new THREE.CylinderGeometry(0.03, 0.05, 0.52, 8);
+      for (var ap = 0; ap < 10; ap++) {
+        var pMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+        var stem = new THREE.Mesh(stemGeo, pMat);
+        stem.position.set(0.68 + (ap % 3) * 0.78, 0.78, -2.0 + ap * 0.44);
+        stem.userData = { phase: ap * 0.8 };
+        groupM4.add(stem);
+        m4PlantList.push(stem);
+      }
+
+      // 5 Swimming 3D Fish inside River
+      var fishColors = [0xf97316, 0xfacc15, 0xfb7185, 0x38bdf8, 0xf59e0b];
+      for (var fi = 0; fi < 5; fi++) {
+        var fishGrp = new THREE.Group();
+        var fMat = new THREE.MeshStandardMaterial({ color: fishColors[fi], roughness: 0.35 });
+        var body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), fMat);
+        body.scale.set(0.65, 0.8, 1.55);
+        fishGrp.add(body);
+        var tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 6), fMat);
+        tail.rotation.x = Math.PI / 2;
+        tail.position.z = -0.25;
+        fishGrp.add(tail);
+        fishGrp.position.set(0.85 + (fi % 3) * 0.62, 0.82 + (fi % 2) * 0.12, -1.8 + fi * 0.9);
+        fishGrp.userData = {
+          baseX: 0.85 + (fi % 3) * 0.62,
+          baseY: 0.82 + (fi % 2) * 0.14,
+          zPos: -1.8 + fi * 0.9,
+          speed: 0.65 + fi * 0.12,
+          phase: fi * 1.2
+        };
+        groupM4.add(fishGrp);
+        m4FishList.push(fishGrp);
+      }
+
+      // 110 Invisible Dissolved Pollutant Particles (VISIBLE ONLY IN X-RAY VISION!)
+      var xpGeo = new THREE.SphereGeometry(0.068, 10, 10);
+      for (var xp = 0; xp < 110; xp++) {
+        var isF = xp % 2 === 0;
+        var xpMat = new THREE.MeshBasicMaterial({
+          color: isF ? 0x34d399 : 0xf0abfc
+        });
+        var xpm = new THREE.Mesh(xpGeo, xpMat);
+        xpm.position.set(
+          0.45 + Math.random() * 2.1,
+          0.62 + Math.random() * 0.44,
+          (Math.random() - 0.5) * 4.7
+        );
+        xpm.userData = {
+          isFert: isF,
+          speed: 0.8 + Math.random() * 0.9,
+          phase: xp * 0.35,
+          threshold: (xp / 110) * 0.95
+        };
+        xpm.visible = false;
+        groupM4.add(xpm);
+        m4XrayParticles.push(xpm);
+      }
+
+      // Run-off Water Streaks flowing down Hillside during Rain
+      var streakGeo = new THREE.BoxGeometry(0.45, 0.03, 0.07);
+      var streakMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72 });
+      for (var rs = 0; rs < 16; rs++) {
+        var st = new THREE.Mesh(streakGeo, streakMat);
+        st.rotation.z = -0.26;
+        st.userData = {
+          z: -2.0 + (rs / 16) * 4.0,
+          phase: (rs * 0.23) % 1
+        };
+        st.visible = false;
+        groupM4.add(st);
+        m4RunoffStreaks.push(st);
+      }
+
+      // Rain Clouds Overhead
+      var cloudMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+      var cloudCoords = [[-2.4, 4.3, -1.0], [-1.0, 4.5, 0.6], [-2.0, 4.4, 1.3]];
+      for (var cl = 0; cl < cloudCoords.length; cl++) {
+        var cGrp = new THREE.Group();
+        var puffs = [[0, 0, 0, 0.62], [0.55, -0.05, 0.1, 0.48], [-0.52, -0.06, -0.08, 0.48], [0.1, 0.26, 0, 0.44]];
+        for (var pf = 0; pf < puffs.length; pf++) {
+          var pm = new THREE.Mesh(new THREE.SphereGeometry(puffs[pf][3], 14, 12), cloudMat);
+          pm.position.set(puffs[pf][0], puffs[pf][1], puffs[pf][2]);
+          cGrp.add(pm);
+        }
+        cGrp.position.set(cloudCoords[cl][0], cloudCoords[cl][1], cloudCoords[cl][2]);
+        groupM4.add(cGrp);
+        m4Clouds.push(cGrp);
+      }
+
+      // 75 Falling Rain Streaks
+      var rainGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.38, 6);
+      var rainMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
+      for (var rn = 0; rn < 75; rn++) {
+        var rd = new THREE.Mesh(rainGeo, rainMat);
+        rd.position.set(
+          -3.5 + Math.random() * 4.5,
+          1.5 + Math.random() * 2.8,
+          (Math.random() - 0.5) * 4.6
+        );
+        rd.userData = { speed: 3.4 + Math.random() * 1.4 };
+        rd.visible = false;
+        groupM4.add(rd);
+        m4RainDrops.push(rd);
+      }
+
+      syncM4Visuals();
+    }
+
+    function syncM4Visuals() {
+      if (!m4RiverMesh) return;
+      // Update visible farm granules based on toggles & dose
+      var activeRatio = state.dose / 100;
+      for (var i = 0; i < m4FarmChemicals.length; i++) {
+        var cm = m4FarmChemicals[i];
+        var typeOn = cm.userData.isFert ? state.useFert : state.usePest;
+        var withinDose = (i / m4FarmChemicals.length) < activeRatio;
+        cm.visible = typeOn && withinDose;
+      }
+
+      // Clouds darken when raining
+      for (var c = 0; c < m4Clouds.length; c++) {
+        m4Clouds[c].children[0].material.color.setHex(state.raining ? 0x64748b : 0xf1f5f9);
+      }
+
+      // Rain & runoff visibility
+      for (var r = 0; r < m4RainDrops.length; r++) {
+        m4RainDrops[r].visible = state.raining;
+      }
+      for (var s = 0; s < m4RunoffStreaks.length; s++) {
+        m4RunoffStreaks[s].visible = state.raining;
+      }
+
+      // River water ALWAYS looks crystal-clear to the naked eye (key Unit 3.4 insight!)
+      if (state.xrayOn) {
+        m4RiverMesh.material.color.setHex(0x1e1b4b);
+        m4RiverMesh.material.opacity = 0.34;
+        m4RiverGlowMesh.visible = true;
+      } else {
+        m4RiverGlowMesh.visible = false;
+        m4RiverMesh.material.color.setHex(0x38bdf8);
+        m4RiverMesh.material.opacity = 0.44;
+      }
+
+      // X-Ray invisible dissolved pollutant particles
+      for (var x = 0; x < m4XrayParticles.length; x++) {
+        var xp = m4XrayParticles[x];
+        var matchType = xp.userData.isFert ? state.useFert : state.usePest;
+        xp.visible = state.xrayOn && matchType && (state.riverPollution > xp.userData.threshold);
+      }
+
+      // Aquatic plant colour reacts to dissolved pollution
+      for (var p = 0; p < m4PlantList.length; p++) {
+        var pm = m4PlantList[p].material;
+        if (state.riverPollution > 0.55) {
+          pm.color.setHex(0x84cc16); // dull olive-yellow stress
+        } else if (state.riverPollution > 0.25) {
+          pm.color.setHex(0x22c55e);
+        } else {
+          pm.color.setHex(0x15803d); // lush deep green
+        }
+      }
+    }
+
+    /* =========================================================================
+       7. ANIMATION LOOP (60 FPS)
+       ========================================================================= */
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var t = clock.elapsedTime;
+
+      // Smooth camera preset transition
+      if (camAnim.active && camAnim.pos && camAnim.target && controls) {
+        camera.position.lerp(camAnim.pos, 0.1);
+        controls.target.lerp(camAnim.target, 0.1);
+        if (camera.position.distanceTo(camAnim.pos) < 0.05) {
+          camAnim.active = false;
+        }
+      }
+      if (controls) controls.update();
+
+      // --- ANIMATE CHAMBER 1 ---
+      if (state.chamber === 1) {
+        if (state.pourAnim > 0) {
+          state.pourAnim = Math.max(0, state.pourAnim - dt * 1.4);
+          m1ScoopGroup.visible = state.pourAnim > 0.02;
+          m1ScoopGroup.position.set(0.65 + (1 - state.pourAnim) * 0.4, 3.45, -0.1);
+          m1ScoopGroup.rotation.z = Math.sin(state.pourAnim * Math.PI) * 1.15;
+          for (var g0 = 0; g0 < m1Grains.length; g0++) {
+            var gr0 = m1Grains[g0];
+            if (gr0.visible) {
+              var fall = 1 - state.pourAnim;
+              var u0 = gr0.userData;
+              var curY = 2.6 * (1 - fall) + u0.baseY * fall;
+              gr0.position.set(
+                Math.cos(u0.baseAngle) * u0.baseRad * fall,
+                Math.max(u0.baseY, curY),
+                Math.sin(u0.baseAngle) * u0.baseRad * fall
+              );
+            }
+          }
+        } else {
+          m1ScoopGroup.visible = false;
+        }
+
+        if (state.stirring && state.solid) {
+          state.stirProgress = Math.min(1, state.stirProgress + dt * 0.45);
+          m1RodGroup.rotation.y = t * 7.5;
+          var solidInfo = SOLIDS_DATA[state.solid];
+          var isWater = state.solvent === 'water';
+          var solubleNow = isWater ? solidInfo.waterSoluble : solidInfo.oilSoluble;
+
+          for (var g1 = 0; g1 < m1Grains.length; g1++) {
+            var gr1 = m1Grains[g1];
+            var u1 = gr1.userData;
+            var swirlAng = u1.baseAngle + t * (4.5 + u1.speed);
+            if (solubleNow) {
+              // Dissolve smoothly: spiral outward and shrink into uniform solution
+              var sLeft = Math.max(0.01, 1 - state.stirProgress * 1.15);
+              gr1.visible = sLeft > 0.05;
+              gr1.scale.set(sLeft, sLeft, sLeft);
+              gr1.position.set(
+                Math.cos(swirlAng) * (0.2 + u1.baseRad * 0.9),
+                u1.baseY + state.stirProgress * 1.1 * (0.5 + 0.5 * Math.sin(u1.phase + t * 3)),
+                Math.sin(swirlAng) * (0.2 + u1.baseRad * 0.9)
+              );
+            } else {
+              // Insoluble: lift into vortex briefly then sink back down as sediment!
+              var lift = Math.sin(state.stirProgress * Math.PI);
+              gr1.visible = true;
+              gr1.scale.set(1, 1, 1);
+              gr1.position.set(
+                Math.cos(swirlAng) * (0.15 + u1.baseRad * (0.7 + 0.3 * lift)),
+                u1.baseY + lift * 0.85 * (0.4 + 0.6 * Math.abs(Math.sin(u1.phase + t * 2))),
+                Math.sin(swirlAng) * (0.15 + u1.baseRad * (0.7 + 0.3 * lift))
+              );
+            }
+          }
+
+          // Smoothly blend liquid tint while stirring
+          if (solubleNow && isWater) {
+            var baseCol = new THREE.Color(0x38bdf8);
+            var targetCol = new THREE.Color(solidInfo.waterTint);
+            baseCol.lerp(targetCol, state.stirProgress);
+            m1LiquidMesh.material.color.copy(baseCol);
+            m1LiquidMesh.material.opacity = 0.32 + (solidInfo.waterOpacity - 0.32) * state.stirProgress;
+          } else if (solidInfo.cloudy && isWater) {
+            var cBase = new THREE.Color(0x38bdf8);
+            var cTarget = new THREE.Color(0xe2e8f0);
+            cBase.lerp(cTarget, Math.sin(state.stirProgress * Math.PI * 0.7));
+            m1LiquidMesh.material.color.copy(cBase);
+            m1LiquidMesh.material.opacity = 0.32 + 0.28 * state.stirProgress;
+          }
+
+          if (state.stirProgress >= 1) {
+            state.stirring = false;
+            state.stirred = true;
+            syncM1VisualsImmediate();
+            updateUI();
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 2 (PARTICLE ZOOM) ---
+      if (state.chamber === 2) {
+        var speedMult = state.warmWater ? 2.1 : 0.9;
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        }
+        var shakeBoost = state.shakeTimer > 0 ? 1 : 0;
+
+        for (var w = 0; w < m2WaterParticles.length; w++) {
+          var wp = m2WaterParticles[w];
+          var wu = wp.userData;
+          var angW = wu.baseTheta + t * 0.45 * speedMult + shakeBoost * t * 2.5;
+          var radW = wu.baseR + Math.sin(t * 1.6 * speedMult + wu.phase) * 0.14;
+          var yW = wu.baseY + Math.cos(t * 1.4 * speedMult + wu.phase) * 0.16;
+          wp.position.set(Math.cos(angW) * radW, Math.max(0.32, Math.min(2.95, yW)), Math.sin(angW) * radW);
+        }
+
+        var isSolMode = state.pModel === 'solution';
+        for (var s = 0; s < m2SoluteParticles.length; s++) {
+          var sp = m2SoluteParticles[s];
+          var su = sp.userData;
+          if (isSolMode) {
+            var angS = su.solTheta + t * 0.5 * speedMult + shakeBoost * t * 2.8;
+            var radS = su.solR + Math.cos(t * 1.5 * speedMult + su.phase) * 0.15;
+            var yS = su.solY + Math.sin(t * 1.3 * speedMult + su.phase) * 0.18;
+            sp.position.set(Math.cos(angS) * radS, Math.max(0.4, Math.min(2.9, yS)), Math.sin(angS) * radS);
+            if (m2HaloMeshes[s]) {
+              m2HaloMeshes[s].lookAt(camera.position);
+            }
+          } else {
+            // Insoluble clusters sit heavily at bottom, lift briefly when shaken, then settle right back!
+            var liftS = state.shakeTimer > 0 ? Math.sin((state.shakeTimer / 2.0) * Math.PI) * 1.4 : 0;
+            var angI = su.sedTheta + (liftS > 0.05 ? t * 3.5 : 0);
+            var targetY = su.sedY + liftS * (0.4 + 0.6 * Math.abs(Math.sin(su.phase)));
+            sp.position.x += (Math.cos(angI) * su.sedR - sp.position.x) * 0.12;
+            sp.position.z += (Math.sin(angI) * su.sedR - sp.position.z) * 0.12;
+            sp.position.y += (targetY - sp.position.y) * 0.12;
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 3 (TWO-STEP RECOVERY) ---
+      if (state.chamber === 3) {
+        if (state.m3Phase === 1) {
+          state.m3FilterProg = Math.min(1, state.m3FilterProg + dt * 0.32);
+          for (var dr = 0; dr < m3Drips.length; dr++) {
+            var dp = m3Drips[dr];
+            var cyc = (t * 1.5 + dp.userData.offset) % 1;
+            dp.position.y = 1.32 - cyc * 0.9;
+          }
+          syncM3Visuals();
+          if (state.m3FilterProg >= 1) {
+            state.m3Phase = 2;
+            playSfx('correct');
+            syncM3Visuals();
+            updateUI();
+          }
+        } else if (state.m3Phase === 3) {
+          state.m3EvapProg = Math.min(1, state.m3EvapProg + dt * 0.25);
+          // Flicker gentle heater flame
+          var flk = 0.88 + Math.sin(t * 22) * 0.14;
+          m3FlameOuter.scale.set(1, flk, 1);
+          m3FlameInner.scale.set(1, 0.92 + Math.cos(t * 26) * 0.1, 1);
+
+          // Rise water vapour puffs
+          for (var vp = 0; vp < m3VapourPuffs.length; vp++) {
+            var pf = m3VapourPuffs[vp];
+            var vc = (t * 0.55 + pf.userData.phase) % 1;
+            pf.position.set(
+              1.9 + pf.userData.offX * (0.6 + vc * 0.9),
+              1.82 + vc * 2.1,
+              pf.userData.offZ * (0.6 + vc * 0.9)
+            );
+            var ps = 0.6 + vc * 1.25;
+            pf.scale.set(ps, ps, ps);
+            pf.material.opacity = (1 - vc) * 0.48;
+          }
+
+          syncM3Visuals();
+          if (state.m3EvapProg >= 1) {
+            state.m3Phase = 4;
+            playSfx('victory');
+            syncM3Visuals();
+            updateUI();
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 4 (RIVER POLLUTION SIMULATOR) ---
+      if (state.chamber === 4) {
+        if (state.raining) {
+          for (var rn = 0; rn < m4RainDrops.length; rn++) {
+            var rdr = m4RainDrops[rn];
+            rdr.position.y -= rdr.userData.speed * dt;
+            if (rdr.position.y < 1.05) {
+              rdr.position.y = 4.2 + Math.random() * 0.5;
+            }
+          }
+          for (var stIdx = 0; stIdx < m4RunoffStreaks.length; stIdx++) {
+            var str = m4RunoffStreaks[stIdx];
+            var prog = (t * 0.85 + str.userData.phase) % 1;
+            var rx = -2.8 + prog * 3.1;
+            str.position.set(rx, 1.85 - prog * 0.82, str.userData.z);
+          }
+
+          // Accumulate dissolved pollution in river if farm chemicals are ON
+          var hasChem = (state.useFert || state.usePest) && state.dose > 0;
+          if (hasChem) {
+            var targetPol = Math.min(1, (state.dose / 100) * ((state.useFert && state.usePest) ? 1.0 : 0.72));
+            if (state.riverPollution < targetPol) {
+              state.riverPollution = Math.min(targetPol, state.riverPollution + dt * 0.22);
+              syncM4Visuals();
+              updateM4HealthOnly();
+            }
+          }
+        }
+
+        // Sway aquatic plants gently
+        for (var ap = 0; ap < m4PlantList.length; ap++) {
+          var pl = m4PlantList[ap];
+          pl.rotation.z = Math.sin(t * 2.0 + pl.userData.phase) * 0.14;
+        }
+
+        // Swim 3D fish (slow down & tilt slightly if heavily polluted!)
+        var fishHealth = Math.max(0.25, 1 - state.riverPollution * 0.72);
+        for (var fi = 0; fi < m4FishList.length; fi++) {
+          var fg = m4FishList[fi];
+          var fu = fg.userData;
+          fu.zPos += fu.speed * fishHealth * dt;
+          if (fu.zPos > 2.25) fu.zPos = -2.25;
+          fg.position.set(
+            fu.baseX + Math.sin(t * 1.5 + fu.phase) * 0.15,
+            fu.baseY + Math.sin(t * 2.2 + fu.phase) * 0.04,
+            fu.zPos
+          );
+          fg.rotation.z = state.riverPollution > 0.55 ? (0.45 * state.riverPollution) : Math.sin(t * 4 + fu.phase) * 0.08;
+        }
+
+        // Animate X-Ray dissolved particles drifting downstream
+        if (state.xrayOn) {
+          for (var xp = 0; xp < m4XrayParticles.length; xp++) {
+            var xpm = m4XrayParticles[xp];
+            if (xpm.visible) {
+              xpm.position.z += xpm.userData.speed * dt;
+              if (xpm.position.z > 2.4) xpm.position.z = -2.4;
+              xpm.position.y = 0.78 + Math.sin(t * 2.5 + xpm.userData.phase) * 0.18;
+            }
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function setChamberVisibility() {
+      if (!groupM1) return;
+      groupM1.visible = state.chamber === 1;
+      groupM2.visible = state.chamber === 2;
+      groupM3.visible = state.chamber === 3;
+      groupM4.visible = state.chamber === 4;
+    }
+
+    /* =========================================================================
+       8. UI RENDERING, BILINGUAL SYNC & STRICT ANTI-SPOILER ENFORCEMENT
+       ========================================================================= */
+    function setText(id, txt) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    }
+    function setHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    function updateM4HealthOnly() {
+      if (state.arcadeActive) return;
+      var T = I18N[state.lang];
+      var pct = Math.round(Math.max(15, 100 - state.riverPollution * 82));
+      setText('c4-health-pct', pct + '%');
+      var bar = document.getElementById('c4-health-bar');
+      if (bar) {
+        bar.style.width = pct + '%';
+        bar.className = 'h-full rounded-full transition-all duration-300 ' +
+          (pct >= 75 ? 'bg-emerald-500' : (pct >= 45 ? 'bg-amber-500' : 'bg-rose-500'));
+      }
+      var badge = document.getElementById('c4-river-badge');
+      var note = document.getElementById('c4-health-note');
+      if (state.riverPollution < 0.12) {
+        if (badge) {
+          badge.textContent = T.c4RiverClean;
+          badge.className = 'px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs sm:text-sm border border-emerald-200';
+        }
+        if (note) note.textContent = T.c4NoteClean;
+      } else if (!state.xrayOn && state.riverPollution < 0.6) {
+        if (badge) {
+          badge.textContent = T.c4RiverLookClear;
+          badge.className = 'px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-display font-bold text-xs sm:text-sm border border-amber-200';
+        }
+        if (note) note.textContent = T.c4NoteHidden;
+      } else {
+        if (badge) {
+          badge.textContent = T.c4RiverHarm;
+          badge.className = 'px-3 py-1 rounded-xl bg-rose-100 text-rose-900 font-display font-bold text-xs sm:text-sm border border-rose-200';
+        }
+        if (note) note.textContent = T.c4NoteHarm;
+      }
+
+      // Sync HUD when in Chamber 4 Sandbox
+      if (state.chamber === 4) {
+        updateSandboxHUD();
+      }
+    }
+
+    function updateSandboxHUD() {
+      var T = I18N[state.lang];
+      var pIcon = document.getElementById('hud-primary-icon');
+      var pText = document.getElementById('hud-primary-text');
+      var sText = document.getElementById('hud-secondary-text');
+      var legendEl = document.getElementById('legend-items');
+
+      if (state.chamber === 1) {
+        var isW = state.solvent === 'water';
+        var solvMass = isW ? 100 : 92;
+        var total = solvMass + state.solidMass;
+        pIcon.textContent = isW ? '💧' : '🌻';
+        var solvName = isW ? T.solvWaterName : T.solvOilName;
+        if (!state.solid) {
+          pText.textContent = solvName + ' (' + solvMass + ' g)';
+          sText.textContent = (state.lang === 'vi' ? 'Cân: ' : 'Balance: ') + total + ' g';
+        } else {
+          var sName = T.solids[state.solid];
+          var sInfo = SOLIDS_DATA[state.solid];
+          var isSol = isW ? sInfo.waterSoluble : sInfo.oilSoluble;
+          pText.textContent = solvName + ' + ' + sName + ' (' + total + ' g)';
+          if (state.stirred) {
+            sText.textContent = isSol
+              ? (state.lang === 'vi' ? '✅ Dung dịch hòa tan' : '✅ Soluble — Uniform Solution')
+              : (state.lang === 'vi' ? '🪨 Không tan — Lắng cặn' : '🪨 Insoluble — Sediment');
+          } else {
+            sText.textContent = state.lang === 'vi' ? '🥄 Nhấn Khuấy để thử!' : '🥄 Press Stir to test!';
+          }
+        }
+        legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>' + (state.lang === 'vi' ? 'Dung môi' : 'Solvent') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>' + (state.lang === 'vi' ? 'Chất rắn (+15 g)' : 'Solid (+15 g)') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>' + (state.lang === 'vi' ? 'Khối lượng bảo toàn' : 'Mass Conserved') + '</span>';
+      } else if (state.chamber === 2) {
+        var solM = state.pModel === 'solution';
+        pIcon.textContent = solM ? '✨' : '🪨';
+        pText.textContent = solM ? T.c2OptSol : T.c2OptInsol;
+        sText.textContent = state.warmWater
+          ? (state.lang === 'vi' ? '🔥 Nước ấm (Nhanh)' : '🔥 Warm Water (Fast)')
+          : (state.lang === 'vi' ? '❄️ Nước mát' : '❄️ Cool Water');
+        legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>' + (state.lang === 'vi' ? 'Hạt dung môi (Nước)' : 'Solvent (Water) Particles') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>' + (solM ? (state.lang === 'vi' ? 'Hạt chất tan phân tán đều' : 'Dispersed Solute Particles') : (state.lang === 'vi' ? 'Cụm rắn không tan' : 'Insoluble Solid Clusters')) + '</span>';
+      } else if (state.chamber === 3) {
+        pIcon.textContent = state.m3Phase >= 3 ? '🔥' : '🔽';
+        var phNames = [T.c3Phase0, T.c3Phase1, T.c3Phase2, T.c3Phase3, T.c3Phase4];
+        pText.textContent = phNames[state.m3Phase] || T.c3Phase0;
+        sText.textContent = state.m3Phase === 4
+          ? (state.lang === 'vi' ? '♻️ Biến đổi thuận nghịch!' : '♻️ Reversible Change!')
+          : (state.lang === 'vi' ? 'Muối + Cát + Nước' : 'Salt + Sand + Water');
+        legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>' + (state.lang === 'vi' ? 'Bã cát (Không tan)' : 'Sand Residue (Insoluble)') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>' + (state.lang === 'vi' ? 'Nước muối lọc' : 'Salty Filtrate') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-400"></span>' + (state.lang === 'vi' ? 'Tinh thể muối thu hồi' : 'Recovered Salt Crystals') + '</span>';
+      } else if (state.chamber === 4) {
+        pIcon.textContent = state.xrayOn ? '🔬' : '🌊';
+        pText.textContent = state.xrayOn
+          ? (state.lang === 'vi' ? 'Tia X: Đang lộ chất ô nhiễm hòa tan!' : 'X-Ray: Invisible Dissolved Pollutants!')
+          : (state.riverPollution > 0.15
+            ? (state.lang === 'vi' ? 'Nước sông trông vẫn trong vắt!' : 'River Looks Clear to Naked Eye!')
+            : T.c4RiverClean);
+        sText.textContent = state.raining
+          ? (state.lang === 'vi' ? '🌧️ Trời đang mưa' : '🌧️ Rainfall Active')
+          : (state.lang === 'vi' ? '☀️ Trời tạnh' : '☀️ Dry Weather');
+        legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>' + (state.lang === 'vi' ? 'Phân bón hòa tan' : 'Soluble Fertilisers') + '</span>' +
+          '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-fuchsia-500"></span>' + (state.lang === 'vi' ? 'Thuốc trừ sâu hòa tan' : 'Soluble Pesticides') + '</span>';
+      }
+    }
+
+    function updateScienceSecret() {
+      var titleEl = document.getElementById('secret-title');
+      var bodyEl = document.getElementById('secret-body');
+      var isVi = state.lang === 'vi';
+
+      if (state.chamber === 1) {
+        var isW = state.solvent === 'water';
+        if (!state.solid) {
+          titleEl.textContent = isW
+            ? (isVi ? 'Nước: Dung môi Phổ biến' : 'Water: The Universal Solvent')
+            : (isVi ? 'Dầu ăn: Dung môi Khác biệt' : 'Cooking Oil: A Different Solvent');
+          bodyEl.textContent = isW
+            ? (isVi ? 'Múc một chất rắn vào cốc và nhấn Khuấy! Chất hòa tan tách thành các hạt siêu nhỏ xen đều trong nước mà không biến mất — hãy nhìn cân điện tử giữ nguyên tổng khối lượng!' : 'Scoop any solid into the beaker and press Stir! Soluble solids break into tiny particles that spread evenly through water without disappearing — notice the digital balance mass stays conserved!')
+            : (isVi ? 'Dầu ăn không hòa tan đường hay muối giống như nước! Hãy thử múc đường hoặc muối vào dầu ăn để thực hiện thí nghiệm công bằng so sánh dung môi.' : 'Cooking oil does not dissolve sugar or salt the way water does! Scoop sugar or table salt into oil and stir to run a fair test comparing solvents.');
+        } else {
+          var sInfo = SOLIDS_DATA[state.solid];
+          var sName = I18N[state.lang].solids[state.solid];
+          var isSol = isW ? sInfo.waterSoluble : sInfo.oilSoluble;
+          if (!state.stirred) {
+            titleEl.textContent = (isVi ? 'Đã thêm ' : 'Added ') + sName + ' (+15 g)';
+            bodyEl.textContent = isVi
+              ? 'Khối lượng trên cân đã tăng ngay lập tức thêm 15 g! Bây giờ hãy nhấn "Khuấy Cốc Thí Nghiệm" để xem chất rắn này có hòa tan hay không.'
+              : 'The digital balance immediately increased by 15 g! Now press "Stir Beaker" to test whether this solid is soluble or insoluble in your chosen solvent.';
+          } else if (isSol) {
+            titleEl.textContent = sName + (isVi ? ' HÒA TAN trong Nước!' : ' is SOLUBLE in Water!');
+            bodyEl.textContent = isVi
+              ? sName + ' (chất tan) đã phân tán đều trong nước (dung môi) tạo thành dung dịch trong suốt đồng nhất. Tổng khối lượng vẫn là 115 g vì các hạt không hề biến mất!'
+              : sName + ' (the solute) dispersed evenly through water (the solvent) to form a uniform transparent solution. The balance still reads 115 g because the solute particles did not vanish!';
+          } else {
+            titleEl.textContent = sName + (isVi ? ' KHÔNG TAN trong ' : ' is INSOLUBLE in ') + (isW ? (isVi ? 'Nước!' : 'Water!') : (isVi ? 'Dầu ăn!' : 'Cooking Oil!'));
+            bodyEl.textContent = isVi
+              ? 'Dù đã khuấy kỹ, các hạt ' + sName + ' không thể tách nhỏ vào dung môi này nên chúng lắng xuống đáy thành lớp cặn. Bạn có thể tách chúng khỏi nước bằng phễu lọc!'
+              : 'Even after stirring thoroughly, ' + sName + ' particles cannot disperse into this solvent, so they sink to the bottom as sediment. Insoluble solids can be separated from water by filtration!';
+          }
+        }
+      } else if (state.chamber === 2) {
+        if (state.pModel === 'solution') {
+          titleEl.textContent = isVi ? 'Dung dịch Đồng nhất (Hạt vẫn còn đó!)' : 'Uniform Solution (Particles Are Still There!)';
+          bodyEl.textContent = isVi
+            ? 'Khi muối hay đường tan, các hạt chất tan màu vàng xen đều vào khoảng trống giữa các hạt nước màu xanh. Chúng quá nhỏ để nhìn thấy bằng mắt thường nên dung dịch trông trong suốt.'
+            : 'When salt or sugar dissolves, tiny golden solute particles spread evenly into the spaces between blue water particles. They are too small to see with naked eyes, which is why the solution looks clear.';
+        } else {
+          titleEl.textContent = isVi ? 'Hỗn dịch Không tan (Lắng cặn)' : 'Insoluble Suspension (Heavy Sediment)';
+          bodyEl.textContent = isVi
+            ? 'Các hạt cát hoặc phấn bám chặt thành từng cụm nặng và không thể tách lẻ vào giữa các hạt nước. Khi lắc cốc chúng chỉ bay lên tạm thời rồi lại chìm xuống đáy!'
+            : 'Sand or chalk particles stay stuck together in heavy clusters and cannot fit between water particles. Swirling lifts them briefly, then gravity pulls them right back to the bottom!';
+        }
+      } else if (state.chamber === 3) {
+        if (state.m3Phase === 0) {
+          titleEl.textContent = isVi ? 'Hỗn hợp Muối + Cát + Nước' : 'Salt + Sand + Water Mixture';
+          bodyEl.textContent = isVi
+            ? 'Để tách cả cát không tan lẫn muối đã tan, ta cần 2 bước! Hãy bắt đầu Bước 1: đổ hỗn hợp qua Phễu Lọc để giữ lại cát.'
+            : 'To recover both insoluble sand and dissolved salt, we need two steps! Start Step 1 by pouring the mixture through the filter funnel to trap the sand.';
+        } else if (state.m3Phase === 1 || state.m3Phase === 2) {
+          titleEl.textContent = isVi ? 'Bước 1: Lọc giữ lại Cát (Bã lọc)' : 'Step 1: Filtration Traps Insoluble Sand';
+          bodyEl.textContent = isVi
+            ? 'Hạt cát quá lớn nên bị giấy lọc giữ lại. Hạt muối đã tan siêu nhỏ nên đi xuyên qua giấy lọc cùng nước tạo thành nước lọc trong suốt. Hãy nhấn Bước 2 để làm bay hơi nước!'
+            : 'Insoluble sand grains are trapped on the filter paper as residue. Tiny dissolved salt particles pass straight through into the clear salty filtrate. Press Step 2 to evaporate the water!';
+        } else {
+          titleEl.textContent = isVi ? 'Bước 2: Bay hơi thu hồi Tinh thể Muối!' : 'Step 2: Evaporation Recovers Salt Crystals!';
+          bodyEl.textContent = isVi
+            ? 'Ngọn lửa đun nhẹ làm nước lỏng hóa thành hơi nước bay lên không khí, để lại tinh thể muối trắng tinh khiết trong chén — chứng tỏ hòa tan là biến đổi thuận nghịch!'
+            : 'Gentle heating turns liquid water into invisible water vapour rising into the air, leaving pure sparkling white salt crystals behind — proving dissolving is a reversible change!';
+        }
+      } else if (state.chamber === 4) {
+        if (state.xrayOn) {
+          titleEl.textContent = isVi ? 'Tia X Lộ Diện Ô nhiễm Hòa tan!' : 'Chemical X-Ray Reveals Hidden Pollution!';
+          bodyEl.textContent = isVi
+            ? 'Mặc dù mắt thường thấy dòng sông trong vắt, hàng trăm hạt phân bón và thuốc trừ sâu hòa tan đang trôi theo dòng chảy, làm suy yếu cá và thực vật thủy sinh!'
+            : 'Even though the river looked clear to the naked eye, hundreds of invisible dissolved fertiliser and pesticide particles are swirling downstream, stressing fish and dulling aquatic plants!';
+        } else {
+          titleEl.textContent = isVi ? 'Nước Trong Chưa Chắc Đã Sạch!' : 'Clear-Looking Water Is Not Always Clean!';
+          bodyEl.textContent = isVi
+            ? 'Hãy nhấn "Tạo Cơn Mưa" để xem nước mưa rửa trôi phân bón & thuốc trừ sâu hòa tan xuống sông, sau đó bật "Tia X Hóa chất" để nhìn thấy chất ô nhiễm vô hình!'
+            : 'Press "Trigger Rainfall" to watch rain dissolve soluble fertilisers and pesticides off the farmland slope into the river, then switch on "Chemical X-Ray Vision" to spot the invisible pollutants!';
+        }
+      }
+    }
+
+    function updateAntiSpoilerVisibility() {
+      var locked = state.arcadeActive;
+      var lower = document.getElementById('lower-explorer');
+      var sandbox = document.getElementById('sandbox-panel');
+      var arcadePanel = document.getElementById('arcade-panel');
+      var hudLeft = document.getElementById('hud-left-stack');
+      var hudLock = document.getElementById('hud-arcade-lock');
+      var legendStrip = document.getElementById('canvas-legend-strip');
+      var switcher = document.getElementById('chamber-switcher');
+
+      if (locked) {
+        lower.classList.add('hidden');
+        sandbox.classList.add('hidden');
+        hudLeft.classList.add('hidden');
+        legendStrip.classList.add('hidden');
+        switcher.classList.add('hidden');
+        arcadePanel.classList.remove('hidden');
+        hudLock.classList.remove('hidden');
+      } else {
+        lower.classList.remove('hidden');
+        sandbox.classList.remove('hidden');
+        hudLeft.classList.remove('hidden');
+        legendStrip.classList.remove('hidden');
+        switcher.classList.remove('hidden');
+        arcadePanel.classList.add('hidden');
+        hudLock.classList.add('hidden');
+      }
+      updateBalanceLCD();
+    }
+
+    function updateUI() {
+      var T = I18N[state.lang];
+      document.documentElement.lang = T.htmlLang;
+
+      // Header translations
+      setText('lang-flag', T.langFlag);
+      setText('lang-label', T.langLabel);
+      setText('hdr-unit-badge', T.hdrUnit);
+      setText('hdr-mode-badge', T.hdrMode);
+      setText('hdr-title', T.hdrTitle);
+      setText('mute-icon', state.muted ? '🔇' : '🔊');
+      setText('mute-label', state.muted ? T.soundOff : T.soundOn);
+      setText('arcade-toggle-text', state.arcadeActive ? T.arcadeToggleActive : T.arcadeTogglePlay);
+      setText('header-score-pill', state.arcadeBest + '/8');
+
+      // Mode switcher labels & active state
+      setText('m1-tab-title', T.m1Title);
+      setText('m1-tab-sub', T.m1Sub);
+      setText('m2-tab-title', T.m2Title);
+      setText('m2-tab-sub', T.m2Sub);
+      setText('m3-tab-title', T.m3Title);
+      setText('m3-tab-sub', T.m3Sub);
+      setText('m4-tab-title', T.m4Title);
+      setText('m4-tab-sub', T.m4Sub);
+
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        var bCh = parseInt(chBtns[i].getAttribute('data-chamber'), 10);
+        if (bCh === state.chamber) {
+          chBtns[i].classList.remove('chamber-pill-idle');
+          chBtns[i].classList.add('chamber-pill-active');
+        } else {
+          chBtns[i].classList.remove('chamber-pill-active');
+          chBtns[i].classList.add('chamber-pill-idle');
+        }
+      }
+
+      // Show only active sandbox chamber control card
+      for (var c = 1; c <= 4; c++) {
+        var panel = document.getElementById('controls-chamber-' + c);
+        if (panel) {
+          if (c === state.chamber) panel.classList.remove('hidden');
+          else panel.classList.add('hidden');
+        }
+      }
+
+      // Camera & stage strings
+      setText('hud-arcade-lock-text', T.arcadeLockText);
+      setText('cam-btn-3d', T.cam3d);
+      setText('cam-btn-front', T.camFront);
+      setText('cam-btn-top', T.camTop);
+      setText('cam-btn-reset', T.camReset);
+      setText('drag-hint-pill', T.dragHint);
+      setText('legend-tip', T.legendTip);
+      setText('webgl-err-title', T.webglTitle);
+      setText('webgl-err-body', T.webglBody);
+
+      // Mode 1 controls
+      setText('c1-heading', T.c1Heading);
+      setText('c1-solvent-lbl', T.c1SolventLbl);
+      setText('solv-water-name', T.solvWaterName);
+      setText('solv-water-sub', T.solvWaterSub);
+      setText('solv-oil-name', T.solvOilName);
+      setText('solv-oil-sub', T.solvOilSub);
+      setText('c1-solid-lbl', T.c1SolidLbl);
+      setText('c1-stir-text', state.stirring ? T.c1StirringText : T.c1StirText);
+      setText('c1-reset-text', T.c1ResetText);
+      setText('c1-bal-title', T.c1BalTitle);
+      setText('c1-bal-status', T.c1BalStatus);
+
+      var sKeys = ['sugar', 'salt', 'coffee', 'sand', 'chalk', 'fertiliser'];
+      for (var sk = 0; sk < sKeys.length; sk++) {
+        setText('solid-lbl-' + sKeys[sk], T.solids[sKeys[sk]]);
+      }
+
+      var bWater = document.getElementById('btn-solvent-water');
+      var bOil = document.getElementById('btn-solvent-oil');
+      if (state.solvent === 'water') {
+        bWater.className = 'solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-sky-600 text-white border-2 border-sky-600 font-bold text-xs text-left flex items-center gap-2';
+        bOil.className = 'solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-200 font-bold text-xs text-left flex items-center gap-2';
+      } else {
+        bWater.className = 'solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-950 border-2 border-sky-200 font-bold text-xs text-left flex items-center gap-2';
+        bOil.className = 'solvent-btn btn-chunky py-2.5 px-3 rounded-xl bg-amber-500 text-white border-2 border-amber-500 font-bold text-xs text-left flex items-center gap-2';
+      }
+
+      var solidBtns = document.querySelectorAll('.solid-btn');
+      for (var sb = 0; sb < solidBtns.length; sb++) {
+        var key = solidBtns[sb].getAttribute('data-solid');
+        if (key === state.solid) {
+          solidBtns[sb].className = 'solid-btn btn-chunky py-2 px-2 rounded-xl bg-teal-600 text-white border-2 border-teal-700 font-bold text-xs text-center';
+        } else {
+          solidBtns[sb].className = 'solid-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center';
+        }
+      }
+
+      var stirBtn = document.getElementById('btn-stir-beaker');
+      if (stirBtn) stirBtn.disabled = !state.solid || state.stirring;
+
+      var solvM = state.solvent === 'water' ? 100 : 92;
+      var totM = solvM + state.solidMass;
+      setText('c1-mass-badge', totM + ' g');
+      setText('c1-mass-equation', solvM + ' g + ' + state.solidMass + ' g = ' + totM + ' g');
+      setText('c1-mass-sub', (state.lang === 'vi'
+        ? 'Dung môi (' + solvM + ' g) + Chất rắn (' + state.solidMass + ' g) = Tổng khối lượng (' + totM + ' g)'
+        : 'Solvent (' + solvM + ' g) + Solid (' + state.solidMass + ' g) = Total Mass (' + totM + ' g)'));
+
+      // Mode 2 controls
+      setText('c2-heading', T.c2Heading);
+      setText('c2-model-lbl', T.c2ModelLbl);
+      setText('c2-opt-sol', T.c2OptSol);
+      setText('c2-opt-sol-sub', T.c2OptSolSub);
+      setText('c2-opt-insol', T.c2OptInsol);
+      setText('c2-opt-insol-sub', T.c2OptInsolSub);
+      setText('c2-shake-text', T.c2ShakeText);
+      setText('c2-glow-text', state.soluteGlow ? T.c2GlowOn : T.c2GlowOff);
+      setText('c2-temp-lbl', T.c2TempLbl);
+      setText('c2-temp-note', T.c2TempNote);
+      setText('btn-temp-cool', T.c2Cool);
+      setText('btn-temp-warm', T.c2Warm);
+      setText('c2-state-badge', state.pModel === 'solution' ? T.c2OptSol : T.c2OptInsol);
+
+      var bPSol = document.getElementById('btn-pzoom-solution');
+      var bPIns = document.getElementById('btn-pzoom-suspension');
+      if (state.pModel === 'solution') {
+        bPSol.className = 'pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-left';
+        bPIns.className = 'pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-200 font-bold text-xs text-left';
+      } else {
+        bPSol.className = 'pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border-2 border-indigo-200 font-bold text-xs text-left';
+        bPIns.className = 'pmodel-btn btn-chunky py-3 px-3 rounded-2xl bg-amber-600 text-white border-2 border-amber-600 font-bold text-xs text-left';
+      }
+
+      document.getElementById('btn-temp-cool').className = state.warmWater
+        ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200'
+        : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white';
+      document.getElementById('btn-temp-warm').className = state.warmWater
+        ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500 text-white'
+        : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+
+      // Mode 3 controls
+      setText('c3-heading', T.c3Heading);
+      setText('c3-pill-0', T.c3Pill0);
+      setText('c3-pill-1', T.c3Pill1);
+      setText('c3-pill-2', T.c3Pill2);
+      setText('c3-filter-btn-text', state.m3Phase === 1 ? T.c3FilteringBtn : T.c3FilterBtn);
+      setText('c3-evap-btn-text', state.m3Phase === 3 ? T.c3EvapingBtn : T.c3EvapBtn);
+      setText('c3-reset-btn-text', T.c3ResetBtn);
+      setText('c3-res-lbl', T.c3ResLbl);
+      setText('c3-crys-lbl', T.c3CrysLbl);
+
+      var m3PhNames = [T.c3Phase0, T.c3Phase1, T.c3Phase2, T.c3Phase3, T.c3Phase4];
+      setText('c3-phase-badge', m3PhNames[state.m3Phase]);
+      setText('c3-res-val', state.m3Phase >= 2 ? T.c3ResTrapped : T.c3ResWait);
+      setText('c3-crys-val', state.m3Phase === 4 ? T.c3CrysDone : (state.m3Phase === 3 ? T.c3CrysGrowing : (state.m3Phase === 2 ? T.c3CrysReady : T.c3CrysEmpty)));
+
+      document.getElementById('btn-m3-filter').disabled = state.m3Phase >= 1;
+      document.getElementById('btn-m3-evaporate').disabled = state.m3Phase < 2 || state.m3Phase >= 3;
+
+      var p0 = document.getElementById('c3-pill-0');
+      var p1 = document.getElementById('c3-pill-1');
+      var p2 = document.getElementById('c3-pill-2');
+      p0.className = 'py-1.5 px-2 rounded-xl border ' + (state.m3Phase >= 0 ? 'bg-sky-100 text-sky-900 border-sky-300' : 'bg-slate-100 text-slate-500 border-slate-200');
+      p1.className = 'py-1.5 px-2 rounded-xl border ' + (state.m3Phase >= 1 ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-slate-100 text-slate-500 border-slate-200');
+      p2.className = 'py-1.5 px-2 rounded-xl border ' + (state.m3Phase >= 3 ? 'bg-rose-100 text-rose-900 border-rose-300' : 'bg-slate-100 text-slate-500 border-slate-200');
+
+      // Mode 4 controls
+      setText('c4-heading', T.c4Heading);
+      setText('c4-chem-lbl', T.c4ChemLbl);
+      setText('c4-fert-text', state.useFert ? T.c4FertOn : T.c4FertOff);
+      setText('c4-pest-text', state.usePest ? T.c4PestOn : T.c4PestOff);
+      setText('c4-dose-lbl', T.c4DoseLbl);
+      setText('c4-dose-val', state.dose === 0 ? T.c4DoseClean : (state.dose <= 50 ? T.c4DoseMod + ' (' + state.dose + '%)' : T.c4DoseHeavy + ' (' + state.dose + '%)'));
+      setText('c4-rain-text', state.raining ? T.c4RainStop : T.c4RainStart);
+      setText('c4-xray-text', state.xrayOn ? T.c4XrayOn : T.c4XrayOff);
+      setText('c4-health-lbl', T.c4HealthLbl);
+      setText('c4-reset-text', T.c4Reset);
+
+      var bFert = document.getElementById('btn-toggle-fert');
+      bFert.className = state.useFert
+        ? 'btn-chunky py-2.5 px-3 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs flex items-center justify-center gap-1.5'
+        : 'btn-chunky py-2.5 px-3 rounded-xl bg-slate-100 text-slate-600 border-2 border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5';
+
+      var bPest = document.getElementById('btn-toggle-pest');
+      bPest.className = state.usePest
+        ? 'btn-chunky py-2.5 px-3 rounded-xl bg-fuchsia-600 text-white border-2 border-fuchsia-600 font-bold text-xs flex items-center justify-center gap-1.5'
+        : 'btn-chunky py-2.5 px-3 rounded-xl bg-slate-100 text-slate-600 border-2 border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5';
+
+      var bXray = document.getElementById('btn-xray-vision');
+      bXray.className = state.xrayOn
+        ? 'btn-chunky xray-active-glow py-3 px-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white border-2 border-fuchsia-400 font-display font-semibold text-sm flex items-center justify-center gap-2'
+        : 'btn-chunky py-3 px-4 rounded-2xl bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-950 border-2 border-fuchsia-300 font-display font-semibold text-sm flex items-center justify-center gap-2';
+
+      updateM4HealthOnly();
+
+      // Science Secret Card
+      setText('secret-badge', T.secretBadge);
+      updateScienceSecret();
+
+      // Lower Explorer Translations
+      setText('lower-tab-explore', T.lowerExplore);
+      setText('lower-tab-compare', T.lowerCompare);
+      setText('lower-tab-challenge', T.lowerChallenge);
+      setText('lower-curriculum-tag', T.lowerTag);
+      setText('exp-c1-title', T.expC1Title);
+      setHTML('exp-c1-body', T.expC1Body);
+      setText('exp-c2-title', T.expC2Title);
+      setHTML('exp-c2-body', T.expC2Body);
+      setText('exp-c3-title', T.expC3Title);
+      setHTML('exp-c3-body', T.expC3Body);
+      setText('exp-c4-title', T.expC4Title);
+      setHTML('exp-c4-body', T.expC4Body);
+
+      setText('tbl-h1', T.tblH1);
+      setText('tbl-h2', T.tblH2);
+      setText('tbl-h3', T.tblH3);
+      setText('tbl-h4', T.tblH4);
+
+      var tbody = document.getElementById('compare-table-body');
+      if (tbody) {
+        var rowsHtml = '';
+        for (var tr = 0; tr < T.tblRows.length; tr++) {
+          var rw = T.tblRows[tr];
+          rowsHtml += '<tr class="' + (tr % 2 === 0 ? 'bg-white' : 'bg-slate-50/70') + '">' +
+            '<td class="p-3 font-bold text-slate-900">' + rw[0] + '</td>' +
+            '<td class="p-3">' + rw[1] + '</td>' +
+            '<td class="p-3">' + rw[2] + '</td>' +
+            '<td class="p-3 font-semibold text-teal-800">' + rw[3] + '</td>' +
+            '</tr>';
+        }
+        tbody.innerHTML = rowsHtml;
+      }
+
+      setText('cmp-box1-title', T.cmpBox1Title);
+      setHTML('cmp-box1-list', '<li>' + T.cmpBox1Items[0] + '</li><li>' + T.cmpBox1Items[1] + '</li>');
+      setText('cmp-box2-title', T.cmpBox2Title);
+      setHTML('cmp-box2-list', '<li>' + T.cmpBox2Items[0] + '</li><li>' + T.cmpBox2Items[1] + '</li>');
+
+      setText('hub-anti-badge', T.hubAntiBadge);
+      setText('hub-title', T.hubTitle);
+      setText('hub-desc', T.hubDesc);
+      setText('hub-best-lbl', T.hubBestLbl);
+      setText('best-score-val', state.arcadeBest + ' / 8');
+      setText('hub-topics-pill', T.hubTopicsPill);
+      setText('hub-start-btn', T.hubStartBtn);
+
+      // Arcade static strings
+      setText('arcade-panel-title', T.arcadeTitle);
+      setText('arcade-score-lbl', T.arcadeScoreLbl);
+      setText('arcade-clue-lbl', T.arcadeClueLbl);
+      setText('btn-arcade-exit', T.arcadeBackBtn);
+      setText('summary-score-lbl', T.summaryScoreLbl);
+      setText('btn-arcade-replay', T.summaryReplay);
+      setText('btn-summary-sandbox', T.summarySandbox);
+
+      // Sandbox HUD & Anti-Spoiler Visibility
+      updateSandboxHUD();
+      updateAntiSpoilerVisibility();
+
+      if (state.arcadeActive) {
+        renderArcadeRound(false);
+      }
+    }
+
+    /* =========================================================================
+       9. ARCADE ENGINE (STRICT ANTI-SPOILER ACROSS ALL 8 ROUNDS)
+       ========================================================================= */
+    function startArcade() {
+      playSfx('click');
+      state.arcadeActive = true;
+      state.arcadeRound = 0;
+      state.arcadeScore = 0;
+      state.arcadeAnswered = false;
+      state.arcadeResults = [];
+      document.getElementById('arcade-question-box').classList.remove('hidden');
+      document.getElementById('arcade-summary').classList.add('hidden');
+      loadArcadeRound(0);
+      updateUI();
+    }
+
+    function exitArcade() {
+      playSfx('click');
+      state.arcadeActive = false;
+      state.arcadeBalanceMask = null;
+      state.raining = false;
+      syncM4Visuals();
+      updateUI();
+      moveCameraTo('3d');
+    }
+
+    function loadArcadeRound(idx) {
+      state.arcadeRound = idx;
+      state.arcadeAnswered = false;
+      var roundObj = ARCADE_ROUNDS[idx];
+      state.chamber = roundObj.chamber;
+      setChamberVisibility();
+      roundObj.setup();
+      moveCameraTo('3d');
+      renderArcadeRound(true);
+    }
+
+    function renderArcadeRound(resetFeedback) {
+      var T = I18N[state.lang];
+      var idx = state.arcadeRound;
+      if (idx >= ARCADE_ROUNDS.length) {
+        showArcadeSummary();
+        return;
+      }
+      var roundObj = ARCADE_ROUNDS[idx];
+      var copy = roundObj[state.lang];
+
+      setText('arcade-round-badge', (state.lang === 'vi' ? 'Vòng ' : 'Round ') + (idx + 1) + (state.lang === 'vi' ? ' / 8' : ' of 8'));
+      setText('arcade-score-big', state.arcadeScore + ' / 8');
+      setText('arcade-clue-text', copy.clue);
+
+      // Render 8 progress dots
+      var dotsEl = document.getElementById('arcade-dots');
+      var dotsHtml = '';
+      for (var d = 0; d < 8; d++) {
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (d < state.arcadeResults.length) {
+          cls += state.arcadeResults[d] ? 'bg-emerald-500' : 'bg-rose-400';
+        } else if (d === idx) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dotsHtml += '<div class="' + cls + '"></div>';
+      }
+      dotsEl.innerHTML = dotsHtml;
+
+      // Render 4 options
+      var optWrap = document.getElementById('arcade-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < copy.options.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.arcadeAnswered;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.arcadeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === copy.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + copy.options[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitArcadeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('arcade-feedback');
+      var nextBtn = document.getElementById('btn-arcade-next');
+      if (resetFeedback || !state.arcadeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.arcadeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('arcade-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? copy.okTitle : copy.badTitle));
+        setText('arcade-feedback-body', wasRight ? copy.okBody : copy.badBody);
+        nextBtn.classList.remove('hidden');
+        setText('btn-arcade-next', idx === 7 ? T.arcadeFinishBtn : T.arcadeNextBtn);
+      }
+    }
+
+    function submitArcadeAnswer(optIdx) {
+      if (state.arcadeAnswered) return;
+      state.arcadeAnswered = true;
+      var roundObj = ARCADE_ROUNDS[state.arcadeRound];
+      var copy = roundObj[state.lang];
+      var isRight = optIdx === copy.correct;
+      if (isRight) {
+        state.arcadeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.arcadeResults[state.arcadeRound] = isRight;
+      if (state.arcadeScore > state.arcadeBest) {
+        state.arcadeBest = state.arcadeScore;
+      }
+      setText('header-score-pill', state.arcadeBest + '/8');
+      setText('best-score-val', state.arcadeBest + ' / 8');
+
+      // Run live 3D visual proof animation!
+      if (roundObj.proof) roundObj.proof();
+      renderArcadeRound(false);
+    }
+
+    function showArcadeSummary() {
+      playSfx('victory');
+      document.getElementById('arcade-question-box').classList.add('hidden');
+      document.getElementById('arcade-summary').classList.remove('hidden');
+      setText('summary-score', state.arcadeScore + ' / 8');
+      var isVi = state.lang === 'vi';
+      var rank = '';
+      var msg = '';
+      var trophy = '🏆';
+      if (state.arcadeScore === 8) {
+        trophy = '🏆';
+        rank = isVi ? 'Bậc Thầy Khoa Học Dung Dịch!' : 'Grand Solution Scientist!';
+        msg = isVi ? 'Tuyệt đối 8/8! Em đã nắm vững độ tan, bảo toàn khối lượng, tách chất và ô nhiễm nước hòa tan!' : 'A flawless 8/8! You mastered solubility, mass conservation, reversible recovery, and invisible river pollution!';
+      } else if (state.arcadeScore >= 6) {
+        trophy = '🥇';
+        rank = isVi ? 'Nhà Thám Hiểm Hóa Học Xuất Sắc!' : 'Senior Solution Explorer!';
+        msg = isVi ? 'Kết quả rất ấn tượng! Hãy thử chơi lại để chinh phục điểm tối đa 8/8 nhé.' : 'Superb scientific thinking! Play one more round to aim for a clean 8/8 score.';
+      } else {
+        trophy = '🧪';
+        rank = isVi ? 'Nhà Khoa Học Tập Sự!' : 'Junior Lab Investigator!';
+        msg = isVi ? 'Khởi đầu tốt lắm! Hãy quay lại Phòng thí nghiệm 3D thử khuấy, lọc, đun bay hơi và bật Tia X rồi thi lại nhé!' : 'Great start! Jump back into the 3D Sandbox to test mixing, filtering, evaporating, and Chemical X-Ray Vision, then try again!';
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    /* =========================================================================
+       10. EVENT BINDINGS
+       ========================================================================= */
+    function bindEvents() {
+      // Language Toggle
+      document.getElementById('btn-lang').addEventListener('click', function () {
+        playSfx('click');
+        state.lang = state.lang === 'en' ? 'vi' : 'en';
+        updateBalanceLCD();
+        updateUI();
+      });
+
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.muted = !state.muted;
+        if (!state.muted) playSfx('click');
+        updateUI();
+      });
+
+      // Top Arcade Toggle
+      document.getElementById('btn-arcade-toggle').addEventListener('click', function () {
+        if (state.arcadeActive) exitArcade();
+        else startArcade();
+      });
+
+      // Chamber Switcher
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        chBtns[i].addEventListener('click', function () {
+          if (state.arcadeActive) return;
+          playSfx('click');
+          state.chamber = parseInt(this.getAttribute('data-chamber'), 10);
+          setChamberVisibility();
+          moveCameraTo('3d');
+          updateUI();
+        });
+      }
+
+      // Camera View Buttons
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var k = 0; k < camBtns.length; k++) {
+        camBtns[k].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          moveCameraTo(view === 'reset' ? '3d' : view);
+        });
+      }
+
+      // Mode 1: Solvent buttons
+      var solvBtns = document.querySelectorAll('.solvent-btn');
+      for (var sv = 0; sv < solvBtns.length; sv++) {
+        solvBtns[sv].addEventListener('click', function () {
+          playSfx('click');
+          state.solvent = this.getAttribute('data-solvent');
+          state.solid = null;
+          state.solidMass = 0;
+          state.stirred = false;
+          state.stirring = false;
+          syncM1VisualsImmediate();
+          updateUI();
+        });
+      }
+
+      // Mode 1: 6 Solid buttons
+      var sBtns = document.querySelectorAll('.solid-btn');
+      for (var sb = 0; sb < sBtns.length; sb++) {
+        sBtns[sb].addEventListener('click', function () {
+          var key = this.getAttribute('data-solid');
+          playSfx('scoop');
+          state.solid = key;
+          state.solidMass = 15;
+          state.stirred = false;
+          state.stirring = false;
+          state.pourAnim = 1.0;
+          syncM1VisualsImmediate();
+          updateUI();
+        });
+      }
+
+      // Mode 1: Stir & Reset
+      document.getElementById('btn-stir-beaker').addEventListener('click', function () {
+        triggerStirAnimation();
+      });
+      document.getElementById('btn-reset-m1').addEventListener('click', function () {
+        playSfx('click');
+        state.solid = null;
+        state.solidMass = 0;
+        state.stirred = false;
+        state.stirring = false;
+        state.pourAnim = 0;
+        syncM1VisualsImmediate();
+        updateUI();
+      });
+
+      // Mode 2: Particle Zoom controls
+      var pmBtns = document.querySelectorAll('.pmodel-btn');
+      for (var pm = 0; pm < pmBtns.length; pm++) {
+        pmBtns[pm].addEventListener('click', function () {
+          playSfx('click');
+          state.pModel = this.getAttribute('data-pmodel');
+          syncM2Visuals();
+          updateUI();
+        });
+      }
+      document.getElementById('btn-shake-particles').addEventListener('click', function () {
+        playSfx('stir');
+        state.shakeTimer = 2.0;
+      });
+      document.getElementById('btn-glow-solute').addEventListener('click', function () {
+        playSfx('click');
+        state.soluteGlow = !state.soluteGlow;
+        syncM2Visuals();
+        updateUI();
+      });
+      document.getElementById('btn-temp-cool').addEventListener('click', function () {
+        playSfx('click');
+        state.warmWater = false;
+        updateUI();
+      });
+      document.getElementById('btn-temp-warm').addEventListener('click', function () {
+        playSfx('click');
+        state.warmWater = true;
+        updateUI();
+      });
+
+      // Mode 3: Recovery Bench controls
+      document.getElementById('btn-m3-filter').addEventListener('click', function () {
+        startM3Filter();
+      });
+      document.getElementById('btn-m3-evaporate').addEventListener('click', function () {
+        startM3Evaporate();
+      });
+      document.getElementById('btn-m3-reset').addEventListener('click', function () {
+        playSfx('click');
+        state.m3Phase = 0;
+        state.m3FilterProg = 0;
+        state.m3EvapProg = 0;
+        syncM3Visuals();
+        updateUI();
+      });
+
+      // Mode 4: River Pollution controls
+      document.getElementById('btn-toggle-fert').addEventListener('click', function () {
+        playSfx('click');
+        state.useFert = !state.useFert;
+        syncM4Visuals();
+        updateUI();
+      });
+      document.getElementById('btn-toggle-pest').addEventListener('click', function () {
+        playSfx('click');
+        state.usePest = !state.usePest;
+        syncM4Visuals();
+        updateUI();
+      });
+      document.getElementById('dose-slider').addEventListener('input', function () {
+        state.dose = parseInt(this.value, 10);
+        syncM4Visuals();
+        updateUI();
+      });
+      document.getElementById('btn-trigger-rain').addEventListener('click', function () {
+        state.raining = !state.raining;
+        playSfx('rain');
+        syncM4Visuals();
+        updateUI();
+      });
+      document.getElementById('btn-xray-vision').addEventListener('click', function () {
+        state.xrayOn = !state.xrayOn;
+        playSfx('xray');
+        syncM4Visuals();
+        updateUI();
+      });
+      document.getElementById('btn-reset-river').addEventListener('click', function () {
+        playSfx('click');
+        state.raining = false;
+        state.riverPollution = 0;
+        state.xrayOn = false;
+        syncM4Visuals();
+        updateUI();
+      });
+
+      // Lower Explorer Tabs
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          playSfx('click');
+          var tName = this.getAttribute('data-tab');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // Lower Arcade Launch Button
+      document.getElementById('btn-launch-arcade-lower').addEventListener('click', function () {
+        startArcade();
+      });
+
+      // Arcade Navigation Buttons
+      document.getElementById('btn-arcade-exit').addEventListener('click', exitArcade);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitArcade);
+      document.getElementById('btn-arcade-replay').addEventListener('click', startArcade);
+      document.getElementById('btn-arcade-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.arcadeRound + 1 < ARCADE_ROUNDS.length) {
+          loadArcadeRound(state.arcadeRound + 1);
+          updateUI();
+        } else {
+          state.arcadeRound = ARCADE_ROUNDS.length;
+          showArcadeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       11. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
