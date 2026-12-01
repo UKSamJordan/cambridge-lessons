@@ -1,0 +1,2979 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Fraction Slice &amp; Common-Denominator Forge — Cambridge Stage 6 Maths Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+      color: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 24%, #1e1b4b 0%, #0f172a 66%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    input[type="range"].forge-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].forge-slider.cyan-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #0284c7;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].forge-slider.cyan-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #0284c7;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].forge-slider.amber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].forge-slider.amber-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+      cursor: pointer;
+    }
+    .frac-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.05;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .frac-stack .f-num {
+      padding: 0 3px 1px;
+      border-bottom: 2px solid currentColor;
+    }
+    .frac-stack .f-den {
+      padding: 1px 3px 0;
+    }
+    @keyframes forgePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 70, 239, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(217, 70, 239, 0); }
+    }
+    .pulse-laser {
+      animation: forgePulse 2.1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-indigo-100 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 via-indigo-600 to-amber-500 flex items-center justify-center text-2xl shadow-md shadow-indigo-200">
+          💎
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+            3D Fraction Slice &amp; Common-Denominator Forge
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Cambridge Stage 6 • 6Nf.05</span>
+            <span>Unlike Denominators • Laser LCM • Mixed Numbers • Regrouping</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound" type="button" class="tactile-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center gap-1.5 border border-slate-200">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <button id="btn-reset" type="button" class="tactile-btn px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-1.5 shadow-sm shadow-indigo-200">
+          <span>↺</span>
+          <span>Reset Forge</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+    <!-- 12-Column Interactive 3D Stage + Hands-On Controls -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Left 7 Columns: 3D Crystal Forge Stage + Live Benchmark Gauge -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stage-container" class="stage-wrapper relative w-full h-[440px] sm:h-[500px] lg:h-[560px] rounded-3xl overflow-hidden shadow-xl shadow-indigo-950/25 border-2 border-indigo-500/30 select-none">
+          <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900 text-white">
+            <div class="text-5xl mb-3">💎</div>
+            <h2 class="text-xl font-bold mb-2">3D WebGL View Unavailable</h2>
+            <p class="text-slate-300 text-sm max-w-md">
+              Your browser could not start the 3D graphics engine. You can still use the live fraction forge controls, benchmark gauge, step-by-step recipe, and Fraction Forge Arcade below!
+            </p>
+          </div>
+
+          <!-- Top-Left Live Maths HUD Pills -->
+          <div class="absolute top-3 left-3 right-44 flex flex-wrap gap-1.5 pointer-events-none z-10">
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-cyan-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+              <span class="text-[11px] text-cyan-200 font-bold uppercase tracking-wide">A</span>
+              <span id="hud-frac-a" class="text-sm sm:text-base font-extrabold text-cyan-300 font-display">1/2</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-amber-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+              <span class="text-[11px] text-amber-200 font-bold uppercase tracking-wide">B</span>
+              <span id="hud-frac-b" class="text-sm sm:text-base font-extrabold text-amber-300 font-display">1/3</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-fuchsia-400/50 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-[11px] text-fuchsia-300 font-bold uppercase tracking-wide">LCM</span>
+              <span id="hud-lcm" class="text-sm sm:text-base font-extrabold text-fuchsia-300 font-display">6</span>
+            </div>
+            <div class="hud-glass px-2.5 py-1.5 rounded-xl border border-emerald-400/55 text-white flex items-center gap-1.5 shadow-lg">
+              <span class="text-[11px] text-emerald-300 font-bold uppercase tracking-wide">Result</span>
+              <span id="hud-result" class="text-sm sm:text-base font-extrabold text-emerald-300 font-display">5/6</span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera View Pills -->
+          <div class="absolute top-3 right-3 flex flex-col sm:flex-row gap-1 hud-glass p-1 rounded-xl border border-white/15 z-10 shadow-lg">
+            <button type="button" data-cam="3d" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition bg-indigo-500 text-white">3D</button>
+            <button type="button" data-cam="front" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">Front</button>
+            <button type="button" data-cam="top" class="cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">Top</button>
+            <button type="button" data-cam="reset" class="cam-pill px-2 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white" title="Reset Camera">↺</button>
+          </div>
+
+          <!-- Bottom Status & Regrouping Badge -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+            <div id="stage-status" class="hud-glass px-3 py-1.5 rounded-xl border border-white/15 text-xs font-semibold text-indigo-100 shadow-lg">
+              ✨ Drag to orbit • Scroll to zoom • Tap Laser-Slice to match denominators in 3D!
+            </div>
+            <div id="stage-badge" class="hidden hud-glass px-3 py-1.5 rounded-xl border border-fuchsia-400/70 text-xs font-bold text-fuchsia-200 shadow-lg">
+              💥 Regrouping Ready!
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Benchmark Gauge Card -->
+        <div class="bg-slate-900 rounded-3xl p-4 shadow-lg shadow-indigo-950/15 border border-indigo-500/30 text-white">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🧭</span>
+              <h2 class="text-sm sm:text-base font-bold text-indigo-100 tracking-wide">Live Benchmark Gauge</h2>
+            </div>
+            <div id="benchmark-pill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              Result: 5/6 (Between 1/2 and 1)
+            </div>
+          </div>
+
+          <!-- Anti-Spoiler Lock Banner (shown during unanswered Arcade round) -->
+          <div id="benchmark-locked" class="hidden rounded-2xl bg-indigo-950/90 border border-indigo-400/40 px-4 py-3 text-center">
+            <span class="text-xs sm:text-sm font-bold text-indigo-200">🔒 Benchmark Gauge hidden during active Arcade round — estimate mentally first!</span>
+          </div>
+
+          <!-- Gauge Track (0 to 2 or 3 dynamically) -->
+          <div id="benchmark-track-wrap" class="relative pt-2 pb-6 px-2">
+            <!-- Coloured Bar -->
+            <div class="relative h-3.5 rounded-full bg-slate-800 border border-slate-700 overflow-hidden">
+              <div id="benchmark-fill" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-emerald-400 transition-all duration-500" style="width: 41.67%"></div>
+            </div>
+            <!-- Tick Marks -->
+            <div id="benchmark-ticks" class="relative h-6 mt-1"></div>
+            <!-- Glowing Diamond Pointer -->
+            <div id="benchmark-needle" class="absolute top-0.5 -ml-2.5 w-5 h-5 rotate-45 rounded-sm bg-emerald-400 border-2 border-white shadow-[0_0_12px_rgba(52,211,153,0.9)] transition-all duration-500" style="left: 41.67%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 5 Columns: Hands-On Forge Control Panel -->
+      <div class="lg:col-span-5 flex flex-col gap-3.5">
+
+        <!-- Arcade Lock Notice (only visible while an Arcade round is unanswered) -->
+        <div id="arcade-controls-lock" class="hidden rounded-2xl p-3.5 bg-indigo-900 text-white border-2 border-indigo-400 flex items-center justify-between gap-3 shadow-md">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">🔒</span>
+            <div>
+              <div class="text-sm font-bold font-display">Forge Controls Locked for Arcade Round!</div>
+              <div class="text-xs text-indigo-200">Submit your answer below to unlock the live 3D crystal proof.</div>
+            </div>
+          </div>
+          <button id="btn-exit-arcade-lock" type="button" class="tactile-btn shrink-0 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">
+            Free Play
+          </button>
+        </div>
+
+        <!-- Card 1: Presets & Operation Switch -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2.5 gap-2">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <span>⚡</span> Quick-Load Forge Presets
+            </h2>
+            <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+              <button id="btn-op-add" type="button" class="px-3 py-1 rounded-lg text-xs font-extrabold transition bg-indigo-600 text-white shadow-sm">+ Add</button>
+              <button id="btn-op-sub" type="button" class="px-3 py-1 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900">− Subtract</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-preset="halfThird" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-cyan-200 bg-cyan-50/70 hover:bg-cyan-100 transition">
+              <div class="text-sm font-bold text-cyan-950">💎 1/2 + 1/3</div>
+              <div class="text-[11px] font-medium text-cyan-700">Classic LCM 6 • Under 1</div>
+            </button>
+            <button type="button" data-preset="overflow" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition">
+              <div class="text-sm font-bold text-amber-950">🔥 3/4 + 2/3</div>
+              <div class="text-[11px] font-medium text-amber-700">Overflows into 2nd Whole!</div>
+            </button>
+            <button type="button" data-preset="carve" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 transition">
+              <div class="text-sm font-bold text-emerald-950">⛏️ 5/6 − 1/4</div>
+              <div class="text-[11px] font-medium text-emerald-700">Smart LCM 12 Carve</div>
+            </button>
+            <button type="button" data-preset="regroup" class="preset-btn tactile-btn text-left px-3 py-2 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50/70 hover:bg-fuchsia-100 transition">
+              <div class="text-sm font-bold text-fuchsia-950">💥 1 1/4 − 2/3</div>
+              <div class="text-[11px] font-medium text-fuchsia-700">Shatter 1 Whole Regroup!</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 2: 3D Forge Action Triggers -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80 space-y-2">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5 mb-1">
+            <span>🔥</span> 3D Crystal Forge Actions
+          </h2>
+
+          <button id="btn-laser-slice" type="button" class="tactile-btn pulse-laser w-full px-4 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-fuchsia-400 bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white hover:from-fuchsia-500 hover:to-indigo-500 shadow-md">
+            <span class="flex items-center gap-2"><span>⚡</span> <span id="label-laser-btn">Laser-Slice to LCM!</span></span>
+            <span id="badge-laser" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/20 text-white border border-white/30">LCM = 6</span>
+          </button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="btn-forge-exec" type="button" class="tactile-btn w-full px-3.5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-emerald-400 bg-emerald-50 text-emerald-950 hover:bg-emerald-100">
+              <span class="flex items-center gap-1.5"><span id="icon-forge-exec">🔥</span> <span id="label-forge-exec">Forge Merge (+)</span></span>
+              <span id="badge-forge-exec" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white">GO</span>
+            </button>
+
+            <button id="btn-simplify" type="button" class="tactile-btn w-full px-3.5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-between border-2 border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100">
+              <span class="flex items-center gap-1.5"><span>✨</span> Simplify Crystal</span>
+              <span id="badge-simplify" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-amber-800 border border-amber-200">LOWEST</span>
+            </button>
+          </div>
+
+          <!-- Guard Banner if A < B in Subtract mode -->
+          <div id="sub-guard-banner" class="hidden rounded-2xl p-2.5 bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-900 font-semibold">
+            <span>⚠️ Fraction A is smaller than B! Swap them to subtract cleanly.</span>
+            <button id="btn-swap-ab" type="button" class="tactile-btn shrink-0 px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">
+              ⇄ Swap A ↔ B
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 3: Custom Fraction Sliders -->
+        <div class="bg-white rounded-3xl p-4 shadow-md shadow-slate-200/70 border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <span>🎛️</span> Custom Crystal Builder
+            </h2>
+            <button id="btn-random-fracs" type="button" class="tactile-btn text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-xl border border-indigo-100">
+              🎲 Random Pair
+            </button>
+          </div>
+
+          <!-- Fraction A Controls (Cobalt-Cyan) -->
+          <div class="rounded-2xl p-3 bg-cyan-50/75 border border-cyan-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wide text-cyan-900 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span> Fraction A (Cobalt Crystal)
+              </span>
+              <span id="val-label-a" class="px-2.5 py-0.5 rounded-xl bg-cyan-600 text-white font-display font-bold text-sm">1/2</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-cyan-800 mb-0.5">
+                  <span>Whole</span><span id="out-wA">0</span>
+                </div>
+                <input id="sl-wA" type="range" min="0" max="2" value="0" class="forge-slider cyan-slider w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-cyan-800 mb-0.5">
+                  <span>Top (Num)</span><span id="out-nA">1</span>
+                </div>
+                <input id="sl-nA" type="range" min="1" max="2" value="1" class="forge-slider cyan-slider w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-cyan-800 mb-0.5">
+                  <span>Slices (Den)</span><span id="out-dA">2</span>
+                </div>
+                <input id="sl-dA" type="range" min="2" max="12" value="2" class="forge-slider cyan-slider w-full" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Fraction B Controls (Amber-Gold) -->
+          <div class="rounded-2xl p-3 bg-amber-50/75 border border-amber-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wide text-amber-900 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Fraction B (Amber Crystal)
+              </span>
+              <span id="val-label-b" class="px-2.5 py-0.5 rounded-xl bg-amber-500 text-white font-display font-bold text-sm">1/3</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-amber-800 mb-0.5">
+                  <span>Whole</span><span id="out-wB">0</span>
+                </div>
+                <input id="sl-wB" type="range" min="0" max="1" value="0" class="forge-slider amber-slider w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-amber-800 mb-0.5">
+                  <span>Top (Num)</span><span id="out-nB">1</span>
+                </div>
+                <input id="sl-nB" type="range" min="1" max="3" value="1" class="forge-slider amber-slider w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold text-amber-800 mb-0.5">
+                  <span>Slices (Den)</span><span id="out-dB">3</span>
+                </div>
+                <input id="sl-dB" type="range" min="2" max="12" value="3" class="forge-slider amber-slider w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Dynamic Maths Secret Card -->
+        <div id="maths-secret-card" class="rounded-3xl p-4 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-200 shadow-sm">
+          <div class="flex items-start gap-2.5">
+            <div id="secret-icon" class="text-2xl leading-none mt-0.5">💡</div>
+            <div>
+              <h3 id="secret-title" class="text-sm font-bold text-amber-900 uppercase tracking-wide">Maths Secret</h3>
+              <p id="secret-body" class="text-xs sm:text-sm text-amber-950/90 mt-1 leading-relaxed font-medium">
+                You cannot directly combine halves and thirds because their crystal slices are different sizes! Tap "Laser-Slice to LCM!" to split both bars into equal sixths.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Lower Tabbed Explorer -->
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200/70 border border-slate-200/80 overflow-hidden">
+      <!-- Tab Headers -->
+      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/80 p-2 gap-2">
+        <button type="button" data-tab="recipe" class="tab-btn tactile-btn flex-1 min-w-[170px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition bg-indigo-600 text-white shadow-sm">
+          🔬 Live Forge Recipe
+        </button>
+        <button type="button" data-tab="compare" class="tab-btn tactile-btn flex-1 min-w-[170px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition text-slate-600 hover:bg-white hover:text-slate-900">
+          ⚖️ LCM &amp; Benchmark Secrets
+        </button>
+        <button type="button" data-tab="arcade" class="tab-btn tactile-btn flex-1 min-w-[170px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition text-slate-600 hover:bg-white hover:text-slate-900">
+          🏆 Fraction Forge Arcade (8 Rounds)
+        </button>
+      </div>
+
+      <!-- Tab 1: Live Forge Recipe -->
+      <div id="tab-recipe" class="tab-panel p-5 sm:p-6 space-y-4">
+        <div id="recipe-locked" class="hidden rounded-2xl bg-indigo-50 border-2 border-indigo-200 p-6 text-center space-y-2">
+          <div class="text-4xl">🔒</div>
+          <h3 class="font-display text-lg font-bold text-indigo-950">Live Recipe Locked During Arcade Challenge</h3>
+          <p class="text-sm text-indigo-800 max-w-md mx-auto">
+            Switch back to the <strong>Fraction Forge Arcade</strong> tab and submit your answer first — then the complete step-by-step crystal recipe will unlock!
+          </p>
+        </div>
+
+        <div id="recipe-content" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg font-bold text-slate-900">Live 4-Step Crystal Blueprint</h3>
+              <p class="text-xs sm:text-sm text-slate-500">Every change you make on the 3D Forge updates these four steps in real time.</p>
+            </div>
+            <div id="recipe-equation-pill" class="px-4 py-2 rounded-2xl bg-slate-900 text-emerald-300 font-display font-bold text-base sm:text-lg shadow-sm">
+              1/2 + 1/3 = 5/6
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="rounded-2xl p-4 bg-cyan-50/70 border-2 border-cyan-200 flex flex-col justify-between">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-cyan-600 text-white text-xs font-bold">STEP 1 • ESTIMATE</span>
+                <h4 class="font-display text-base font-bold text-cyan-950 mt-2">Benchmark Check</h4>
+                <p id="step1-desc" class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                  1/2 is exactly half, and 1/3 is just under half — so their sum must sit just below 1 whole!
+                </p>
+              </div>
+              <div id="step1-badge" class="mt-3 pt-2 border-t border-cyan-200 text-xs font-extrabold text-cyan-900">
+                Prediction: Less than 1
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-4 bg-fuchsia-50/70 border-2 border-fuchsia-200 flex flex-col justify-between">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-fuchsia-600 text-white text-xs font-bold">STEP 2 • LASER LCM</span>
+                <h4 class="font-display text-base font-bold text-fuchsia-950 mt-2">Match Denominators</h4>
+                <p id="step2-desc" class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                  Find LCM(2, 3) = 6. Multiply top and bottom of each fraction so both bars use sixths.
+                </p>
+              </div>
+              <div id="step2-badge" class="mt-3 pt-2 border-t border-fuchsia-200 text-xs font-extrabold text-fuchsia-900">
+                1/2 = 3/6 &nbsp;•&nbsp; 1/3 = 2/6
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-4 bg-amber-50/70 border-2 border-amber-200 flex flex-col justify-between">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold">STEP 3 • FORGE</span>
+                <h4 id="step3-title" class="font-display text-base font-bold text-amber-950 mt-2">Combine Numerators</h4>
+                <p id="step3-desc" class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                  Keep the denominator 6! Only add the matching crystal cubes: 3 + 2 = 5 sixths.
+                </p>
+              </div>
+              <div id="step3-badge" class="mt-3 pt-2 border-t border-amber-200 text-xs font-extrabold text-amber-900">
+                3/6 + 2/6 = 5/6
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-4 bg-emerald-50/70 border-2 border-emerald-200 flex flex-col justify-between">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">STEP 4 • POLISH</span>
+                <h4 class="font-display text-base font-bold text-emerald-950 mt-2">Mixed &amp; Simplify</h4>
+                <p id="step4-desc" class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                  Check if the numerator is larger than the denominator, and divide top &amp; bottom by any common factor.
+                </p>
+              </div>
+              <div id="step4-badge" class="mt-3 pt-2 border-t border-emerald-200 text-xs font-extrabold text-emerald-900">
+                Simplest form: 5/6
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: LCM & Benchmark Secrets -->
+      <div id="tab-compare" class="tab-panel hidden p-5 sm:p-6 space-y-5">
+        <div id="compare-locked" class="hidden rounded-2xl bg-indigo-50 border-2 border-indigo-200 p-6 text-center space-y-2">
+          <div class="text-4xl">🔒</div>
+          <h3 class="font-display text-lg font-bold text-indigo-950">LCM &amp; Benchmark Secrets Locked During Arcade Challenge</h3>
+          <p class="text-sm text-indigo-800 max-w-md mx-auto">
+            Switch back to the <strong>Fraction Forge Arcade</strong> tab and submit your answer first — or use the <strong>Free Play</strong> button above to exit Arcade mode!
+          </p>
+        </div>
+
+        <div id="compare-content" class="space-y-5">
+        <div class="rounded-2xl bg-rose-50 border-2 border-rose-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="text-3xl">🚨</div>
+          <div>
+            <h3 class="font-display font-bold text-rose-950 text-base">Common Trap Busted: Never Add the Denominators!</h3>
+            <p class="text-sm text-rose-900 mt-0.5">
+              Why is <strong>1/2 + 1/3 ≠ 2/5</strong>? Because <strong>1/2</strong> is already half of a whole, and adding <strong>1/3</strong> MUST make a bigger amount — yet <strong>2/5</strong> is actually <em>smaller</em> than 1/2! The denominator names the <strong>size of each crystal slice</strong>; once slices match, you only add or subtract the numerators.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl p-4 bg-indigo-50/70 border-2 border-indigo-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">⚡</div>
+              <h4 class="font-display text-lg font-bold text-indigo-950">Smart LCM vs Multiplying</h4>
+              <p class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                For <strong>5/6 − 1/4</strong>, multiplying 6 × 4 gives 24ths — lots of tiny cubes! Checking multiples of 6 (6, <strong>12</strong>) spots <strong>LCM = 12</strong> immediately, keeping the arithmetic twice as tidy!
+              </p>
+            </div>
+            <button type="button" data-compare-load="carve" class="compare-load-btn tactile-btn mt-4 w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              ⚡ Test 5/6 − 1/4 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-fuchsia-50/70 border-2 border-fuchsia-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">💥</div>
+              <h4 class="font-display text-lg font-bold text-fuchsia-950">Shatter 1 Whole (Regrouping)</h4>
+              <p class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                In <strong>1 1/4 − 2/3</strong> = <strong>1 3/12 − 8/12</strong>, you cannot take 8 twelfths from only 3 twelfths! Shatter the <strong>1 whole</strong> into <strong>12/12</strong> so you hold <strong>15/12</strong>, then carve away <strong>8/12</strong> to leave <strong>7/12</strong>!
+              </p>
+            </div>
+            <button type="button" data-compare-load="regroup" class="compare-load-btn tactile-btn mt-4 w-full py-2 px-3 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+              💥 Watch Shatter 1 Whole in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl p-4 bg-amber-50/70 border-2 border-amber-200 flex flex-col justify-between">
+            <div>
+              <div class="text-2xl mb-1">🔥</div>
+              <h4 class="font-display text-lg font-bold text-amber-950">Whole-Tray Overflow (&gt; 1)</h4>
+              <p class="text-xs sm:text-sm text-slate-700 mt-1.5 leading-relaxed">
+                For <strong>3/4 + 2/3</strong>, both fractions are bigger than <strong>1/2</strong>! Benchmark sense tells us right away the answer must be <strong>greater than 1</strong> (17/12 = 1 5/12), overflowing into a glowing 2nd whole tray!
+              </p>
+            </div>
+            <button type="button" data-compare-load="overflow" class="compare-load-btn tactile-btn mt-4 w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">
+              🔥 Watch 3/4 + 2/3 Overflow
+            </button>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Fraction Forge Arcade (8-Round Challenge) -->
+      <div id="tab-arcade" class="tab-panel hidden p-5 sm:p-6 space-y-4">
+        <!-- Arcade Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-2xl p-4 border border-indigo-500/40">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-fuchsia-500 flex items-center justify-center text-xl shadow">🏆</div>
+            <div>
+              <h3 class="font-display text-lg font-bold leading-tight">Fraction Forge Arcade</h3>
+              <p class="text-xs text-slate-300">8 Cambridge Stage 6 challenges — solve first, then watch the 3D crystal proof!</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold">
+              Round <span id="arcade-round-num" class="text-cyan-300 text-sm">1</span> / 8
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold">
+              Score: <span id="arcade-score" class="text-emerald-300 text-sm">0</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold">
+              Streak: <span id="arcade-streak" class="text-amber-300 text-sm">0</span> 🔥
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Dots -->
+        <div id="arcade-dots" class="flex items-center justify-center gap-2"></div>
+
+        <!-- Active Round Card -->
+        <div id="arcade-play-card" class="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-cyan-50/50 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="arcade-type-badge" class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wide">
+              Benchmark Estimate
+            </span>
+            <span id="arcade-lock-pill" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+              🔒 Anti-Spoiler Active: 3D Result Hidden Until Submit
+            </span>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 id="arcade-question-title" class="font-display text-xl sm:text-2xl font-bold text-slate-900">
+              Without calculating exactly, is 1/2 + 3/5 less than 1, equal to 1, or greater than 1?
+            </h4>
+            <p id="arcade-question-sub" class="text-sm text-slate-600">
+              Orbit the raw 3D crystal bars above to compare their sizes against the 1-Whole tray, then pick your answer!
+            </p>
+          </div>
+
+          <!-- Multiple Choice Options Grid -->
+          <div id="arcade-options" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+          <!-- Feedback & Post-Submit 3D Proof Controls -->
+          <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="arcade-fb-title" class="font-display text-lg font-bold"></div>
+              <div class="flex items-center gap-2">
+                <button id="btn-replay-proof" type="button" class="tactile-btn px-3.5 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold shadow-sm">
+                  ⚡ Replay 3D Proof
+                </button>
+                <button id="btn-next-round" type="button" class="tactile-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
+                  Next Round →
+                </button>
+              </div>
+            </div>
+            <p id="arcade-fb-body" class="text-sm leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Final Trophy Summary Card -->
+        <div id="arcade-summary-card" class="hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-indigo-50 p-6 text-center space-y-4">
+          <div id="summary-trophy" class="text-6xl">🏆</div>
+          <h3 id="summary-heading" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Master Crystal Forger!</h3>
+          <p id="summary-sub" class="text-sm sm:text-base text-slate-700 max-w-lg mx-auto"></p>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button id="btn-restart-arcade" type="button" class="tactile-btn px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-base shadow-md">
+              🔄 Play Again (8 Rounds)
+            </button>
+            <button id="btn-return-sandbox" type="button" class="tactile-btn px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-display font-bold text-base border border-slate-300">
+              💎 Return to Free-Play Forge
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. OFFLINE WEB AUDIO SYNTHESISER (Laser Zap, Clink, Shatter, Chime)
+      // =========================================================================
+      const AudioFX = (function () {
+        let ctx = null;
+        let muted = false;
+
+        function ensureCtx() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(function () {});
+          }
+          return ctx;
+        }
+
+        function tone(freq, duration, type, gainPeak, delay, endFreq) {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const t0 = ac.currentTime + (delay || 0);
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + duration);
+          }
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gainPeak || 0.11, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.03);
+        }
+
+        return {
+          setMuted: function (m) { muted = !!m; },
+          isMuted: function () { return muted; },
+          click: function () {
+            tone(480, 0.07, 'triangle', 0.08, 0, 560);
+          },
+          laserZap: function () {
+            tone(1180, 0.28, 'sawtooth', 0.08, 0, 260);
+            tone(880, 0.32, 'sine', 0.09, 0.04, 1420);
+            tone(660, 0.22, 'triangle', 0.09, 0.22, 990);
+          },
+          cubeClink: function (idx) {
+            const pitch = 520 + (idx % 8) * 65;
+            tone(pitch, 0.09, 'triangle', 0.06, 0, pitch * 1.04);
+          },
+          wholeLock: function () {
+            tone(523.25, 0.18, 'triangle', 0.11, 0);
+            tone(659.25, 0.18, 'triangle', 0.11, 0.07);
+            tone(1046.5, 0.28, 'sine', 0.12, 0.14);
+          },
+          shatter: function () {
+            const freqs = [920, 740, 1240, 610, 1080];
+            freqs.forEach(function (f, i) {
+              tone(f, 0.14, 'sawtooth', 0.065, i * 0.035, f * 0.55);
+            });
+            tone(220, 0.25, 'triangle', 0.11, 0.02, 110);
+          },
+          carveHit: function (idx) {
+            const pitch = 380 - (idx % 5) * 28;
+            tone(pitch, 0.09, 'sawtooth', 0.055, 0, 180);
+          },
+          forgeChime: function () {
+            tone(523.25, 0.16, 'triangle', 0.11, 0);
+            tone(659.25, 0.16, 'triangle', 0.11, 0.08);
+            tone(783.99, 0.20, 'triangle', 0.12, 0.16);
+            tone(1046.5, 0.30, 'sine', 0.12, 0.24);
+          },
+          simplifyShimmer: function () {
+            tone(659.25, 0.14, 'sine', 0.09, 0, 783.99);
+            tone(880, 0.18, 'triangle', 0.10, 0.08, 1174.66);
+          },
+          buzzer: function () {
+            tone(240, 0.18, 'sawtooth', 0.075, 0, 190);
+            tone(185, 0.24, 'sawtooth', 0.075, 0.13, 145);
+          },
+          fanfare: function () {
+            [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (n, idx) {
+              tone(n, 0.22, 'triangle', 0.11, idx * 0.09);
+            });
+          }
+        };
+      })();
+
+      // =========================================================================
+      // 2. EXACT FRACTION MATHS ENGINE
+      // =========================================================================
+      function gcd(a, b) {
+        let x = Math.abs(Math.round(a));
+        let y = Math.abs(Math.round(b));
+        while (y !== 0) {
+          const t = y;
+          y = x % y;
+          x = t;
+        }
+        return x || 1;
+      }
+
+      function lcm(a, b) {
+        return Math.abs(a * b) / gcd(a, b);
+      }
+
+      function fmtMixed(whole, num, den) {
+        if (whole === 0 && num === 0) return '0';
+        if (num === 0) return String(whole);
+        if (whole === 0) return num + '/' + den;
+        return whole + ' ' + num + '/' + den;
+      }
+
+      function fmtImproperAsMixed(impNum, den) {
+        if (impNum === 0) return '0';
+        const w = Math.floor(impNum / den);
+        const r = impNum % den;
+        return fmtMixed(w, r, den);
+      }
+
+      const PRESETS = {
+        halfThird: { wA: 0, nA: 1, dA: 2, wB: 0, nB: 1, dB: 3, op: 'add', label: '1/2 + 1/3 (Classic LCM 6)' },
+        overflow:  { wA: 0, nA: 3, dA: 4, wB: 0, nB: 2, dB: 3, op: 'add', label: '3/4 + 2/3 (2nd Whole Overflow!)' },
+        carve:     { wA: 0, nA: 5, dA: 6, wB: 0, nB: 1, dB: 4, op: 'sub', label: '5/6 − 1/4 (Smart LCM 12)' },
+        regroup:   { wA: 1, nA: 1, dA: 4, wB: 0, nB: 2, dB: 3, op: 'sub', label: '1 1/4 − 2/3 (Shatter 1 Whole!)' }
+      };
+
+      const state = {
+        wA: 0, nA: 1, dA: 2,
+        wB: 0, nB: 1, dB: 3,
+        op: 'add', // 'add' | 'sub'
+        stage: 'raw', // 'raw' | 'sliced' | 'forged'
+        isSimplified: false,
+        activeTab: 'recipe',
+        activeCam: '3d',
+        arcade: {
+          active: false,
+          roundIdx: 0,
+          score: 0,
+          streak: 0,
+          answered: false,
+          results: [] // 'correct' | 'wrong' | null
+        }
+      };
+
+      function isAntiSpoilerActive() {
+        return state.arcade.active && !state.arcade.answered;
+      }
+
+      function computeMaths() {
+        const impA = state.wA * state.dA + state.nA;
+        const impB = state.wB * state.dB + state.nB;
+        const L = lcm(state.dA, state.dB);
+        const multA = L / state.dA;
+        const multB = L / state.dB;
+
+        const fracNumA_L = state.nA * multA;
+        const fracNumB_L = state.nB * multB;
+        const totalA_L = impA * multA;
+        const totalB_L = impB * multB;
+
+        const valA = totalA_L / L;
+        const valB = totalB_L / L;
+        const invalidSub = (state.op === 'sub' && totalA_L < totalB_L);
+
+        const resNum_L = invalidSub ? 0 : (state.op === 'add' ? (totalA_L + totalB_L) : (totalA_L - totalB_L));
+        const resVal = resNum_L / L;
+
+        const g = resNum_L === 0 ? 1 : gcd(resNum_L, L);
+        const simpNum = resNum_L / g;
+        const simpDen = resNum_L === 0 ? 1 : (L / g);
+        const canSimplify = (!invalidSub && resNum_L > 0 && g > 1);
+
+        const resWhole = simpDen > 0 ? Math.floor(simpNum / simpDen) : 0;
+        const resRem = simpDen > 0 ? (simpNum % simpDen) : 0;
+
+        const needsRegroup = (state.op === 'sub' && !invalidSub && state.wA > 0 && fracNumA_L < fracNumB_L);
+        const alreadyMatching = (state.dA === state.dB);
+
+        const maxVal = Math.max(valA, valB, resVal, 1.0);
+        const trayCount = Math.max(2, Math.min(4, Math.ceil(maxVal + 0.0001)));
+
+        return {
+          impA: impA,
+          impB: impB,
+          L: L,
+          multA: multA,
+          multB: multB,
+          fracNumA_L: fracNumA_L,
+          fracNumB_L: fracNumB_L,
+          totalA_L: totalA_L,
+          totalB_L: totalB_L,
+          valA: valA,
+          valB: valB,
+          invalidSub: invalidSub,
+          resNum_L: resNum_L,
+          resVal: resVal,
+          gcdVal: g,
+          simpNum: simpNum,
+          simpDen: simpDen,
+          canSimplify: canSimplify,
+          resWhole: resWhole,
+          resRem: resRem,
+          needsRegroup: needsRegroup,
+          alreadyMatching: alreadyMatching,
+          trayCount: trayCount,
+          strA: fmtMixed(state.wA, state.nA, state.dA),
+          strB: fmtMixed(state.wB, state.nB, state.dB),
+          strA_L: fmtMixed(state.wA, fracNumA_L, L),
+          strB_L: fmtMixed(state.wB, fracNumB_L, L),
+          strResRaw: resNum_L === 0 ? '0' : (resNum_L + '/' + L),
+          strResMixedRaw: fmtImproperAsMixed(resNum_L, L),
+          strResSimp: fmtMixed(resWhole, resRem, simpDen)
+        };
+      }
+
+      function describeBenchmark(val) {
+        const eps = 1e-6;
+        if (val < eps) return 'Exactly 0';
+        if (Math.abs(val - 0.5) < eps) return 'Exactly 1/2';
+        if (Math.abs(val - 1.0) < eps) return 'Exactly 1 Whole';
+        if (Math.abs(val - 1.5) < eps) return 'Exactly 1 1/2';
+        if (Math.abs(val - 2.0) < eps) return 'Exactly 2 Wholes';
+        if (Math.abs(val - 2.5) < eps) return 'Exactly 2 1/2';
+        if (Math.abs(val - 3.0) < eps) return 'Exactly 3 Wholes';
+        if (val < 0.5) return 'Between 0 and 1/2';
+        if (val < 1.0) return 'Between 1/2 and 1';
+        if (val < 1.5) return 'Between 1 and 1 1/2';
+        if (val < 2.0) return 'Between 1 1/2 and 2';
+        if (val < 2.5) return 'Between 2 and 2 1/2';
+        if (val < 3.0) return 'Between 2 1/2 and 3';
+        return 'Greater than 3';
+      }
+
+      // =========================================================================
+      // 3. 8-ROUND FRACTION FORGE ARCADE CURRICULUM (Cambridge 6Nf.05)
+      // =========================================================================
+      const ARCADE_ROUNDS = [
+        {
+          id: 1,
+          type: 'Benchmark Estimate',
+          wA: 0, nA: 1, dA: 2, wB: 0, nB: 3, dB: 5, op: 'add',
+          question: 'Without calculating exactly, is 1/2 + 3/5 less than 1, equal to 1, or greater than 1?',
+          hint: 'Use the 1/2 benchmark! Is the second fraction less than, equal to, or greater than a half?',
+          options: [
+            { label: 'Less than 1 (< 1)', value: '<1' },
+            { label: 'Equal to 1 (= 1)', value: '=1' },
+            { label: 'Greater than 1 (> 1)', value: '>1' },
+            { label: 'Greater than 2 (> 2)', value: '>2' }
+          ],
+          correct: '>1',
+          explanation: 'Spot on! 1/2 is exactly half, and 3/5 is MORE than half (since half of 5 is 2.5). Half plus more than half MUST overflow past 1 whole! In 3D: 5/10 + 6/10 = 11/10 = 1 1/10.'
+        },
+        {
+          id: 2,
+          type: 'Find the LCM',
+          wA: 0, nA: 3, dA: 4, wB: 0, nB: 5, dB: 6, op: 'add',
+          question: 'To laser-slice 3/4 and 5/6 into the tidiest matching cubes, what is LCM(4, 6)?',
+          hint: 'Count up in multiples of the larger denominator and stop at the first multiple shared by both denominators!',
+          options: [
+            { label: '10', value: '10' },
+            { label: '12', value: '12' },
+            { label: '18', value: '18' },
+            { label: '24', value: '24' }
+          ],
+          correct: '12',
+          explanation: 'Multiples of 6 are 6, 12... and 12 is in the 4 times table (4 × 3 = 12)! Using LCM 12 turns 3/4 + 5/6 into 9/12 + 10/12 = 19/12 = 1 7/12.'
+        },
+        {
+          id: 3,
+          type: 'Unlike Addition',
+          wA: 0, nA: 1, dA: 3, wB: 0, nB: 1, dB: 4, op: 'add',
+          question: 'Forge the sum: 1/3 + 1/4 = ?',
+          hint: 'First find the lowest common multiple of both denominators, rewrite both fractions with matching slices, then add only the numerators!',
+          options: [
+            { label: '2/7', value: '2/7' },
+            { label: '5/12', value: '5/12' },
+            { label: '7/12', value: '7/12' },
+            { label: '1/12', value: '1/12' }
+          ],
+          correct: '7/12',
+          explanation: 'LCM(3, 4) = 12. So 1/3 = 4/12 and 1/4 = 3/12. Adding the matching cubes gives 4/12 + 3/12 = 7/12 (and never 2/7!).'
+        },
+        {
+          id: 4,
+          type: 'Mixed-Number Overflow',
+          wA: 0, nA: 3, dA: 4, wB: 0, nB: 2, dB: 3, op: 'add',
+          question: 'Forge the sum as a mixed number: 3/4 + 2/3 = ?',
+          hint: 'Find the lowest common multiple of both denominators, add the matching numerators, and trade one full tray of slices for 1 whole!',
+          options: [
+            { label: '5/7', value: '5/7' },
+            { label: '1 1/12', value: '1 1/12' },
+            { label: '1 5/12', value: '1 5/12' },
+            { label: '1 7/12', value: '1 7/12' }
+          ],
+          correct: '1 5/12',
+          explanation: '3/4 = 9/12 and 2/3 = 8/12. Merging them gives 17/12! Twelve cubes lock into Whole Tray 1, and 5 cubes overflow into Whole Tray 2: 1 5/12!'
+        },
+        {
+          id: 5,
+          type: 'Unlike Subtraction',
+          wA: 0, nA: 5, dA: 6, wB: 0, nB: 1, dB: 4, op: 'sub',
+          question: 'Carve the difference: 5/6 − 1/4 = ?',
+          hint: 'Spot the smallest shared multiple of both denominators first, convert both fractions to matching slices, then subtract the numerators!',
+          options: [
+            { label: '4/2', value: '4/2' },
+            { label: '7/12', value: '7/12' },
+            { label: '5/12', value: '5/12' },
+            { label: '2/3', value: '2/3' }
+          ],
+          correct: '7/12',
+          explanation: 'LCM(6, 4) = 12. Convert: 5/6 = 10/12 and 1/4 = 3/12. Carving 3 cubes from 10 cubes leaves 7/12!'
+        },
+        {
+          id: 6,
+          type: 'Benchmark Estimate',
+          wA: 0, nA: 5, dA: 8, wB: 0, nB: 1, dB: 3, op: 'add',
+          question: 'Look closely at the 3D bars! Is 5/8 + 1/3 less than 1, equal to 1, or greater than 1?',
+          hint: 'Compare how far the first fraction rises above 1/2 with how far the second fraction sits below 1/2!',
+          options: [
+            { label: 'Less than 1 (< 1)', value: '<1' },
+            { label: 'Equal to 1 (= 1)', value: '=1' },
+            { label: 'Greater than 1 (> 1)', value: '>1' },
+            { label: 'Less than 1/2 (< 1/2)', value: '<0.5' }
+          ],
+          correct: '<1',
+          explanation: 'Super close — just 1 cube short of 1 whole! LCM(8, 3) = 24, so 5/8 = 15/24 and 1/3 = 8/24. Together they make 23/24, which is LESS than 1!'
+        },
+        {
+          id: 7,
+          type: 'Shatter 1 Whole (Regrouping)',
+          wA: 1, nA: 1, dA: 4, wB: 0, nB: 2, dB: 3, op: 'sub',
+          question: 'Regroup and carve: 1 1/4 − 2/3 = ?',
+          hint: 'Convert both fractions to their lowest common denominator first. If the first fraction is too small to subtract from, shatter 1 whole into matching slices!',
+          options: [
+            { label: '1 5/12', value: '1 5/12' },
+            { label: '7/12', value: '7/12' },
+            { label: '5/12', value: '5/12' },
+            { label: '11/12', value: '11/12' }
+          ],
+          correct: '7/12',
+          explanation: 'Brilliant regrouping! 1 1/4 = 1 3/12 = 15/12 after shattering the whole bar. Carving away 2/3 (8/12) leaves 15/12 − 8/12 = 7/12!'
+        },
+        {
+          id: 8,
+          type: 'Boss Forge + Simplify',
+          wA: 1, nA: 1, dA: 6, wB: 0, nB: 1, dB: 2, op: 'sub',
+          question: 'Final Boss! Solve and give your answer in simplest form: 1 1/6 − 1/2 = ?',
+          hint: 'Match both denominators first, regroup 1 whole if needed to subtract cleanly, and always check whether the final fraction can be simplified!',
+          options: [
+            { label: '1 2/3', value: '1 2/3' },
+            { label: '1/3', value: '1/3' },
+            { label: '2/3', value: '2/3' },
+            { label: '5/6', value: '5/6' }
+          ],
+          correct: '2/3',
+          explanation: 'Boss defeated! 1 1/6 = 7/6 and 1/2 = 3/6. Shattering the whole bar and carving 3/6 leaves 4/6, which simplifies by dividing by 2 to 2/3!'
+        }
+      ];
+
+      // =========================================================================
+      // 4. THREE.JS 3D CRYSTAL FORGE ENGINE
+      // =========================================================================
+      const WHOLE_LEN = 4.2;
+      const TRAY_GAP = 0.36;
+      const TRAY_STEP = WHOLE_LEN + TRAY_GAP;
+      const BAR_H = 0.84;
+      const BAR_D = 1.02;
+      const BASE_Y = 0.56;
+      const Z_A = -2.25;
+      const Z_B = 0.0;
+      const Z_R = 2.45;
+
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let controls = null;
+      let webglReady = false;
+
+      // Fallback spherical orbit state (if OrbitControls CDN unavailable)
+      const fallbackOrbit = {
+        theta: 0.42,
+        phi: 1.04,
+        radius: 14.5,
+        target: { x: 0, y: 0.4, z: 0.2 },
+        dragging: false,
+        pointerId: null,
+        lastX: 0,
+        lastY: 0
+      };
+
+      // Smooth camera transition state
+      const camLerp = {
+        active: false,
+        goalPos: null,
+        goalTarget: null
+      };
+
+      // Scene dynamic groups
+      let forgeRoot = null;
+      let anvilBaseGroup = null;
+      let traysGroup = null;
+      let barAGroup = null;
+      let barBGroup = null;
+      let resultGroup = null;
+      let labelsGroup = null;
+      let fxGroup = null;
+
+      // Active animation objects
+      let laserAnim = null;
+      let forgeAnim = null;
+      let activeRings = [];
+      let activeSparks = [];
+      let clock = null;
+      let starField = null;
+
+      // Shared geometries
+      let unitBoxGeo = null;
+      let unitEdgeGeo = null;
+
+      function createTextSprite(text, opts) {
+        const o = opts || {};
+        const bg = o.bg || 'rgba(15, 23, 42, 0.92)';
+        const border = o.border || '#38bdf8';
+        const fg = o.fg || '#ffffff';
+        const fontSize = o.fontSize || 42;
+        const padX = o.padX || 26;
+        const padY = o.padY || 14;
+        const scaleMult = o.scale || 1;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const fontStr = '700 ' + fontSize + 'px Fredoka, Inter, sans-serif';
+        ctx.font = fontStr;
+        const metrics = ctx.measureText(text);
+        const w = Math.ceil(metrics.width + padX * 2);
+        const h = Math.ceil(fontSize + padY * 2);
+        canvas.width = Math.max(64, w);
+        canvas.height = Math.max(48, h);
+
+        ctx.font = fontStr;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const r = Math.min(20, canvas.height / 2);
+        ctx.beginPath();
+        ctx.moveTo(r, 3);
+        ctx.lineTo(canvas.width - r, 3);
+        ctx.quadraticCurveTo(canvas.width - 3, 3, canvas.width - 3, r);
+        ctx.lineTo(canvas.width - 3, canvas.height - r);
+        ctx.quadraticCurveTo(canvas.width - 3, canvas.height - 3, canvas.width - r, canvas.height - 3);
+        ctx.lineTo(r, canvas.height - 3);
+        ctx.quadraticCurveTo(3, canvas.height - 3, 3, canvas.height - r);
+        ctx.lineTo(3, r);
+        ctx.quadraticCurveTo(3, 3, r, 3);
+        ctx.closePath();
+
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = border;
+        ctx.stroke();
+
+        ctx.fillStyle = fg;
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthTest: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        sprite.renderOrder = 25;
+        const aspect = canvas.width / canvas.height;
+        const baseH = 0.72 * scaleMult;
+        sprite.scale.set(baseH * aspect, baseH, 1);
+        sprite.userData._tex = tex;
+        sprite.userData._mat = mat;
+        return sprite;
+      }
+
+      function disposeGroup(grp) {
+        if (!grp) return;
+        while (grp.children.length > 0) {
+          const child = grp.children[0];
+          grp.remove(child);
+          if (child.children && child.children.length > 0) {
+            disposeGroup(child);
+          }
+          if (child.userData && child.userData._tex) {
+            child.userData._tex.dispose();
+          }
+          if (child.geometry && child.geometry !== unitBoxGeo && child.geometry !== unitEdgeGeo) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(function (m) { m.dispose(); });
+            } else {
+              child.material.dispose();
+            }
+          }
+        }
+      }
+
+      function getOriginX(trayCount) {
+        const totalSpan = trayCount * WHOLE_LEN + (trayCount - 1) * TRAY_GAP;
+        return -totalSpan / 2;
+      }
+
+      function getCubeSlot(unitIdx, denom, trayCount) {
+        const originX = getOriginX(trayCount);
+        const trayIdx = Math.floor(unitIdx / denom);
+        const subIdx = unitIdx % denom;
+        const rawW = WHOLE_LEN / denom;
+        const gap = Math.min(0.055, rawW * 0.13);
+        const w = Math.max(0.016, rawW - gap);
+        const cx = originX + trayIdx * TRAY_STEP + (subIdx + 0.5) * rawW;
+        return { cx: cx, w: w, trayIdx: trayIdx, subIdx: subIdx, rawW: rawW };
+      }
+
+      function makeCrystalCube(width, hexCol, emissiveHex, opacity) {
+        const grp = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: hexCol,
+          emissive: emissiveHex,
+          emissiveIntensity: 0.32,
+          roughness: 0.18,
+          metalness: 0.15,
+          transparent: true,
+          opacity: opacity !== undefined ? opacity : 0.90,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.15
+        });
+        const mesh = new THREE.Mesh(unitBoxGeo, mat);
+        mesh.scale.set(width, BAR_H, BAR_D);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        grp.add(mesh);
+
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: width < 0.12 ? 0.25 : 0.55
+        });
+        const edges = new THREE.LineSegments(unitEdgeGeo, edgeMat);
+        edges.scale.set(width * 1.003, BAR_H * 1.003, BAR_D * 1.003);
+        grp.add(edges);
+
+        grp.userData.mesh = mesh;
+        grp.userData.mat = mat;
+        return grp;
+      }
+
+      function spawnPulseRing(x, y, z, hexCol, maxScale) {
+        if (!fxGroup) return;
+        const geo = new THREE.RingGeometry(0.4, 0.55, 36);
+        const mat = new THREE.MeshBasicMaterial({
+          color: hexCol,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.95
+        });
+        const ring = new THREE.Mesh(geo, mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(x, y, z);
+        fxGroup.add(ring);
+        activeRings.push({
+          mesh: ring,
+          age: 0,
+          life: 0.65,
+          maxScale: maxScale || 5.2
+        });
+      }
+
+      function spawnSparks(x, y, z, hexCol, count) {
+        if (!fxGroup) return;
+        const n = count || 14;
+        for (let i = 0; i < n; i++) {
+          const geo = new THREE.OctahedronGeometry(0.08 + Math.random() * 0.06, 0);
+          const mat = new THREE.MeshBasicMaterial({
+            color: hexCol,
+            transparent: true,
+            opacity: 1
+          });
+          const p = new THREE.Mesh(geo, mat);
+          p.position.set(x + (Math.random() - 0.5) * 0.35, y + (Math.random() - 0.5) * 0.35, z + (Math.random() - 0.5) * 0.35);
+          fxGroup.add(p);
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.4 + Math.random() * 2.8;
+          activeSparks.push({
+            mesh: p,
+            vx: Math.cos(angle) * speed,
+            vy: 1.8 + Math.random() * 2.8,
+            vz: Math.sin(angle) * speed,
+            age: 0,
+            life: 0.45 + Math.random() * 0.3
+          });
+        }
+      }
+
+      function buildAnvilStudio() {
+        // Floating ambient crystal dust
+        const starCount = 170;
+        const pos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 44;
+          pos[i * 3 + 1] = Math.random() * 20 + 1;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 34 - 4;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xa5b4fc,
+          size: 0.13,
+          transparent: true,
+          opacity: 0.72
+        });
+        starField = new THREE.Points(starGeo, starMat);
+        scene.add(starField);
+      }
+
+      function rebuildAnvilAndTrays(m) {
+        disposeGroup(anvilBaseGroup);
+        disposeGroup(traysGroup);
+
+        const trayCount = m.trayCount;
+        const originX = getOriginX(trayCount);
+        const spanX = trayCount * WHOLE_LEN + (trayCount - 1) * TRAY_GAP;
+        const anvilW = spanX + 3.4;
+        const anvilD = 8.4;
+
+        // Sleek dark obsidian forge anvil deck
+        const deckGeo = new THREE.BoxGeometry(anvilW, 0.44, anvilD);
+        const deckMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.42,
+          metalness: 0.55
+        });
+        const deck = new THREE.Mesh(deckGeo, deckMat);
+        deck.position.set(0, -0.22, 0.12);
+        deck.receiveShadow = true;
+        anvilBaseGroup.add(deck);
+
+        // Glowing neon rim around anvil
+        const rimGeo = new THREE.EdgesGeometry(deckGeo);
+        const rimMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+        const rim = new THREE.LineSegments(rimGeo, rimMat);
+        rim.position.copy(deck.position);
+        anvilBaseGroup.add(rim);
+
+        // Lower pedestal base
+        const pedGeo = new THREE.BoxGeometry(anvilW - 1.2, 0.45, anvilD - 1.2);
+        const pedMat = new THREE.MeshStandardMaterial({
+          color: 0x020617,
+          roughness: 0.6,
+          metalness: 0.4
+        });
+        const ped = new THREE.Mesh(pedGeo, pedMat);
+        ped.position.set(0, -0.66, 0.12);
+        anvilBaseGroup.add(ped);
+
+        // Subtle glowing forge grid lines on deck
+        const grid = new THREE.GridHelper(Math.ceil(anvilW), Math.ceil(anvilW), 0x312e81, 0x1e293b);
+        grid.position.set(0, 0.01, 0.12);
+        grid.scale.set(1, 1, anvilD / Math.ceil(anvilW));
+        anvilBaseGroup.add(grid);
+
+        // Build 1-Whole Crystal Trays for all 3 rows (A, B, Result)
+        const rows = [
+          { z: Z_A, borderCol: 0x0ea5e9, bedCol: 0x082f49 },
+          { z: Z_B, borderCol: 0xf59e0b, bedCol: 0x451a03 },
+          { z: Z_R, borderCol: 0x10b981, bedCol: 0x022c22 }
+        ];
+
+        for (let r = 0; r < rows.length; r++) {
+          const row = rows[r];
+          for (let t = 0; t < trayCount; t++) {
+            const cx = originX + t * TRAY_STEP + WHOLE_LEN / 2;
+
+            // Tray recessed bed
+            const bedGeo = new THREE.BoxGeometry(WHOLE_LEN + 0.12, 0.10, BAR_D + 0.16);
+            const bedMat = new THREE.MeshStandardMaterial({
+              color: row.bedCol,
+              roughness: 0.35,
+              metalness: 0.45
+            });
+            const bed = new THREE.Mesh(bedGeo, bedMat);
+            bed.position.set(cx, 0.05, row.z);
+            bed.receiveShadow = true;
+            traysGroup.add(bed);
+
+            // Wireframe 1-Whole guide cage (so pupils always see what 1 whole equals!)
+            const cageGeo = new THREE.BoxGeometry(WHOLE_LEN + 0.04, BAR_H + 0.05, BAR_D + 0.05);
+            const cageEdge = new THREE.EdgesGeometry(cageGeo);
+            const cageMat = new THREE.LineBasicMaterial({
+              color: row.borderCol,
+              transparent: true,
+              opacity: r === 2 ? 0.55 : 0.34
+            });
+            const cage = new THREE.LineSegments(cageEdge, cageMat);
+            cage.position.set(cx, BASE_Y, row.z);
+            traysGroup.add(cage);
+            cageGeo.dispose();
+
+            // Halfway (1/2) notch tick on front edge of tray
+            const tickGeo = new THREE.BoxGeometry(0.05, 0.16, 0.10);
+            const tickMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+            const tick = new THREE.Mesh(tickGeo, tickMat);
+            tick.position.set(cx, 0.10, row.z + BAR_D / 2 + 0.09);
+            traysGroup.add(tick);
+          }
+        }
+
+        // Front Anvil Benchmark Ruler Markers (0, 1/2, 1, 1 1/2, 2...)
+        const zRuler = Z_R + BAR_D / 2 + 0.62;
+        for (let t = 0; t <= trayCount; t++) {
+          const xWhole = (t === trayCount)
+            ? (originX + (trayCount - 1) * TRAY_STEP + WHOLE_LEN)
+            : (originX + t * TRAY_STEP - (t > 0 ? TRAY_GAP / 2 : 0));
+
+          const sp = createTextSprite(String(t), {
+            bg: 'rgba(15, 23, 42, 0.92)',
+            border: t === 1 ? '#34d399' : '#818cf8',
+            fg: t === 1 ? '#6ee7b7' : '#e2e8f0',
+            fontSize: 34,
+            padX: 16,
+            padY: 8,
+            scale: 0.68
+          });
+          sp.position.set(xWhole, 0.36, zRuler);
+          traysGroup.add(sp);
+
+          // Vertical glowing benchmark line across the anvil at 1 Whole and 2 Wholes
+          if (t > 0 && t < trayCount) {
+            const lineGeo = new THREE.BoxGeometry(0.05, 0.04, anvilD - 0.8);
+            const lineMat = new THREE.MeshBasicMaterial({
+              color: 0x34d399,
+              transparent: true,
+              opacity: 0.42
+            });
+            const lineMesh = new THREE.Mesh(lineGeo, lineMat);
+            lineMesh.position.set(xWhole, 0.03, 0.12);
+            traysGroup.add(lineMesh);
+          }
+
+          // Halfway markers (1/2, 1 1/2, 2 1/2)
+          if (t < trayCount) {
+            const xHalf = originX + t * TRAY_STEP + WHOLE_LEN / 2;
+            const halfLabel = t === 0 ? '1/2' : (t + ' 1/2');
+            const spHalf = createTextSprite(halfLabel, {
+              bg: 'rgba(30, 41, 59, 0.85)',
+              border: '#64748b',
+              fg: '#cbd5e1',
+              fontSize: 26,
+              padX: 12,
+              padY: 6,
+              scale: 0.54
+            });
+            spHalf.position.set(xHalf, 0.28, zRuler);
+            traysGroup.add(spHalf);
+          }
+        }
+      }
+
+      function addSlicePlanes(targetGroup, denom, trayCount, zPos, hexCol, maxTraysFilled) {
+        if (denom > 24) return; // Keep ultra-high LCMs sleek using cube edges instead of dense walls
+        const originX = getOriginX(trayCount);
+        const rawW = WHOLE_LEN / denom;
+        const planeGeo = new THREE.PlaneGeometry(BAR_D + 0.16, BAR_H + 0.16);
+        const planeMat = new THREE.MeshBasicMaterial({
+          color: hexCol,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false
+        });
+        const filledTrays = Math.max(1, Math.min(trayCount, maxTraysFilled));
+        for (let t = 0; t < filledTrays; t++) {
+          for (let k = 1; k < denom; k++) {
+            const plane = new THREE.Mesh(planeGeo, planeMat);
+            plane.rotation.y = Math.PI / 2;
+            plane.position.set(originX + t * TRAY_STEP + k * rawW, BASE_Y, zPos);
+            targetGroup.add(plane);
+          }
+        }
+      }
+
+      function rebuildRowBar(targetGroup, totalUnits, denom, trayCount, zPos, hexCol, emissiveHex, sliceCol) {
+        disposeGroup(targetGroup);
+        const cubes = [];
+        for (let i = 0; i < totalUnits; i++) {
+          const slot = getCubeSlot(i, denom, trayCount);
+          const cube = makeCrystalCube(slot.w, hexCol, emissiveHex, 0.92);
+          cube.position.set(slot.cx, BASE_Y, zPos);
+          targetGroup.add(cube);
+          cubes.push(cube);
+        }
+        const filledTrays = Math.ceil(Math.max(1, totalUnits) / denom);
+        addSlicePlanes(targetGroup, denom, trayCount, zPos, sliceCol, filledTrays);
+        return cubes;
+      }
+
+      function rebuildLabels(m) {
+        disposeGroup(labelsGroup);
+        const originX = getOriginX(m.trayCount);
+        const xLeft = originX - 1.55;
+        const hiddenResult = isAntiSpoilerActive();
+
+        const txtA = (state.stage === 'raw' || hiddenResult)
+          ? ('A: ' + m.strA)
+          : (m.alreadyMatching ? ('A: ' + m.strA) : ('A: ' + m.strA + ' = ' + m.strA_L));
+
+        const txtB = (state.stage === 'raw' || hiddenResult)
+          ? ('B: ' + m.strB)
+          : (m.alreadyMatching ? ('B: ' + m.strB) : ('B: ' + m.strB + ' = ' + m.strB_L));
+
+        let txtR = 'FORGE TRAY';
+        if (hiddenResult) {
+          txtR = '🔒 ? / ?';
+        } else if (m.invalidSub) {
+          txtR = 'SWAP A ↔ B';
+        } else if (state.stage === 'forged') {
+          if (state.isSimplified && m.canSimplify) {
+            txtR = '✨ ' + m.strResSimp;
+          } else {
+            txtR = m.resVal > 1 && (m.resNum_L % m.L !== 0)
+              ? (m.strResRaw + ' = ' + m.strResMixedRaw)
+              : m.strResMixedRaw;
+          }
+        } else {
+          txtR = state.op === 'add' ? 'MERGE (+)' : 'CARVE (−)';
+        }
+
+        const spA = createTextSprite(txtA, {
+          bg: 'rgba(8, 47, 73, 0.94)',
+          border: '#38bdf8',
+          fg: '#e0f2fe',
+          fontSize: 36,
+          scale: 0.92
+        });
+        spA.position.set(xLeft, BASE_Y + 0.25, Z_A);
+        labelsGroup.add(spA);
+
+        const spB = createTextSprite(txtB, {
+          bg: 'rgba(69, 26, 3, 0.94)',
+          border: '#fbbf24',
+          fg: '#fef3c7',
+          fontSize: 36,
+          scale: 0.92
+        });
+        spB.position.set(xLeft, BASE_Y + 0.25, Z_B);
+        labelsGroup.add(spB);
+
+        const spR = createTextSprite(txtR, {
+          bg: hiddenResult ? 'rgba(49, 46, 129, 0.94)' : 'rgba(2, 44, 34, 0.94)',
+          border: hiddenResult ? '#818cf8' : '#34d399',
+          fg: hiddenResult ? '#e0e7ff' : '#d1fae5',
+          fontSize: 36,
+          scale: 0.94
+        });
+        spR.position.set(xLeft, BASE_Y + 0.25, Z_R);
+        labelsGroup.add(spR);
+      }
+
+      function renderStaticSceneFromState() {
+        if (!webglReady) return;
+        laserAnim = null;
+        forgeAnim = null;
+        disposeGroup(fxGroup);
+        activeRings = [];
+        activeSparks = [];
+
+        const m = computeMaths();
+        rebuildAnvilAndTrays(m);
+
+        const showSliced = (state.stage === 'sliced' || state.stage === 'forged') && !isAntiSpoilerActive();
+        const dA = showSliced ? m.L : state.dA;
+        const uA = showSliced ? m.totalA_L : m.impA;
+        const dB = showSliced ? m.L : state.dB;
+        const uB = showSliced ? m.totalB_L : m.impB;
+
+        rebuildRowBar(barAGroup, uA, dA, m.trayCount, Z_A, 0x06b6d4, 0x0284c7, showSliced ? 0xe879f9 : 0x7dd3fc);
+        rebuildRowBar(barBGroup, uB, dB, m.trayCount, Z_B, 0xf59e0b, 0xd97706, showSliced ? 0xe879f9 : 0xfde68a);
+
+        disposeGroup(resultGroup);
+        if (state.stage === 'forged' && !m.invalidSub && !isAntiSpoilerActive()) {
+          buildForgedResultStatic(m);
+        }
+        rebuildLabels(m);
+      }
+
+      function buildForgedResultStatic(m) {
+        disposeGroup(resultGroup);
+        if (m.resNum_L === 0) return;
+
+        if (state.isSimplified && m.canSimplify) {
+          for (let i = 0; i < m.simpNum; i++) {
+            const slot = getCubeSlot(i, m.simpDen, m.trayCount);
+            const cube = makeCrystalCube(slot.w, 0x10b981, 0x059669, 0.94);
+            cube.position.set(slot.cx, BASE_Y, Z_R);
+            resultGroup.add(cube);
+          }
+          addSlicePlanes(resultGroup, m.simpDen, m.trayCount, Z_R, 0x6ee7b7, Math.ceil(m.simpNum / m.simpDen));
+          return;
+        }
+
+        for (let i = 0; i < m.resNum_L; i++) {
+          const slot = getCubeSlot(i, m.L, m.trayCount);
+          const isFromB = (state.op === 'add' && i >= m.totalA_L);
+          const col = isFromB ? 0xf59e0b : 0x06b6d4;
+          const em = isFromB ? 0xd97706 : 0x0284c7;
+          const cube = makeCrystalCube(slot.w, col, em, 0.94);
+          cube.position.set(slot.cx, BASE_Y, Z_R);
+          resultGroup.add(cube);
+        }
+        addSlicePlanes(resultGroup, m.L, m.trayCount, Z_R, 0x34d399, Math.ceil(m.resNum_L / m.L));
+      }
+
+      // -----------------------------------------------------------------------
+      // ANIMATION 1: LASER-SLICE TO LCM
+      // -----------------------------------------------------------------------
+      function triggerLaserSlice(onComplete) {
+        if (!webglReady) {
+          state.stage = 'sliced';
+          state.isSimplified = false;
+          updateAllUI();
+          if (onComplete) onComplete();
+          return;
+        }
+        const m = computeMaths();
+        state.stage = 'sliced';
+        state.isSimplified = false;
+        forgeAnim = null;
+        disposeGroup(resultGroup);
+        disposeGroup(fxGroup);
+        activeRings = [];
+        activeSparks = [];
+
+        rebuildAnvilAndTrays(m);
+        // Start with raw bars so the laser visibly slices them mid-sweep!
+        rebuildRowBar(barAGroup, m.impA, state.dA, m.trayCount, Z_A, 0x06b6d4, 0x0284c7, 0x7dd3fc);
+        rebuildRowBar(barBGroup, m.impB, state.dB, m.trayCount, Z_B, 0xf59e0b, 0xd97706, 0xfde68a);
+
+        const originX = getOriginX(m.trayCount);
+        const spanX = m.trayCount * WHOLE_LEN + (m.trayCount - 1) * TRAY_GAP;
+        const startX = originX - 0.8;
+        const endX = originX + spanX + 0.8;
+
+        // Glowing neon magenta laser plane
+        const beamGrp = new THREE.Group();
+        const beamGeo = new THREE.BoxGeometry(0.10, 2.2, 4.4);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xe879f9,
+          transparent: true,
+          opacity: 0.82
+        });
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(0, BASE_Y + 0.2, (Z_A + Z_B) / 2);
+        beamGrp.add(beam);
+
+        const coreGeo = new THREE.BoxGeometry(0.04, 2.35, 4.5);
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.position.copy(beam.position);
+        beamGrp.add(core);
+
+        beamGrp.position.x = startX;
+        fxGroup.add(beamGrp);
+
+        AudioFX.laserZap();
+
+        laserAnim = {
+          beamGrp: beamGrp,
+          startX: startX,
+          endX: endX,
+          elapsed: 0,
+          duration: 0.68,
+          swapped: false,
+          maths: m,
+          onComplete: onComplete || null
+        };
+
+        updateAllUI();
+        setStageStatus('⚡ Laser-Slicing both crystal bars into matching ' + m.L + 'ths (LCM = ' + m.L + ')!');
+      }
+
+      // -----------------------------------------------------------------------
+      // ANIMATION 2: FORGE MERGE (+) OR CARVE SUBTRACT (−) WITH SHATTER 1 WHOLE!
+      // -----------------------------------------------------------------------
+      function triggerForgeExecution() {
+        const m = computeMaths();
+        if (m.invalidSub) {
+          AudioFX.buzzer();
+          setStageStatus('⚠️ Fraction A is smaller than B — click Swap A ↔ B first!');
+          return;
+        }
+        // If not yet sliced and denominators differ, fire Laser-Slice first then chain cleanly!
+        if (state.stage === 'raw' && !m.alreadyMatching) {
+          triggerLaserSlice(function () {
+            startForgeFlight(computeMaths());
+          });
+          return;
+        }
+        startForgeFlight(m);
+      }
+
+      function startForgeFlight(m) {
+        state.stage = 'forged';
+        state.isSimplified = false;
+        updateAllUI();
+
+        if (!webglReady) return;
+
+        laserAnim = null;
+        disposeGroup(fxGroup);
+        disposeGroup(resultGroup);
+        activeRings = [];
+        activeSparks = [];
+
+        rebuildAnvilAndTrays(m);
+        rebuildRowBar(barAGroup, m.totalA_L, m.L, m.trayCount, Z_A, 0x06b6d4, 0x0284c7, 0xe879f9);
+        rebuildRowBar(barBGroup, m.totalB_L, m.L, m.trayCount, Z_B, 0xf59e0b, 0xd97706, 0xe879f9);
+        rebuildLabels(m);
+
+        const flyers = [];
+
+        if (state.op === 'add') {
+          const totalCubes = m.totalA_L + m.totalB_L;
+          const staggerMax = 0.55;
+          const perDelay = totalCubes > 1 ? Math.min(0.045, staggerMax / totalCubes) : 0;
+
+          for (let i = 0; i < m.totalA_L; i++) {
+            const sFrom = getCubeSlot(i, m.L, m.trayCount);
+            const sTo = getCubeSlot(i, m.L, m.trayCount);
+            const cube = makeCrystalCube(sTo.w, 0x06b6d4, 0x0284c7, 0.94);
+            cube.position.set(sFrom.cx, BASE_Y, Z_A);
+            resultGroup.add(cube);
+            flyers.push({
+              mesh: cube,
+              fromX: sFrom.cx, fromY: BASE_Y, fromZ: Z_A,
+              toX: sTo.cx, toY: BASE_Y, toZ: Z_R,
+              delay: i * perDelay,
+              dur: 0.48,
+              arc: 1.55,
+              landed: false,
+              slotIndex: i,
+              kind: 'merge'
+            });
+          }
+
+          for (let j = 0; j < m.totalB_L; j++) {
+            const sFrom = getCubeSlot(j, m.L, m.trayCount);
+            const targetIdx = m.totalA_L + j;
+            const sTo = getCubeSlot(targetIdx, m.L, m.trayCount);
+            const cube = makeCrystalCube(sTo.w, 0xf59e0b, 0xd97706, 0.94);
+            cube.position.set(sFrom.cx, BASE_Y, Z_B);
+            resultGroup.add(cube);
+            flyers.push({
+              mesh: cube,
+              fromX: sFrom.cx, fromY: BASE_Y, fromZ: Z_B,
+              toX: sTo.cx, toY: BASE_Y, toZ: Z_R,
+              delay: (m.totalA_L * perDelay) * 0.65 + j * perDelay + 0.12,
+              dur: 0.50,
+              arc: 1.95,
+              landed: false,
+              slotIndex: targetIdx,
+              kind: 'merge'
+            });
+          }
+
+          forgeAnim = {
+            mode: 'add',
+            elapsed: 0,
+            maths: m,
+            flyers: flyers,
+            finished: false
+          };
+          setStageStatus('🔥 Merging ' + m.totalA_L + '/' + m.L + ' + ' + m.totalB_L + '/' + m.L + ' into the 3D Forge Trays!');
+        } else {
+          // SUBTRACTION MODE (with dramatic Shatter 1 Whole regrouping if needed!)
+          const needsRegroup = m.needsRegroup;
+          const shatterTrayIdx = state.wA - 1; // Rightmost full whole bar to shatter
+          const aCubes = [];
+
+          // Place Fraction A cubes gliding into Result Tray
+          for (let i = 0; i < m.totalA_L; i++) {
+            const s = getCubeSlot(i, m.L, m.trayCount);
+            const cube = makeCrystalCube(s.w, 0x06b6d4, 0x0284c7, 0.94);
+            cube.position.set(s.cx, BASE_Y, Z_A);
+            resultGroup.add(cube);
+            aCubes.push({
+              mesh: cube,
+              slot: s,
+              idx: i,
+              inShatterTray: (needsRegroup && s.trayIdx === shatterTrayIdx),
+              carved: false
+            });
+            flyers.push({
+              mesh: cube,
+              fromX: s.cx, fromY: BASE_Y, fromZ: Z_A,
+              toX: s.cx, toY: BASE_Y, toZ: Z_R,
+              delay: Math.min(0.18, i * 0.008),
+              dur: 0.36,
+              arc: 1.15,
+              landed: false,
+              slotIndex: i,
+              kind: 'placeA'
+            });
+          }
+
+          // Optional solid whole-bar overlay for the Shatter 1 Whole moment
+          let shatterWholeBar = null;
+          let shatterBanner = null;
+          if (needsRegroup) {
+            const originX = getOriginX(m.trayCount);
+            const wx = originX + shatterTrayIdx * TRAY_STEP + WHOLE_LEN / 2;
+            shatterWholeBar = makeCrystalCube(WHOLE_LEN - 0.04, 0x8b5cf6, 0x6d28d9, 0.95);
+            shatterWholeBar.position.set(wx, BASE_Y, Z_R);
+            shatterWholeBar.visible = false;
+            fxGroup.add(shatterWholeBar);
+
+            shatterBanner = createTextSprite('💥 SHATTER 1 WHOLE ➔ ' + m.L + '/' + m.L + '!', {
+              bg: 'rgba(88, 28, 135, 0.95)',
+              border: '#e879f9',
+              fg: '#fdf4ff',
+              fontSize: 34,
+              scale: 0.95
+            });
+            shatterBanner.position.set(wx, BASE_Y + 1.55, Z_R);
+            shatterBanner.visible = false;
+            fxGroup.add(shatterBanner);
+          }
+
+          // Carver cubes from Fraction B targeting the last totalB_L cubes of Fraction A
+          const carveStartTime = needsRegroup ? 1.15 : 0.48;
+          const perCarveDelay = m.totalB_L > 1 ? Math.min(0.05, 0.45 / m.totalB_L) : 0;
+
+          for (let j = 0; j < m.totalB_L; j++) {
+            const targetIdx = m.totalA_L - 1 - j;
+            const sFrom = getCubeSlot(j, m.L, m.trayCount);
+            const sTo = getCubeSlot(targetIdx, m.L, m.trayCount);
+            const carver = makeCrystalCube(sTo.w, 0xf59e0b, 0xd97706, 0.95);
+            carver.position.set(sFrom.cx, BASE_Y, Z_B);
+            carver.visible = false;
+            fxGroup.add(carver);
+
+            flyers.push({
+              mesh: carver,
+              targetACube: aCubes[targetIdx],
+              fromX: sFrom.cx, fromY: BASE_Y, fromZ: Z_B,
+              toX: sTo.cx, toY: BASE_Y + 0.12, toZ: Z_R,
+              delay: carveStartTime + j * perCarveDelay,
+              dur: 0.36,
+              arc: 1.55,
+              landed: false,
+              slotIndex: targetIdx,
+              carveOrder: j,
+              kind: 'carve'
+            });
+          }
+
+          forgeAnim = {
+            mode: 'sub',
+            elapsed: 0,
+            maths: m,
+            flyers: flyers,
+            aCubes: aCubes,
+            needsRegroup: needsRegroup,
+            shatterTrayIdx: shatterTrayIdx,
+            shatterWholeBar: shatterWholeBar,
+            shatterBanner: shatterBanner,
+            shatterStarted: false,
+            shatterBurst: false,
+            finished: false
+          };
+
+          if (needsRegroup) {
+            setStageStatus('💥 Regrouping! Shattering 1 Whole into ' + m.L + '/' + m.L + ' before carving ' + m.totalB_L + '/' + m.L + '!');
+          } else {
+            setStageStatus('⛏️ Carving ' + m.totalB_L + '/' + m.L + ' away from ' + m.totalA_L + '/' + m.L + '!');
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // ANIMATION TICK LOOP
+      // -----------------------------------------------------------------------
+      function updateAnimations(dt) {
+        // Gentle starfield drift
+        if (starField) {
+          starField.rotation.y += dt * 0.015;
+        }
+
+        // Smooth camera preset transitions
+        if (camLerp.active && camera) {
+          const factor = 1 - Math.exp(-dt * 6.5);
+          if (controls) {
+            camera.position.lerp(camLerp.goalPos, factor);
+            controls.target.lerp(camLerp.goalTarget, factor);
+            if (camera.position.distanceTo(camLerp.goalPos) < 0.04) {
+              camera.position.copy(camLerp.goalPos);
+              controls.target.copy(camLerp.goalTarget);
+              camLerp.active = false;
+            }
+          } else {
+            camera.position.lerp(camLerp.goalPos, factor);
+            camera.lookAt(camLerp.goalTarget);
+            if (camera.position.distanceTo(camLerp.goalPos) < 0.04) {
+              camLerp.active = false;
+            }
+          }
+        }
+
+        // Expanding glow rings
+        for (let i = activeRings.length - 1; i >= 0; i--) {
+          const r = activeRings[i];
+          r.age += dt;
+          const p = Math.min(1, r.age / r.life);
+          const sc = 0.6 + p * r.maxScale;
+          r.mesh.scale.set(sc, sc, 1);
+          r.mesh.material.opacity = (1 - p) * 0.85;
+          if (p >= 1) {
+            fxGroup.remove(r.mesh);
+            r.mesh.geometry.dispose();
+            r.mesh.material.dispose();
+            activeRings.splice(i, 1);
+          }
+        }
+
+        // Spark particles
+        for (let i = activeSparks.length - 1; i >= 0; i--) {
+          const sp = activeSparks[i];
+          sp.age += dt;
+          const p = Math.min(1, sp.age / sp.life);
+          sp.mesh.position.x += sp.vx * dt;
+          sp.mesh.position.y += sp.vy * dt;
+          sp.mesh.position.z += sp.vz * dt;
+          sp.vy -= 7.5 * dt;
+          sp.mesh.rotation.x += dt * 6;
+          sp.mesh.rotation.y += dt * 5;
+          sp.mesh.scale.setScalar(Math.max(0.01, 1 - p));
+          sp.mesh.material.opacity = 1 - p;
+          if (p >= 1) {
+            fxGroup.remove(sp.mesh);
+            sp.mesh.geometry.dispose();
+            sp.mesh.material.dispose();
+            activeSparks.splice(i, 1);
+          }
+        }
+
+        // Laser-Slice Sweep Animation
+        if (laserAnim) {
+          laserAnim.elapsed += dt;
+          const t = Math.min(1, laserAnim.elapsed / laserAnim.duration);
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          const x = laserAnim.startX + (laserAnim.endX - laserAnim.startX) * ease;
+          laserAnim.beamGrp.position.x = x;
+
+          if (Math.random() < 0.55) {
+            spawnSparks(x, BASE_Y + 0.15, Z_A, 0x38bdf8, 2);
+            spawnSparks(x, BASE_Y + 0.15, Z_B, 0xfbbf24, 2);
+          }
+
+          if (!laserAnim.swapped && t >= 0.48) {
+            laserAnim.swapped = true;
+            const m = laserAnim.maths;
+            rebuildRowBar(barAGroup, m.totalA_L, m.L, m.trayCount, Z_A, 0x06b6d4, 0x0284c7, 0xe879f9);
+            rebuildRowBar(barBGroup, m.totalB_L, m.L, m.trayCount, Z_B, 0xf59e0b, 0xd97706, 0xe879f9);
+            rebuildLabels(m);
+            spawnPulseRing(0, 0.15, Z_A, 0x38bdf8, 5.5);
+            spawnPulseRing(0, 0.15, Z_B, 0xfbbf24, 5.5);
+          }
+
+          if (t >= 1) {
+            fxGroup.remove(laserAnim.beamGrp);
+            const cb = laserAnim.onComplete;
+            const m = laserAnim.maths;
+            laserAnim = null;
+            setStageStatus('✅ Both bars sliced into ' + m.L + 'ths! Ready to ' + (state.op === 'add' ? 'Forge Merge (+)' : 'Carve Subtract (−)') + '!');
+            if (cb) cb();
+          }
+        }
+
+        // Forge Merge & Carve Subtract Flight Animation
+        if (forgeAnim) {
+          forgeAnim.elapsed += dt;
+          const m = forgeAnim.maths;
+
+          // Handle Shatter 1 Whole phase in Subtraction mode
+          if (forgeAnim.mode === 'sub' && forgeAnim.needsRegroup) {
+            const originX = getOriginX(m.trayCount);
+            const wx = originX + forgeAnim.shatterTrayIdx * TRAY_STEP + WHOLE_LEN / 2;
+
+            // Show vibrating solid whole bar from t=0.45 to t=0.88
+            if (forgeAnim.elapsed >= 0.42 && !forgeAnim.shatterStarted) {
+              forgeAnim.shatterStarted = true;
+              if (forgeAnim.shatterWholeBar) forgeAnim.shatterWholeBar.visible = true;
+              if (forgeAnim.shatterBanner) forgeAnim.shatterBanner.visible = true;
+              // Temporarily hide individual cubes inside that tray until burst
+              forgeAnim.aCubes.forEach(function (c) {
+                if (c.inShatterTray) c.mesh.visible = false;
+              });
+            }
+
+            if (forgeAnim.shatterStarted && !forgeAnim.shatterBurst && forgeAnim.shatterWholeBar) {
+              const shake = 0.08 * Math.sin(forgeAnim.elapsed * 70);
+              forgeAnim.shatterWholeBar.position.set(wx + shake, BASE_Y + Math.abs(shake) * 0.5, Z_R);
+            }
+
+            if (forgeAnim.elapsed >= 0.88 && !forgeAnim.shatterBurst) {
+              forgeAnim.shatterBurst = true;
+              if (forgeAnim.shatterWholeBar) forgeAnim.shatterWholeBar.visible = false;
+              forgeAnim.aCubes.forEach(function (c) {
+                if (c.inShatterTray) c.mesh.visible = true;
+              });
+              AudioFX.shatter();
+              spawnPulseRing(wx, BASE_Y, Z_R, 0xe879f9, 5.4);
+              spawnSparks(wx, BASE_Y + 0.2, Z_R, 0xe879f9, 24);
+            }
+          }
+
+          let allDone = true;
+          for (let i = 0; i < forgeAnim.flyers.length; i++) {
+            const f = forgeAnim.flyers[i];
+            if (f.landed) continue;
+            const localT = (forgeAnim.elapsed - f.delay) / f.dur;
+            if (localT < 0) {
+              allDone = false;
+              continue;
+            }
+            if (f.kind === 'carve') {
+              f.mesh.visible = true;
+            }
+            if (localT >= 1) {
+              f.landed = true;
+              f.mesh.position.set(f.toX, f.toY, f.toZ);
+
+              if (f.kind === 'merge') {
+                if (f.slotIndex % 2 === 0 || m.resNum_L <= 12) {
+                  AudioFX.cubeClink(f.slotIndex);
+                }
+                // Whole-Tray Lock Ring whenever a full whole tray fills up!
+                if ((f.slotIndex + 1) % m.L === 0) {
+                  const trayCompleted = Math.floor(f.slotIndex / m.L);
+                  const tx = getOriginX(m.trayCount) + trayCompleted * TRAY_STEP + WHOLE_LEN / 2;
+                  spawnPulseRing(tx, BASE_Y, Z_R, 0x34d399, 5.2);
+                  spawnSparks(tx, BASE_Y + 0.3, Z_R, 0xfbbf24, 16);
+                  AudioFX.wholeLock();
+                }
+              } else if (f.kind === 'carve') {
+                // Vaporise both carver cube and targeted A cube
+                f.mesh.visible = false;
+                if (f.targetACube) {
+                  f.targetACube.mesh.visible = false;
+                  f.targetACube.carved = true;
+                }
+                if (f.carveOrder % 2 === 0 || m.totalB_L <= 10) {
+                  AudioFX.carveHit(f.carveOrder);
+                }
+                spawnSparks(f.toX, BASE_Y + 0.2, Z_R, 0xfbbf24, 5);
+              }
+            } else {
+              allDone = false;
+              const ease = 1 - Math.pow(1 - localT, 3);
+              const x = f.fromX + (f.toX - f.fromX) * ease;
+              const z = f.fromZ + (f.toZ - f.fromZ) * ease;
+              const y = f.fromY + (f.toY - f.fromY) * ease + Math.sin(localT * Math.PI) * f.arc;
+              f.mesh.position.set(x, y, z);
+            }
+          }
+
+          if (allDone && !forgeAnim.finished) {
+            forgeAnim.finished = true;
+            const finalM = forgeAnim.maths;
+            if (forgeAnim.shatterBanner) {
+              const bannerRef = forgeAnim.shatterBanner;
+              setTimeout(function () {
+                if (fxGroup && bannerRef.parent === fxGroup) {
+                  fxGroup.remove(bannerRef);
+                  if (bannerRef.userData && bannerRef.userData._tex) bannerRef.userData._tex.dispose();
+                  if (bannerRef.material) bannerRef.material.dispose();
+                }
+              }, 1600);
+            }
+            addSlicePlanes(resultGroup, finalM.L, finalM.trayCount, Z_R, 0x34d399, Math.ceil(Math.max(1, finalM.resNum_L) / finalM.L));
+            AudioFX.forgeChime();
+            const msgRes = finalM.canSimplify
+              ? (finalM.strResMixedRaw + ' (Tap ✨ Simplify Crystal to reduce to ' + finalM.strResSimp + '!)')
+              : finalM.strResSimp;
+            setStageStatus('✨ Forged Result: ' + finalM.strA + (state.op === 'add' ? ' + ' : ' − ') + finalM.strB + ' = ' + msgRes);
+            forgeAnim = null;
+          }
+        }
+      }
+
+      function applyCameraPreset(presetName) {
+        if (!webglReady || !camera) return;
+        state.activeCam = presetName === 'reset' ? '3d' : presetName;
+        const m = computeMaths();
+        const distBoost = (m.trayCount - 2) * 2.6;
+
+        let pos;
+        let target = new THREE.Vector3(-0.35, 0.35, 0.15);
+        if (state.activeCam === 'front') {
+          pos = new THREE.Vector3(-0.35, 3.2, 13.8 + distBoost);
+        } else if (state.activeCam === 'top') {
+          pos = new THREE.Vector3(-0.35, 14.8 + distBoost, 2.2);
+        } else {
+          pos = new THREE.Vector3(4.6, 8.2 + distBoost * 0.45, 11.8 + distBoost);
+        }
+
+        camLerp.goalPos = pos;
+        camLerp.goalTarget = target;
+        camLerp.active = true;
+
+        // Sync fallback orbit angles
+        const offset = pos.clone().sub(target);
+        fallbackOrbit.radius = offset.length();
+        fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+        fallbackOrbit.phi = Math.acos(Math.max(-0.98, Math.min(0.98, offset.y / fallbackOrbit.radius)));
+
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          const c = btn.getAttribute('data-cam');
+          const active = (c === state.activeCam);
+          btn.className = 'cam-pill px-2.5 py-1 rounded-lg text-xs font-bold transition ' +
+            (active ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white');
+        });
+      }
+
+      function initThreeScene() {
+        const container = document.getElementById('stage-container');
+        const canvas = document.getElementById('three-canvas');
+        const fallbackEl = document.getElementById('webgl-fallback');
+
+        if (typeof THREE === 'undefined') {
+          fallbackEl.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.12;
+
+          scene = new THREE.Scene();
+          clock = new THREE.Clock();
+
+          const rect = container.getBoundingClientRect();
+          const w = Math.max(300, rect.width || 640);
+          const h = Math.max(300, rect.height || 500);
+          renderer.setSize(w, h, false);
+
+          camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+          camera.position.set(4.6, 8.2, 11.8);
+
+          // Procedural Studio Lighting (zero external HDR/textures)
+          const hemi = new THREE.HemisphereLight(0xc7d2fe, 0x0f172a, 0.85);
+          scene.add(hemi);
+
+          const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+          keyLight.position.set(9, 16, 10);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 1024;
+          keyLight.shadow.mapSize.height = 1024;
+          keyLight.shadow.camera.near = 2;
+          keyLight.shadow.camera.far = 40;
+          keyLight.shadow.camera.left = -12;
+          keyLight.shadow.camera.right = 12;
+          keyLight.shadow.camera.top = 12;
+          keyLight.shadow.camera.bottom = -12;
+          scene.add(keyLight);
+
+          const cyanRim = new THREE.PointLight(0x38bdf8, 1.35, 28);
+          cyanRim.position.set(-9, 6, -7);
+          scene.add(cyanRim);
+
+          const amberRim = new THREE.PointLight(0xf59e0b, 1.15, 26);
+          amberRim.position.set(9, 5, 6);
+          scene.add(amberRim);
+
+          // Shared cube geometries
+          unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+          unitEdgeGeo = new THREE.EdgesGeometry(unitBoxGeo);
+
+          // Root scene groups
+          forgeRoot = new THREE.Group();
+          anvilBaseGroup = new THREE.Group();
+          traysGroup = new THREE.Group();
+          barAGroup = new THREE.Group();
+          barBGroup = new THREE.Group();
+          resultGroup = new THREE.Group();
+          labelsGroup = new THREE.Group();
+          fxGroup = new THREE.Group();
+
+          forgeRoot.add(anvilBaseGroup, traysGroup, barAGroup, barBGroup, resultGroup, labelsGroup, fxGroup);
+          scene.add(forgeRoot);
+
+          buildAnvilStudio();
+
+          // OrbitControls (from CDN) with rock-solid pointer-capture fallback
+          if (typeof THREE.OrbitControls === 'function') {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.minDistance = 6.5;
+            controls.maxDistance = 28;
+            controls.maxPolarAngle = Math.PI * 0.47;
+            controls.target.set(-0.35, 0.35, 0.15);
+            controls.addEventListener('start', function () {
+              camLerp.active = false;
+            });
+            controls.update();
+          } else {
+            // Custom setPointerCapture spherical orbit fallback
+            canvas.addEventListener('pointerdown', function (e) {
+              camLerp.active = false;
+              fallbackOrbit.dragging = true;
+              fallbackOrbit.pointerId = e.pointerId;
+              fallbackOrbit.lastX = e.clientX;
+              fallbackOrbit.lastY = e.clientY;
+              try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+            canvas.addEventListener('pointermove', function (e) {
+              if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+              const dx = e.clientX - fallbackOrbit.lastX;
+              const dy = e.clientY - fallbackOrbit.lastY;
+              fallbackOrbit.lastX = e.clientX;
+              fallbackOrbit.lastY = e.clientY;
+              fallbackOrbit.theta -= dx * 0.008;
+              fallbackOrbit.phi = Math.max(0.18, Math.min(1.48, fallbackOrbit.phi - dy * 0.008));
+              updateFallbackCamera();
+            });
+            const endDrag = function (e) {
+              if (e.pointerId === fallbackOrbit.pointerId) {
+                fallbackOrbit.dragging = false;
+                try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+              }
+            };
+            canvas.addEventListener('pointerup', endDrag);
+            canvas.addEventListener('pointercancel', endDrag);
+            canvas.addEventListener('wheel', function (e) {
+              e.preventDefault();
+              camLerp.active = false;
+              fallbackOrbit.radius = Math.max(7, Math.min(26, fallbackOrbit.radius + e.deltaY * 0.01));
+              updateFallbackCamera();
+            }, { passive: false });
+          }
+
+          function updateFallbackCamera() {
+            const t = fallbackOrbit.target;
+            const r = fallbackOrbit.radius;
+            const sinP = Math.sin(fallbackOrbit.phi);
+            camera.position.set(
+              t.x + r * sinP * Math.sin(fallbackOrbit.theta),
+              t.y + r * Math.cos(fallbackOrbit.phi),
+              t.z + r * sinP * Math.cos(fallbackOrbit.theta)
+            );
+            camera.lookAt(t.x, t.y, t.z);
+          }
+
+          function handleResize() {
+            if (!renderer || !camera || !container) return;
+            const r = container.getBoundingClientRect();
+            const nw = Math.max(260, r.width);
+            const nh = Math.max(260, r.height);
+            camera.aspect = nw / nh;
+            camera.updateProjectionMatrix();
+            renderer.setSize(nw, nh, false);
+          }
+          window.addEventListener('resize', handleResize);
+
+          webglReady = true;
+          renderStaticSceneFromState();
+
+          function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, clock.getDelta());
+            updateAnimations(dt);
+            if (controls) controls.update();
+            renderer.render(scene, camera);
+          }
+          animate();
+        } catch (err) {
+          console.error('WebGL init failed:', err);
+          fallbackEl.classList.remove('hidden');
+        }
+      }
+
+      // =========================================================================
+      // 5. DOM & UI SYNCHRONISATION (With Strict Anti-Spoiler Enforcement)
+      // =========================================================================
+      function setStageStatus(text) {
+        const el = document.getElementById('stage-status');
+        if (el) el.textContent = text;
+      }
+
+      function clampSliders() {
+        // Ensure numerator stays sensible for each denominator
+        const slNA = document.getElementById('sl-nA');
+        const slNB = document.getElementById('sl-nB');
+        const minNA = state.wA > 0 ? 0 : 1;
+        const maxNA = state.wA > 0 ? (state.dA - 1) : state.dA;
+        if (state.nA < minNA) state.nA = minNA;
+        if (state.nA > maxNA) state.nA = maxNA;
+        slNA.min = String(minNA);
+        slNA.max = String(maxNA);
+
+        const minNB = state.wB > 0 ? 0 : 1;
+        const maxNB = state.wB > 0 ? (state.dB - 1) : state.dB;
+        if (state.nB < minNB) state.nB = minNB;
+        if (state.nB > maxNB) state.nB = maxNB;
+        slNB.min = String(minNB);
+        slNB.max = String(maxNB);
+
+        document.getElementById('sl-wA').value = String(state.wA);
+        document.getElementById('sl-nA').value = String(state.nA);
+        document.getElementById('sl-dA').value = String(state.dA);
+        document.getElementById('sl-wB').value = String(state.wB);
+        document.getElementById('sl-nB').value = String(state.nB);
+        document.getElementById('sl-dB').value = String(state.dB);
+
+        document.getElementById('out-wA').textContent = String(state.wA);
+        document.getElementById('out-nA').textContent = String(state.nA);
+        document.getElementById('out-dA').textContent = String(state.dA);
+        document.getElementById('out-wB').textContent = String(state.wB);
+        document.getElementById('out-nB').textContent = String(state.nB);
+        document.getElementById('out-dB').textContent = String(state.dB);
+      }
+
+      function updateBenchmarkGauge(m, locked) {
+        const lockBanner = document.getElementById('benchmark-locked');
+        const trackWrap = document.getElementById('benchmark-track-wrap');
+        const pill = document.getElementById('benchmark-pill');
+
+        if (locked) {
+          lockBanner.classList.remove('hidden');
+          trackWrap.classList.add('hidden');
+          pill.textContent = '🔒 Hidden Until Submit';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-500/25 text-indigo-200 border border-indigo-400/50';
+          return;
+        }
+
+        lockBanner.classList.add('hidden');
+        trackWrap.classList.remove('hidden');
+
+        const maxScale = Math.max(2, m.trayCount);
+        const pct = m.invalidSub ? 0 : Math.max(0, Math.min(100, (m.resVal / maxScale) * 100));
+
+        document.getElementById('benchmark-fill').style.width = pct.toFixed(2) + '%';
+        document.getElementById('benchmark-needle').style.left = pct.toFixed(2) + '%';
+
+        // Build benchmark tick marks (0, 1/2, 1, 1 1/2, 2, ... up to maxScale)
+        const ticksEl = document.getElementById('benchmark-ticks');
+        ticksEl.innerHTML = '';
+        const steps = maxScale * 2;
+        for (let i = 0; i <= steps; i++) {
+          const val = i * 0.5;
+          const leftPct = (val / maxScale) * 100;
+          const isWhole = (i % 2 === 0);
+          const lbl = isWhole ? String(val) : (Math.floor(val) === 0 ? '1/2' : Math.floor(val) + ' 1/2');
+          const tick = document.createElement('div');
+          tick.style.left = leftPct + '%';
+          tick.className = 'absolute -translate-x-1/2 flex flex-col items-center';
+          tick.innerHTML =
+            '<span class="block w-0.5 ' + (isWhole ? 'h-2.5 bg-emerald-400' : 'h-1.5 bg-slate-500') + '"></span>' +
+            '<span class="text-[11px] font-bold mt-0.5 ' + (isWhole ? 'text-emerald-300' : 'text-slate-400') + '">' + lbl + '</span>';
+          ticksEl.appendChild(tick);
+        }
+
+        if (m.invalidSub) {
+          pill.textContent = '⚠️ Swap A ↔ B to subtract cleanly';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/40';
+        } else {
+          const shownRes = (state.isSimplified || !m.canSimplify) ? m.strResSimp : m.strResMixedRaw;
+          pill.textContent = 'Result: ' + shownRes + ' (' + describeBenchmark(m.resVal) + ')';
+          pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        }
+      }
+
+      function updateRecipeTab(m, locked) {
+        const recLock = document.getElementById('recipe-locked');
+        const recContent = document.getElementById('recipe-content');
+        const cmpLock = document.getElementById('compare-locked');
+        const cmpContent = document.getElementById('compare-content');
+        if (cmpLock && cmpContent) {
+          cmpLock.classList.toggle('hidden', !locked);
+          cmpContent.classList.toggle('hidden', locked);
+        }
+        if (locked) {
+          recLock.classList.remove('hidden');
+          recContent.classList.add('hidden');
+          return;
+        }
+        recLock.classList.add('hidden');
+        recContent.classList.remove('hidden');
+
+        const opSym = state.op === 'add' ? '+' : '−';
+        const eqPill = document.getElementById('recipe-equation-pill');
+        if (m.invalidSub) {
+          eqPill.textContent = m.strA + ' − ' + m.strB + ' (Swap A ↔ B!)';
+        } else {
+          eqPill.textContent = m.strA + ' ' + opSym + ' ' + m.strB + ' = ' + m.strResSimp;
+        }
+
+        // Step 1: Benchmark Estimate
+        const compA = m.valA > 0.5 ? 'more than 1/2' : (Math.abs(m.valA - 0.5) < 1e-6 ? 'exactly 1/2' : 'less than 1/2');
+        const compB = m.valB > 0.5 ? 'more than 1/2' : (Math.abs(m.valB - 0.5) < 1e-6 ? 'exactly 1/2' : 'less than 1/2');
+        document.getElementById('step1-desc').textContent =
+          m.strA + ' is ' + compA + ', and ' + m.strB + ' is ' + compB + '. Benchmark sense estimates the answer before slicing!';
+        document.getElementById('step1-badge').textContent = m.invalidSub
+          ? 'Notice: A is smaller than B!'
+          : ('Benchmark zone: ' + describeBenchmark(m.resVal));
+
+        // Step 2: Laser LCM
+        if (m.alreadyMatching) {
+          document.getElementById('step2-desc').textContent =
+            'Both bars already share the denominator ' + m.L + '! Every crystal slice is already the exact same size.';
+          document.getElementById('step2-badge').textContent = 'Matching slices: ' + m.L + 'ths';
+        } else {
+          document.getElementById('step2-desc').textContent =
+            'LCM(' + state.dA + ', ' + state.dB + ') = ' + m.L + '. Scale Fraction A by ×' + m.multA + ' and Fraction B by ×' + m.multB + '.';
+          document.getElementById('step2-badge').textContent =
+            m.strA + ' = ' + m.strA_L + '  •  ' + m.strB + ' = ' + m.strB_L;
+        }
+
+        // Step 3: Forge Merge / Shatter & Carve
+        const s3Title = document.getElementById('step3-title');
+        const s3Desc = document.getElementById('step3-desc');
+        const s3Badge = document.getElementById('step3-badge');
+        if (state.op === 'add') {
+          s3Title.textContent = 'Merge Matching Cubes';
+          s3Desc.textContent =
+            'Keep the denominator ' + m.L + '! Add only the total cubes: ' + m.totalA_L + ' + ' + m.totalB_L + ' = ' + m.resNum_L + ' cubes of size 1/' + m.L + '.';
+          s3Badge.textContent = m.totalA_L + '/' + m.L + ' + ' + m.totalB_L + '/' + m.L + ' = ' + m.strResRaw;
+        } else if (m.invalidSub) {
+          s3Title.textContent = 'Swap Needed!';
+          s3Desc.textContent = 'Fraction A (' + m.totalA_L + '/' + m.L + ') is smaller than Fraction B (' + m.totalB_L + '/' + m.L + '). Swap them so we can carve!';
+          s3Badge.textContent = 'Tap ⇄ Swap A ↔ B';
+        } else if (m.needsRegroup) {
+          const newW = state.wA - 1;
+          const newTop = m.fracNumA_L + m.L;
+          s3Title.textContent = '💥 Shatter 1 Whole & Carve!';
+          s3Desc.textContent =
+            'Cannot take ' + m.fracNumB_L + '/' + m.L + ' from ' + m.fracNumA_L + '/' + m.L + '! Shatter 1 whole into ' + m.L + '/' + m.L + ' so ' + m.strA_L + ' becomes ' + fmtMixed(newW, newTop, m.L) + ', then subtract!';
+          s3Badge.textContent = m.totalA_L + '/' + m.L + ' − ' + m.totalB_L + '/' + m.L + ' = ' + m.strResRaw;
+        } else {
+          s3Title.textContent = 'Carve Away Cubes';
+          s3Desc.textContent =
+            'Keep the denominator ' + m.L + '! Carve ' + m.totalB_L + ' cubes away from ' + m.totalA_L + ' cubes to leave ' + m.resNum_L + ' cubes.';
+          s3Badge.textContent = m.totalA_L + '/' + m.L + ' − ' + m.totalB_L + '/' + m.L + ' = ' + m.strResRaw;
+        }
+
+        // Step 4: Polish (Mixed & Simplify)
+        const s4Desc = document.getElementById('step4-desc');
+        const s4Badge = document.getElementById('step4-badge');
+        if (m.invalidSub) {
+          s4Desc.textContent = 'Once swapped, check if the answer forms a mixed number or simplifies.';
+          s4Badge.textContent = 'Waiting for swap';
+        } else if (m.canSimplify) {
+          s4Desc.textContent =
+            m.strResRaw + ' shares a common factor of ' + m.gcdVal + '! Dividing top and bottom by ' + m.gcdVal + ' polishes it to ' + m.strResSimp + '.';
+          s4Badge.textContent = m.strResMixedRaw + ' ➔ ' + m.strResSimp + ' (Simplest!)';
+        } else if (m.resVal > 1) {
+          s4Desc.textContent =
+            m.resNum_L + ' cubes fill ' + m.resWhole + ' complete whole tray' + (m.resWhole > 1 ? 's' : '') + (m.resRem > 0 ? (' with ' + m.resRem + '/' + m.simpDen + ' overflowing!') : ' with zero cubes left over!');
+          s4Badge.textContent = 'Mixed number: ' + m.strResSimp;
+        } else {
+          s4Desc.textContent = 'This fraction is already in its cleanest, lowest terms — no common factor greater than 1!';
+          s4Badge.textContent = 'Simplest form: ' + m.strResSimp;
+        }
+      }
+
+      function updateMathsSecret(m, locked) {
+        const titleEl = document.getElementById('secret-title');
+        const bodyEl = document.getElementById('secret-body');
+        const iconEl = document.getElementById('secret-icon');
+
+        if (locked) {
+          const round = ARCADE_ROUNDS[state.arcade.roundIdx];
+          iconEl.textContent = '🕵️';
+          titleEl.textContent = 'Arcade Strategy Clue (No Spoilers!)';
+          bodyEl.textContent = round ? round.hint : 'Compare the crystal bars against the 1-Whole tray before submitting!';
+          return;
+        }
+
+        iconEl.textContent = '💡';
+        titleEl.textContent = 'Maths Secret';
+        if (m.invalidSub) {
+          bodyEl.textContent = 'In subtraction, you start with Fraction A and carve away Fraction B. Because ' + m.strA + ' is smaller than ' + m.strB + ', click "Swap A ↔ B" to subtract cleanly!';
+        } else if (m.needsRegroup) {
+          bodyEl.textContent = 'Regrouping Secret: In ' + m.strA_L + ' − ' + m.strB_L + ', we do not have enough ' + m.L + 'ths on the fraction bar yet! Tapping "Carve Subtract" will SHATTER 1 Whole into ' + m.L + '/' + m.L + ' so you can carve cleanly!';
+        } else if (state.op === 'add' && m.resVal > 1) {
+          bodyEl.textContent = 'Overflow Secret: Both crystals together hold ' + m.resNum_L + '/' + m.L + ' — more than ' + m.L + '/' + m.L + ' (1 whole)! Watch Whole Tray 1 lock in and the spare cubes spill into Whole Tray 2 to build ' + m.strResSimp + '!';
+        } else if (m.alreadyMatching) {
+          bodyEl.textContent = 'Matching Slices! Both crystal bars are already cut into ' + m.L + 'ths, so you can jump straight to ' + (state.op === 'add' ? 'Forge Merge (+)' : 'Carve Subtract (−)') + ' without laser-slicing!';
+        } else if (m.L < state.dA * state.dB) {
+          bodyEl.textContent = 'Smart LCM Shortcut! Multiplying ' + state.dA + ' × ' + state.dB + ' gives ' + (state.dA * state.dB) + ', but the Lowest Common Multiple is just ' + m.L + '! Fewer slices means faster, cleaner maths!';
+        } else {
+          bodyEl.textContent = 'Why Laser-Slice? Halves, thirds, and quarters are different physical sizes. Slicing both bars to LCM(' + state.dA + ', ' + state.dB + ') = ' + m.L + ' makes every cube identical so you can merge or carve fairly!';
+        }
+      }
+
+      function updateAllUI() {
+        clampSliders();
+        const m = computeMaths();
+        const locked = isAntiSpoilerActive();
+
+        // Top HUD Pills (Strictly redacted during active Arcade round)
+        document.getElementById('hud-frac-a').textContent = (state.stage === 'raw' || locked || m.alreadyMatching) ? m.strA : (m.strA + ' = ' + m.strA_L);
+        document.getElementById('hud-frac-b').textContent = (state.stage === 'raw' || locked || m.alreadyMatching) ? m.strB : (m.strB + ' = ' + m.strB_L);
+        document.getElementById('hud-lcm').textContent = locked ? '🔒 ?' : String(m.L);
+        if (locked) {
+          document.getElementById('hud-result').textContent = '🔒 ? / ?';
+        } else if (m.invalidSub) {
+          document.getElementById('hud-result').textContent = 'Swap A ↔ B';
+        } else {
+          document.getElementById('hud-result').textContent = (state.isSimplified || !m.canSimplify) ? m.strResSimp : m.strResMixedRaw;
+        }
+
+        // Stage Regroup/Overflow Corner Badge
+        const stageBadge = document.getElementById('stage-badge');
+        if (locked) {
+          stageBadge.textContent = '🔒 Arcade Round Active — Answer Below!';
+          stageBadge.classList.remove('hidden');
+        } else if (m.needsRegroup) {
+          stageBadge.textContent = '💥 Shatter 1 Whole Regroup Ready!';
+          stageBadge.classList.remove('hidden');
+        } else if (state.op === 'add' && m.resVal > 1) {
+          stageBadge.textContent = '🔥 Mixed-Number Overflow (> 1 Whole)!';
+          stageBadge.classList.remove('hidden');
+        } else {
+          stageBadge.classList.add('hidden');
+        }
+
+        // Control Panel Labels
+        document.getElementById('val-label-a').textContent = m.strA;
+        document.getElementById('val-label-b').textContent = m.strB;
+
+        // Op toggle buttons
+        const btnAdd = document.getElementById('btn-op-add');
+        const btnSub = document.getElementById('btn-op-sub');
+        btnAdd.className = 'px-3 py-1 rounded-lg text-xs font-extrabold transition ' + (state.op === 'add' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900');
+        btnSub.className = 'px-3 py-1 rounded-lg text-xs font-extrabold transition ' + (state.op === 'sub' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900');
+
+        // Action Buttons
+        const btnLaser = document.getElementById('btn-laser-slice');
+        const btnForge = document.getElementById('btn-forge-exec');
+        const btnSimp = document.getElementById('btn-simplify');
+
+        document.getElementById('badge-laser').textContent = locked ? '🔒 LOCKED' : (m.alreadyMatching ? 'MATCHED (' + m.L + ')' : 'LCM = ' + m.L);
+        document.getElementById('label-laser-btn').textContent = m.alreadyMatching ? 'Denominators Already Match!' : 'Laser-Slice to LCM!';
+
+        if (state.op === 'add') {
+          document.getElementById('icon-forge-exec').textContent = '🔥';
+          document.getElementById('label-forge-exec').textContent = 'Forge Merge (+)';
+          document.getElementById('badge-forge-exec').textContent = m.resVal > 1 && !locked ? 'OVERFLOW' : 'MERGE';
+        } else {
+          document.getElementById('icon-forge-exec').textContent = (m.needsRegroup && !locked) ? '💥' : '⛏️';
+          document.getElementById('label-forge-exec').textContent = (m.needsRegroup && !locked) ? 'Shatter & Carve (−)' : 'Carve Subtract (−)';
+          document.getElementById('badge-forge-exec').textContent = (m.needsRegroup && !locked) ? 'REGROUP' : 'CARVE';
+        }
+
+        if (locked) {
+          document.getElementById('badge-simplify').textContent = 'LOCKED';
+        } else if (m.canSimplify) {
+          document.getElementById('badge-simplify').textContent = state.isSimplified ? 'ON (' + m.strResSimp + ')' : '➔ ' + m.strResSimp;
+        } else {
+          document.getElementById('badge-simplify').textContent = 'LOWEST';
+        }
+
+        // Lock/unlock controls cleanly during active Arcade round
+        document.getElementById('arcade-controls-lock').classList.toggle('hidden', !locked);
+        btnLaser.disabled = locked;
+        btnForge.disabled = locked || m.invalidSub;
+        btnSimp.disabled = locked || !m.canSimplify || state.stage !== 'forged';
+        btnAdd.disabled = locked;
+        btnSub.disabled = locked;
+        document.getElementById('btn-random-fracs').disabled = locked;
+        document.querySelectorAll('.preset-btn, .forge-slider').forEach(function (el) {
+          el.disabled = locked;
+        });
+
+        // Subtract Guard Banner
+        document.getElementById('sub-guard-banner').classList.toggle('hidden', locked || !m.invalidSub);
+
+        updateBenchmarkGauge(m, locked);
+        updateRecipeTab(m, locked);
+        updateMathsSecret(m, locked);
+      }
+
+      // =========================================================================
+      // 6. ARCADE ENGINE (With Anti-Spoiler + Animated 3D Proof on Submit)
+      // =========================================================================
+      function renderArcadeDots() {
+        const wrap = document.getElementById('arcade-dots');
+        wrap.innerHTML = '';
+        for (let i = 0; i < ARCADE_ROUNDS.length; i++) {
+          const res = state.arcade.results[i];
+          const isCur = (i === state.arcade.roundIdx && state.arcade.active);
+          const dot = document.createElement('div');
+          let cls = 'w-8 h-2.5 rounded-full transition-all ';
+          if (res === 'correct') cls += 'bg-emerald-500';
+          else if (res === 'wrong') cls += 'bg-rose-400';
+          else if (isCur) cls += 'bg-indigo-600 scale-110 ring-2 ring-indigo-300';
+          else cls += 'bg-slate-200';
+          dot.className = cls;
+          wrap.appendChild(dot);
+        }
+      }
+
+      function loadArcadeRound(idx) {
+        state.arcade.active = true;
+        state.arcade.roundIdx = idx;
+        state.arcade.answered = false;
+
+        const round = ARCADE_ROUNDS[idx];
+        // Load round's raw fractions onto the 3D Forge Anvil (WITHOUT slicing or forging!)
+        state.wA = round.wA;
+        state.nA = round.nA;
+        state.dA = round.dA;
+        state.wB = round.wB;
+        state.nB = round.nB;
+        state.dB = round.dB;
+        state.op = round.op;
+        state.stage = 'raw';
+        state.isSimplified = false;
+
+        document.getElementById('arcade-play-card').classList.remove('hidden');
+        document.getElementById('arcade-summary-card').classList.add('hidden');
+        document.getElementById('arcade-feedback').classList.add('hidden');
+        document.getElementById('arcade-round-num').textContent = String(idx + 1);
+        document.getElementById('arcade-score').textContent = String(state.arcade.score);
+        document.getElementById('arcade-streak').textContent = String(state.arcade.streak);
+        document.getElementById('arcade-type-badge').textContent = 'Round ' + (idx + 1) + ' • ' + round.type;
+        document.getElementById('arcade-lock-pill').textContent = '🔒 Anti-Spoiler Active: 3D Result Hidden Until Submit';
+        document.getElementById('arcade-lock-pill').className = 'px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold';
+
+        document.getElementById('arcade-question-title').textContent = round.question;
+        document.getElementById('arcade-question-sub').textContent = 'Inspect the raw 3D crystal bars above, use your fraction sense, and choose the best answer!';
+
+        const optWrap = document.getElementById('arcade-options');
+        optWrap.innerHTML = '';
+        round.options.forEach(function (opt) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'arcade-opt tactile-btn px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50 text-slate-900 font-display font-bold text-base sm:text-lg shadow-sm text-center';
+          btn.textContent = opt.label;
+          btn.setAttribute('data-val', opt.value);
+          btn.addEventListener('click', function () {
+            submitArcadeAnswer(opt.value);
+          });
+          optWrap.appendChild(btn);
+        });
+
+        renderArcadeDots();
+        updateAllUI();
+        renderStaticSceneFromState();
+        setStageStatus('🕵️ Arcade Round ' + (idx + 1) + ': Orbit the raw bars and submit your answer below to unlock the 3D proof!');
+      }
+
+      function submitArcadeAnswer(chosenVal) {
+        if (state.arcade.answered) return;
+        state.arcade.answered = true;
+
+        const round = ARCADE_ROUNDS[state.arcade.roundIdx];
+        const isRight = (chosenVal === round.correct);
+
+        if (isRight) {
+          state.arcade.score += 1;
+          state.arcade.streak += 1;
+          state.arcade.results[state.arcade.roundIdx] = 'correct';
+          AudioFX.forgeChime();
+        } else {
+          state.arcade.streak = 0;
+          state.arcade.results[state.arcade.roundIdx] = 'wrong';
+          AudioFX.buzzer();
+        }
+
+        document.getElementById('arcade-score').textContent = String(state.arcade.score);
+        document.getElementById('arcade-streak').textContent = String(state.arcade.streak);
+        document.getElementById('arcade-lock-pill').textContent = '🔓 Proof Unlocked! Watch the 3D Forge above!';
+        document.getElementById('arcade-lock-pill').className = 'px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold';
+
+        // Style option buttons
+        document.querySelectorAll('.arcade-opt').forEach(function (btn) {
+          const v = btn.getAttribute('data-val');
+          btn.disabled = true;
+          if (v === round.correct) {
+            btn.className = 'arcade-opt px-4 py-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-display font-bold text-base sm:text-lg shadow-sm text-center';
+          } else if (v === chosenVal && !isRight) {
+            btn.className = 'arcade-opt px-4 py-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 text-rose-900 font-display font-bold text-base sm:text-lg shadow-sm text-center line-through';
+          } else {
+            btn.className = 'arcade-opt px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-400 font-display font-bold text-base sm:text-lg text-center';
+          }
+        });
+
+        const fb = document.getElementById('arcade-feedback');
+        fb.classList.remove('hidden');
+        if (isRight) {
+          fb.className = 'rounded-2xl p-4 border-2 border-emerald-300 bg-emerald-50 text-emerald-950 space-y-3';
+          document.getElementById('arcade-fb-title').textContent = '🎉 Spot On! Crystal Proof Forging in 3D...';
+        } else {
+          fb.className = 'rounded-2xl p-4 border-2 border-amber-300 bg-amber-50 text-amber-950 space-y-3';
+          document.getElementById('arcade-fb-title').textContent = '🔍 Good Try! Watch the 3D Crystal Proof Above';
+        }
+        document.getElementById('arcade-fb-body').textContent = round.explanation;
+
+        const nextBtn = document.getElementById('btn-next-round');
+        nextBtn.textContent = (state.arcade.roundIdx === ARCADE_ROUNDS.length - 1) ? 'See Final Score 🏆' : 'Next Round →';
+
+        renderArcadeDots();
+        updateAllUI();
+
+        // Automatically fire the animated 3D Laser-Slice ➔ Forge proof!
+        triggerForgeExecution();
+      }
+
+      function showArcadeSummary() {
+        state.arcade.active = false;
+        state.arcade.answered = true;
+        document.getElementById('arcade-play-card').classList.add('hidden');
+        document.getElementById('arcade-summary-card').classList.remove('hidden');
+
+        const s = state.arcade.score;
+        const heading = document.getElementById('summary-heading');
+        const sub = document.getElementById('summary-sub');
+        const trophy = document.getElementById('summary-trophy');
+
+        if (s >= 7) {
+          trophy.textContent = '🏆';
+          heading.textContent = 'Grandmaster Crystal Forger! (' + s + ' / 8)';
+          sub.textContent = 'Outstanding Stage 6 fraction mastery! You nailed benchmarks, LCM slicing, mixed-number overflow, and Shatter-1-Whole regrouping!';
+          AudioFX.fanfare();
+        } else if (s >= 5) {
+          trophy.textContent = '🌟';
+          heading.textContent = 'Skilled Fraction Forger! (' + s + ' / 8)';
+          sub.textContent = 'Brilliant work! Try experimenting with regrouping and simplifying in Free Play, then challenge the Arcade again for 8/8!';
+          AudioFX.forgeChime();
+        } else {
+          trophy.textContent = '💎';
+          heading.textContent = 'Apprentice Crystal Smith (' + s + ' / 8)';
+          sub.textContent = 'Great effort! Use the 3D Laser-Slice button and Benchmark Gauge in Free Play to practise spotting LCMs, then have another go!';
+          AudioFX.wholeLock();
+        }
+
+        renderArcadeDots();
+        updateAllUI();
+      }
+
+      function startNewArcade() {
+        state.arcade.score = 0;
+        state.arcade.streak = 0;
+        state.arcade.results = new Array(ARCADE_ROUNDS.length).fill(null);
+        loadArcadeRound(0);
+      }
+
+      // =========================================================================
+      // 7. EVENT LISTENERS & TAB SWITCHING
+      // =========================================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          const active = (btn.getAttribute('data-tab') === tabName);
+          btn.className = 'tab-btn tactile-btn flex-1 min-w-[170px] px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base transition ' +
+            (active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900');
+        });
+        document.querySelectorAll('.tab-panel').forEach(function (panel) {
+          panel.classList.toggle('hidden', panel.id !== ('tab-' + tabName));
+        });
+
+        if (tabName === 'arcade') {
+          if (!state.arcade.active && document.getElementById('arcade-summary-card').classList.contains('hidden')) {
+            startNewArcade();
+          }
+        } else if (isAntiSpoilerActive()) {
+          // Keep Arcade active and spoiler-locked across Recipe & Secrets tabs until answered or Free Play is clicked
+          updateAllUI();
+        }
+      }
+
+      function loadPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        state.arcade.active = false;
+        state.wA = p.wA;
+        state.nA = p.nA;
+        state.dA = p.dA;
+        state.wB = p.wB;
+        state.nB = p.nB;
+        state.dB = p.dB;
+        state.op = p.op;
+        state.stage = 'raw';
+        state.isSimplified = false;
+        AudioFX.click();
+        updateAllUI();
+        renderStaticSceneFromState();
+        setStageStatus('⚡ Loaded preset: ' + p.label + ' — tap Laser-Slice or Forge!');
+      }
+
+      function onSliderChange() {
+        state.wA = parseInt(document.getElementById('sl-wA').value, 10);
+        state.nA = parseInt(document.getElementById('sl-nA').value, 10);
+        state.dA = parseInt(document.getElementById('sl-dA').value, 10);
+        state.wB = parseInt(document.getElementById('sl-wB').value, 10);
+        state.nB = parseInt(document.getElementById('sl-nB').value, 10);
+        state.dB = parseInt(document.getElementById('sl-dB').value, 10);
+        state.stage = 'raw';
+        state.isSimplified = false;
+        AudioFX.click();
+        updateAllUI();
+        renderStaticSceneFromState();
+        setStageStatus('🎛️ Custom crystals updated! Tap Laser-Slice to match denominators in 3D.');
+      }
+
+      function bindEvents() {
+        // Sound Mute Toggle
+        document.getElementById('btn-sound').addEventListener('click', function () {
+          const nextMute = !AudioFX.isMuted();
+          AudioFX.setMuted(nextMute);
+          document.getElementById('sound-icon').textContent = nextMute ? '🔇' : '🔊';
+          document.getElementById('sound-label').textContent = nextMute ? 'Sound Off' : 'Sound On';
+          if (!nextMute) AudioFX.click();
+        });
+
+        // Reset Forge
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          loadPreset('halfThird');
+          switchTab('recipe');
+          applyCameraPreset('3d');
+        });
+
+        // Camera Presets
+        document.querySelectorAll('.cam-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            AudioFX.click();
+            applyCameraPreset(btn.getAttribute('data-cam'));
+          });
+        });
+
+        // Operation Toggle
+        document.getElementById('btn-op-add').addEventListener('click', function () {
+          if (state.op === 'add') return;
+          state.op = 'add';
+          state.stage = 'raw';
+          state.isSimplified = false;
+          AudioFX.click();
+          updateAllUI();
+          renderStaticSceneFromState();
+        });
+        document.getElementById('btn-op-sub').addEventListener('click', function () {
+          if (state.op === 'sub') return;
+          state.op = 'sub';
+          state.stage = 'raw';
+          state.isSimplified = false;
+          AudioFX.click();
+          updateAllUI();
+          renderStaticSceneFromState();
+        });
+
+        // Presets
+        document.querySelectorAll('.preset-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            loadPreset(btn.getAttribute('data-preset'));
+          });
+        });
+
+        // Compare tab 3D load buttons
+        document.querySelectorAll('.compare-load-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const key = btn.getAttribute('data-compare-load');
+            loadPreset(key);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(function () {
+              triggerForgeExecution();
+            }, 350);
+          });
+        });
+
+        // Forge Action Buttons
+        document.getElementById('btn-laser-slice').addEventListener('click', function () {
+          triggerLaserSlice();
+        });
+        document.getElementById('btn-forge-exec').addEventListener('click', function () {
+          triggerForgeExecution();
+        });
+        document.getElementById('btn-simplify').addEventListener('click', function () {
+          const m = computeMaths();
+          if (!m.canSimplify || state.stage !== 'forged') return;
+          state.isSimplified = !state.isSimplified;
+          AudioFX.simplifyShimmer();
+          buildForgedResultStatic(m);
+          rebuildLabels(m);
+          updateAllUI();
+          if (state.isSimplified) {
+            spawnPulseRing(0, BASE_Y, Z_R, 0x10b981, 5.4);
+            setStageStatus('✨ Crystals fused & simplified to lowest terms: ' + m.strResSimp + '!');
+          } else {
+            setStageStatus('🔍 Showing full LCM cubes: ' + m.strResMixedRaw + ' (' + m.strResRaw + ')');
+          }
+        });
+
+        // Swap A & B
+        document.getElementById('btn-swap-ab').addEventListener('click', function () {
+          const tmpW = state.wA, tmpN = state.nA, tmpD = state.dA;
+          // Ensure wB fits within wB max (1) if swapping a 2-whole A into B
+          state.wA = state.wB;
+          state.nA = state.nB;
+          state.dA = state.dB;
+          state.wB = Math.min(1, tmpW);
+          state.nB = tmpN;
+          state.dB = tmpD;
+          state.stage = 'raw';
+          state.isSimplified = false;
+          AudioFX.click();
+          updateAllUI();
+          renderStaticSceneFromState();
+          setStageStatus('⇄ Swapped Fraction A and Fraction B! Ready to Carve Subtract.');
+        });
+
+        // Random Pair Button
+        document.getElementById('btn-random-fracs').addEventListener('click', function () {
+          const niceDens = [2, 3, 4, 5, 6, 8, 9, 10, 12];
+          let dA = niceDens[Math.floor(Math.random() * niceDens.length)];
+          let dB = niceDens[Math.floor(Math.random() * niceDens.length)];
+          if (dA === dB) dB = niceDens[(niceDens.indexOf(dA) + 2) % niceDens.length];
+          let wA = Math.random() < 0.3 ? 1 : 0;
+          let wB = 0;
+          let nA = 1 + Math.floor(Math.random() * (dA - 1));
+          let nB = 1 + Math.floor(Math.random() * (dB - 1));
+          if (state.op === 'sub' && (wA + nA / dA) < (wB + nB / dB)) {
+            wA = 1;
+          }
+          state.wA = wA; state.nA = nA; state.dA = dA;
+          state.wB = wB; state.nB = nB; state.dB = dB;
+          state.stage = 'raw';
+          state.isSimplified = false;
+          AudioFX.click();
+          updateAllUI();
+          renderStaticSceneFromState();
+          setStageStatus('🎲 Rolled a fresh fraction pair! Estimate on the gauge, then Laser-Slice!');
+        });
+
+        // Sliders
+        ['sl-wA', 'sl-nA', 'sl-dA', 'sl-wB', 'sl-nB', 'sl-dB'].forEach(function (id) {
+          document.getElementById(id).addEventListener('input', onSliderChange);
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            AudioFX.click();
+            switchTab(btn.getAttribute('data-tab'));
+          });
+        });
+
+        // Exit Arcade Lock shortcut (reset to a safe non-arcade preset first so the active round is never spoiled)
+        document.getElementById('btn-exit-arcade-lock').addEventListener('click', function () {
+          loadPreset('halfThird');
+          switchTab('recipe');
+        });
+
+        // Arcade Post-Submit Buttons
+        document.getElementById('btn-replay-proof').addEventListener('click', function () {
+          state.stage = 'raw';
+          state.isSimplified = false;
+          renderStaticSceneFromState();
+          setTimeout(function () {
+            triggerForgeExecution();
+          }, 120);
+        });
+
+        document.getElementById('btn-next-round').addEventListener('click', function () {
+          AudioFX.click();
+          if (state.arcade.roundIdx + 1 < ARCADE_ROUNDS.length) {
+            loadArcadeRound(state.arcade.roundIdx + 1);
+          } else {
+            showArcadeSummary();
+          }
+        });
+
+        document.getElementById('btn-restart-arcade').addEventListener('click', function () {
+          AudioFX.click();
+          startNewArcade();
+        });
+
+        document.getElementById('btn-return-sandbox').addEventListener('click', function () {
+          AudioFX.click();
+          switchTab('recipe');
+          loadPreset('halfThird');
+        });
+      }
+
+      // =========================================================================
+      // 8. BOOTSTRAP
+      // =========================================================================
+      document.addEventListener('DOMContentLoaded', function () {
+        bindEvents();
+        updateAllUI();
+        initThreeScene();
+      });
+    })();
+  </script>
+</body>
+</html>

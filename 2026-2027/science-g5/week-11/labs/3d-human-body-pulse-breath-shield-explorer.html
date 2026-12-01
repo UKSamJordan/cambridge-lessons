@@ -1,0 +1,3305 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Human Body: Pulse, Breath &amp; Shield Explorer — Stage 6 Unit 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(135deg, #fff1f2 0%, #f0f9ff 48%, #ecfdf5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: var(--font-display);
+    }
+    .stage-shell {
+      position: relative;
+      width: 100%;
+      height: 550px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      box-shadow: 0 22px 48px -16px rgba(15, 23, 42, 0.28);
+      border: 3px solid rgba(255, 255, 255, 0.9);
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 70%, #020617 100%);
+      touch-action: none;
+      user-select: none;
+    }
+    @media (max-width: 1024px) {
+      .stage-shell {
+        height: 440px;
+      }
+    }
+    #threeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #threeCanvas:active {
+      cursor: grabbing;
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.16);
+    }
+    .tactile-btn:hover {
+      filter: brightness(1.03);
+    }
+    .tactile-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
+    }
+    .chamber-pill-active {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(225, 29, 72, 0.45);
+    }
+    .chamber-pill-lungs {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(2, 132, 199, 0.45);
+    }
+    .chamber-pill-shield {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(5, 150, 105, 0.45);
+    }
+    .chamber-pill-sync {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.45);
+    }
+    .chamber-pill-arcade {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+      color: #ffffff;
+      box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.52);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 35%, #f59e0b 70%, #f43f5e 100%);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #e11d48;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #e11d48;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    .diaphragm-slider {
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 100%) !important;
+    }
+    .diaphragm-slider::-webkit-slider-thumb {
+      border-color: #0284c7 !important;
+    }
+    .diaphragm-slider::-moz-range-thumb {
+      border-color: #0284c7 !important;
+    }
+    .pulse-dot {
+      animation: pulseGlow 1.1s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+    .card-surface {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.12);
+    }
+    .lower-tab-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP NAVIGATION & STATUS BAR -->
+  <header class="max-w-7xl mx-auto px-4 pt-4 pb-3">
+    <div class="card-surface rounded-3xl px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-sky-500 to-emerald-500 flex items-center justify-center text-2xl shadow-md">
+          🫀
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+              3D Human Body: Pulse, Breath &amp; Shield Explorer
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200">
+              Stage 6 • Unit 1 Review
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">
+            Interactive 3D Sandbox &amp; Diagnostic Arcade — Topics 1.1 Circulatory • 1.2 Respiratory • 1.4 Pathogens &amp; Defences
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnHeartbeatSfx" type="button"
+          class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1.5"
+          title="Toggle live heartbeat lub-dub sound">
+          <span id="heartSfxIcon">💓</span>
+          <span id="heartSfxLabel">Pulse Audio: Off</span>
+        </button>
+        <button id="btnMuteToggle" type="button"
+          class="tactile-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1.5">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+        <div class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1.5">
+          <span>🏆</span>
+          <span id="headerScoreText">Arcade: 0 / 8</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CHAMBER SWITCHER BAR -->
+  <nav class="max-w-7xl mx-auto px-4 pb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tabHeart" type="button" data-chamber="heart"
+          class="chamber-btn tactile-btn px-4 py-2.5 rounded-2xl text-sm font-bold border border-slate-200 bg-white text-slate-700 flex items-center gap-2">
+          <span>🫀</span> 1. Heart &amp; Vessels
+        </button>
+        <button id="tabLungs" type="button" data-chamber="lungs"
+          class="chamber-btn tactile-btn px-4 py-2.5 rounded-2xl text-sm font-bold border border-slate-200 bg-white text-slate-700 flex items-center gap-2">
+          <span>🫁</span> 2. Lungs &amp; Diaphragm
+        </button>
+        <button id="tabShield" type="button" data-chamber="shield"
+          class="chamber-btn tactile-btn px-4 py-2.5 rounded-2xl text-sm font-bold border border-slate-200 bg-white text-slate-700 flex items-center gap-2">
+          <span>🛡️</span> 3. Defence Fortress
+        </button>
+        <button id="tabSync" type="button" data-chamber="sync"
+          class="chamber-btn tactile-btn px-4 py-2.5 rounded-2xl text-sm font-bold border border-slate-200 bg-white text-slate-700 flex items-center gap-2">
+          <span>⚡</span> 4. Pulse + Breath Sync
+        </button>
+      </div>
+
+      <button id="btnArcadeMode" type="button"
+        class="tactile-btn px-4 py-2.5 rounded-2xl text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white border border-orange-400 flex items-center gap-2">
+        <span>🩺</span> Medical Diagnostic Arcade (8 Cases)
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div class="stage-shell" id="stageContainer">
+          <canvas id="threeCanvas"></canvas>
+
+          <!-- TOP-LEFT LIVE HUD -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 pointer-events-none max-w-[66%]">
+            <div id="hudChamberBadge" class="glass-hud px-3.5 py-2 rounded-2xl text-white flex items-center gap-2">
+              <span id="hudChamberIcon" class="text-lg">🫀</span>
+              <div>
+                <div id="hudChamberTitle" class="font-display font-bold text-sm leading-tight">Beating Heart &amp; Vessel Loop</div>
+                <div id="hudChamberSub" class="text-[11px] text-slate-300 leading-tight">Drag to orbit • Scroll to zoom</div>
+              </div>
+            </div>
+
+            <!-- Live Free-Play Metrics (Hidden during Arcade before answer!) -->
+            <div id="hudMetricsRow" class="flex flex-wrap gap-1.5">
+              <div id="hudMetric1" class="glass-hud px-3 py-1.5 rounded-xl text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-rose-400 pulse-dot"></span>
+                <span>Pulse: 72 bpm</span>
+              </div>
+              <div id="hudMetric2" class="glass-hud px-3 py-1.5 rounded-xl text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                <span>🫁</span>
+                <span>Breaths: 16 /min</span>
+              </div>
+              <div id="hudMetric3" class="glass-hud px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300 hidden flex items-center gap-1.5">
+                <span>🛡️</span>
+                <span>Blocked: 0</span>
+              </div>
+            </div>
+
+            <!-- Arcade Anti-Spoiler Banner -->
+            <div id="hudArcadeBanner" class="hidden glass-hud px-3.5 py-2 rounded-2xl border border-amber-400/50 text-amber-200 text-xs font-bold">
+              🔒 Diagnostic Scan Active — No spoilers shown until you submit your answer!
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT CAMERA CONTROLS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-col sm:flex-row gap-1.5">
+            <button type="button" data-cam="orbit" class="cam-btn glass-hud hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+              3D View
+            </button>
+            <button type="button" data-cam="front" class="cam-btn glass-hud hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+              Front
+            </button>
+            <button type="button" data-cam="top" class="cam-btn glass-hud hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+              Top
+            </button>
+            <button type="button" data-cam="reset" class="cam-btn glass-hud hover:bg-slate-800 text-amber-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+              ↺ Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM-LEFT LEGEND (Hidden during Arcade before answer!) -->
+          <div id="hudLegend" class="absolute bottom-3 left-3 right-3 z-10 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+            <div id="hudLegendItems" class="glass-hud px-3 py-1.5 rounded-xl flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-200">
+              <!-- Populated dynamically -->
+            </div>
+            <div id="hudPhaseBadge" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-bold text-sky-200">
+              Drag 3D view to inspect from any angle
+            </div>
+          </div>
+
+          <!-- FALLBACK WEBGL WARNING -->
+          <div id="webglFallback" class="hidden absolute inset-0 z-20 flex items-center justify-center p-6 text-center bg-slate-900/95 text-white">
+            <div class="max-w-md">
+              <div class="text-4xl mb-2">🧪</div>
+              <h2 class="font-display text-xl font-bold mb-1">3D Canvas Needs WebGL</h2>
+              <p class="text-sm text-slate-300">Please enable hardware acceleration or open this lab in a modern browser to explore the 3D human body scene.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE ECG & BREATH WAVE STRIP -->
+        <div class="card-surface rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-3 w-full sm:w-auto">
+            <div class="text-xs font-bold text-slate-700 uppercase tracking-wide whitespace-nowrap">
+              📈 Live Bio-Monitor
+            </div>
+            <canvas id="ecgCanvas" width="320" height="44" class="rounded-xl bg-slate-900 border border-slate-700 w-full sm:w-64 h-11"></canvas>
+          </div>
+          <div id="bioSummaryText" class="text-xs font-semibold text-slate-600 text-center sm:text-right">
+            Resting rhythm: steady oxygen delivery to muscles.
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL OR DIAGNOSTIC ARCADE -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- SANDBOX CONTROL PANEL -->
+        <div id="sandboxControlsWrapper" class="flex flex-col gap-4">
+
+          <!-- SHARED ACTIVITY INTENSITY CARD (Shown in Heart, Lungs, Sync) -->
+          <div id="activityCard" class="card-surface rounded-3xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+                <span>⚡</span> Activity Intensity Controller
+              </h2>
+              <span id="activityBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">
+                Rest • 72 bpm
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-3">
+              <button type="button" data-bpm="60" data-label="Sleep"
+                class="activity-preset tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                😴 Sleep<br /><span class="text-[10px] font-semibold opacity-80">60 bpm</span>
+              </button>
+              <button type="button" data-bpm="72" data-label="Rest"
+                class="activity-preset tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-sky-100 text-sky-900 border-2 border-sky-400">
+                🪑 Rest<br /><span class="text-[10px] font-semibold opacity-80">72 bpm</span>
+              </button>
+              <button type="button" data-bpm="100" data-label="Brisk Walk"
+                class="activity-preset tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                🚶 Walk<br /><span class="text-[10px] font-semibold opacity-80">100 bpm</span>
+              </button>
+              <button type="button" data-bpm="148" data-label="Sprint"
+                class="activity-preset tactile-btn py-2 px-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                🏃 Sprint<br /><span class="text-[10px] font-semibold opacity-80">148 bpm</span>
+              </button>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold text-slate-600">
+                <span>Calm (55 bpm)</span>
+                <span id="sliderBpmReadout" class="text-rose-600">72 bpm • 16 breaths/min</span>
+                <span>Max Sprint (160 bpm)</span>
+              </div>
+              <input id="bpmSlider" type="range" min="55" max="160" value="72" class="w-full" />
+            </div>
+          </div>
+
+          <!-- CHAMBER 1 CONTROLS: HEART & VESSELS -->
+          <div id="controlsHeart" class="card-surface rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+              <span>🫀</span> Circulatory Vessel Inspector
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-vessel="all"
+                class="vessel-focus-btn tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-rose-600 text-white border border-rose-700">
+                🔄 Full Blood Loop
+              </button>
+              <button type="button" data-vessel="arteries"
+                class="vessel-focus-btn tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">
+                🔴 Arteries (Away)
+              </button>
+              <button type="button" data-vessel="capillaries"
+                class="vessel-focus-btn tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">
+                🕸️ Capillaries (Exchange)
+              </button>
+              <button type="button" data-vessel="veins"
+                class="vessel-focus-btn tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">
+                🩸 Veins (Back to Heart)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btnToggleGasTransfer" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-900 border border-cyan-300">
+                ✨ O₂ / CO₂ Orbs: ON
+              </button>
+              <button id="btnToggleMuscle" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-rose-50 text-rose-900 border border-rose-300">
+                💪 Muscle Block: ON
+              </button>
+            </div>
+          </div>
+
+          <!-- CHAMBER 2 CONTROLS: LUNGS & DIAPHRAGM -->
+          <div id="controlsLungs" class="hidden card-surface rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+                <span>🫁</span> Diaphragm &amp; Breathing Lab
+              </h3>
+              <span id="breathStateBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-800">
+                Breathing In (O₂)
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnBreathAuto" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white border border-sky-700">
+                🔄 Auto-Breathe
+              </button>
+              <button id="btnBreathManual" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">
+                ✋ Pull Diaphragm
+              </button>
+            </div>
+
+            <div id="manualDiaphragmBox" class="hidden bg-sky-50 border border-sky-200 rounded-2xl p-3 space-y-2">
+              <div class="flex justify-between text-xs font-bold text-sky-900">
+                <span>⬆️ Relax Up (Exhale CO₂)</span>
+                <span>⬇️ Pull Down (Inhale O₂)</span>
+              </div>
+              <input id="diaphragmSlider" type="range" min="0" max="100" value="50" class="w-full diaphragm-slider" />
+              <div class="flex gap-2">
+                <button type="button" id="btnQuickInhale" class="flex-1 tactile-btn py-1.5 rounded-xl text-xs font-bold bg-cyan-600 text-white">
+                  Breathe IN (Contract ↓)
+                </button>
+                <button type="button" id="btnQuickExhale" class="flex-1 tactile-btn py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-white">
+                  Breathe OUT (Relax ↑)
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnToggleRibs" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                🦴 Ribcage: ON
+              </button>
+              <button id="btnToggleLungGases" type="button"
+                class="tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-900 border border-cyan-300">
+                🫧 O₂ / CO₂ Flow: ON
+              </button>
+            </div>
+          </div>
+
+          <!-- CHAMBER 3 CONTROLS: DEFENCE SHIELD FORTRESS -->
+          <div id="controlsShield" class="hidden card-surface rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+                <span>🛡️</span> Body Defence Shields
+              </h3>
+              <div class="flex gap-1.5 text-xs font-bold">
+                <span id="shieldBlockedBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Blocked: 0</span>
+                <span id="shieldBreachBadge" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Breached: 0</span>
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-600 font-medium">
+              Toggle shields ON or OFF, then launch 3D pathogens to test which barrier stops each microbe!
+            </p>
+
+            <!-- Shield Switches -->
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-shield="skin"
+                class="shield-toggle tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border-2 border-amber-400 text-left flex items-center justify-between">
+                <span>🧱 Skin Wall</span><span class="shield-state">ON</span>
+              </button>
+              <button type="button" data-shield="mucus"
+                class="shield-toggle tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-900 border-2 border-emerald-400 text-left flex items-center justify-between">
+                <span>💧 Sticky Mucus</span><span class="shield-state">ON</span>
+              </button>
+              <button type="button" data-shield="acid"
+                class="shield-toggle tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-lime-100 text-lime-900 border-2 border-lime-500 text-left flex items-center justify-between">
+                <span>🧪 Stomach Acid</span><span class="shield-state">ON</span>
+              </button>
+              <button type="button" data-shield="soap"
+                class="shield-toggle tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-cyan-100 text-cyan-900 border-2 border-cyan-400 text-left flex items-center justify-between">
+                <span>🧼 Soap Hygiene</span><span class="shield-state">ON</span>
+              </button>
+              <button type="button" data-shield="net"
+                class="shield-toggle tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-violet-100 text-violet-900 border-2 border-violet-400 text-left flex items-center justify-between col-span-2">
+                <span>🦟 Mosquito Net Vector Shield</span><span class="shield-state">ON</span>
+              </button>
+            </div>
+
+            <!-- Pathogen Launcher -->
+            <div class="pt-1 border-t border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-700 uppercase tracking-wide">🚀 Launch Pathogen Pods</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-launch="virus"
+                  class="launch-btn tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-500 text-white">
+                  🦠 Virus (Airborne)
+                </button>
+                <button type="button" data-launch="bacteria"
+                  class="launch-btn tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-500 text-white">
+                  🧫 Bacteria (Food/Skin)
+                </button>
+                <button type="button" data-launch="parasite"
+                  class="launch-btn tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-purple-600 text-white">
+                  🦟 Parasite Vector
+                </button>
+                <button type="button" data-launch="fungi"
+                  class="launch-btn tactile-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-orange-600 text-white">
+                  🍄 Fungi Spores
+                </button>
+              </div>
+              <button type="button" data-launch="wave"
+                class="launch-btn w-full tactile-btn py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white">
+                🌊 Launch Mixed Pathogen Wave!
+              </button>
+            </div>
+          </div>
+
+          <!-- CHAMBER 4 CONTROLS: PULSE + BREATH SYNC -->
+          <div id="controlsSync" class="hidden card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+              <span>⚡</span> Circulatory + Respiratory Teamwork
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3">
+                <div class="text-[11px] font-bold text-rose-700">Heart Pump Speed</div>
+                <div id="syncHeartVal" class="font-display text-xl font-bold text-rose-900">72 bpm</div>
+                <div class="text-[11px] text-rose-600">Blood pushes O₂ faster</div>
+              </div>
+              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3">
+                <div class="text-[11px] font-bold text-sky-700">Lung Breath Rate</div>
+                <div id="syncLungVal" class="font-display text-xl font-bold text-sky-900">16 /min</div>
+                <div class="text-[11px] text-sky-600">More O₂ in, CO₂ out</div>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-violet-50 border border-violet-200 p-3">
+              <div class="flex justify-between text-xs font-bold text-violet-900 mb-1">
+                <span>Muscle Oxygen Demand</span>
+                <span id="syncDemandPct">45%</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-violet-200 overflow-hidden">
+                <div id="syncDemandBar" class="h-full rounded-full bg-gradient-to-r from-sky-500 via-violet-500 to-rose-500 transition-all duration-300" style="width: 45%"></div>
+              </div>
+            </div>
+            <button id="btnLogFairTest" type="button"
+              class="w-full tactile-btn py-2.5 rounded-xl text-xs font-bold bg-violet-600 text-white">
+              📝 Log Current Reading to Fair Test Table
+            </button>
+          </div>
+
+          <!-- SCIENCE SECRET CARD -->
+          <div class="card-surface rounded-3xl p-4 sm:p-5 border-l-4 border-l-rose-500">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span id="secretIcon" class="text-lg">💡</span>
+              <h3 id="secretTitle" class="font-display font-bold text-sm text-slate-900">
+                Science Secret: The Double-Pump Highway
+              </h3>
+            </div>
+            <p id="secretBody" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              Your muscular heart beats non-stop to push oxygen-rich blood away through thick <strong>arteries</strong>, across microscopic <strong>capillaries</strong> into working muscles, and back to the heart through <strong>veins</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- DIAGNOSTIC ARCADE CONSOLE (Replaces Sandbox Panel during Arcade) -->
+        <div id="arcadePanel" class="hidden card-surface rounded-3xl p-4 sm:p-5 space-y-4 border-2 border-amber-300">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span id="arcadeCaseBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                Case 1 of 8
+              </span>
+              <h2 id="arcadeCaseTitle" class="font-display font-bold text-lg text-slate-900 mt-1">
+                Medical Diagnostic Case
+              </h2>
+            </div>
+            <button id="btnExitArcade" type="button"
+              class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+              ✕ Sandbox
+            </button>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Case Prompt -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-amber-700 mb-1" id="arcadeTopicTag">
+              Topic 1.1 • Circulatory System
+            </div>
+            <p id="arcadeQuestionText" class="text-sm font-semibold text-slate-800 leading-relaxed"></p>
+          </div>
+
+          <!-- Options -->
+          <div id="arcadeOptions" class="space-y-2"></div>
+
+          <!-- Anti-Spoiler Notice / Feedback -->
+          <div id="arcadeFeedbackBox" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="btnReplayProof" type="button"
+              class="hidden tactile-btn px-3.5 py-2.5 rounded-xl text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">
+              🎬 Replay 3D Proof
+            </button>
+            <button id="btnNextCase" type="button"
+              class="hidden ml-auto tactile-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 text-white">
+              Next Case ➔
+            </button>
+          </div>
+
+          <!-- Summary Card after Case 8 -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-amber-50 to-emerald-50 border-2 border-amber-300 p-4 text-center space-y-3">
+            <div class="text-4xl">🩺🏆</div>
+            <h3 class="font-display text-xl font-bold text-slate-900">Junior Medical Investigator Complete!</h3>
+            <p id="arcadeFinalScoreText" class="text-sm font-bold text-emerald-800"></p>
+            <p id="arcadeFinalNote" class="text-xs text-slate-700"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="btnRestartArcade" type="button"
+                class="tactile-btn px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white">
+                🔄 Play All 8 Cases Again
+              </button>
+              <button id="btnReturnSandbox" type="button"
+                class="tactile-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white">
+                🧪 Back to 3D Sandbox
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER -->
+    <section id="lowerExplorerSection" class="mt-6 card-surface rounded-3xl p-4 sm:p-6">
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 mb-4">
+        <button type="button" data-lowertab="explore"
+          class="lower-tab-btn lower-tab-active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          🔬 Explore Organs &amp; Pathogens
+        </button>
+        <button type="button" data-lowertab="compare"
+          class="lower-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          📊 Compare &amp; Fair Test Log
+        </button>
+        <button type="button" data-lowertab="arcade"
+          class="lower-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          🩺 Diagnostic Case Board (8 Cases)
+        </button>
+      </div>
+
+      <!-- LOWER TAB 1: EXPLORE CARDS -->
+      <div id="lowerTabExplore" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-rose-50/90 border border-rose-200 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-base text-rose-900">🫀 1.1 Circulatory System</h3>
+              <button type="button" data-jump="heart" class="jump-btn text-xs font-bold text-rose-700 underline">View in 3D ➔</button>
+            </div>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>Heart:</strong> Muscular organ that pumps blood around the entire body without stopping.</li>
+              <li><strong>Arteries:</strong> Thick muscular walls that carry blood <em>away</em> from the heart (mostly oxygen-rich).</li>
+              <li><strong>Capillaries:</strong> Tiny, one-cell-thick vessels where O₂ enters cells and CO₂ enters blood.</li>
+              <li><strong>Veins:</strong> Return blood <em>back</em> to the heart (mostly oxygen-poor).</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-sky-50/90 border border-sky-200 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-base text-sky-900">🫁 1.2 Respiratory System</h3>
+              <button type="button" data-jump="lungs" class="jump-btn text-xs font-bold text-sky-700 underline">View in 3D ➔</button>
+            </div>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>Trachea (Windpipe):</strong> Tube with cartilage rings carrying air down to the lungs.</li>
+              <li><strong>Lungs:</strong> Spongy organs filled with tiny air sacs where O₂ moves into blood.</li>
+              <li><strong>Diaphragm:</strong> Dome-shaped muscle underneath the lungs. Contracts <strong>down</strong> to breathe IN; relaxes <strong>up</strong> to breathe OUT.</li>
+              <li><strong>Exercise Effect:</strong> Breathing becomes faster and deeper to supply extra O₂ and remove CO₂.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50/90 border border-emerald-200 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-base text-emerald-900">🛡️ 1.4 Pathogens &amp; Defences</h3>
+              <button type="button" data-jump="shield" class="jump-btn text-xs font-bold text-emerald-700 underline">View in 3D ➔</button>
+            </div>
+            <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
+              <li><strong>4 Pathogens:</strong> Viruses (e.g. flu), Bacteria (e.g. food poisoning), Parasites (e.g. malaria), Fungi (e.g. athlete's foot).</li>
+              <li><strong>Natural Barriers:</strong> Tough <strong>skin</strong> blocks entry; sticky <strong>mucus</strong> traps germs in airways; <strong>stomach acid</strong> kills swallowed bacteria.</li>
+              <li><strong>Prevention:</strong> Handwashing with soap, clean food/water, and mosquito nets to block insect <strong>vectors</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOWER TAB 2: COMPARE & FAIR TEST DATA -->
+      <div id="lowerTabCompare" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-white">
+                <tr>
+                  <th class="p-2.5">Blood Vessel</th>
+                  <th class="p-2.5">Direction</th>
+                  <th class="p-2.5">Wall Structure</th>
+                  <th class="p-2.5">Main Job</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white">
+                <tr>
+                  <td class="p-2.5 font-bold text-rose-700">Artery</td>
+                  <td class="p-2.5">Away from heart</td>
+                  <td class="p-2.5">Thick &amp; muscular</td>
+                  <td class="p-2.5">Carries blood away from the heart (mostly oxygen-rich) at high pressure</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-bold text-purple-700">Capillary</td>
+                  <td class="p-2.5">Through tissues</td>
+                  <td class="p-2.5">Microscopic &amp; ultra-thin</td>
+                  <td class="p-2.5">Swaps O₂ into cells &amp; CO₂ into blood</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-bold text-rose-900">Vein</td>
+                  <td class="p-2.5">Back to heart</td>
+                  <td class="p-2.5">Thinner walls</td>
+                  <td class="p-2.5">Returns blood back to the heart (mostly oxygen-poor)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-sky-900 text-white">
+                <tr>
+                  <th class="p-2.5">Breathing Stage</th>
+                  <th class="p-2.5">Diaphragm Action</th>
+                  <th class="p-2.5">Chest Volume</th>
+                  <th class="p-2.5">Gas Movement</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white">
+                <tr>
+                  <td class="p-2.5 font-bold text-cyan-700">Breathing IN (Inhalation)</td>
+                  <td class="p-2.5">Contracts &amp; flattens <strong>downwards</strong></td>
+                  <td class="p-2.5">Gets larger</td>
+                  <td class="p-2.5">Air with O₂ rushes into lungs</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-bold text-amber-700">Breathing OUT (Exhalation)</td>
+                  <td class="p-2.5">Relaxes &amp; domes <strong>upwards</strong></td>
+                  <td class="p-2.5">Gets smaller</td>
+                  <td class="p-2.5">Air with waste CO₂ pushed out</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Fair Test Activity Logger -->
+        <div class="rounded-2xl bg-violet-50 border border-violet-200 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-display font-bold text-sm text-violet-950">📊 Fair Test Investigation Logger (Pulse &amp; Breathing Rate)</h3>
+              <p class="text-xs text-violet-800">Change the Activity Intensity slider above and record readings to spot the scientific pattern!</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnLogFromTable" type="button" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-600 text-white">
+                + Record Current Activity
+              </button>
+              <button id="btnClearLog" type="button" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300">
+                Clear Log
+              </button>
+            </div>
+          </div>
+          <div id="fairTestLogContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- LOWER TAB 3: DIAGNOSTIC CASE BOARD -->
+      <div id="lowerTabArcade" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-base text-slate-900">🩺 8-Case Medical Diagnostic Arcade</h3>
+            <p class="text-xs text-slate-600">
+              <strong>Fair-Play Rule:</strong> No answers or organ highlights appear in the 3D scene until you lock in your diagnosis — then watch the 3D proof animate live!
+            </p>
+          </div>
+          <button id="btnLaunchArcadeBoard" type="button"
+            class="tactile-btn px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white">
+            ▶ Start / Resume Diagnostic Arcade
+          </button>
+        </div>
+        <div id="caseBoardGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. WEB AUDIO API PROCEDURAL SFX ENGINE (OFFLINE, ZERO EXTERNAL AUDIO)
+    // =========================================================================
+    let audioCtx = null;
+    let sfxMuted = false;
+    let heartbeatSfxOn = false;
+
+    function ensureAudio() {
+      if (sfxMuted) return null;
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) audioCtx = new AudioCtor();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, gainVal, slideTo) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        const now = ctx.currentTime;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playHeartbeatThump() {
+      if (!heartbeatSfxOn || sfxMuted) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      // Subtle realistic lub-dub
+      playTone(88, 0.11, 'sine', 0.14, 46);
+      setTimeout(function () {
+        if (heartbeatSfxOn && !sfxMuted) {
+          playTone(72, 0.09, 'sine', 0.10, 42);
+        }
+      }, 140);
+    }
+
+    function playBreathWhoosh(inhale) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const bufferSize = Math.floor(ctx.sampleRate * 0.28);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.4;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        const now = ctx.currentTime;
+        filter.frequency.setValueAtTime(inhale ? 360 : 720, now);
+        filter.frequency.exponentialRampToValueAtTime(inhale ? 780 : 280, now + 0.26);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.07, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+      } catch (e) {}
+    }
+
+    function playShieldZap() {
+      playTone(540, 0.14, 'triangle', 0.12, 1180);
+      setTimeout(function () { playTone(880, 0.10, 'sine', 0.09, 1320); }, 55);
+    }
+
+    function playAcidFizz() {
+      playTone(300, 0.12, 'sawtooth', 0.05, 620);
+      setTimeout(function () { playTone(460, 0.10, 'sine', 0.06, 860); }, 60);
+    }
+
+    function playBreachAlert() {
+      playTone(230, 0.18, 'sawtooth', 0.09, 145);
+    }
+
+    function playClickPop() {
+      playTone(480, 0.06, 'sine', 0.08, 660);
+    }
+
+    function playSuccessChime() {
+      playTone(523.25, 0.14, 'triangle', 0.13);
+      setTimeout(function () { playTone(659.25, 0.14, 'triangle', 0.13); }, 110);
+      setTimeout(function () { playTone(783.99, 0.26, 'triangle', 0.15); }, 220);
+    }
+
+    function playWrongTone() {
+      playTone(280, 0.16, 'triangle', 0.11, 210);
+      setTimeout(function () { playTone(210, 0.22, 'triangle', 0.11, 165); }, 140);
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & SCIENCE CONTENT (STRICT BRITISH ENGLISH)
+    // =========================================================================
+    const state = {
+      chamber: 'heart', // 'heart' | 'lungs' | 'shield' | 'sync'
+      bpm: 72,
+      activityLabel: 'Rest',
+      vesselFocus: 'all', // 'all' | 'arteries' | 'capillaries' | 'veins'
+      showGasTransfer: true,
+      showMuscle: true,
+      breathAuto: true,
+      manualDiaphragm: 0.5, // 0 = relaxed up (exhale), 1 = contracted down (inhale)
+      showRibs: true,
+      showLungGases: true,
+      shields: {
+        skin: true,
+        mucus: true,
+        acid: true,
+        soap: true,
+        net: true
+      },
+      blockedCount: 0,
+      breachedCount: 0,
+      fairTestLogs: [
+        { label: 'Rest (Baseline)', bpm: 72, breaths: 16 }
+      ],
+      // Diagnostic Arcade State
+      arcadeActive: false,
+      currentCaseIndex: 0,
+      answeredCurrent: false,
+      selectedOption: -1,
+      caseResults: new Array(8).fill(null), // null | true | false
+      proofHighlight: null,
+      proofTimer: 0
+    };
+
+    function calcBreathsPerMin(bpm) {
+      return Math.round(10 + ((bpm - 55) / (160 - 55)) * 28);
+    }
+
+    const DIAGNOSTIC_CASES = [
+      {
+        id: 1,
+        topic: 'Topic 1.1 • Circulatory System',
+        title: 'High-Pressure Oxygen Highway',
+        chamber: 'heart',
+        question: 'A footballer\'s muscular heart contracts strongly, pumping oxygen-rich blood AWAY from the heart at high pressure towards her leg muscles. Which blood vessels carry blood away from the heart?',
+        options: [
+          'Arteries, which have thick muscular walls',
+          'Veins, which return blood back to the heart',
+          'Capillaries, which only store carbon dioxide',
+          'The trachea, which carries air to the ribs'
+        ],
+        correct: 0,
+        proofKey: 'arteries',
+        explanation: 'Spot on! Arteries have thick, strong muscular walls to handle high pressure as they carry blood AWAY from the heart.'
+      },
+      {
+        id: 2,
+        topic: 'Topic 1.1 • Circulatory System',
+        title: 'Microscopic Muscle Delivery',
+        chamber: 'heart',
+        question: 'Deep inside a runner\'s leg muscles, oxygen (O₂) leaves the blood to enter muscle cells whilst waste carbon dioxide (CO₂) passes into the blood. Where does this swap happen?',
+        options: [
+          'Inside the thick walls of major arteries',
+          'Across the ultra-thin walls of tiny capillaries',
+          'Inside the dome-shaped diaphragm muscle',
+          'Only inside the stomach acid vat'
+        ],
+        correct: 1,
+        proofKey: 'capillaries',
+        explanation: 'Brilliant! Capillaries are microscopic blood vessels with super-thin walls so O₂ and nutrients can pass into cells and CO₂ can pass out.'
+      },
+      {
+        id: 3,
+        topic: 'Topic 1.2 • Respiratory System',
+        title: 'The Swimmer\'s Deep Breath',
+        chamber: 'lungs',
+        question: 'Before diving into a swimming pool, Leo takes a big breath IN. What does his dome-shaped diaphragm muscle do as he inhales?',
+        options: [
+          'It relaxes and domes upwards to squeeze air out',
+          'It stops moving so the lungs stay completely still',
+          'It contracts and flattens downwards, increasing chest space so air rushes in',
+          'It pumps red blood cells directly out of the trachea'
+        ],
+        correct: 2,
+        proofKey: 'inhale',
+        explanation: 'Correct! When you breathe in, your diaphragm contracts and flattens downwards. This increases the space in your chest so air rushes into your lungs.'
+      },
+      {
+        id: 4,
+        topic: 'Topics 1.1 & 1.2 • Exercise Response',
+        title: 'Sprint Pulse & Breath Surge',
+        chamber: 'sync',
+        question: 'Maya\'s pulse rises from 72 bpm at rest to 148 bpm right after a 200-metre sprint, and her breathing becomes much faster too. Why do BOTH systems speed up together?',
+        options: [
+          'Working muscles need more oxygen delivered faster and extra carbon dioxide removed',
+          'Sprinting makes the diaphragm shrink permanently',
+          'Blood stops travelling through veins when you run fast',
+          'The lungs need to cool down the skin barrier'
+        ],
+        correct: 0,
+        proofKey: 'sprint_sync',
+        explanation: 'Excellent scientific thinking! Active muscles need extra oxygen to release energy, so the lungs breathe faster to take in O₂ and the heart beats faster to pump it there.'
+      },
+      {
+        id: 5,
+        topic: 'Topic 1.4 • Pathogens & Disease',
+        title: 'Microbe Scanner Mystery',
+        chamber: 'shield',
+        question: 'A pupil catches influenza (flu), an infectious illness caused by microscopic spiky particles that hijack body cells to copy themselves. Which type of pathogen causes flu?',
+        options: [
+          'Fungi',
+          'Virus',
+          'Parasite',
+          'Bacteria'
+        ],
+        correct: 1,
+        proofKey: 'virus_id',
+        explanation: 'Well diagnosed! Influenza (flu) and common colds are caused by viruses, whereas bacteria cause illnesses like some food poisoning and parasites cause malaria.'
+      },
+      {
+        id: 6,
+        topic: 'Topic 1.4 • Natural Body Defences',
+        title: 'Dusty Airway Trap',
+        chamber: 'shield',
+        question: 'While cycling along a busy road, tiny airborne droplets containing microbes enter through the nose and windpipe. Which natural body defence traps these germs before they reach the lungs?',
+        options: [
+          'Sticky mucus lining the nose and airways',
+          'Thick artery walls inside the chest',
+          'A mosquito net around the windpipe',
+          'Red blood cells flowing in the veins'
+        ],
+        correct: 0,
+        proofKey: 'mucus_trap',
+        explanation: 'Correct! Sticky mucus inside the nose, throat and airways acts like flypaper, trapping dust and microbes so they cannot reach the delicate lungs.'
+      },
+      {
+        id: 7,
+        topic: 'Topic 1.4 • Natural Body Defences',
+        title: 'The Unwashed Strawberry',
+        chamber: 'shield',
+        question: 'Sam accidentally swallows a few harmful bacteria on an unwashed strawberry. Which internal natural defence destroys most swallowed bacteria before they can make him ill?',
+        options: [
+          'The ribcage surrounding the lungs',
+          'Strong stomach acid inside the stomach',
+          'Air rushing down the trachea',
+          'Veins returning blood to the heart'
+        ],
+        correct: 1,
+        proofKey: 'stomach_acid',
+        explanation: 'Spot on! Strong acid in the stomach kills most harmful bacteria swallowed in food or water.'
+      },
+      {
+        id: 8,
+        topic: 'Topic 1.4 • Vectors & Hygiene',
+        title: 'Night-Time Malaria Defence',
+        chamber: 'shield',
+        question: 'In tropical areas, malaria parasites are passed into human blood by biting mosquitoes. What scientific name describes an organism that spreads disease like this, and what blocks it at night?',
+        options: [
+          'A capillary — blocked by stomach acid',
+          'A diaphragm — blocked by breathing slowly',
+          'A vector — blocked by sleeping under a mosquito net',
+          'A fungus — blocked by arteries'
+        ],
+        correct: 2,
+        proofKey: 'mosquito_net',
+        explanation: 'Top medic work! A mosquito is a vector because it carries and spreads the malaria parasite. Sleeping under a mosquito net blocks bites and helps prevent infection.'
+      }
+    ];
+
+    const SECRET_CARDS = {
+      heart_all: {
+        icon: '🫀',
+        title: 'Science Secret: The Double-Pump Highway',
+        body: 'Your muscular heart beats non-stop to push oxygen-rich blood away through thick <strong>arteries</strong>, across microscopic <strong>capillaries</strong> into working muscles, and back to the heart through <strong>veins</strong>.'
+      },
+      heart_arteries: {
+        icon: '🔴',
+        title: 'Arteries: High-Pressure Outbound Lanes',
+        body: '<strong>Arteries</strong> carry blood <strong>away</strong> from the heart. Because the heart pumps so powerfully, arteries have thick, strong muscular walls.'
+      },
+      heart_capillaries: {
+        icon: '🕸️',
+        title: 'Capillaries: The Microscopic Exchange Zone',
+        body: '<strong>Capillaries</strong> branch into tiny webs inside every organ and muscle. Their walls are ultra-thin so <strong>O₂</strong> passes into cells and waste <strong>CO₂</strong> passes into the blood.'
+      },
+      heart_veins: {
+        icon: '🩸',
+        title: 'Veins: The Return Journey',
+        body: '<strong>Veins</strong> return blood (mostly oxygen-poor, dark red) smoothly <strong>back</strong> towards the heart so it can be pumped to the lungs for a fresh supply of oxygen.'
+      },
+      lungs_auto: {
+        icon: '🫁',
+        title: 'Science Secret: The Diaphragm Engine',
+        body: 'Your lungs have no muscles of their own! Instead, the dome-shaped <strong>diaphragm</strong> contracts <strong>downwards</strong> to pull air (O₂) in, and relaxes <strong>upwards</strong> to push waste air (CO₂) out.'
+      },
+      lungs_inhale: {
+        icon: '⬇️',
+        title: 'Breathing IN (Inhalation)',
+        body: 'The diaphragm contracts and flattens <strong>downwards</strong>. Chest volume increases, pulling fresh oxygen-rich air down the <strong>trachea</strong> into the spongy lungs.'
+      },
+      lungs_exhale: {
+        icon: '⬆️',
+        title: 'Breathing OUT (Exhalation)',
+        body: 'The diaphragm relaxes and curves <strong>upwards</strong> into a dome. Chest volume shrinks, pushing air containing waste <strong>carbon dioxide (CO₂)</strong> out of the lungs.'
+      },
+      shield_intro: {
+        icon: '🛡️',
+        title: 'Science Secret: Layered Body Defences',
+        body: 'Your body uses physical and chemical barriers — <strong>skin</strong>, sticky <strong>mucus</strong>, and <strong>stomach acid</strong> — plus good <strong>hygiene</strong> and <strong>mosquito nets</strong> to stop viruses, bacteria, parasites and fungi!'
+      },
+      sync_intro: {
+        icon: '⚡',
+        title: 'Science Secret: Two Systems, One Team',
+        body: 'Slide the Activity Intensity from <strong>Sleep</strong> to <strong>Sprint</strong>! Your respiratory system speeds up to grab more O₂, whilst your circulatory system beats faster to rush that O₂ to hard-working muscles.'
+      }
+    };
+
+    // =========================================================================
+    // 3. THREE.JS 3D SCENE SETUP (WITH ORBITCONTROLS + POINTER FALLBACK)
+    // =========================================================================
+    let renderer, scene, camera, controls;
+    let clock;
+    let chamberGroups = {};
+    let cameraTargetPos = new THREE.Vector3(0, 1.4, 9.2);
+    let cameraTargetLook = new THREE.Vector3(0, 0.2, 0);
+    let cameraLerping = false;
+
+    // Animated 3D references
+    const heartRig = {
+      heartGroup: null,
+      arteryTube: null,
+      veinTube: null,
+      capillaryMeshes: [],
+      muscleGroup: null,
+      bloodCells: [],
+      gasOrbs: [],
+      arteryCurve: null,
+      veinCurve: null,
+      capCurve: null,
+      arteryMat: null,
+      veinMat: null,
+      capMat: null,
+      heartMat: null,
+      pulsePhase: 0,
+      lastBeatIndex: -1
+    };
+
+    const lungsRig = {
+      leftLung: null,
+      rightLung: null,
+      alveoliGroups: [],
+      ribGroup: null,
+      diaphragmMesh: null,
+      diaphragmBasePos: null,
+      inArrow: null,
+      outArrow: null,
+      o2Orbs: [],
+      co2Orbs: [],
+      breathPhase: 0,
+      wasInhaling: true
+    };
+
+    const shieldRig = {
+      coreMesh: null,
+      coreGlow: null,
+      skinMesh: null,
+      mucusGroup: null,
+      mucusCilia: [],
+      acidMesh: null,
+      acidBubbles: [],
+      soapGroup: null,
+      soapBubbles: [],
+      netMesh: null,
+      projectiles: [],
+      sparks: [],
+      showcasePods: null,
+      breachFlash: 0
+    };
+
+    const syncRig = {
+      miniHeart: null,
+      miniLeftLung: null,
+      miniRightLung: null,
+      miniDiaphragm: null,
+      muscleCube: null,
+      bridgeOrbs: [],
+      bridgeCurve: null
+    };
+
+    // Custom fallback drag-to-orbit state (used if OrbitControls fails to load)
+    const fallbackOrbit = {
+      enabled: false,
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0,
+      phi: 1.38,
+      radius: 9.2
+    };
+
+    function initThree() {
+      const container = document.getElementById('stageContainer');
+      const canvas = document.getElementById('threeCanvas');
+      if (!window.THREE) {
+        document.getElementById('webglFallback').classList.remove('hidden');
+        return false;
+      }
+
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0b1224, 0.028);
+
+        camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 1.4, 9.2);
+
+        // Studio Lighting
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e1b4b, 0.9);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        keyLight.position.set(6, 10, 8);
+        keyLight.castShadow = true;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        rimLight.position.set(-7, 5, -6);
+        scene.add(rimLight);
+
+        const warmFill = new THREE.PointLight(0xf43f5e, 0.55, 22);
+        warmFill.position.set(-4, -2, 6);
+        scene.add(warmFill);
+
+        // Bio-Lab Pedestal Grid Floor
+        const pedestal = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.8, 6.2, 0.28, 48),
+          new THREE.MeshStandardMaterial({ color: 0x111c33, roughness: 0.55, metalness: 0.35 })
+        );
+        pedestal.position.y = -3.15;
+        pedestal.receiveShadow = true;
+        scene.add(pedestal);
+
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+        const pedRing = new THREE.Mesh(new THREE.RingGeometry(5.55, 5.72, 64), ringMat);
+        pedRing.rotation.x = -Math.PI / 2;
+        pedRing.position.y = -2.99;
+        scene.add(pedRing);
+
+        // OrbitControls with resilient pointer fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, canvas);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.minDistance = 4.2;
+          controls.maxDistance = 16;
+          controls.maxPolarAngle = Math.PI * 0.85;
+          controls.target.set(0, 0.2, 0);
+          controls.addEventListener('start', function () {
+            cameraLerping = false;
+          });
+        } else {
+          setupFallbackOrbit(canvas);
+        }
+
+        // Build all 4 3D Chambers
+        chamberGroups.heart = buildHeartChamber();
+        chamberGroups.lungs = buildLungsChamber();
+        chamberGroups.shield = buildShieldChamber();
+        chamberGroups.sync = buildSyncChamber();
+
+        scene.add(chamberGroups.heart);
+        scene.add(chamberGroups.lungs);
+        scene.add(chamberGroups.shield);
+        scene.add(chamberGroups.sync);
+
+        chamberGroups.lungs.visible = false;
+        chamberGroups.shield.visible = false;
+        chamberGroups.sync.visible = false;
+
+        clock = new THREE.Clock();
+        window.addEventListener('resize', handleResize);
+        return true;
+      } catch (err) {
+        console.error('WebGL initialisation error:', err);
+        document.getElementById('webglFallback').classList.remove('hidden');
+        return false;
+      }
+    }
+
+    function setupFallbackOrbit(canvas) {
+      fallbackOrbit.enabled = true;
+      canvas.addEventListener('pointerdown', function (e) {
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        cameraLerping = false;
+        if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging) return;
+        const dx = e.clientX - fallbackOrbit.lastX;
+        const dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.35, Math.min(Math.PI - 0.35, fallbackOrbit.phi - dy * 0.008));
+        updateFallbackCamera();
+      });
+      canvas.addEventListener('pointerup', function (e) {
+        fallbackOrbit.dragging = false;
+        if (canvas.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+          try { canvas.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+      });
+      canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        fallbackOrbit.radius = Math.max(4.5, Math.min(15, fallbackOrbit.radius + e.deltaY * 0.006));
+        updateFallbackCamera();
+      }, { passive: false });
+    }
+
+    function updateFallbackCamera() {
+      const r = fallbackOrbit.radius;
+      const p = fallbackOrbit.phi;
+      const t = fallbackOrbit.theta;
+      camera.position.set(
+        r * Math.sin(p) * Math.sin(t),
+        r * Math.cos(p) + 0.2,
+        r * Math.sin(p) * Math.cos(t)
+      );
+      camera.lookAt(0, 0.2, 0);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById('stageContainer');
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function glideCameraTo(pos, look) {
+      cameraTargetPos.copy(pos);
+      cameraTargetLook.copy(look || new THREE.Vector3(0, 0.2, 0));
+      cameraLerping = true;
+    }
+
+    // =========================================================================
+    // 4. BUILD CHAMBER 1: 3D BEATING HEART & VESSEL LOOP
+    // =========================================================================
+    function createSculptedHeart(scaleVal) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xe11d48,
+        emissive: 0x4c0519,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.12
+      });
+      const atriumMat = new THREE.MeshStandardMaterial({
+        color: 0xf43f5e,
+        emissive: 0x500724,
+        emissiveIntensity: 0.35,
+        roughness: 0.32,
+        metalness: 0.1
+      });
+      const darkVenaMat = new THREE.MeshStandardMaterial({
+        color: 0x7f1d1d,
+        emissive: 0x4c0519,
+        emissiveIntensity: 0.3,
+        roughness: 0.35
+      });
+
+      // Left & Right Ventricles forming anatomical apex
+      const leftVent = new THREE.Mesh(new THREE.SphereGeometry(0.95, 28, 24), mat);
+      leftVent.scale.set(0.88, 1.28, 0.85);
+      leftVent.position.set(0.28, -0.22, 0);
+      leftVent.rotation.z = -0.22;
+      group.add(leftVent);
+
+      const rightVent = new THREE.Mesh(new THREE.SphereGeometry(0.88, 28, 24), mat);
+      rightVent.scale.set(0.85, 1.15, 0.82);
+      rightVent.position.set(-0.32, -0.15, 0.08);
+      rightVent.rotation.z = 0.24;
+      group.add(rightVent);
+
+      // Apex tip
+      const apex = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.95, 24), mat);
+      apex.rotation.z = Math.PI + 0.14;
+      apex.position.set(0.08, -1.18, 0.02);
+      group.add(apex);
+
+      // Upper Atria
+      const leftAtrium = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 20), atriumMat);
+      leftAtrium.position.set(0.45, 0.68, -0.08);
+      group.add(leftAtrium);
+
+      const rightAtrium = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 20), darkVenaMat);
+      rightAtrium.position.set(-0.48, 0.64, 0.06);
+      group.add(rightAtrium);
+
+      // Aortic Arch
+      const aortaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.18, 0.65, 0),
+        new THREE.Vector3(0.12, 1.48, 0.05),
+        new THREE.Vector3(0.72, 1.65, -0.1),
+        new THREE.Vector3(1.15, 1.25, -0.15)
+      ]);
+      const aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 24, 0.24, 14, false), atriumMat);
+      group.add(aortaMesh);
+
+      // Vena Cava stub
+      const venaStub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.9, 14), darkVenaMat);
+      venaStub.position.set(-0.56, 1.22, 0.04);
+      group.add(venaStub);
+
+      group.scale.setScalar(scaleVal || 1);
+      return { group: group, mat: mat };
+    }
+
+    function buildHeartChamber() {
+      const root = new THREE.Group();
+
+      // Sculpted Heart on the left side
+      const hObj = createSculptedHeart(0.95);
+      hObj.group.position.set(-2.35, 0.2, 0);
+      root.add(hObj.group);
+      heartRig.heartGroup = hObj.group;
+      heartRig.heartMat = hObj.mat;
+
+      // Arteries Curve (top highway away from heart -> right muscle)
+      const arteryCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.35, 1.42, -0.1),
+        new THREE.Vector3(-0.1, 2.05, 0.15),
+        new THREE.Vector3(1.65, 1.82, 0.12),
+        new THREE.Vector3(2.85, 0.92, 0.0)
+      ]);
+      heartRig.arteryCurve = arteryCurve;
+
+      const arteryMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0x991b1b,
+        emissiveIntensity: 0.4,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.62
+      });
+      heartRig.arteryMat = arteryMat;
+      const arteryTube = new THREE.Mesh(new THREE.TubeGeometry(arteryCurve, 44, 0.27, 16, false), arteryMat);
+      root.add(arteryTube);
+      heartRig.arteryTube = arteryTube;
+
+      // Muscular outer rings on artery to illustrate thick muscular walls
+      for (let i = 1; i <= 5; i++) {
+        const pt = arteryCurve.getPoint(i / 6);
+        const tan = arteryCurve.getTangent(i / 6);
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.31, 0.04, 10, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfca5a5, emissive: 0x7f1d1d, emissiveIntensity: 0.35 })
+        );
+        ring.position.copy(pt);
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+        root.add(ring);
+      }
+
+      // Veins Curve (bottom highway returning from muscle -> heart)
+      const veinCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(2.85, -0.78, 0.0),
+        new THREE.Vector3(1.65, -1.72, -0.15),
+        new THREE.Vector3(-0.35, -1.85, 0.05),
+        new THREE.Vector3(-2.1, -0.85, 0.12),
+        new THREE.Vector3(-2.75, 0.45, 0.12)
+      ]);
+      heartRig.veinCurve = veinCurve;
+
+      const veinMat = new THREE.MeshStandardMaterial({
+        color: 0x881337,
+        emissive: 0x4c0519,
+        emissiveIntensity: 0.38,
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.62
+      });
+      heartRig.veinMat = veinMat;
+      const veinTube = new THREE.Mesh(new THREE.TubeGeometry(veinCurve, 48, 0.21, 14, false), veinMat);
+      root.add(veinTube);
+      heartRig.veinTube = veinTube;
+
+      // Capillary Bed (branching web through right-side muscle block)
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0xc084fc,
+        emissive: 0x7e22ce,
+        emissiveIntensity: 0.42,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.72
+      });
+      heartRig.capMat = capMat;
+
+      const offsets = [
+        [0, 0], [0.42, 0.35], [-0.38, 0.35], [0.42, -0.35], [-0.38, -0.35], [0.68, 0], [-0.58, 0]
+      ];
+      offsets.forEach(function (off, idx) {
+        const cCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(2.85, 0.92, 0),
+          new THREE.Vector3(2.85 + off[0], 0.35, off[1]),
+          new THREE.Vector3(2.85 + off[0] * 1.15, -0.25, off[1] * 1.1),
+          new THREE.Vector3(2.85, -0.78, 0)
+        ]);
+        if (idx === 0) heartRig.capCurve = cCurve;
+        const cMesh = new THREE.Mesh(new THREE.TubeGeometry(cCurve, 22, 0.055, 8, false), capMat);
+        root.add(cMesh);
+        heartRig.capillaryMeshes.push(cMesh);
+      });
+
+      // Striated Muscle Tissue Block around capillaries
+      const muscleGroup = new THREE.Group();
+      const muscleMat = new THREE.MeshStandardMaterial({
+        color: 0xbe123c,
+        emissive: 0x4c0519,
+        emissiveIntensity: 0.22,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.42
+      });
+      const bundle = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.55, 1.25), muscleMat);
+      bundle.position.set(2.88, 0.06, 0);
+      muscleGroup.add(bundle);
+
+      // Muscle fibre strands
+      const fibreMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5, transparent: true, opacity: 0.55 });
+      for (let r = -1; r <= 1; r++) {
+        for (let c = -1; c <= 1; c++) {
+          if (r === 0 && c === 0) continue;
+          const fibre = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.48, 10), fibreMat);
+          fibre.position.set(2.88 + c * 0.52, 0.06, r * 0.36);
+          muscleGroup.add(fibre);
+        }
+      }
+      root.add(muscleGroup);
+      heartRig.muscleGroup = muscleGroup;
+
+      // Animated Bright-Red / Dark-Crimson Blood Cells flowing around the full loop
+      const cellGeo = new THREE.SphereGeometry(0.115, 14, 12);
+      cellGeo.scale(1, 0.52, 1);
+      for (let i = 0; i < 34; i++) {
+        const cMat = new THREE.MeshStandardMaterial({
+          color: 0xff3355,
+          emissive: 0xb91c1c,
+          emissiveIntensity: 0.65,
+          roughness: 0.2
+        });
+        const cell = new THREE.Mesh(cellGeo, cMat);
+        root.add(cell);
+        heartRig.bloodCells.push({
+          mesh: cell,
+          mat: cMat,
+          t: i / 34,
+          laneJitter: ((i % 5) - 2) * 0.035
+        });
+      }
+
+      // O₂ (cyan) & CO₂ (amber) gas transfer orbs around capillaries
+      const orbGeo = new THREE.SphereGeometry(0.075, 10, 10);
+      for (let i = 0; i < 18; i++) {
+        const isO2 = i % 2 === 0;
+        const oMat = new THREE.MeshStandardMaterial({
+          color: isO2 ? 0x38bdf8 : 0xfbbf24,
+          emissive: isO2 ? 0x0284c7 : 0xd97706,
+          emissiveIntensity: 0.9
+        });
+        const orb = new THREE.Mesh(orbGeo, oMat);
+        root.add(orb);
+        heartRig.gasOrbs.push({
+          mesh: orb,
+          isO2: isO2,
+          phase: (i / 18) * Math.PI * 2,
+          angle: (i * 1.15) % (Math.PI * 2),
+          yOff: ((i % 5) - 2) * 0.28
+        });
+      }
+
+      return root;
+    }
+
+    // =========================================================================
+    // 5. BUILD CHAMBER 2: 3D EXPANDING LUNGS & DIAPHRAGM CHAMBER
+    // =========================================================================
+    function buildLungsChamber() {
+      const root = new THREE.Group();
+
+      // Trachea (Windpipe) with cartilage rings
+      const tracheaMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: 0x334155,
+        emissiveIntensity: 0.2,
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.72
+      });
+      const trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 2.35, 20), tracheaMat);
+      trachea.position.set(0, 2.15, 0);
+      root.add(trachea);
+
+      const ringMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+      for (let i = 0; i < 8; i++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.045, 10, 22), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, 1.18 + i * 0.27, 0);
+        root.add(ring);
+      }
+
+      // Left & Right Bronchi
+      const bronchusMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4 });
+      const leftBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.3, 14), bronchusMat);
+      leftBronchus.position.set(-0.55, 0.85, 0);
+      leftBronchus.rotation.z = -0.78;
+      root.add(leftBronchus);
+
+      const rightBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.3, 14), bronchusMat);
+      rightBronchus.position.set(0.55, 0.85, 0);
+      rightBronchus.rotation.z = 0.78;
+      root.add(rightBronchus);
+
+      // Twin Semi-Translucent Sculpted Lungs + Internal Glowing Alveoli Clusters
+      function makeLung(side) {
+        const lungGroup = new THREE.Group();
+        const lungMat = new THREE.MeshStandardMaterial({
+          color: 0xfb7185,
+          emissive: 0x9f1239,
+          emissiveIntensity: 0.32,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 0.56
+        });
+
+        const mainLobe = new THREE.Mesh(new THREE.SphereGeometry(1.18, 28, 24), lungMat);
+        mainLobe.scale.set(0.84, 1.48, 0.76);
+        lungGroup.add(mainLobe);
+
+        const lowerLobe = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 20), lungMat);
+        lowerLobe.scale.set(0.95, 0.88, 0.82);
+        lowerLobe.position.set(side * 0.14, -0.82, 0);
+        lungGroup.add(lowerLobe);
+
+        // Internal Alveoli (Air Sacs)
+        const alvGroup = new THREE.Group();
+        const alvMat = new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.6,
+          roughness: 0.2
+        });
+        for (let i = 0; i < 14; i++) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), alvMat);
+          const angle = (i / 14) * Math.PI * 2;
+          s.position.set(
+            Math.cos(angle) * 0.42 + side * 0.08,
+            ((i % 5) - 2) * 0.42 - 0.15,
+            Math.sin(angle) * 0.34
+          );
+          alvGroup.add(s);
+        }
+        lungGroup.add(alvGroup);
+        lungsRig.alveoliGroups.push(alvGroup);
+
+        lungGroup.position.set(side * 1.42, 0.12, 0);
+        return lungGroup;
+      }
+
+      lungsRig.leftLung = makeLung(-1);
+      lungsRig.rightLung = makeLung(1);
+      root.add(lungsRig.leftLung);
+      root.add(lungsRig.rightLung);
+
+      // Protective Semi-Transparent Ribcage
+      const ribGroup = new THREE.Group();
+      const ribMat = new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 0.28
+      });
+      for (let i = 0; i < 5; i++) {
+        const y = 1.05 - i * 0.56;
+        const rad = 2.48 + Math.sin((i / 4) * Math.PI) * 0.32;
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.065, 10, 40, Math.PI * 1.45), ribMat);
+        rib.rotation.x = Math.PI / 2;
+        rib.rotation.z = -Math.PI * 0.225;
+        rib.scale.set(1.0, 0.62, 1.0);
+        rib.position.y = y;
+        ribGroup.add(rib);
+      }
+      root.add(ribGroup);
+      lungsRig.ribGroup = ribGroup;
+
+      // Dome-Shaped Diaphragm Muscle underneath lungs
+      const diaGeo = new THREE.SphereGeometry(2.55, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.38);
+      const diaMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0x9a3412,
+        emissiveIntensity: 0.45,
+        roughness: 0.35,
+        side: THREE.DoubleSide
+      });
+      const diaMesh = new THREE.Mesh(diaGeo, diaMat);
+      diaMesh.position.set(0, -3.55, 0);
+      diaMesh.scale.set(1.02, 0.85, 0.65);
+      root.add(diaMesh);
+      lungsRig.diaphragmMesh = diaMesh;
+
+      // Subtle 3D Motion Arrows beside diaphragm (hidden during Arcade before answer!)
+      const arrowMatDown = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 });
+      const inArrow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 16), arrowMatDown);
+      inArrow.rotation.x = Math.PI;
+      inArrow.position.set(3.25, -1.7, 0);
+      root.add(inArrow);
+      lungsRig.inArrow = inArrow;
+
+      const arrowMatUp = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.8 });
+      const outArrow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 16), arrowMatUp);
+      outArrow.position.set(3.25, -1.7, 0);
+      root.add(outArrow);
+      lungsRig.outArrow = outArrow;
+
+      // O₂ (cyan) & CO₂ (amber) airflow spheres
+      const gasGeo = new THREE.SphereGeometry(0.095, 12, 12);
+      const o2Mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.95 });
+      const co2Mat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.95 });
+
+      for (let i = 0; i < 16; i++) {
+        const o2 = new THREE.Mesh(gasGeo, o2Mat);
+        root.add(o2);
+        lungsRig.o2Orbs.push({ mesh: o2, offset: i / 16, side: i % 2 === 0 ? -1 : 1 });
+
+        const co2 = new THREE.Mesh(gasGeo, co2Mat);
+        root.add(co2);
+        lungsRig.co2Orbs.push({ mesh: co2, offset: i / 16, side: i % 2 === 0 ? -1 : 1 });
+      }
+
+      return root;
+    }
+
+    // =========================================================================
+    // 6. BUILD CHAMBER 3: 3D BODY DEFENCE SHIELD FORTRESS
+    // =========================================================================
+    function createPathogenModel(type) {
+      const group = new THREE.Group();
+      if (type === 'virus') {
+        const core = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.32, 0),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.65, roughness: 0.25 })
+        );
+        group.add(core);
+        const spikeMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, emissive: 0xe11d48, emissiveIntensity: 0.5 });
+        const dirs = [
+          [1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1],
+          [0.7,0.7,0], [-0.7,0.7,0], [0.7,-0.7,0], [-0.7,-0.7,0]
+        ];
+        dirs.forEach(function (d) {
+          const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.24, 6), spikeMat);
+          const v = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+          spike.position.copy(v).multiplyScalar(0.36);
+          spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+          group.add(spike);
+        });
+      } else if (type === 'bacteria') {
+        const bMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207, emissiveIntensity: 0.6, roughness: 0.3 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.52, 14), bMat);
+        body.rotation.z = Math.PI / 2;
+        group.add(body);
+        const cap1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bMat);
+        cap1.position.x = 0.26;
+        const cap2 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bMat);
+        cap2.position.x = -0.26;
+        group.add(cap1, cap2);
+        const tail = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.025, 8, 16, Math.PI * 1.4),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.5 })
+        );
+        tail.position.set(-0.52, 0, 0);
+        group.add(tail);
+      } else if (type === 'parasite') {
+        // Winged Mosquito Vector carrying glowing purple malaria parasite
+        const bugMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 0.65, 10), bugMat);
+        body.rotation.z = Math.PI / 2;
+        group.add(body);
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+        const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.18), wingMat);
+        wingL.position.set(0, 0.14, 0.22);
+        wingL.rotation.x = 0.5;
+        const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.18), wingMat);
+        wingR.position.set(0, 0.14, -0.22);
+        wingR.rotation.x = -0.5;
+        group.add(wingL, wingR);
+        const paraOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.17, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.9 })
+        );
+        paraOrb.position.set(0.05, -0.18, 0);
+        group.add(paraOrb);
+        group.userData.wings = [wingL, wingR];
+      } else {
+        // Fungi Spore Cluster
+        const fMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.6, roughness: 0.35 });
+        const offsets = [[0,0,0], [0.22,0.12,0.1], [-0.2,0.14,-0.08], [0.08,-0.2,0.12], [-0.14,-0.16,-0.14]];
+        offsets.forEach(function (o, i) {
+          const sp = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 0.22 : 0.14, 12, 12), fMat);
+          sp.position.set(o[0], o[1], o[2]);
+          group.add(sp);
+        });
+      }
+      return group;
+    }
+
+    function buildShieldChamber() {
+      const root = new THREE.Group();
+
+      // Central Healthy Body Cell Core
+      const coreMesh = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.95, 3),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0369a1,
+          emissiveIntensity: 0.55,
+          roughness: 0.2,
+          metalness: 0.15
+        })
+      );
+      coreMesh.position.y = -0.2;
+      root.add(coreMesh);
+      shieldRig.coreMesh = coreMesh;
+
+      const coreGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(1.18, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.18 })
+      );
+      coreGlow.position.y = -0.2;
+      root.add(coreGlow);
+      shieldRig.coreGlow = coreGlow;
+
+      // 1. SKIN WALL (Tough Outer Golden-Amber Ring Fortress)
+      const skinMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.55, 2.75, 1.65, 24, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.35,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide
+        })
+      );
+      skinMesh.position.y = -0.85;
+      root.add(skinMesh);
+      shieldRig.skinMesh = skinMesh;
+
+      // 2. STICKY MUCUS AIRWAY TRAP (Upper Emerald Ring with Cilia Tendrils)
+      const mucusGroup = new THREE.Group();
+      const mucusRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.24, 16, 36),
+        new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x047857,
+          emissiveIntensity: 0.55,
+          roughness: 0.15,
+          transparent: true,
+          opacity: 0.72
+        })
+      );
+      mucusRing.rotation.x = Math.PI / 2;
+      mucusGroup.add(mucusRing);
+
+      const ciliaMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x059669, emissiveIntensity: 0.6 });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const cil = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.42, 6), ciliaMat);
+        cil.position.set(Math.cos(a) * 1.72, 0.28, Math.sin(a) * 1.72);
+        mucusGroup.add(cil);
+        shieldRig.mucusCilia.push({ mesh: cil, baseAngle: a });
+      }
+      mucusGroup.position.y = 1.05;
+      root.add(mucusGroup);
+      shieldRig.mucusGroup = mucusGroup;
+
+      // 3. BUBBLING STOMACH ACID VAT (Lower-Front Lime Cauldron)
+      const acidGroup = new THREE.Group();
+      const acidMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.55, 1.35, 0.72, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0x84cc16,
+          emissive: 0x4d7c0f,
+          emissiveIntensity: 0.7,
+          roughness: 0.15,
+          transparent: true,
+          opacity: 0.78
+        })
+      );
+      acidGroup.add(acidMesh);
+      const bubGeo = new THREE.SphereGeometry(0.11, 10, 10);
+      const bubMat = new THREE.MeshStandardMaterial({ color: 0xd9f99d, emissive: 0x65a30d, emissiveIntensity: 0.85 });
+      for (let i = 0; i < 12; i++) {
+        const b = new THREE.Mesh(bubGeo, bubMat);
+        const a = (i / 12) * Math.PI * 2;
+        const r = 0.35 + (i % 3) * 0.38;
+        b.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+        acidGroup.add(b);
+        shieldRig.acidBubbles.push({ mesh: b, phase: i * 0.6, x: Math.cos(a) * r, z: Math.sin(a) * r });
+      }
+      acidGroup.position.set(0, -2.15, 0);
+      root.add(acidGroup);
+      shieldRig.acidMesh = acidGroup;
+
+      // 4. HYGIENE SOAP BUBBLE SHIELD (Outer Sparkling Cyan Ring)
+      const soapGroup = new THREE.Group();
+      const soapRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.35, 0.08, 12, 56),
+        new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.85, transparent: true, opacity: 0.75 })
+      );
+      soapRing.rotation.x = Math.PI / 2;
+      soapGroup.add(soapRing);
+      const soapBubMat = new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x06b6d4, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, roughness: 0.1 });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const sb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + (i % 3) * 0.05, 14, 14), soapBubMat);
+        sb.position.set(Math.cos(a) * 3.35, (i % 2 === 0 ? 0.25 : -0.25), Math.sin(a) * 3.35);
+        soapGroup.add(sb);
+        shieldRig.soapBubbles.push(sb);
+      }
+      soapGroup.position.y = -0.3;
+      root.add(soapGroup);
+      shieldRig.soapGroup = soapGroup;
+
+      // 5. MOSQUITO NET VECTOR CANOPY (Outer Violet Wireframe Dome)
+      const netMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.85, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        new THREE.MeshBasicMaterial({
+          color: 0xa78bfa,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.34
+        })
+      );
+      netMesh.position.y = -1.2;
+      root.add(netMesh);
+      shieldRig.netMesh = netMesh;
+
+      // Orbiting 4-Pathogen Specimen Ring (Used during Case 5 anti-spoiler scan!)
+      const showcase = new THREE.Group();
+      const types = ['virus', 'bacteria', 'parasite', 'fungi'];
+      types.forEach(function (tp, idx) {
+        const pod = createPathogenModel(tp);
+        const angle = (idx / 4) * Math.PI * 2 + Math.PI / 4;
+        pod.position.set(Math.cos(angle) * 3.1, 1.9, Math.sin(angle) * 3.1);
+        pod.userData.pathogenType = tp;
+        showcase.add(pod);
+      });
+      showcase.visible = false;
+      root.add(showcase);
+      shieldRig.showcasePods = showcase;
+
+      return root;
+    }
+
+    function spawnPathogenWave(type) {
+      if (type === 'wave') {
+        ['virus', 'bacteria', 'parasite', 'fungi'].forEach(function (tp, idx) {
+          setTimeout(function () { spawnSinglePathogen(tp); }, idx * 240);
+        });
+        return;
+      }
+      spawnSinglePathogen(type);
+      setTimeout(function () { spawnSinglePathogen(type); }, 280);
+    }
+
+    function spawnSinglePathogen(type) {
+      if (!chamberGroups.shield) return;
+      const model = createPathogenModel(type);
+      const angle = Math.random() * Math.PI * 2;
+      let startY = 0.8;
+      let targetY = -0.2;
+      if (type === 'virus') { startY = 2.6; targetY = 0.4; }
+      else if (type === 'bacteria') { startY = -0.8; targetY = -1.5; }
+      else if (type === 'parasite') { startY = 2.2; targetY = 0.2; }
+      else if (type === 'fungi') { startY = -0.3; targetY = -0.6; }
+
+      const radius = 5.4;
+      model.position.set(Math.cos(angle) * radius, startY, Math.sin(angle) * radius);
+      chamberGroups.shield.add(model);
+
+      shieldRig.projectiles.push({
+        mesh: model,
+        type: type,
+        angle: angle,
+        radius: radius,
+        startY: startY,
+        targetY: targetY,
+        speed: 2.35 + Math.random() * 0.65
+      });
+    }
+
+    function spawnBurstSparks(pos, hexColor) {
+      const geo = new THREE.SphereGeometry(0.08, 8, 8);
+      const mat = new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 1 });
+      for (let i = 0; i < 10; i++) {
+        const m = new THREE.Mesh(geo, mat.clone());
+        m.position.copy(pos);
+        chamberGroups.shield.add(m);
+        shieldRig.sparks.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 3.5, (Math.random() - 0.3) * 3.5, (Math.random() - 0.5) * 3.5),
+          life: 0.55
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. BUILD CHAMBER 4: PULSE + BREATH SYNC CHAMBER
+    // =========================================================================
+    function buildSyncChamber() {
+      const root = new THREE.Group();
+
+      // Left side: Mini Beating Heart
+      const hObj = createSculptedHeart(0.82);
+      hObj.group.position.set(-2.3, 0.35, 0);
+      root.add(hObj.group);
+      syncRig.miniHeart = hObj.group;
+
+      // Right side: Mini Twin Lungs + Diaphragm
+      const lungMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.4,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.68
+      });
+      const lLung = new THREE.Mesh(new THREE.SphereGeometry(0.76, 22, 20), lungMat);
+      lLung.scale.set(0.8, 1.38, 0.72);
+      lLung.position.set(1.55, 0.55, 0);
+      const rLung = new THREE.Mesh(new THREE.SphereGeometry(0.76, 22, 20), lungMat);
+      rLung.scale.set(0.8, 1.38, 0.72);
+      rLung.position.set(2.95, 0.55, 0);
+      const miniTrachea = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 1.25, 14),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
+      );
+      miniTrachea.position.set(2.25, 1.85, 0);
+      root.add(lLung, rLung, miniTrachea);
+      syncRig.miniLeftLung = lLung;
+      syncRig.miniRightLung = rLung;
+
+      const miniDia = new THREE.Mesh(
+        new THREE.SphereGeometry(1.55, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.38),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.45, side: THREE.DoubleSide })
+      );
+      miniDia.position.set(2.25, -1.75, 0);
+      miniDia.scale.set(1.0, 0.75, 0.65);
+      root.add(miniDia);
+      syncRig.miniDiaphragm = miniDia;
+
+      // Bottom Centre: Working Muscle Cube
+      const muscleCube = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.95, 0.95),
+        new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.4, roughness: 0.35 })
+      );
+      muscleCube.position.set(0, -1.95, 0.35);
+      root.add(muscleCube);
+      syncRig.muscleCube = muscleCube;
+
+      // Oxygen-Delivery Bridge Loop: Lungs -> Heart -> Working Muscle -> Lungs
+      const bridgeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(2.25, 0.45, 0.2),
+        new THREE.Vector3(0.0, 1.45, 0.25),
+        new THREE.Vector3(-2.3, 0.5, 0.2),
+        new THREE.Vector3(-1.85, -1.35, 0.35),
+        new THREE.Vector3(0.0, -1.95, 0.35),
+        new THREE.Vector3(1.85, -1.25, 0.1)
+      ], true);
+      syncRig.bridgeCurve = bridgeCurve;
+
+      const bridgeTube = new THREE.Mesh(
+        new THREE.TubeGeometry(bridgeCurve, 64, 0.11, 12, true),
+        new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4f46e5, emissiveIntensity: 0.4, transparent: true, opacity: 0.42 })
+      );
+      root.add(bridgeTube);
+
+      const orbGeo = new THREE.SphereGeometry(0.11, 12, 12);
+      for (let i = 0; i < 22; i++) {
+        const oMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 });
+        const orb = new THREE.Mesh(orbGeo, oMat);
+        root.add(orb);
+        syncRig.bridgeOrbs.push({ mesh: orb, mat: oMat, t: i / 22 });
+      }
+
+      return root;
+    }
+
+    // =========================================================================
+    // 8. ANIMATION LOOP (HEARTBEAT, LUNGS/DIAPHRAGM, DEFENCE SHIELDS, ECG)
+    // =========================================================================
+    const ecgCanvas = document.getElementById('ecgCanvas');
+    const ecgCtx = ecgCanvas ? ecgCanvas.getContext('2d') : null;
+    const ecgHistory = new Array(160).fill(0);
+
+    function drawEcg(beatSignal, bpmVal) {
+      if (!ecgCtx) return;
+      ecgHistory.push(beatSignal);
+      if (ecgHistory.length > 160) ecgHistory.shift();
+
+      const w = ecgCanvas.width;
+      const h = ecgCanvas.height;
+      ecgCtx.clearRect(0, 0, w, h);
+
+      // Subtle medical grid
+      ecgCtx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ecgCtx.lineWidth = 1;
+      ecgCtx.beginPath();
+      ecgCtx.moveTo(0, h / 2);
+      ecgCtx.lineTo(w, h / 2);
+      ecgCtx.stroke();
+
+      // Anti-spoiler flat neutral line on Case 4 before answering
+      const hideWave = state.arcadeActive && !state.answeredCurrent && state.currentCaseIndex === 3;
+      ecgCtx.strokeStyle = hideWave ? '#f59e0b' : (bpmVal >= 120 ? '#fb7185' : '#34d399');
+      ecgCtx.lineWidth = 2.2;
+      ecgCtx.beginPath();
+      for (let i = 0; i < ecgHistory.length; i++) {
+        const x = (i / (ecgHistory.length - 1)) * w;
+        const val = hideWave ? Math.sin(i * 0.2) * 0.08 : ecgHistory[i];
+        const y = h * 0.62 - val * (h * 0.46);
+        if (i === 0) ecgCtx.moveTo(x, y);
+        else ecgCtx.lineTo(x, y);
+      }
+      ecgCtx.stroke();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      try {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        // Smooth camera glide when presets or proofs fire
+        if (cameraLerping) {
+          camera.position.lerp(cameraTargetPos, 0.08);
+          if (controls) {
+            controls.target.lerp(cameraTargetLook, 0.08);
+            controls.update();
+          } else {
+            camera.lookAt(cameraTargetLook);
+          }
+          if (camera.position.distanceTo(cameraTargetPos) < 0.06) {
+            cameraLerping = false;
+          }
+        } else if (controls) {
+          controls.update();
+        }
+
+        // Effective BPM (neutral during Case 4 before submission)
+        let activeBpm = state.bpm;
+        if (state.arcadeActive && !state.answeredCurrent && state.currentCaseIndex === 3) {
+          activeBpm = 72;
+        }
+        const beatsPerSec = activeBpm / 60;
+        heartRig.pulsePhase += dt * beatsPerSec;
+        const beatCycle = heartRig.pulsePhase % 1;
+        const currentBeatIndex = Math.floor(heartRig.pulsePhase);
+
+        // Realistic lub-dub double spike
+        let pulseWave = 0;
+        if (beatCycle < 0.14) {
+          pulseWave = Math.sin((beatCycle / 0.14) * Math.PI);
+        } else if (beatCycle > 0.22 && beatCycle < 0.34) {
+          pulseWave = 0.55 * Math.sin(((beatCycle - 0.22) / 0.12) * Math.PI);
+        }
+
+        if (currentBeatIndex !== heartRig.lastBeatIndex) {
+          heartRig.lastBeatIndex = currentBeatIndex;
+          if (state.chamber === 'heart' || state.chamber === 'sync') {
+            playHeartbeatThump();
+          }
+        }
+
+        drawEcg(pulseWave, activeBpm);
+
+        // --- UPDATE CHAMBER 1: HEART & VESSELS ---
+        if (chamberGroups.heart.visible) {
+          const s = 0.95 + pulseWave * 0.12;
+          heartRig.heartGroup.scale.set(s, s * 1.02, s);
+          heartRig.heartMat.emissiveIntensity = 0.38 + pulseWave * 0.45;
+
+          const noSpoiler = state.arcadeActive && !state.answeredCurrent;
+          const focus = noSpoiler ? 'all' : (state.arcadeActive && state.answeredCurrent ? state.proofHighlight : state.vesselFocus);
+
+          // Highlight focus vessel cleanly (NEVER during anti-spoiler!)
+          heartRig.arteryMat.opacity = (focus === 'all' || focus === 'arteries') ? 0.78 : 0.2;
+          heartRig.arteryMat.emissiveIntensity = focus === 'arteries' ? (0.75 + Math.sin(elapsed * 8) * 0.25) : 0.35;
+
+          heartRig.veinMat.opacity = (focus === 'all' || focus === 'veins') ? 0.74 : 0.2;
+          heartRig.veinMat.emissiveIntensity = focus === 'veins' ? (0.75 + Math.sin(elapsed * 8) * 0.25) : 0.35;
+
+          heartRig.capMat.opacity = (focus === 'all' || focus === 'capillaries') ? 0.88 : 0.22;
+          heartRig.capMat.emissiveIntensity = focus === 'capillaries' ? (0.85 + Math.sin(elapsed * 8) * 0.25) : 0.38;
+
+          heartRig.muscleGroup.visible = state.showMuscle;
+
+          // Move blood cells along arteries (0..0.42), capillaries (0.42..0.58), veins (0.58..1.0)
+          const flowSpeed = 0.14 + (activeBpm - 55) * 0.0028;
+          heartRig.bloodCells.forEach(function (c) {
+            c.t = (c.t + dt * flowSpeed) % 1;
+            let pos;
+            if (c.t < 0.42) {
+              const u = c.t / 0.42;
+              pos = heartRig.arteryCurve.getPoint(u);
+              c.mat.color.setHex(0xff2a55);
+              c.mat.emissive.setHex(0xb91c1c);
+            } else if (c.t < 0.58) {
+              const u = (c.t - 0.42) / 0.16;
+              pos = heartRig.capCurve.getPoint(u);
+              c.mat.color.setHex(0xc084fc);
+              c.mat.emissive.setHex(0x7e22ce);
+            } else {
+              const u = (c.t - 0.58) / 0.42;
+              pos = heartRig.veinCurve.getPoint(u);
+              c.mat.color.setHex(0x881337);
+              c.mat.emissive.setHex(0x4c0519);
+            }
+            c.mesh.position.set(pos.x, pos.y + c.laneJitter, pos.z + c.laneJitter);
+          });
+
+          // O₂ / CO₂ exchange orbs around capillary muscle block
+          const showOrbs = state.showGasTransfer && !noSpoiler;
+          heartRig.gasOrbs.forEach(function (o) {
+            o.mesh.visible = showOrbs;
+            if (!showOrbs) return;
+            o.phase = (o.phase + dt * (1.2 + activeBpm * 0.015)) % (Math.PI * 2);
+            const prog = (o.phase / (Math.PI * 2));
+            const r = o.isO2 ? (0.18 + prog * 0.85) : (1.02 - prog * 0.82);
+            o.mesh.position.set(
+              2.88 + Math.cos(o.angle) * r,
+              0.08 + o.yOff + Math.sin(o.phase) * 0.1,
+              Math.sin(o.angle) * r * 0.7
+            );
+          });
+        }
+
+        // --- UPDATE CHAMBER 2: LUNGS & DIAPHRAGM ---
+        if (chamberGroups.lungs.visible) {
+          const noSpoiler = state.arcadeActive && !state.answeredCurrent;
+          let inhaleLevel = 0.5; // 0 = exhaled, 1 = inhaled
+
+          if (noSpoiler) {
+            // Neutral steady calm state with zero directional clues
+            inhaleLevel = 0.5;
+            lungsRig.inArrow.visible = false;
+            lungsRig.outArrow.visible = false;
+          } else if (state.arcadeActive && state.answeredCurrent && state.proofHighlight === 'inhale') {
+            // Dramatic inhalation proof loop
+            const t = (Math.sin(elapsed * 2.2 - Math.PI / 2) + 1) * 0.5;
+            inhaleLevel = 0.15 + t * 0.85;
+            lungsRig.inArrow.visible = true;
+            lungsRig.outArrow.visible = false;
+            lungsRig.inArrow.position.y = -1.3 - inhaleLevel * 0.75;
+          } else if (state.breathAuto) {
+            const breathsPerSec = calcBreathsPerMin(activeBpm) / 60;
+            lungsRig.breathPhase += dt * breathsPerSec * Math.PI * 2;
+            const sinVal = Math.sin(lungsRig.breathPhase);
+            inhaleLevel = (sinVal + 1) * 0.5;
+            const isInhaling = Math.cos(lungsRig.breathPhase) >= 0;
+
+            if (isInhaling !== lungsRig.wasInhaling) {
+              lungsRig.wasInhaling = isInhaling;
+              updateBreathBadge(isInhaling);
+            }
+            lungsRig.inArrow.visible = isInhaling;
+            lungsRig.outArrow.visible = !isInhaling;
+            lungsRig.inArrow.position.y = -1.35 - inhaleLevel * 0.65;
+            lungsRig.outArrow.position.y = -2.0 + (1 - inhaleLevel) * 0.65;
+          } else {
+            inhaleLevel = state.manualDiaphragm;
+            lungsRig.inArrow.visible = inhaleLevel > 0.55;
+            lungsRig.outArrow.visible = inhaleLevel < 0.45;
+            lungsRig.inArrow.position.y = -1.35 - inhaleLevel * 0.65;
+            lungsRig.outArrow.position.y = -2.0 + (1 - inhaleLevel) * 0.65;
+          }
+
+          // Inflate lungs & flare ribcage
+          const lungScaleXZ = 0.86 + inhaleLevel * 0.28;
+          const lungScaleY = 0.90 + inhaleLevel * 0.22;
+          lungsRig.leftLung.scale.set(lungScaleXZ, lungScaleY, lungScaleXZ);
+          lungsRig.rightLung.scale.set(lungScaleXZ, lungScaleY, lungScaleXZ);
+
+          lungsRig.ribGroup.visible = state.showRibs;
+          const ribFlare = 0.96 + inhaleLevel * 0.11;
+          lungsRig.ribGroup.scale.set(ribFlare, 1, ribFlare);
+
+          // Diaphragm contracts DOWNWARD & flattens on inhale; domes UPWARD on exhale
+          lungsRig.diaphragmMesh.position.y = -3.15 - inhaleLevel * 0.72;
+          lungsRig.diaphragmMesh.scale.y = 1.05 - inhaleLevel * 0.42;
+
+          // Airflow O₂ (downward) & CO₂ (upward) orbs
+          const showGases = state.showLungGases && !noSpoiler;
+          lungsRig.o2Orbs.forEach(function (o) {
+            o.mesh.visible = showGases;
+            if (!showGases) return;
+            const p = (o.offset + elapsed * (0.35 + activeBpm * 0.003)) % 1;
+            if (p < 0.5) {
+              const u = p / 0.5;
+              o.mesh.position.set(0, 3.2 - u * 2.1, 0.08);
+            } else {
+              const u = (p - 0.5) / 0.5;
+              o.mesh.position.set(o.side * (u * 1.45), 1.1 - u * 1.25, Math.sin(u * 6) * 0.22);
+            }
+          });
+
+          lungsRig.co2Orbs.forEach(function (o) {
+            o.mesh.visible = showGases;
+            if (!showGases) return;
+            const p = (o.offset + elapsed * (0.32 + activeBpm * 0.003)) % 1;
+            if (p < 0.5) {
+              const u = p / 0.5;
+              o.mesh.position.set(o.side * (1.45 * (1 - u)), -0.2 + u * 1.3, -0.12);
+            } else {
+              const u = (p - 0.5) / 0.5;
+              o.mesh.position.set(0, 1.1 + u * 2.25, -0.08);
+            }
+          });
+        }
+
+        // --- UPDATE CHAMBER 3: DEFENCE SHIELD FORTRESS ---
+        if (chamberGroups.shield.visible) {
+          const noSpoiler = state.arcadeActive && !state.answeredCurrent;
+
+          // Pulse core
+          shieldRig.coreMesh.rotation.y += dt * 0.5;
+          if (shieldRig.breachFlash > 0) {
+            shieldRig.breachFlash = Math.max(0, shieldRig.breachFlash - dt * 2.2);
+            shieldRig.coreMesh.material.color.setHex(0xf43f5e);
+            shieldRig.coreMesh.material.emissive.setHex(0xbe123c);
+          } else {
+            shieldRig.coreMesh.material.color.setHex(0x38bdf8);
+            shieldRig.coreMesh.material.emissive.setHex(0x0369a1);
+          }
+
+          // Apply shield visibility (during Arcade pre-answer, show all neutrally uniform!)
+          shieldRig.skinMesh.visible = noSpoiler ? true : state.shields.skin;
+          shieldRig.mucusGroup.visible = noSpoiler ? true : state.shields.mucus;
+          shieldRig.acidMesh.visible = noSpoiler ? true : state.shields.acid;
+          shieldRig.soapGroup.visible = noSpoiler ? true : state.shields.soap;
+          shieldRig.netMesh.visible = noSpoiler ? true : state.shields.net;
+
+          // Showcase pods for Case 5
+          const isCase5 = state.arcadeActive && state.currentCaseIndex === 4;
+          shieldRig.showcasePods.visible = isCase5;
+          if (isCase5) {
+            shieldRig.showcasePods.rotation.y += dt * 0.45;
+            shieldRig.showcasePods.children.forEach(function (pod) {
+              pod.rotation.y += dt * 1.1;
+              if (state.answeredCurrent && pod.userData.pathogenType === 'virus') {
+                const sc = 1.65 + Math.sin(elapsed * 7) * 0.15;
+                pod.scale.setScalar(sc);
+              } else {
+                pod.scale.setScalar(state.answeredCurrent ? 0.72 : 1.05);
+              }
+            });
+          }
+
+          // Animate cilia tendrils & acid bubbles & soap ring
+          shieldRig.mucusCilia.forEach(function (c, i) {
+            c.mesh.rotation.z = Math.sin(elapsed * 4 + i) * 0.25;
+          });
+          shieldRig.acidBubbles.forEach(function (b) {
+            b.phase = (b.phase + dt * 2.4) % (Math.PI * 2);
+            const h = (b.phase / (Math.PI * 2));
+            b.mesh.position.set(b.x, 0.12 + h * 0.55, b.z);
+            b.mesh.scale.setScalar(0.6 + Math.sin(h * Math.PI) * 0.65);
+          });
+          shieldRig.soapGroup.rotation.y += dt * 0.35;
+          shieldRig.netMesh.rotation.y -= dt * 0.08;
+
+          // Proof highlight pulse on barriers after Arcade submission
+          if (state.arcadeActive && state.answeredCurrent) {
+            const pGlow = 0.7 + Math.sin(elapsed * 8) * 0.3;
+            shieldRig.mucusGroup.scale.setScalar(state.proofHighlight === 'mucus_trap' ? 1.12 + pGlow * 0.05 : 1);
+            shieldRig.acidMesh.scale.setScalar(state.proofHighlight === 'stomach_acid' ? 1.15 + pGlow * 0.05 : 1);
+            shieldRig.netMesh.material.opacity = state.proofHighlight === 'mosquito_net' ? 0.72 : 0.24;
+          } else {
+            shieldRig.mucusGroup.scale.setScalar(1);
+            shieldRig.acidMesh.scale.setScalar(1);
+            shieldRig.netMesh.material.opacity = 0.34;
+          }
+
+          // Move incoming pathogen projectiles & check barrier interception
+          for (let i = shieldRig.projectiles.length - 1; i >= 0; i--) {
+            const p = shieldRig.projectiles[i];
+            p.radius -= dt * p.speed;
+            p.mesh.rotation.y += dt * 2.6;
+            if (p.mesh.userData.wings) {
+              const flap = Math.sin(elapsed * 32) * 0.55;
+              p.mesh.userData.wings[0].rotation.x = 0.4 + flap;
+              p.mesh.userData.wings[1].rotation.x = -0.4 - flap;
+            }
+            const progress = Math.max(0, Math.min(1, (5.4 - p.radius) / 4.4));
+            const curY = p.startY + (p.targetY - p.startY) * progress;
+            p.mesh.position.set(Math.cos(p.angle) * p.radius, curY, Math.sin(p.angle) * p.radius);
+
+            let interceptedBy = null;
+            // Outer Mosquito Net stops Parasite Vectors at radius ~3.85
+            if (p.type === 'parasite' && state.shields.net && p.radius <= 3.85) {
+              interceptedBy = 'Mosquito Net Shield';
+              spawnBurstSparks(p.mesh.position, 0xa78bfa);
+              playShieldZap();
+            }
+            // Soap Hygiene Shield stops outer germs (fungi, bacteria, virus) at radius ~3.35
+            else if ((p.type === 'fungi' || p.type === 'bacteria') && state.shields.soap && p.radius <= 3.35 && p.radius > 2.95 && Math.random() < 0.72) {
+              interceptedBy = 'Soap Hygiene Shield';
+              spawnBurstSparks(p.mesh.position, 0x22d3ee);
+              playShieldZap();
+            }
+            // Skin Wall stops Fungi & outer Bacteria at radius ~2.6
+            else if ((p.type === 'fungi' || p.type === 'bacteria') && state.shields.skin && p.radius <= 2.65 && p.startY > -0.6) {
+              interceptedBy = 'Skin Wall Barrier';
+              spawnBurstSparks(p.mesh.position, 0xf59e0b);
+              playShieldZap();
+            }
+            // Sticky Mucus Trap stops airborne Viruses at radius ~1.85
+            else if (p.type === 'virus' && state.shields.mucus && p.radius <= 1.95) {
+              interceptedBy = 'Sticky Mucus Airway Trap';
+              spawnBurstSparks(p.mesh.position, 0x10b981);
+              playShieldZap();
+            }
+            // Stomach Acid Vat dissolves swallowed Bacteria at radius ~1.6
+            else if (p.type === 'bacteria' && state.shields.acid && p.radius <= 1.65) {
+              interceptedBy = 'Stomach Acid Vat';
+              spawnBurstSparks(p.mesh.position, 0x84cc16);
+              playAcidFizz();
+            }
+
+            if (interceptedBy) {
+              chamberGroups.shield.remove(p.mesh);
+              shieldRig.projectiles.splice(i, 1);
+              if (!state.arcadeActive) {
+                state.blockedCount++;
+                updateShieldStats(interceptedBy, p.type, true);
+              }
+            } else if (p.radius <= 0.95) {
+              // Breached core!
+              chamberGroups.shield.remove(p.mesh);
+              shieldRig.projectiles.splice(i, 1);
+              shieldRig.breachFlash = 1.0;
+              spawnBurstSparks(new THREE.Vector3(0, -0.2, 0), 0xf43f5e);
+              playBreachAlert();
+              if (!state.arcadeActive) {
+                state.breachedCount++;
+                updateShieldStats(null, p.type, false);
+              }
+            }
+          }
+
+          // Update Burst Sparks
+          for (let i = shieldRig.sparks.length - 1; i >= 0; i--) {
+            const sp = shieldRig.sparks[i];
+            sp.life -= dt;
+            sp.mesh.position.addScaledVector(sp.vel, dt);
+            sp.mesh.material.opacity = Math.max(0, sp.life / 0.55);
+            if (sp.life <= 0) {
+              chamberGroups.shield.remove(sp.mesh);
+              shieldRig.sparks.splice(i, 1);
+            }
+          }
+        }
+
+        // --- UPDATE CHAMBER 4: PULSE + BREATH SYNC ---
+        if (chamberGroups.sync.visible) {
+          const hs = 0.82 + pulseWave * 0.13;
+          syncRig.miniHeart.scale.set(hs, hs * 1.03, hs);
+
+          const bSpeed = calcBreathsPerMin(activeBpm) / 60;
+          const bLevel = (Math.sin(elapsed * bSpeed * Math.PI * 2) + 1) * 0.5;
+          const ls = 0.88 + bLevel * 0.25;
+          syncRig.miniLeftLung.scale.set(0.8 * ls, 1.38 * ls, 0.72 * ls);
+          syncRig.miniRightLung.scale.set(0.8 * ls, 1.38 * ls, 0.72 * ls);
+          syncRig.miniDiaphragm.position.y = -1.55 - bLevel * 0.45;
+          syncRig.miniDiaphragm.scale.y = 0.85 - bLevel * 0.3;
+
+          const mPulse = 1 + pulseWave * 0.08 * (activeBpm / 80);
+          syncRig.muscleCube.scale.set(mPulse, mPulse, mPulse);
+
+          const orbSpeed = 0.12 + (activeBpm - 55) * 0.0028;
+          syncRig.bridgeOrbs.forEach(function (o) {
+            o.t = (o.t + dt * orbSpeed) % 1;
+            const pt = syncRig.bridgeCurve.getPoint(o.t);
+            o.mesh.position.copy(pt);
+            if (o.t < 0.65) {
+              o.mat.color.setHex(0x38bdf8);
+              o.mat.emissive.setHex(0x0284c7);
+            } else {
+              o.mat.color.setHex(0xfbbf24);
+              o.mat.emissive.setHex(0xd97706);
+            }
+          });
+        }
+
+        renderer.render(scene, camera);
+      } catch (err) {
+        console.error('Animation loop error:', err);
+      }
+    }
+
+    // =========================================================================
+    // 9. UI CONTROLLERS & SYNCHRONISATION
+    // =========================================================================
+    function setSecretCard(key, customObj) {
+      const card = customObj || SECRET_CARDS[key];
+      if (!card) return;
+      document.getElementById('secretIcon').textContent = card.icon;
+      document.getElementById('secretTitle').textContent = card.title;
+      document.getElementById('secretBody').innerHTML = card.body;
+    }
+
+    function updateBreathBadge(isInhaling) {
+      const b = document.getElementById('breathStateBadge');
+      if (!b) return;
+      if (isInhaling) {
+        b.textContent = 'Breathing IN (Diaphragm ↓)';
+        b.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-800';
+      } else {
+        b.textContent = 'Breathing OUT (Diaphragm ↑)';
+        b.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+      }
+    }
+
+    function updateShieldStats(shieldName, pathogenType, blocked) {
+      document.getElementById('shieldBlockedBadge').textContent = 'Blocked: ' + state.blockedCount;
+      document.getElementById('shieldBreachBadge').textContent = 'Breached: ' + state.breachedCount;
+      document.getElementById('hudMetric3').innerHTML = '<span>🛡️</span><span>Blocked: ' + state.blockedCount + '</span>';
+
+      const nicePathogen = {
+        virus: 'airborne Virus',
+        bacteria: 'Bacteria pod',
+        parasite: 'Mosquito Parasite Vector',
+        fungi: 'Fungi Spores'
+      }[pathogenType] || pathogenType;
+
+      if (blocked) {
+        setSecretCard(null, {
+          icon: '✅',
+          title: shieldName + ' Intercepted!',
+          body: 'Your <strong>' + shieldName + '</strong> stopped the incoming <strong>' + nicePathogen + '</strong> before it could infect healthy body cells.'
+        });
+      } else {
+        const needed = {
+          virus: 'Sticky Mucus Airway Trap',
+          bacteria: 'Skin Wall, Soap Hygiene, or Stomach Acid Vat',
+          parasite: 'Mosquito Net Vector Shield',
+          fungi: 'Skin Wall or Soap Hygiene Shield'
+        }[pathogenType];
+        setSecretCard(null, {
+          icon: '⚠️',
+          title: 'Defence Breached by ' + nicePathogen + '!',
+          body: 'That pathogen slipped past because its matching barrier was switched OFF. Switch ON your <strong>' + needed + '</strong> to protect the body!'
+        });
+      }
+    }
+
+    function updateActivityUI(bpmVal, customLabel) {
+      state.bpm = Math.max(55, Math.min(160, Number(bpmVal)));
+      const breaths = calcBreathsPerMin(state.bpm);
+
+      if (customLabel) {
+        state.activityLabel = customLabel;
+      } else if (state.bpm <= 64) {
+        state.activityLabel = 'Sleep';
+      } else if (state.bpm <= 84) {
+        state.activityLabel = 'Rest';
+      } else if (state.bpm <= 122) {
+        state.activityLabel = 'Brisk Walk';
+      } else {
+        state.activityLabel = 'Sprint';
+      }
+
+      document.getElementById('bpmSlider').value = state.bpm;
+      document.getElementById('activityBadge').textContent = state.activityLabel + ' • ' + state.bpm + ' bpm';
+      document.getElementById('sliderBpmReadout').textContent = state.bpm + ' bpm • ' + breaths + ' breaths/min';
+      document.getElementById('hudMetric1').innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400 pulse-dot"></span><span>Pulse: ' + state.bpm + ' bpm</span>';
+      document.getElementById('hudMetric2').innerHTML = '<span>🫁</span><span>Breaths: ' + breaths + ' /min</span>';
+
+      // Sync Chamber Gauges
+      document.getElementById('syncHeartVal').textContent = state.bpm + ' bpm';
+      document.getElementById('syncLungVal').textContent = breaths + ' /min';
+      const demand = Math.round(25 + ((state.bpm - 55) / (160 - 55)) * 75);
+      document.getElementById('syncDemandPct').textContent = demand + '%';
+      document.getElementById('syncDemandBar').style.width = demand + '%';
+
+      // Bio summary strip
+      const summary = document.getElementById('bioSummaryText');
+      if (state.arcadeActive && !state.answeredCurrent) {
+        summary.textContent = 'Diagnostic Scanner active — observe the 3D model and choose your diagnosis!';
+      } else if (state.bpm <= 64) {
+        summary.textContent = 'Deep sleep rhythm: low muscle demand, slow steady pulse and gentle breathing.';
+      } else if (state.bpm <= 84) {
+        summary.textContent = 'Resting rhythm: steady oxygen delivery to muscles and organs.';
+      } else if (state.bpm <= 122) {
+        summary.textContent = 'Active movement: heart beats faster and diaphragm works harder to boost O₂ supply.';
+      } else {
+        summary.textContent = 'Maximum sprint surge: rapid pulse and deep breathing rush O₂ to muscles and clear CO₂!';
+      }
+
+      // Highlight matching preset button
+      document.querySelectorAll('.activity-preset').forEach(function (btn) {
+        const b = Number(btn.getAttribute('data-bpm'));
+        const active = Math.abs(b - state.bpm) <= 3;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-slate-900', active);
+      });
+    }
+
+    function updateChamberHud() {
+      const noSpoiler = state.arcadeActive && !state.answeredCurrent;
+      const hudMetrics = document.getElementById('hudMetricsRow');
+      const hudBanner = document.getElementById('hudArcadeBanner');
+      const hudLegend = document.getElementById('hudLegend');
+      const hudTitle = document.getElementById('hudChamberTitle');
+      const hudIcon = document.getElementById('hudChamberIcon');
+      const hudSub = document.getElementById('hudChamberSub');
+      const hudM3 = document.getElementById('hudMetric3');
+
+      if (noSpoiler) {
+        hudMetrics.classList.add('hidden');
+        hudLegend.classList.add('hidden');
+        hudBanner.classList.remove('hidden');
+        hudIcon.textContent = '🩺';
+        hudTitle.textContent = 'Diagnostic Case ' + (state.currentCaseIndex + 1) + ' of 8';
+        hudSub.textContent = 'Inspect the 3D scene • Submit answer to unlock 3D proof';
+        return;
+      }
+
+      hudMetrics.classList.remove('hidden');
+      hudLegend.classList.remove('hidden');
+      hudBanner.classList.add('hidden');
+
+      const legendEl = document.getElementById('hudLegendItems');
+      const phaseEl = document.getElementById('hudPhaseBadge');
+
+      if (state.chamber === 'heart') {
+        hudIcon.textContent = '🫀';
+        hudTitle.textContent = 'Beating Heart & Vessel Loop';
+        hudSub.textContent = 'Drag to orbit • Scroll to zoom';
+        hudM3.classList.add('hidden');
+        legendEl.innerHTML =
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Arteries (Away)</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>Capillaries</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-900"></span>Veins (Back)</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>O₂</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>CO₂</span>';
+        phaseEl.textContent = state.arcadeActive ? '✅ 3D Proof Unlocked!' : 'Tap vessel buttons to spotlight';
+      } else if (state.chamber === 'lungs') {
+        hudIcon.textContent = '🫁';
+        hudTitle.textContent = 'Expanding Lungs & Diaphragm';
+        hudSub.textContent = 'Watch the dome muscle move as you breathe';
+        hudM3.classList.add('hidden');
+        legendEl.innerHTML =
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Lungs</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Diaphragm</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>O₂ In</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>CO₂ Out</span>';
+        phaseEl.textContent = state.arcadeActive ? '✅ 3D Proof Unlocked!' : 'Try Manual Diaphragm Pull!';
+      } else if (state.chamber === 'shield') {
+        hudIcon.textContent = '🛡️';
+        hudTitle.textContent = 'Body Defence Shield Fortress';
+        hudSub.textContent = 'Toggle shields & launch 3D pathogen pods';
+        hudM3.classList.remove('hidden');
+        legendEl.innerHTML =
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Skin</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Mucus</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-lime-400"></span>Acid</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Soap</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>Net</span>';
+        phaseEl.textContent = state.arcadeActive ? '✅ 3D Proof Unlocked!' : 'Test all 4 pathogen types!';
+      } else {
+        hudIcon.textContent = '⚡';
+        hudTitle.textContent = 'Pulse + Breath Sync Chamber';
+        hudSub.textContent = 'Heart & Lungs linked to working muscles';
+        hudM3.classList.add('hidden');
+        legendEl.innerHTML =
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Heart Pump</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Lungs &amp; O₂</span>' +
+          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Waste CO₂</span>';
+        phaseEl.textContent = state.arcadeActive ? '✅ 3D Proof Unlocked!' : 'Compare Sleep vs Sprint!';
+      }
+    }
+
+    function switchChamber(name, keepArcade) {
+      state.chamber = name;
+      if (!keepArcade && state.arcadeActive) {
+        exitArcadeMode();
+      }
+
+      Object.keys(chamberGroups).forEach(function (k) {
+        if (chamberGroups[k]) chamberGroups[k].visible = (k === name);
+      });
+
+      // Style top chamber tabs
+      const pillClasses = {
+        heart: 'chamber-pill-active',
+        lungs: 'chamber-pill-lungs',
+        shield: 'chamber-pill-shield',
+        sync: 'chamber-pill-sync'
+      };
+      document.querySelectorAll('.chamber-btn').forEach(function (btn) {
+        const c = btn.getAttribute('data-chamber');
+        btn.classList.remove('chamber-pill-active', 'chamber-pill-lungs', 'chamber-pill-shield', 'chamber-pill-sync', 'bg-white', 'text-slate-700');
+        if (!state.arcadeActive && c === name) {
+          btn.classList.add(pillClasses[c]);
+        } else {
+          btn.classList.add('bg-white', 'text-slate-700');
+        }
+      });
+
+      // Toggle chamber control panels
+      document.getElementById('activityCard').classList.toggle('hidden', name === 'shield');
+      document.getElementById('controlsHeart').classList.toggle('hidden', name !== 'heart');
+      document.getElementById('controlsLungs').classList.toggle('hidden', name !== 'lungs');
+      document.getElementById('controlsShield').classList.toggle('hidden', name !== 'shield');
+      document.getElementById('controlsSync').classList.toggle('hidden', name !== 'sync');
+
+      // Default camera angle per chamber
+      if (name === 'heart') {
+        glideCameraTo(new THREE.Vector3(0.3, 1.1, 8.8), new THREE.Vector3(0.25, 0.1, 0));
+        if (!state.arcadeActive) setSecretCard('heart_all');
+      } else if (name === 'lungs') {
+        glideCameraTo(new THREE.Vector3(0, 0.9, 9.2), new THREE.Vector3(0, -0.1, 0));
+        if (!state.arcadeActive) setSecretCard('lungs_auto');
+      } else if (name === 'shield') {
+        glideCameraTo(new THREE.Vector3(0, 2.5, 9.6), new THREE.Vector3(0, -0.35, 0));
+        if (!state.arcadeActive) setSecretCard('shield_intro');
+      } else {
+        glideCameraTo(new THREE.Vector3(0, 1.1, 8.9), new THREE.Vector3(0, -0.15, 0));
+        if (!state.arcadeActive) setSecretCard('sync_intro');
+      }
+
+      updateChamberHud();
+    }
+
+    // =========================================================================
+    // 10. MEDICAL DIAGNOSTIC ARCADE (8 CASES • STRICT ANTI-SPOILER)
+    // =========================================================================
+    function startArcadeMode(caseIdx) {
+      state.arcadeActive = true;
+      if (typeof caseIdx === 'number') {
+        state.currentCaseIndex = caseIdx;
+      }
+      document.getElementById('sandboxControlsWrapper').classList.add('hidden');
+      document.getElementById('arcadePanel').classList.remove('hidden');
+      document.getElementById('arcadeSummaryBox').classList.add('hidden');
+      document.getElementById('btnArcadeMode').classList.add('ring-2', 'ring-slate-900');
+      document.getElementById('lowerExplorerSection')?.classList.toggle('hidden', true);
+
+      loadArcadeCase(state.currentCaseIndex);
+    }
+
+    function exitArcadeMode() {
+      state.arcadeActive = false;
+      state.proofHighlight = null;
+      state.shields = { skin: true, mucus: true, acid: true, soap: true, net: true };
+      syncShieldButtonsUI();
+      document.getElementById('arcadePanel').classList.add('hidden');
+      document.getElementById('sandboxControlsWrapper').classList.remove('hidden');
+      document.getElementById('btnArcadeMode').classList.remove('ring-2', 'ring-slate-900');
+      document.getElementById('lowerExplorerSection')?.classList.toggle('hidden', false);
+      updateChamberHud();
+      updateActivityUI(state.bpm);
+    }
+
+    function loadArcadeCase(idx) {
+      state.currentCaseIndex = idx;
+      state.answeredCurrent = false;
+      state.selectedOption = -1;
+      state.proofHighlight = null;
+
+      const c = DIAGNOSTIC_CASES[idx];
+      switchChamber(c.chamber, true);
+
+      // Clear active projectiles on Shield chamber for clean anti-spoiler start
+      while (shieldRig.projectiles.length > 0) {
+        const p = shieldRig.projectiles.pop();
+        chamberGroups.shield.remove(p.mesh);
+      }
+
+      // Reset all shields visually ON (uniform, neutral) before answer
+      state.shields = { skin: true, mucus: true, acid: true, soap: true, net: true };
+      syncShieldButtonsUI();
+
+      // Update Arcade Card UI
+      document.getElementById('arcadeCaseBadge').textContent = 'Case ' + (idx + 1) + ' of ' + DIAGNOSTIC_CASES.length;
+      document.getElementById('arcadeCaseTitle').textContent = c.title;
+      document.getElementById('arcadeTopicTag').textContent = c.topic;
+      document.getElementById('arcadeQuestionText').textContent = c.question;
+
+      const fb = document.getElementById('arcadeFeedbackBox');
+      fb.classList.add('hidden');
+      document.getElementById('btnReplayProof').classList.add('hidden');
+      document.getElementById('btnNextCase').classList.add('hidden');
+
+      renderArcadeDots();
+
+      const optContainer = document.getElementById('arcadeOptions');
+      optContainer.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      c.options.forEach(function (optText, i) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'arcade-opt w-full text-left tactile-btn px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-semibold bg-white text-slate-800 border-2 border-slate-200 hover:border-amber-400 flex items-start gap-2.5';
+        btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">' + letters[i] + '</span><span>' + optText + '</span>';
+        btn.addEventListener('click', function () {
+          submitArcadeAnswer(i);
+        });
+        optContainer.appendChild(btn);
+      });
+
+      updateChamberHud();
+      updateActivityUI(state.bpm);
+    }
+
+    function submitArcadeAnswer(choiceIdx) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      state.selectedOption = choiceIdx;
+
+      const c = DIAGNOSTIC_CASES[state.currentCaseIndex];
+      const isCorrect = (choiceIdx === c.correct);
+      state.caseResults[state.currentCaseIndex] = isCorrect;
+      state.proofHighlight = c.proofKey;
+
+      if (isCorrect) playSuccessChime();
+      else playWrongTone();
+
+      // Style option buttons
+      const btns = document.querySelectorAll('.arcade-opt');
+      btns.forEach(function (b, i) {
+        b.disabled = true;
+        b.classList.remove('hover:border-amber-400', 'bg-white', 'border-slate-200');
+        if (i === c.correct) {
+          b.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-950');
+        } else if (i === choiceIdx && !isCorrect) {
+          b.classList.add('bg-rose-50', 'border-rose-500', 'text-rose-950');
+        } else {
+          b.classList.add('bg-slate-50', 'border-slate-200', 'opacity-60');
+        }
+      });
+
+      // Reveal feedback
+      const fb = document.getElementById('arcadeFeedbackBox');
+      fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-950', 'bg-rose-50', 'border-rose-300', 'text-rose-950');
+      if (isCorrect) {
+        fb.classList.add('bg-emerald-50', 'border', 'border-emerald-300', 'text-emerald-950');
+        fb.innerHTML = '<strong>✅ Correct Diagnosis!</strong> ' + c.explanation + '<br /><span class="text-sky-700 font-bold">🎬 Look at the 3D Stage — live proof unlocked!</span>';
+      } else {
+        fb.classList.add('bg-rose-50', 'border', 'border-rose-300', 'text-rose-950');
+        fb.innerHTML = '<strong>❌ Not quite — check the 3D Proof!</strong> ' + c.explanation;
+      }
+
+      document.getElementById('btnReplayProof').classList.remove('hidden');
+      const nextBtn = document.getElementById('btnNextCase');
+      nextBtn.classList.remove('hidden');
+      nextBtn.textContent = (state.currentCaseIndex < DIAGNOSTIC_CASES.length - 1) ? 'Next Case ➔' : 'View Final Report 🏆';
+
+      updateScoreDisplays();
+      renderArcadeDots();
+      renderCaseBoard();
+      updateChamberHud();
+
+      // Trigger the unlocked 3D proof animation!
+      trigger3DProof(c.proofKey);
+    }
+
+    function trigger3DProof(proofKey) {
+      if (proofKey === 'arteries') {
+        glideCameraTo(new THREE.Vector3(0.4, 2.3, 6.2), new THREE.Vector3(0.4, 1.5, 0));
+      } else if (proofKey === 'capillaries') {
+        glideCameraTo(new THREE.Vector3(3.1, 0.6, 4.8), new THREE.Vector3(2.85, 0.05, 0));
+      } else if (proofKey === 'inhale') {
+        playBreathWhoosh(true);
+        glideCameraTo(new THREE.Vector3(0.4, -0.4, 7.6), new THREE.Vector3(0.2, -0.8, 0));
+      } else if (proofKey === 'sprint_sync') {
+        updateActivityUI(148, 'Sprint');
+        glideCameraTo(new THREE.Vector3(0, 1.0, 8.2), new THREE.Vector3(0, -0.15, 0));
+      } else if (proofKey === 'virus_id') {
+        glideCameraTo(new THREE.Vector3(0, 3.2, 8.2), new THREE.Vector3(0, 1.6, 0));
+      } else if (proofKey === 'mucus_trap') {
+        glideCameraTo(new THREE.Vector3(0, 2.4, 6.8), new THREE.Vector3(0, 0.9, 0));
+        spawnSinglePathogen('virus');
+        setTimeout(function () { spawnSinglePathogen('virus'); }, 350);
+      } else if (proofKey === 'stomach_acid') {
+        glideCameraTo(new THREE.Vector3(0, -0.4, 6.8), new THREE.Vector3(0, -1.7, 0));
+        state.shields.skin = false;
+        state.shields.soap = false;
+        spawnSinglePathogen('bacteria');
+        setTimeout(function () { spawnSinglePathogen('bacteria'); }, 350);
+      } else if (proofKey === 'mosquito_net') {
+        glideCameraTo(new THREE.Vector3(0, 2.4, 9.2), new THREE.Vector3(0, 0.2, 0));
+        spawnSinglePathogen('parasite');
+        setTimeout(function () { spawnSinglePathogen('parasite'); }, 320);
+      }
+    }
+
+    function showArcadeSummary() {
+      const score = state.caseResults.filter(function (r) { return r === true; }).length;
+      document.getElementById('arcadeSummaryBox').classList.remove('hidden');
+      document.getElementById('arcadeFinalScoreText').textContent = 'Final Score: ' + score + ' / 8 Diagnostic Cases Solved!';
+      const note = score >= 7
+        ? 'Outstanding Stage 6 Scientist! You mastered Circulatory, Respiratory, and Body Defence systems!'
+        : (score >= 5
+          ? 'Great effort! Replay any missed cases in the 3D chambers to lock in every Science Secret.'
+          : 'Good practice run! Explore each 3D chamber in Free-Play mode, then take the Diagnostic Arcade again.');
+      document.getElementById('arcadeFinalNote').textContent = note;
+      playSuccessChime();
+    }
+
+    function updateScoreDisplays() {
+      const score = state.caseResults.filter(function (r) { return r === true; }).length;
+      document.getElementById('headerScoreText').textContent = 'Arcade: ' + score + ' / 8';
+    }
+
+    function renderArcadeDots() {
+      const el = document.getElementById('arcadeDots');
+      el.innerHTML = '';
+      DIAGNOSTIC_CASES.forEach(function (c, i) {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.title = 'Case ' + (i + 1);
+        let cls = 'h-2.5 flex-1 rounded-full transition ';
+        if (state.caseResults[i] === true) cls += 'bg-emerald-500';
+        else if (state.caseResults[i] === false) cls += 'bg-rose-400';
+        else if (i === state.currentCaseIndex) cls += 'bg-amber-500';
+        else cls += 'bg-slate-200';
+        dot.className = cls;
+        dot.addEventListener('click', function () {
+          loadArcadeCase(i);
+        });
+        el.appendChild(dot);
+      });
+    }
+
+    function renderCaseBoard() {
+      const grid = document.getElementById('caseBoardGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      DIAGNOSTIC_CASES.forEach(function (c, i) {
+        const res = state.caseResults[i];
+        const statusBadge = res === true
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ Solved</span>'
+          : (res === false
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">↺ Retry</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">🔒 Unopened</span>');
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'tactile-btn text-left rounded-2xl bg-white border border-slate-200 hover:border-amber-400 p-3.5 space-y-1.5';
+        card.innerHTML =
+          '<div class="flex items-center justify-between gap-1">' +
+          '<span class="text-xs font-bold text-amber-700">Case ' + (i + 1) + '</span>' + statusBadge +
+          '</div>' +
+          '<div class="font-display font-bold text-sm text-slate-900">' + c.title + '</div>' +
+          '<div class="text-[11px] text-slate-500 font-medium">' + c.topic + '</div>';
+        card.addEventListener('click', function () {
+          playClickPop();
+          startArcadeMode(i);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 11. FAIR TEST LOG & SHIELD UI HELPERS
+    // =========================================================================
+    function renderFairTestLog() {
+      const box = document.getElementById('fairTestLogContainer');
+      if (!box) return;
+      if (state.fairTestLogs.length === 0) {
+        box.innerHTML = '<div class="col-span-full text-xs text-violet-700 italic">No readings logged yet. Click "+ Record Current Activity" to start your fair test!</div>';
+        return;
+      }
+      box.innerHTML = '';
+      state.fairTestLogs.forEach(function (entry) {
+        const pct = Math.min(100, Math.round((entry.bpm / 160) * 100));
+        const card = document.createElement('div');
+        card.className = 'rounded-xl bg-white border border-violet-200 p-3 space-y-1.5 shadow-sm';
+        card.innerHTML =
+          '<div class="font-bold text-xs text-slate-900">' + entry.label + '</div>' +
+          '<div class="flex justify-between text-xs font-semibold text-rose-700"><span>❤️ Pulse</span><span>' + entry.bpm + ' bpm</span></div>' +
+          '<div class="w-full h-2 rounded-full bg-rose-100 overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width:' + pct + '%"></div></div>' +
+          '<div class="flex justify-between text-xs font-semibold text-sky-700"><span>🫁 Breaths</span><span>' + entry.breaths + ' /min</span></div>';
+        box.appendChild(card);
+      });
+    }
+
+    function logCurrentFairTest() {
+      playClickPop();
+      const breaths = calcBreathsPerMin(state.bpm);
+      state.fairTestLogs.push({
+        label: state.activityLabel + ' (#' + (state.fairTestLogs.length + 1) + ')',
+        bpm: state.bpm,
+        breaths: breaths
+      });
+      if (state.fairTestLogs.length > 8) state.fairTestLogs.shift();
+      renderFairTestLog();
+      setSecretCard(null, {
+        icon: '📊',
+        title: 'Fair Test Reading Logged!',
+        body: 'Recorded <strong>' + state.activityLabel + '</strong>: Pulse <strong>' + state.bpm + ' bpm</strong> and Breathing <strong>' + breaths + ' breaths/min</strong>. Open the "Compare &amp; Fair Test Log" tab below to inspect your pattern!'
+      });
+    }
+
+    function syncShieldButtonsUI() {
+      document.querySelectorAll('.shield-toggle').forEach(function (btn) {
+        const key = btn.getAttribute('data-shield');
+        const isOn = !!state.shields[key];
+        btn.querySelector('.shield-state').textContent = isOn ? 'ON' : 'OFF';
+        btn.style.opacity = isOn ? '1' : '0.48';
+      });
+    }
+
+    // =========================================================================
+    // 12. EVENT LISTENERS
+    // =========================================================================
+    function bindEvents() {
+      // Chamber Switchers
+      document.querySelectorAll('.chamber-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          switchChamber(btn.getAttribute('data-chamber'), false);
+        });
+      });
+
+      // Jump links from lower Explore tab
+      document.querySelectorAll('.jump-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          switchChamber(btn.getAttribute('data-jump'), false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Audio Toggles
+      document.getElementById('btnMuteToggle').addEventListener('click', function () {
+        sfxMuted = !sfxMuted;
+        document.getElementById('muteIcon').textContent = sfxMuted ? '🔇' : '🔊';
+        document.getElementById('muteLabel').textContent = sfxMuted ? 'Muted' : 'SFX On';
+        if (!sfxMuted) playClickPop();
+      });
+
+      document.getElementById('btnHeartbeatSfx').addEventListener('click', function () {
+        heartbeatSfxOn = !heartbeatSfxOn;
+        document.getElementById('heartSfxLabel').textContent = heartbeatSfxOn ? 'Pulse Audio: On' : 'Pulse Audio: Off';
+        this.classList.toggle('bg-rose-600', heartbeatSfxOn);
+        this.classList.toggle('text-white', heartbeatSfxOn);
+        this.classList.toggle('bg-rose-50', !heartbeatSfxOn);
+        this.classList.toggle('text-rose-700', !heartbeatSfxOn);
+        if (heartbeatSfxOn) playHeartbeatThump();
+      });
+
+      // Camera View Presets
+      document.querySelectorAll('.cam-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          const mode = btn.getAttribute('data-cam');
+          if (mode === 'front') glideCameraTo(new THREE.Vector3(0, 0.2, 9.2), new THREE.Vector3(0, 0.1, 0));
+          else if (mode === 'top') glideCameraTo(new THREE.Vector3(0, 8.8, 2.2), new THREE.Vector3(0, 0, 0));
+          else if (mode === 'orbit') glideCameraTo(new THREE.Vector3(4.2, 2.4, 8.2), new THREE.Vector3(0, 0.1, 0));
+          else switchChamber(state.chamber, state.arcadeActive);
+        });
+      });
+
+      // Activity Intensity Presets & Slider
+      document.querySelectorAll('.activity-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          updateActivityUI(Number(btn.getAttribute('data-bpm')), btn.getAttribute('data-label'));
+        });
+      });
+
+      document.getElementById('bpmSlider').addEventListener('input', function () {
+        updateActivityUI(Number(this.value));
+      });
+
+      // Heart Vessel Focus Buttons
+      document.querySelectorAll('.vessel-focus-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          const v = btn.getAttribute('data-vessel');
+          state.vesselFocus = v;
+          document.querySelectorAll('.vessel-focus-btn').forEach(function (b) {
+            const active = b.getAttribute('data-vessel') === v;
+            b.className = 'vessel-focus-btn tactile-btn py-2 px-3 rounded-xl text-xs font-bold border ' +
+              (active ? 'bg-rose-600 text-white border-rose-700' : 'bg-white text-slate-700 border-slate-200');
+          });
+          setSecretCard('heart_' + v);
+          if (v === 'arteries') glideCameraTo(new THREE.Vector3(0.4, 2.2, 6.8), new THREE.Vector3(0.4, 1.3, 0));
+          else if (v === 'capillaries') glideCameraTo(new THREE.Vector3(3.1, 0.6, 5.2), new THREE.Vector3(2.85, 0.05, 0));
+          else if (v === 'veins') glideCameraTo(new THREE.Vector3(0.2, -1.6, 7.2), new THREE.Vector3(0.2, -1.0, 0));
+          else glideCameraTo(new THREE.Vector3(0.3, 1.1, 8.8), new THREE.Vector3(0.25, 0.1, 0));
+        });
+      });
+
+      document.getElementById('btnToggleGasTransfer').addEventListener('click', function () {
+        playClickPop();
+        state.showGasTransfer = !state.showGasTransfer;
+        this.textContent = '✨ O₂ / CO₂ Orbs: ' + (state.showGasTransfer ? 'ON' : 'OFF');
+      });
+
+      document.getElementById('btnToggleMuscle').addEventListener('click', function () {
+        playClickPop();
+        state.showMuscle = !state.showMuscle;
+        this.textContent = '💪 Muscle Block: ' + (state.showMuscle ? 'ON' : 'OFF');
+      });
+
+      // Lungs & Diaphragm Controls
+      document.getElementById('btnBreathAuto').addEventListener('click', function () {
+        playClickPop();
+        state.breathAuto = true;
+        document.getElementById('manualDiaphragmBox').classList.add('hidden');
+        this.className = 'tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white border border-sky-700';
+        document.getElementById('btnBreathManual').className = 'tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+        setSecretCard('lungs_auto');
+      });
+
+      document.getElementById('btnBreathManual').addEventListener('click', function () {
+        playClickPop();
+        state.breathAuto = false;
+        document.getElementById('manualDiaphragmBox').classList.remove('hidden');
+        this.className = 'tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white border border-sky-700';
+        document.getElementById('btnBreathAuto').className = 'tactile-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+      });
+
+      document.getElementById('diaphragmSlider').addEventListener('input', function () {
+        state.manualDiaphragm = Number(this.value) / 100;
+        const isIn = state.manualDiaphragm >= 0.5;
+        updateBreathBadge(isIn);
+        setSecretCard(isIn ? 'lungs_inhale' : 'lungs_exhale');
+      });
+
+      document.getElementById('btnQuickInhale').addEventListener('click', function () {
+        playBreathWhoosh(true);
+        state.manualDiaphragm = 1;
+        document.getElementById('diaphragmSlider').value = 100;
+        updateBreathBadge(true);
+        setSecretCard('lungs_inhale');
+      });
+
+      document.getElementById('btnQuickExhale').addEventListener('click', function () {
+        playBreathWhoosh(false);
+        state.manualDiaphragm = 0;
+        document.getElementById('diaphragmSlider').value = 0;
+        updateBreathBadge(false);
+        setSecretCard('lungs_exhale');
+      });
+
+      document.getElementById('btnToggleRibs').addEventListener('click', function () {
+        playClickPop();
+        state.showRibs = !state.showRibs;
+        this.textContent = '🦴 Ribcage: ' + (state.showRibs ? 'ON' : 'OFF');
+      });
+
+      document.getElementById('btnToggleLungGases').addEventListener('click', function () {
+        playClickPop();
+        state.showLungGases = !state.showLungGases;
+        this.textContent = '🫧 O₂ / CO₂ Flow: ' + (state.showLungGases ? 'ON' : 'OFF');
+      });
+
+      // Shield Fortress Controls
+      document.querySelectorAll('.shield-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          const key = btn.getAttribute('data-shield');
+          state.shields[key] = !state.shields[key];
+          syncShieldButtonsUI();
+        });
+      });
+
+      document.querySelectorAll('.launch-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          spawnPathogenWave(btn.getAttribute('data-launch'));
+        });
+      });
+
+      // Fair Test Loggers
+      document.getElementById('btnLogFairTest').addEventListener('click', logCurrentFairTest);
+      document.getElementById('btnLogFromTable').addEventListener('click', logCurrentFairTest);
+      document.getElementById('btnClearLog').addEventListener('click', function () {
+        playClickPop();
+        state.fairTestLogs = [];
+        renderFairTestLog();
+      });
+
+      // Arcade Buttons
+      document.getElementById('btnArcadeMode').addEventListener('click', function () {
+        playClickPop();
+        if (state.arcadeActive) {
+          exitArcadeMode();
+        } else {
+          startArcadeMode(state.currentCaseIndex);
+        }
+      });
+
+      document.getElementById('btnLaunchArcadeBoard').addEventListener('click', function () {
+        playClickPop();
+        startArcadeMode(state.currentCaseIndex);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.getElementById('btnExitArcade').addEventListener('click', function () {
+        playClickPop();
+        exitArcadeMode();
+      });
+
+      document.getElementById('btnReplayProof').addEventListener('click', function () {
+        playClickPop();
+        const c = DIAGNOSTIC_CASES[state.currentCaseIndex];
+        trigger3DProof(c.proofKey);
+      });
+
+      document.getElementById('btnNextCase').addEventListener('click', function () {
+        playClickPop();
+        if (state.currentCaseIndex < DIAGNOSTIC_CASES.length - 1) {
+          loadArcadeCase(state.currentCaseIndex + 1);
+        } else {
+          showArcadeSummary();
+        }
+      });
+
+      document.getElementById('btnRestartArcade').addEventListener('click', function () {
+        playClickPop();
+        state.caseResults = new Array(8).fill(null);
+        updateScoreDisplays();
+        renderCaseBoard();
+        document.getElementById('arcadeSummaryBox').classList.add('hidden');
+        loadArcadeCase(0);
+      });
+
+      document.getElementById('btnReturnSandbox').addEventListener('click', function () {
+        playClickPop();
+        exitArcadeMode();
+      });
+
+      // Lower Explorer Tabs
+      document.querySelectorAll('.lower-tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playClickPop();
+          const t = btn.getAttribute('data-lowertab');
+          document.querySelectorAll('.lower-tab-btn').forEach(function (b) {
+            const active = b.getAttribute('data-lowertab') === t;
+            b.classList.toggle('lower-tab-active', active);
+            b.classList.toggle('bg-slate-100', !active);
+            b.classList.toggle('text-slate-700', !active);
+          });
+          document.getElementById('lowerTabExplore').classList.toggle('hidden', t !== 'explore');
+          document.getElementById('lowerTabCompare').classList.toggle('hidden', t !== 'compare');
+          document.getElementById('lowerTabArcade').classList.toggle('hidden', t !== 'arcade');
+        });
+      });
+    }
+
+    // =========================================================================
+    // 13. BOOTSTRAP
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function () {
+      bindEvents();
+      renderFairTestLog();
+      renderCaseBoard();
+      updateActivityUI(72, 'Rest');
+      if (initThree()) {
+        switchChamber('heart', false);
+        animate();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
