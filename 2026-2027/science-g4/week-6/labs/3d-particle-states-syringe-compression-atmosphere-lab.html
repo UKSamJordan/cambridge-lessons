@@ -1,0 +1,4031 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Particle States, Syringe Compression &amp; Atmosphere Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls (with built-in pointer-capture fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 48%, #ecfdf5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Syringe Plunger Slider */
+    input[type="range"].plunger-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #6366f1 55%, #ec4899 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].plunger-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #4f46e5;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].plunger-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    input[type="range"].plunger-slider.locked-slider {
+      background: linear-gradient(90deg, #cbd5e1 0%, #94a3b8 100%);
+    }
+    input[type="range"].plunger-slider.locked-slider::-webkit-slider-thumb {
+      border-color: #e11d48;
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #e0e7ff 0%, #bae6fd 52%, #dbeafe 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.88), 0 18px 38px -12px rgba(79, 70, 229, 0.24);
+      touch-action: none;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+    #stage-container.space-sky {
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 62%, #020617 100%);
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 430px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .chamber-pill-active {
+      background: linear-gradient(135deg, #4f46e5, #0284c7);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.34);
+    }
+    .chamber-pill-arcade-active {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.34);
+    }
+    .chamber-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    @keyframes shakeLock {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .shake-lock {
+      animation: shakeLock 0.24s ease-in-out 2;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-indigo-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden shrink-0">
+          <img src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+               alt="School Logo"
+               class="w-full h-full object-contain p-1"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <div class="hidden w-full h-full items-center justify-center bg-gradient-to-br from-indigo-500 to-sky-500 text-white text-xl" aria-hidden="true">💨</div>
+        </div>
+        <div>
+          <div id="hdr-badges-row" class="flex items-center gap-2 flex-wrap">
+            <span id="hdr-unit-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-indigo-100 text-indigo-900 border border-indigo-200">
+              Stage 5 Science • Unit 3.1 Gases &amp; Atmosphere
+            </span>
+            <span id="hdr-mode-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-200">
+              3D Particles, Compression &amp; Clean-Air Lab
+            </span>
+          </div>
+          <h1 id="hdr-title" class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Particle States, Syringe Compression &amp; Atmosphere Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Bilingual EN / VN Toggle with Inline SVG Flags -->
+        <button id="btn-lang" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-indigo-200"
+          aria-label="Switch language between English and Vietnamese">
+          <span id="lang-flag-wrap" class="inline-flex items-center">
+            <svg class="w-5 h-3.5 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 36" aria-hidden="true">
+              <rect width="60" height="36" fill="#012169"/>
+              <path d="M0,0 L60,36 M60,0 L0,36" stroke="#ffffff" stroke-width="7"/>
+              <path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="3.5"/>
+              <path d="M30,0 V36 M0,18 H60" stroke="#ffffff" stroke-width="11"/>
+              <path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6.5"/>
+            </svg>
+          </span>
+          <span id="lang-label">EN</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- Arcade Launcher -->
+        <button id="btn-arcade-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span aria-hidden="true">🎮</span>
+          <span id="arcade-toggle-text">Atmosphere Arcade</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/8</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-MODE CHAMBER SWITCHER (STRICTLY HIDDEN during Arcade Mode to prevent spoilers) -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-chamber-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky chamber-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">⚛️</span>
+        <div class="min-w-0">
+          <div id="m1-tab-title" class="font-display font-bold text-sm leading-tight">1. Particle States</div>
+          <div id="m1-tab-sub" class="text-[11px] opacity-90 truncate">Solid, Liquid, Gas &amp; 5 Gases</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">💉</span>
+        <div class="min-w-0">
+          <div id="m2-tab-title" class="font-display font-bold text-sm leading-tight">2. Sealed Syringe</div>
+          <div id="m2-tab-sub" class="text-[11px] opacity-80 truncate">Sand vs Water vs Air Test</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🌍</span>
+        <div class="min-w-0">
+          <div id="m3-tab-title" class="font-display font-bold text-sm leading-tight">3. Earth &amp; Hanoi Air</div>
+          <div id="m3-tab-sub" class="text-[11px] opacity-80 truncate">78% N₂, 21% O₂ &amp; Clean Tech</div>
+        </div>
+      </button>
+
+      <button id="tab-chamber-4" type="button" data-chamber="arcade"
+        class="chamber-btn btn-chunky chamber-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🏆</span>
+        <div class="min-w-0">
+          <div id="m4-tab-title" class="font-display font-bold text-sm leading-tight">4. 8-Round Arcade</div>
+          <div id="m4-tab-sub" class="text-[11px] opacity-80 truncate">Anti-Spoiler 3D Challenge</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (STRICTLY HIDDEN whenever state.arcadeActive || state.mode === 'arcade') -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon" aria-hidden="true">⚛️</span>
+                <span id="hud-primary-text">Gas • Oxygen (O₂)</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-indigo-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Far Apart • Fills Whole Cube</span>
+              </div>
+            </div>
+
+            <!-- Neutral Arcade Lock Pill (Shown ONLY during Arcade) -->
+            <div id="hud-arcade-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span aria-hidden="true">🔒</span>
+              <span id="hud-arcade-lock-text">Lab Scan Active • Inspect 3D Model</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">3D</button>
+              <button type="button" data-cam="side" id="cam-btn-side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Side</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-indigo-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2" aria-hidden="true">⚛️</div>
+            <h3 id="webgl-err-title" class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p id="webgl-err-body" class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Caption & Legend Strip (STRICTLY HIDDEN during Arcade!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-indigo-700">Tip: Drag to spin the 3D model from any angle!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 8-ROUND ARCADE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (STRICTLY HIDDEN during Arcade!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: 3D PARTICLE STATE CHAMBER + 5 ROOM-TEMP GASES -->
+          <div id="controls-chamber-1" class="bg-white rounded-3xl p-5 border-2 border-indigo-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">⚛️</span>
+                <span id="c1-heading-text">Particle State Chamber</span>
+              </h2>
+              <span id="c1-state-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-xs sm:text-sm border border-sky-200 shrink-0">
+                Gas State
+              </span>
+            </div>
+
+            <!-- Solid / Liquid / Gas Switcher -->
+            <div>
+              <div id="c1-state-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Choose a State of Matter (5Cm.01)
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-state="solid" class="m1-state-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">🧊</div>
+                  <div id="c1-st-solid">Solid</div>
+                  <div id="c1-st-solid-sub" class="text-[10px] opacity-80 font-normal">3×3×3 Lattice</div>
+                </button>
+                <button type="button" data-state="liquid" class="m1-state-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">💧</div>
+                  <div id="c1-st-liquid">Liquid</div>
+                  <div id="c1-st-liquid-sub" class="text-[10px] opacity-80 font-normal">Close &amp; Sliding</div>
+                </button>
+                <button type="button" data-state="gas" class="m1-state-btn btn-chunky py-2.5 px-2 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">💨</div>
+                  <div id="c1-st-gas">Gas</div>
+                  <div id="c1-st-gas-sub" class="text-[10px] opacity-90 font-normal">Far &amp; Zooming</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 5 Room-Temperature Gases Selector (5Cm.02) -->
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span id="c1-gas-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  5 Room-Temperature Gases (5Cm.02)
+                </span>
+                <span id="c1-gas-formula" class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 font-mono font-bold text-xs">O₂</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                <button type="button" data-gas="oxygen" class="m1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-sky-600 text-white border-2 border-sky-600 font-bold text-xs text-left">
+                  <div id="c1-g-o2">Oxygen</div>
+                  <div class="text-[10px] opacity-90 font-mono">O₂</div>
+                </button>
+                <button type="button" data-gas="co2" class="m1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div id="c1-g-co2">Carbon Dioxide</div>
+                  <div class="text-[10px] opacity-80 font-mono">CO₂</div>
+                </button>
+                <button type="button" data-gas="vapour" class="m1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div id="c1-g-h2o">Water Vapour</div>
+                  <div class="text-[10px] opacity-80 font-mono">H₂O (gas)</div>
+                </button>
+                <button type="button" data-gas="nitrogen" class="m1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div id="c1-g-n2">Nitrogen</div>
+                  <div class="text-[10px] opacity-80 font-mono">N₂</div>
+                </button>
+                <button type="button" data-gas="hydrogen" class="m1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-bold text-xs text-left col-span-2 sm:col-span-2">
+                  <div id="c1-g-h2">Hydrogen</div>
+                  <div id="c1-g-h2-sub" class="text-[10px] opacity-80 font-mono">H₂ • Lightest Gas</div>
+                </button>
+              </div>
+              <div id="c1-gas-fact" class="text-xs text-slate-700 bg-white rounded-xl p-2.5 border border-slate-200 leading-snug">
+                <strong>Oxygen (O₂):</strong> An invisible gas at room temperature (~21% of air) needed by humans and animals to breathe!
+              </div>
+            </div>
+
+            <!-- Live Particle Properties Readout + Slow-Mo Toggle -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-2">
+                <div id="c1-p-pack-k" class="text-[10px] font-bold uppercase text-indigo-700">Spacing</div>
+                <div id="c1-p-pack-v" class="font-display font-bold text-xs text-slate-900 mt-0.5">Far Apart</div>
+              </div>
+              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-2">
+                <div id="c1-p-move-k" class="text-[10px] font-bold uppercase text-sky-700">Movement</div>
+                <div id="c1-p-move-v" class="font-display font-bold text-xs text-slate-900 mt-0.5">Fast All Ways</div>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-2">
+                <div id="c1-p-size-k" class="text-[10px] font-bold uppercase text-emerald-700">27 Spheres</div>
+                <div id="c1-p-size-v" class="font-display font-bold text-xs text-slate-900 mt-0.5">Same Size</div>
+              </div>
+            </div>
+
+            <button id="btn-m1-slowmo" type="button"
+              class="w-full btn-chunky py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-xs flex items-center justify-center gap-2">
+              <span aria-hidden="true">⏱️</span>
+              <span id="c1-slowmo-text">Toggle Slow-Motion Particle View (1× Speed)</span>
+            </button>
+          </div>
+
+          <!-- MODE 2 CONTROLS: 3D SEALED SYRINGE COMPRESSION BENCH -->
+          <div id="controls-chamber-2" class="hidden bg-white rounded-3xl p-5 border-2 border-sky-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">💉</span>
+                <span id="c2-heading-text">Sealed Syringe Bench</span>
+              </h2>
+              <span id="c2-comp-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-xs sm:text-sm border border-sky-200 shrink-0">
+                0% Compressed
+              </span>
+            </div>
+
+            <!-- Sample Selector: Solid (Sand) vs Liquid (Water) vs Gas (Air) -->
+            <div>
+              <div id="c2-mat-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Fill Sealed Syringe (60 mL Baseline)
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-syr="sand" class="m2-syr-btn btn-chunky py-2.5 px-2 rounded-2xl bg-amber-50 text-amber-950 border-2 border-amber-200 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">🏖️</div>
+                  <div id="c2-m-sand">Solid (Sand)</div>
+                  <div id="c2-m-sand-sub" class="text-[10px] opacity-80 font-normal">Locks at 0%</div>
+                </button>
+                <button type="button" data-syr="water" class="m2-syr-btn btn-chunky py-2.5 px-2 rounded-2xl bg-sky-50 text-sky-950 border-2 border-sky-200 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">💧</div>
+                  <div id="c2-m-water">Liquid (Water)</div>
+                  <div id="c2-m-water-sub" class="text-[10px] opacity-80 font-normal">Locks at 0%</div>
+                </button>
+                <button type="button" data-syr="air" class="m2-syr-btn btn-chunky py-2.5 px-2 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-center">
+                  <div class="text-lg mb-0.5" aria-hidden="true">💨</div>
+                  <div id="c2-m-air">Gas (Air)</div>
+                  <div id="c2-m-air-sub" class="text-[10px] opacity-90 font-normal">Up to 65%!</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Interactive Push Plunger Slider -->
+            <div id="c2-slider-box" class="rounded-2xl bg-slate-50 border-2 border-slate-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <label for="m2-plunger-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">👇</span>
+                  <span id="c2-slider-lbl">Push Plunger Down</span>
+                </label>
+                <span id="c2-vol-val" class="px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 font-mono font-bold text-xs">60 mL (0%)</span>
+              </div>
+              <input id="m2-plunger-slider" type="range" min="0" max="65" step="1" value="0" class="plunger-slider" />
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-push="0" class="m2-push-btn btn-chunky py-1.5 px-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 border border-slate-300 font-bold text-[11px]">
+                  <span id="c2-p-0">Release (0%)</span>
+                </button>
+                <button type="button" data-push="35" class="m2-push-btn btn-chunky py-1.5 px-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-[11px]">
+                  <span id="c2-p-35">Push Half (35%)</span>
+                </button>
+                <button type="button" data-push="65" class="m2-push-btn btn-chunky py-1.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600 font-bold text-[11px]">
+                  <span id="c2-p-65">Max Push (65%)</span>
+                </button>
+              </div>
+              <div id="c2-lock-alert" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs font-bold text-rose-800">
+                🔒 Plunger Locked at 0%! Particles are already packed with no big empty gaps!
+              </div>
+            </div>
+
+            <!-- Particle Conservation Proof Panel -->
+            <div class="bg-slate-900 text-sky-100 rounded-2xl p-3.5 border-2 border-slate-700 space-y-2">
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-800 rounded-xl p-2 border border-slate-700">
+                  <div id="c2-k-count" class="text-[10px] text-slate-400 font-bold uppercase">Particle Count</div>
+                  <div id="c2-v-count" class="font-mono font-bold text-emerald-300 text-sm">28 (Constant)</div>
+                </div>
+                <div class="bg-slate-800 rounded-xl p-2 border border-slate-700">
+                  <div id="c2-k-diam" class="text-[10px] text-slate-400 font-bold uppercase">Sphere Diameter</div>
+                  <div id="c2-v-diam" class="font-mono font-bold text-emerald-300 text-sm">100% Unchanged</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-xs font-bold pt-1">
+                <span id="c2-k-gap" class="text-slate-300">Empty Space Between Particles:</span>
+                <span id="c2-v-gap" class="text-cyan-300">Large Gaps</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div id="c2-gap-bar" class="h-full bg-gradient-to-r from-cyan-400 to-indigo-400 rounded-full transition-all duration-200" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: 3D EARTH ATMOSPHERE & HANOI CLEAN-AIR DOME -->
+          <div id="controls-chamber-3" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌍</span>
+                <span id="c3-heading-text">Earth Atmosphere &amp; Hanoi Air</span>
+              </h2>
+              <span id="c3-air-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs border border-emerald-200 shrink-0">
+                Clean-Air Tech ON
+              </span>
+            </div>
+
+            <!-- True Proportions Bar (~78% N2, ~21% O2, ~1% Other) -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-slate-700 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span id="c3-comp-title" class="text-sky-200">Earth's Atmosphere (100 Orbiting Spheres)</span>
+                <span class="text-[11px] text-slate-400 font-mono">5ESp.01</span>
+              </div>
+              <div class="w-full h-4 rounded-full overflow-hidden flex border border-slate-600">
+                <div class="bg-indigo-400 h-full" style="width: 78%;" title="Nitrogen ~78%"></div>
+                <div class="bg-sky-400 h-full" style="width: 21%;" title="Oxygen ~21%"></div>
+                <div class="bg-amber-400 h-full" style="width: 2%;" title="Other gases ~1%"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                <div class="flex items-center gap-1.5 text-indigo-200">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
+                  <span id="c3-leg-n2">~78% Nitrogen</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-sky-200">
+                  <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+                  <span id="c3-leg-o2">~21% Oxygen</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-amber-200">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                  <span id="c3-leg-oth">~1% Other (CO₂)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hanoi Clean-Air Tech Toggle (5ESp.03 & 5SIC.05) -->
+            <div>
+              <div id="c3-tech-lbl" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Hanoi Clean-Air Technology Toggle (5ESp.03 • 5SIC.05)
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-m3-polluted" type="button" data-air="polluted"
+                  class="m3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-slate-100 text-slate-800 border-2 border-slate-300 font-bold text-xs text-left">
+                  <div class="text-lg mb-0.5" aria-hidden="true">🏭</div>
+                  <div id="c3-pol-title">Petrol &amp; Smoke</div>
+                  <div id="c3-pol-sub" class="text-[10px] opacity-80 font-normal">Exhaust fumes + soot dust</div>
+                </button>
+                <button id="btn-m3-clean" type="button" data-air="clean"
+                  class="m3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs text-left">
+                  <div class="text-lg mb-0.5" aria-hidden="true">🚌</div>
+                  <div id="c3-cln-title">Hanoi Clean-Air Tech</div>
+                  <div id="c3-cln-sub" class="text-[10px] opacity-90 font-normal">Electric buses, solar &amp; trees</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Dot-Plot Air-Dust Counter (5TWSa.05) -->
+            <div class="rounded-2xl bg-slate-50 border-2 border-slate-200 p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span id="c3-dot-title" class="text-xs font-bold text-slate-800">
+                  📊 Live Dot-Plot: Air-Dust Specks per Card (5 Streets)
+                </span>
+                <span id="c3-dot-avg" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-mono font-bold text-xs">Avg: 4.4</span>
+              </div>
+              <svg id="dot-plot-svg" viewBox="0 0 320 124" class="w-full h-28 block bg-white rounded-xl border border-slate-200" role="img" aria-label="Dot plot comparing airborne dust particle counts across 5 Hanoi streets">
+                <!-- Baseline -->
+                <line x1="20" y1="88" x2="300" y2="88" stroke="#64748b" stroke-width="2" />
+                <!-- Scale ticks (0 to 25) -->
+                <g id="dot-plot-ticks" fill="#475569" font-size="9" font-weight="700" text-anchor="middle"></g>
+                <!-- Dynamic dots container -->
+                <g id="dot-plot-dots"></g>
+                <!-- X-axis caption -->
+                <text id="dot-plot-xlabel" x="160" y="117" fill="#334155" font-size="9.5" font-weight="700" text-anchor="middle">Dust Specks Trapped on Sticky Card (0 ➔ 25)</text>
+              </svg>
+              <button id="btn-m3-sample" type="button"
+                class="w-full btn-chunky py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                <span aria-hidden="true">🧪</span>
+                <span id="c3-sample-btn">Collect Fresh 5-Street Sticky-Card Sample</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (STRICTLY HIDDEN during Arcade!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-3xl p-5 border-2 border-indigo-200 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="secret-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-indigo-600 text-white">
+                  Science Secret
+                </span>
+                <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                  Why Do Gases Fill the Whole Container?
+                </h3>
+              </div>
+              <button id="btn-read-secret" type="button"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] flex items-center gap-1"
+                aria-label="Read Science Secret aloud">
+                <span aria-hidden="true">🗣️</span>
+                <span id="secret-listen-lbl">Listen</span>
+              </button>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Gas particles are far apart with big empty spaces between them, zooming quickly in every direction until they bounce off the walls!
+            </p>
+          </div>
+        </div>
+
+        <!-- MODE 4: 8-ROUND ANTI-SPOILER DIAGNOSTIC ARCADE PANEL (Replaces Sandbox Panel during Arcade!) -->
+        <div id="arcade-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="arcade-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Round 1 of 8
+              </span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+                <span aria-hidden="true">🏆</span>
+                <span id="arcade-panel-title">Gases &amp; Atmosphere Arcade</span>
+              </h2>
+            </div>
+            <div class="text-right">
+              <div id="arcade-score-lbl" class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="arcade-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 8</div>
+            </div>
+          </div>
+
+          <!-- 8 Progress Dots -->
+          <div id="arcade-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="arcade-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/85 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span aria-hidden="true">🔎</span>
+                <span id="arcade-clue-lbl">Lab Observation Clue</span>
+              </div>
+              <p id="arcade-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="arcade-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Shown only after submitting an answer) -->
+            <div id="arcade-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="arcade-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="arcade-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-arcade-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-arcade-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-display font-bold text-sm">
+                Next Challenge ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary (Post-Summary Locked) -->
+          <div id="arcade-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl" aria-hidden="true">🏆</div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Grand Atmosphere Scientist!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span id="summary-score-lbl" class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">8 / 8</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-arcade-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm">
+                🔁 Play Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm">
+                💨 Explore Free-Play Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE DURATION OF state.arcadeActive || state.mode === 'arcade') -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl border-2 border-slate-200 shadow-lg overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" id="lower-tab-explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🔬 Explore Unit 3.1 Key Ideas
+          </button>
+          <button type="button" data-tab="compare" id="lower-tab-compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            📊 Compare States, 5 Gases &amp; Atmosphere
+          </button>
+          <button type="button" data-tab="challenge" id="lower-tab-challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🎮 Arcade Mission Hub
+          </button>
+        </div>
+        <span id="lower-curriculum-tag" class="text-xs font-bold text-slate-500">
+          Cambridge Primary Stage 5 • Unit 3.1 Gases &amp; Atmosphere
+        </span>
+      </div>
+
+      <!-- TAB 1: EXPLORE -->
+      <div id="tab-panel-explore" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">⚛️</div>
+          <h3 id="exp-c1-title" class="font-display font-bold text-base text-slate-900">The Particle Model (5Cm.01)</h3>
+          <p id="exp-c1-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <strong>Solids</strong> have tightly packed particles vibrating in a fixed lattice. <strong>Liquids</strong> have closely packed touching particles sliding around. <strong>Gases</strong> have far-apart particles zooming in all directions!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">💉</div>
+          <h3 id="exp-c2-title" class="font-display font-bold text-base text-slate-900">Why Only Gases Compress</h3>
+          <p id="exp-c2-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            In a sealed syringe, air compresses easily because there are <strong>large empty spaces</strong> between gas particles. Particle size and count NEVER change — only the empty gaps shrink!
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-violet-50 border border-violet-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🌍</div>
+          <h3 id="exp-c3-title" class="font-display font-bold text-base text-slate-900">Earth's Atmosphere (5ESp.01)</h3>
+          <p id="exp-c3-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Earth is wrapped in a protective layer of gases called the <strong>atmosphere</strong>: roughly <strong>78% nitrogen</strong>, <strong>21% oxygen</strong>, and <strong>1% other gases</strong> (including carbon dioxide and water vapour).
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🚌</div>
+          <h3 id="exp-c4-title" class="font-display font-bold text-base text-slate-900">Cleaner Air in Hanoi (5ESp.03)</h3>
+          <p id="exp-c4-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Petrol traffic and factories release harmful gases and soot dust into our air. Using <strong>electric buses</strong>, <strong>solar panels</strong>, and <strong>urban trees</strong> reduces air pollution for living things (5SIC.05)!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE -->
+      <div id="tab-panel-compare" class="hidden p-5 space-y-4">
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white font-display">
+                <th id="tbl-h1" class="p-3">Property</th>
+                <th id="tbl-h2" class="p-3">Solid (Sand)</th>
+                <th id="tbl-h3" class="p-3">Liquid (Water)</th>
+                <th id="tbl-h4" class="p-3">Gas (Air)</th>
+              </tr>
+            </thead>
+            <tbody id="compare-table-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-2">
+            <h4 id="cmp-box1-title" class="font-display font-bold text-base text-sky-950">💨 5 Common Room-Temperature Gases (5Cm.02)</h4>
+            <ul id="cmp-box1-list" class="text-xs sm:text-sm text-slate-700 space-y-1.5 list-disc pl-5"></ul>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2">
+            <h4 id="cmp-box2-title" class="font-display font-bold text-base text-emerald-950">🌍 Atmosphere &amp; Clean-Air Evidence (5ESp.01 • 5ESp.03)</h4>
+            <ul id="cmp-box2-list" class="text-xs sm:text-sm text-slate-700 space-y-1.5 list-disc pl-5"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHALLENGE HUB -->
+      <div id="tab-panel-challenge" class="hidden p-6 flex flex-col md:flex-row items-center justify-between gap-5">
+        <div class="space-y-2 max-w-2xl">
+          <span id="hub-anti-badge" class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs">
+            Strict Anti-Spoiler Lab Mode Enabled
+          </span>
+          <h3 id="hub-title" class="font-display text-2xl font-bold text-slate-900">Ready for the 8-Round Gases &amp; Atmosphere Arcade?</h3>
+          <p id="hub-desc" class="text-sm text-slate-600 leading-relaxed">
+            Inspect live 3D experiments across the Particle State Chamber, Sealed Syringe Compression Bench, and Earth Atmosphere &amp; Hanoi Clean-Air Dome! Every readout, 3D plaque, and study tab locks automatically while the Arcade runs.
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1 text-xs font-bold">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              <span id="hub-best-lbl">Best Score:</span>
+              <span id="best-score-val" class="text-amber-600 ml-1">0 / 8</span>
+            </span>
+            <span id="hub-topics-pill" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              Topics: Particle States • 5 Room-Temp Gases • Syringe Compression • Atmosphere &amp; Clean-Air Tech
+            </span>
+          </div>
+        </div>
+        <button id="btn-launch-arcade-lower" type="button"
+          class="btn-chunky shrink-0 px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-lg flex items-center gap-2">
+          <span aria-hidden="true">🚀</span>
+          <span id="hub-start-btn">Start 8-Round Arcade</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. INLINE SVG FLAGS (Zero Raw Emoji Flags)
+       ========================================================================= */
+    var FLAG_SVG = {
+      en: '<svg class="w-5 h-3.5 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 36" aria-hidden="true">' +
+          '<rect width="60" height="36" fill="#012169"/>' +
+          '<path d="M0,0 L60,36 M60,0 L0,36" stroke="#ffffff" stroke-width="7"/>' +
+          '<path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="3.5"/>' +
+          '<path d="M30,0 V36 M0,18 H60" stroke="#ffffff" stroke-width="11"/>' +
+          '<path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6.5"/>' +
+          '</svg>',
+      vi: '<svg class="w-5 h-3.5 rounded-[2px] shadow-sm shrink-0" viewBox="0 0 60 36" aria-hidden="true">' +
+          '<rect width="60" height="36" fill="#DA251D"/>' +
+          '<polygon points="30,7 32.7,15.2 41.4,15.2 34.4,20.3 37,28.5 30,23.5 23,28.5 25.6,20.3 18.6,15.2 27.3,15.2" fill="#FFCD00"/>' +
+          '</svg>'
+    };
+
+    /* =========================================================================
+       2. FIVE ROOM-TEMPERATURE GASES METADATA (5Cm.02)
+       ========================================================================= */
+    var GAS_LIBRARY = {
+      oxygen: {
+        formula: 'O₂',
+        hex: 0x38bdf8,
+        emissive: 0x0284c7,
+        speed: 1.0,
+        en: {
+          name: 'Oxygen',
+          fact: '<strong>Oxygen (O₂):</strong> An invisible gas at room temperature (~21% of air) needed by humans and animals to breathe!'
+        },
+        vi: {
+          name: 'Khí Ô-xy',
+          fact: '<strong>Khí Ô-xy (O₂):</strong> Chất khí vô hình ở nhiệt độ phòng (chiếm ~21% không khí) cần thiết cho con người và động vật hô hấp!'
+        }
+      },
+      co2: {
+        formula: 'CO₂',
+        hex: 0xf59e0b,
+        emissive: 0xb45309,
+        speed: 0.88,
+        en: {
+          name: 'Carbon Dioxide',
+          fact: '<strong>Carbon Dioxide (CO₂):</strong> A room-temperature gas used by green plants, found in fizzy drinks, and part of the ~1% other gases in air.'
+        },
+        vi: {
+          name: 'Khí Các-bon Đi-ô-xít',
+          fact: '<strong>Khí Các-bon Đi-ô-xít (CO₂):</strong> Chất khí ở nhiệt độ phòng mà cây xanh cần dùng, có trong nước ngọt có ga và thuộc nhóm ~1% khí khác.'
+        }
+      },
+      vapour: {
+        formula: 'H₂O (gas)',
+        hex: 0x22d3ee,
+        emissive: 0x0891b2,
+        speed: 1.08,
+        en: {
+          name: 'Water Vapour',
+          fact: '<strong>Water Vapour (H₂O gas):</strong> The invisible gas form of water naturally mixed in the air all around us at room temperature!'
+        },
+        vi: {
+          name: 'Hơi Nước',
+          fact: '<strong>Hơi Nước (H₂O thể khí):</strong> Dạng khí vô hình của nước luôn tồn tại tự nhiên trong không khí xung quanh chúng ta ở nhiệt độ phòng!'
+        }
+      },
+      nitrogen: {
+        formula: 'N₂',
+        hex: 0x818cf8,
+        emissive: 0x4338ca,
+        speed: 1.02,
+        en: {
+          name: 'Nitrogen',
+          fact: '<strong>Nitrogen (N₂):</strong> The most common gas in Earth\'s atmosphere (~78% of air)! Also sealed inside crisp packets to keep snacks fresh.'
+        },
+        vi: {
+          name: 'Khí Ni-tơ',
+          fact: '<strong>Khí Ni-tơ (N₂):</strong> Chất khí chiếm tỉ lệ lớn nhất trong khí quyển Trái Đất (~78% không khí)! Còn dùng bơm vào gói snack để giữ giòn.'
+        }
+      },
+      hydrogen: {
+        formula: 'H₂',
+        hex: 0x34d399,
+        emissive: 0x059669,
+        speed: 1.38,
+        en: {
+          name: 'Hydrogen',
+          fact: '<strong>Hydrogen (H₂):</strong> The lightest room-temperature gas in the universe! Its tiny particles zoom extra fast and power clean fuel cells.'
+        },
+        vi: {
+          name: 'Khí Hi-đrô',
+          fact: '<strong>Khí Hi-đrô (H₂):</strong> Chất khí nhẹ nhất trong vũ trụ ở nhiệt độ phòng! Các hạt chuyển động cực nhanh và dùng cho pin nhiên liệu sạch.'
+        }
+      }
+    };
+
+    /* =========================================================================
+       3. BILINGUAL DICTIONARY (Strict British English & Natural Vietnamese)
+       ========================================================================= */
+    var I18N = {
+      en: {
+        htmlLang: 'en-GB',
+        langLabel: 'EN',
+        hdrUnit: 'Stage 5 Science • Unit 3.1 Gases & Atmosphere',
+        hdrMode: '3D Particles, Compression & Clean-Air Lab',
+        hdrTitle: '3D Particle States, Syringe Compression & Atmosphere Lab',
+        soundOn: 'Sound On',
+        soundOff: 'Muted',
+        arcadeTogglePlay: 'Atmosphere Arcade',
+        arcadeToggleActive: 'Exit Arcade',
+        m1Title: '1. Particle States',
+        m1Sub: 'Solid, Liquid, Gas & 5 Gases',
+        m2Title: '2. Sealed Syringe',
+        m2Sub: 'Sand vs Water vs Air Test',
+        m3Title: '3. Earth & Hanoi Air',
+        m3Sub: '78% N₂, 21% O₂ & Clean Tech',
+        m4Title: '4. 8-Round Arcade',
+        m4Sub: 'Anti-Spoiler 3D Challenge',
+        arcadeLockText: 'Lab Scan Active • Inspect 3D Model',
+        arcadeCompleteLockText: 'Arcade Complete • Review Score',
+        cam3d: '3D',
+        camSide: 'Side',
+        camTop: 'Top',
+        camReset: '↺ Reset',
+        dragHint: '🖱️ Drag to Orbit • Scroll to Zoom',
+        legendTip: 'Tip: Drag to spin the 3D model from any angle!',
+        webglTitle: '3D Graphics Need WebGL',
+        webglBody: 'Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.',
+
+        c1Heading: 'Particle State Chamber',
+        c1StateLbl: 'Choose a State of Matter (5Cm.01)',
+        c1StSolid: 'Solid',
+        c1StSolidSub: '3×3×3 Lattice',
+        c1StLiquid: 'Liquid',
+        c1StLiquidSub: 'Close & Sliding',
+        c1StGas: 'Gas',
+        c1StGasSub: 'Far & Zooming',
+        c1GasLbl: '5 Room-Temperature Gases (5Cm.02)',
+        c1GO2: 'Oxygen',
+        c1GCO2: 'Carbon Dioxide',
+        c1GH2O: 'Water Vapour',
+        c1GN2: 'Nitrogen',
+        c1GH2: 'Hydrogen',
+        c1GH2Sub: 'H₂ • Lightest Gas',
+        c1PackK: 'Spacing',
+        c1MoveK: 'Movement',
+        c1SizeK: '27 Spheres',
+        c1SizeV: 'Same Size',
+        c1SlowOff: 'Switch to Slow-Motion View (0.3× Speed)',
+        c1SlowOn: 'Slow-Motion ACTIVE (Click for 1× Speed)',
+
+        c2Heading: 'Sealed Syringe Bench',
+        c2MatLbl: 'Fill Sealed Syringe (60 mL Baseline)',
+        c2MSand: 'Solid (Sand)',
+        c2MSandSub: 'Locks at 0%',
+        c2MWater: 'Liquid (Water)',
+        c2MWaterSub: 'Locks at 0%',
+        c2MAir: 'Gas (Air)',
+        c2MAirSub: 'Up to 65%!',
+        c2SliderLbl: 'Push Plunger Down',
+        c2P0: 'Release (0%)',
+        c2P35: 'Push Half (35%)',
+        c2P65: 'Max Push (65%)',
+        c2LockSand: '🔒 Plunger Locked at 0%! Solid sand particles are already tightly packed with no big empty gaps!',
+        c2LockWater: '🔒 Plunger Locked at 0%! Liquid water particles are already touching with no empty gaps to squeeze!',
+        c2KCount: 'Particle Count',
+        c2VCount: '28 (Constant)',
+        c2KDiam: 'Sphere Diameter',
+        c2VDiam: '100% Unchanged',
+        c2KGap: 'Empty Space Between Particles:',
+        c2GapNone: 'None (Tightly Packed)',
+        c2GapTouch: 'Almost None (Touching)',
+        c2GapLarge: 'Large Empty Gaps',
+        c2GapMed: 'Shrinking Empty Gaps',
+        c2GapSmall: 'Tiny Squeezed Gaps',
+
+        c3Heading: 'Earth Atmosphere & Hanoi Air',
+        c3CompTitle: 'Earth\'s Atmosphere (100 Orbiting Spheres)',
+        c3LegN2: '~78% Nitrogen',
+        c3LegO2: '~21% Oxygen',
+        c3LegOth: '~1% Other (CO₂)',
+        c3TechLbl: 'Hanoi Clean-Air Technology Toggle (5ESp.03 • 5SIC.05)',
+        c3PolTitle: 'Petrol & Smoke',
+        c3PolSub: 'Exhaust fumes + soot dust',
+        c3ClnTitle: 'Hanoi Clean-Air Tech',
+        c3ClnSub: 'Electric buses, solar & trees',
+        c3AirBadgeClean: 'Clean-Air Tech ON',
+        c3AirBadgePol: 'High Air Pollution',
+        c3DotTitle: '📊 Live Dot-Plot: Air-Dust Specks per Card (5 Streets)',
+        c3DotXLabel: 'Dust Specks Trapped on Sticky Card (0 ➔ 25)',
+        c3SampleBtn: 'Collect Fresh 5-Street Sticky-Card Sample',
+
+        secretBadge: 'Science Secret',
+        secretListen: 'Listen',
+
+        lowerExplore: '🔬 Explore Unit 3.1 Key Ideas',
+        lowerCompare: '📊 Compare States, 5 Gases & Atmosphere',
+        lowerChallenge: '🎮 Arcade Mission Hub',
+        lowerTag: 'Cambridge Primary Stage 5 • Unit 3.1 Gases & Atmosphere',
+        expC1Title: 'The Particle Model (5Cm.01)',
+        expC1Body: '<strong>Solids</strong> have tightly packed particles vibrating in a fixed lattice. <strong>Liquids</strong> have closely packed touching particles sliding around. <strong>Gases</strong> have far-apart particles zooming in all directions!',
+        expC2Title: 'Why Only Gases Compress',
+        expC2Body: 'In a sealed syringe, air compresses easily because there are <strong>large empty spaces</strong> between gas particles. Particle size and count NEVER change — only the empty gaps shrink!',
+        expC3Title: 'Earth\'s Atmosphere (5ESp.01)',
+        expC3Body: 'Earth is wrapped in a protective layer of gases called the <strong>atmosphere</strong>: roughly <strong>78% nitrogen</strong>, <strong>21% oxygen</strong>, and <strong>1% other gases</strong> (including carbon dioxide and water vapour).',
+        expC4Title: 'Cleaner Air in Hanoi (5ESp.03)',
+        expC4Body: 'Petrol traffic and factories release harmful gases and soot dust into our air. Using <strong>electric buses</strong>, <strong>solar panels</strong>, and <strong>urban trees</strong> reduces air pollution for living things (5SIC.05)!',
+
+        tblH1: 'Property',
+        tblH2: 'Solid (Sand)',
+        tblH3: 'Liquid (Water)',
+        tblH4: 'Gas (Air)',
+        tblRows: [
+          ['Particle Spacing', 'Tightly packed in regular rows', 'Closely packed and touching', 'Very far apart with big empty spaces'],
+          ['Particle Movement', 'Vibrate gently in fixed places', 'Slide smoothly past each other', 'Zoom rapidly in all directions'],
+          ['Shape & Volume', 'Fixed shape & fixed volume', 'Takes bottom shape; fixed volume', 'No fixed shape; fills whole container'],
+          ['Sealed Syringe Test', 'Cannot compress (locks at 0%)', 'Cannot compress (locks at 0%)', 'Compresses smoothly (up to 65%)'],
+          ['Particle Size When Pushed', 'Stays constant', 'Stays constant', 'Stays constant (only gaps shrink!)']
+        ],
+        cmpBox1Title: '💨 5 Common Room-Temperature Gases (5Cm.02)',
+        cmpBox1Items: [
+          '<strong>Nitrogen (N₂):</strong> Makes up about <strong>78%</strong> of Earth\'s air; keeps snack bags crisp.',
+          '<strong>Oxygen (O₂):</strong> Makes up about <strong>21%</strong> of Earth\'s air; essential for breathing.',
+          '<strong>Carbon Dioxide (CO₂):</strong> Used by plants; adds fizz to drinks; under 1% of air.',
+          '<strong>Water Vapour (H₂O gas):</strong> Invisible gas form of water naturally present in air.',
+          '<strong>Hydrogen (H₂):</strong> Lightest gas of all; powers clean fuel cells and weather balloons.'
+        ],
+        cmpBox2Title: '🌍 Atmosphere & Clean-Air Evidence (5ESp.01 • 5ESp.03)',
+        cmpBox2Items: [
+          '<strong>Atmosphere Layer:</strong> A thin blanket of gases around Earth supporting all living things.',
+          '<strong>Air Pollution Sources:</strong> Petrol cars, motorbikes, and coal/factory smoke add soot dust and harmful gases.',
+          '<strong>Hanoi Clean-Air Tech:</strong> Electric buses, rooftop solar panels, and city trees cut dust counts dramatically.',
+          '<strong>Dot-Plot Pattern (5TWSa.05):</strong> Sticky cards on clean-tech streets cluster around 3–6 specks vs 18–24 specks on polluted roads!'
+        ],
+
+        hubAntiBadge: 'Strict Anti-Spoiler Lab Mode Enabled',
+        hubTitle: 'Ready for the 8-Round Gases & Atmosphere Arcade?',
+        hubDesc: 'Inspect live 3D experiments across the Particle State Chamber, Sealed Syringe Compression Bench, and Earth Atmosphere & Hanoi Clean-Air Dome! Every readout, 3D plaque, and study tab locks automatically while the Arcade runs.',
+        hubBestLbl: 'Best Score:',
+        hubTopicsPill: 'Topics: Particle States • 5 Room-Temp Gases • Syringe Compression • Atmosphere & Clean-Air Tech',
+        hubStartBtn: 'Start 8-Round Arcade',
+
+        arcadeTitle: 'Gases & Atmosphere Arcade',
+        arcadeScoreLbl: 'SCORE',
+        arcadeClueLbl: 'Lab Observation Clue',
+        arcadeBackBtn: '← Back to Sandbox',
+        arcadeNextBtn: 'Next Challenge ➔',
+        arcadeFinishBtn: 'View Final Score 🏆',
+        summaryScoreLbl: 'Final Score:',
+        summaryReplay: '🔁 Play Again',
+        summarySandbox: '💨 Explore Free-Play Lab'
+      },
+      vi: {
+        htmlLang: 'vi',
+        langLabel: 'VN',
+        hdrUnit: 'Khoa Học Lớp 4 (Stage 5) • Bài 3.1 Chất Khí & Khí Quyển',
+        hdrMode: 'Phòng Thí Nghiệm 3D Hạt Vật Chất, Nén Khí & Không Khí Sạch',
+        hdrTitle: 'Phòng Thí Nghiệm 3D Ba Thể Vật Chất, Xi-lanh Nén Khí & Khí Quyển',
+        soundOn: 'Bật Âm',
+        soundOff: 'Tắt Âm',
+        arcadeTogglePlay: 'Đấu Trường 3D',
+        arcadeToggleActive: 'Thoát Thử Thách',
+        m1Title: '1. Mô Hình Hạt 3D',
+        m1Sub: 'Rắn, Lỏng, Khí & 5 Chất Khí',
+        m2Title: '2. Xi-lanh Đậy Kín',
+        m2Sub: 'Thử Nén Cát, Nước & Không Khí',
+        m3Title: '3. Khí Quyển & Hà Nội',
+        m3Sub: '78% N₂, 21% O₂ & Công Nghệ Xanh',
+        m4Title: '4. Đấu Trường 8 Vòng',
+        m4Sub: 'Thử Thách 3D Chống Lộ Đáp Án',
+        arcadeLockText: 'Đang Quét Thí Nghiệm • Quan Sát Mô Hình 3D',
+        arcadeCompleteLockText: 'Hoàn Thành Thử Thách • Xem Điểm',
+        cam3d: '3D',
+        camSide: 'Nhìn Ngang',
+        camTop: 'Từ Trên',
+        camReset: '↺ Đặt Lại',
+        dragHint: '🖱️ Kéo để xoay 3D • Cuộn để phóng to',
+        legendTip: 'Mẹo: Kéo chuột để xoay mô hình 3D từ mọi góc nhìn!',
+        webglTitle: 'Đồ Họa 3D Cần WebGL',
+        webglBody: 'Trình duyệt chưa khởi động WebGL. Hãy tải lại trang hoặc mở bằng Chrome, Edge hoặc Safari.',
+
+        c1Heading: 'Buồng Mô Hình Hạt 3D',
+        c1StateLbl: 'Chọn Thể Vật Chất (5Cm.01)',
+        c1StSolid: 'Thể Rắn',
+        c1StSolidSub: 'Mạng 3×3×3',
+        c1StLiquid: 'Thể Lỏng',
+        c1StLiquidSub: 'Sát Nhau & Trượt',
+        c1StGas: 'Thể Khí',
+        c1StGasSub: 'Xa Nhau & Bay Nhanh',
+        c1GasLbl: '5 Chất Khí Ở Nhiệt Độ Phòng (5Cm.02)',
+        c1GO2: 'Khí Ô-xy',
+        c1GCO2: 'Các-bon Đi-ô-xít',
+        c1GH2O: 'Hơi Nước',
+        c1GN2: 'Khí Ni-tơ',
+        c1GH2: 'Khí Hi-đrô',
+        c1GH2Sub: 'H₂ • Khí Nhẹ Nhất',
+        c1PackK: 'Khoảng Cách',
+        c1MoveK: 'Chuyển Động',
+        c1SizeK: '27 Hạt Cầu',
+        c1SizeV: 'Cùng Cỡ',
+        c1SlowOff: 'Chuyển Sang Chế Độ Quay Chậm (0.3×)',
+        c1SlowOn: 'Đang Quay Chậm (Bấm Về Tốc Độ 1×)',
+
+        c2Heading: 'Bàn Thí Nghiệm Xi-lanh Đậy Kín',
+        c2MatLbl: 'Chọn Chất Trong Xi-lanh (Mốc 60 mL)',
+        c2MSand: 'Rắn (Cát)',
+        c2MSandSub: 'Khóa ở 0%',
+        c2MWater: 'Lỏng (Nước)',
+        c2MWaterSub: 'Khóa ở 0%',
+        c2MAir: 'Khí (Không Khí)',
+        c2MAirSub: 'Nén tới 65%!',
+        c2SliderLbl: 'Đẩy Pít-tông Xuống',
+        c2P0: 'Thả Ra (0%)',
+        c2P35: 'Đẩy Nửa (35%)',
+        c2P65: 'Nén Mạnh (65%)',
+        c2LockSand: '🔒 Pít-tông Khóa Ở 0%! Các hạt cát rắn đã xếp sát khít, không còn khoảng trống lớn!',
+        c2LockWater: '🔒 Pít-tông Khóa Ở 0%! Các hạt nước lỏng đã chạm sát nhau, không thể nén thêm!',
+        c2KCount: 'Số Lượng Hạt',
+        c2VCount: '28 Hạt (Không Đổi)',
+        c2KDiam: 'Đường Kính Hạt',
+        c2VDiam: '100% Giữ Nguyên',
+        c2KGap: 'Khoảng Trống Giữa Các Hạt:',
+        c2GapNone: 'Không Có (Xếp Khít)',
+        c2GapTouch: 'Hầu Như Không (Chạm Nhau)',
+        c2GapLarge: 'Khoảng Trống Lớn',
+        c2GapMed: 'Khoảng Trống Đang Thu Nhỏ',
+        c2GapSmall: 'Khoảng Trống Rất Nhỏ',
+
+        c3Heading: 'Khí Quyển Trái Đất & Không Khí Hà Nội',
+        c3CompTitle: 'Khí Quyển Trái Đất (100 Hạt Quay Quanh)',
+        c3LegN2: '~78% Ni-tơ',
+        c3LegO2: '~21% Ô-xy',
+        c3LegOth: '~1% Khí Khác (CO₂)',
+        c3TechLbl: 'Công Tắc Công Nghệ Không Khí Sạch Hà Nội (5ESp.03 • 5SIC.05)',
+        c3PolTitle: 'Xe Xăng & Khói Bụi',
+        c3PolSub: 'Khí thải + hạt bụi bồ hóng',
+        c3ClnTitle: 'Công Nghệ Xanh Hà Nội',
+        c3ClnSub: 'Xe buýt điện, pin mặt trời & cây xanh',
+        c3AirBadgeClean: 'Không Khí Sạch',
+        c3AirBadgePol: 'Ô Nhiễm Không Khí Cao',
+        c3DotTitle: '📊 Biểu Đồ Chấm: Số Hạt Bụi Trên Thẻ Dính (5 Tuyến Phố)',
+        c3DotXLabel: 'Số Hạt Bụi Bắt Được Trên Thẻ Dính (0 ➔ 25)',
+        c3SampleBtn: 'Thu Mẫu Thẻ Dính Mới Trên 5 Tuyến Phố',
+
+        secretBadge: 'Bí Mật Khoa Học',
+        secretListen: 'Nghe',
+
+        lowerExplore: '🔬 Khám Phá Kiến Thức Bài 3.1',
+        lowerCompare: '📊 So Sánh Ba Thể, 5 Chất Khí & Khí Quyển',
+        lowerChallenge: '🎮 Trạm Thử Thách 8 Vòng',
+        lowerTag: 'Cambridge Primary Stage 5 • Bài 3.1 Chất Khí & Khí Quyển',
+        expC1Title: 'Mô Hình Hạt Vật Chất (5Cm.01)',
+        expC1Body: '<strong>Chất rắn</strong> có các hạt xếp khít đều đặn, rung tại chỗ. <strong>Chất lỏng</strong> có các hạt sát nhau và trượt qua nhau. <strong>Chất khí</strong> có các hạt cách rất xa và bay nhanh mọi hướng!',
+        expC2Title: 'Vì Sao Chỉ Chất Khí Nén Được?',
+        expC2Body: 'Trong xi-lanh đậy kín, không khí nén dễ dàng vì có <strong>nhiều khoảng trống lớn</strong> giữa các hạt khí. Số lượng và kích thước hạt KHÔNG đổi — chỉ có khoảng trống bị thu nhỏ!',
+        expC3Title: 'Khí Quyển Trái Đất (5ESp.01)',
+        expC3Body: 'Trái Đất được bao bọc bởi lớp khí gọi là <strong>khí quyển</strong>: khoảng <strong>78% Ni-tơ</strong>, <strong>21% Ô-xy</strong> và <strong>1% các khí khác</strong> (gồm Các-bon đi-ô-xít và hơi nước).',
+        expC4Title: 'Không Khí Sạch Hơn Ở Hà Nội (5ESp.03)',
+        expC4Body: 'Xe chạy xăng và nhà máy thải khí độc cùng bụi mịn vào không khí. Dùng <strong>xe buýt điện</strong>, <strong>pin năng lượng mặt trời</strong> và <strong>trồng cây xanh</strong> giúp giảm ô nhiễm cho sinh vật (5SIC.05)!',
+
+        tblH1: 'Đặc Điểm',
+        tblH2: 'Chất Rắn (Cát)',
+        tblH3: 'Chất Lỏng (Nước)',
+        tblH4: 'Chất Khí (Không Khí)',
+        tblRows: [
+          ['Khoảng cách các hạt', 'Xếp sát khít thành hàng đều đặn', 'Xếp gần nhau và chạm nhau', 'Cách rất xa, có khoảng trống lớn'],
+          ['Chuyển động hạt', 'Rung nhẹ tại vị trí cố định', 'Trượt êm qua nhau ở đáy bình', 'Bay nhanh tự do theo mọi hướng'],
+          ['Hình dạng & Thể tích', 'Hình dạng & thể tích cố định', 'Theo đáy bình; thể tích cố định', 'Không cố định; lấp đầy cả bình'],
+          ['Thử nghiệm xi-lanh kín', 'Không nén được (khóa ở 0%)', 'Không nén được (khóa ở 0%)', 'Nén mượt mà (lên tới 65%)'],
+          ['Kích thước hạt khi nén', 'Giữ nguyên không đổi', 'Giữ nguyên không đổi', 'Giữ nguyên (chỉ thu hẹp khoảng trống!)']
+        ],
+        cmpBox1Title: '💨 5 Chất Khí Phổ Biến Ở Nhiệt Độ Phòng (5Cm.02)',
+        cmpBox1Items: [
+          '<strong>Khí Ni-tơ (N₂):</strong> Chiếm khoảng <strong>78%</strong> không khí; dùng giữ giòn túi bánh snack.',
+          '<strong>Khí Ô-xy (O₂):</strong> Chiếm khoảng <strong>21%</strong> không khí; thiết yếu cho sự hô hấp.',
+          '<strong>Khí Các-bon Đi-ô-xít (CO₂):</strong> Cây xanh sử dụng; tạo bọt nước có ga; dưới 1% khí quyển.',
+          '<strong>Hơi Nước (H₂O khí):</strong> Dạng khí vô hình của nước tồn tại tự nhiên trong không khí.',
+          '<strong>Khí Hi-đrô (H₂):</strong> Chất khí nhẹ nhất; dùng trong pin nhiên liệu sạch và bóng thám không.'
+        ],
+        cmpBox2Title: '🌍 Khí Quyển & Bằng Chứng Không Khí Sạch (5ESp.01 • 5ESp.03)',
+        cmpBox2Items: [
+          '<strong>Lớp Khí Quyển:</strong> Lớp khí mỏng bao quanh Trái Đất nuôi dưỡng mọi sinh vật.',
+          '<strong>Nguồn Ô Nhiễm:</strong> Xe xăng, xe máy và khói nhà máy phát tán bụi bồ hóng và khí độc.',
+          '<strong>Công Nghệ Xanh Hà Nội:</strong> Xe buýt điện, pin mặt trời mái nhà và cây đô thị giảm mạnh lượng bụi.',
+          '<strong>Quy Luật Biểu Đồ Chấm (5TWSa.05):</strong> Thẻ dính trên phố xanh chỉ có 3–6 hạt bụi so với 18–24 hạt ở đường nhiều xe xăng!'
+        ],
+
+        hubAntiBadge: 'Chế Độ Chống Lộ Đáp Án Đã Kích Hoạt',
+        hubTitle: 'Sẵn Sàng Cho Đấu Trường 8 Vòng Chất Khí & Khí Quyển?',
+        hubDesc: 'Quan sát mô hình 3D trực tiếp tại Buồng Hạt Vật Chất, Xi-lanh Nén Khí Đậy Kín và Mô Hình Trái Đất & Không Khí Hà Nội! Mọi thông số, bảng điện tử 3D và thẻ ôn tập sẽ tự động khóa trong suốt giờ thi.',
+        hubBestLbl: 'Điểm Cao Nhất:',
+        hubTopicsPill: 'Chủ đề: Mô hình hạt • 5 chất khí • Nén xi-lanh • Khí quyển & Công nghệ xanh',
+        hubStartBtn: 'Bắt Đầu Đấu Trường 8 Vòng',
+
+        arcadeTitle: 'Đấu Trường Chất Khí & Khí Quyển',
+        arcadeScoreLbl: 'ĐIỂM',
+        arcadeClueLbl: 'Dữ Kiện Quan Sát 3D',
+        arcadeBackBtn: '← Về Phòng Thí Nghiệm',
+        arcadeNextBtn: 'Thử Thách Tiếp Theo ➔',
+        arcadeFinishBtn: 'Xem Tổng Kết 🏆',
+        summaryScoreLbl: 'Điểm Cuối Cùng:',
+        summaryReplay: '🔁 Chơi Lại',
+        summarySandbox: '💨 Quay Lại Tự Do Khám Phá'
+      }
+    };
+
+    /* =========================================================================
+       4. LAB APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      lang: 'en',
+      isMuted: false,
+      chamber: 1, // 1, 2, 3
+      mode: 'chamber1', // 'chamber1' | 'chamber2' | 'chamber3' | 'arcade'
+      activeTab: 'explore',
+
+      // Mode 1: Particle State Chamber
+      m1State: 'gas',      // 'solid' | 'liquid' | 'gas'
+      m1Gas: 'oxygen',     // 'oxygen' | 'co2' | 'vapour' | 'nitrogen' | 'hydrogen'
+      m1SlowMo: false,
+
+      // Mode 2: Sealed Syringe Compression Bench
+      m2Material: 'air',   // 'sand' | 'water' | 'air'
+      m2Compression: 0,    // 0..65 (locks to 0 for sand & water)
+      m2LockFlash: 0,      // shake visual countdown when locked plunger is pushed
+
+      // Mode 3: Earth Atmosphere & Hanoi Clean-Air Dome
+      m3CleanTech: true,   // true = Electric Buses, Solar & Trees; false = Petrol & Factory Smoke
+      m3DotData: [4, 5, 3, 6, 4],
+
+      // Mode 4: 8-Round Anti-Spoiler Diagnostic Arcade
+      arcadeActive: false,
+      arcadeCompleted: false,
+      arcadeRound: 0,
+      arcadeScore: 0,
+      arcadeBest: 0,
+      arcadeAnswered: false,
+      arcadeSelectedOpt: -1,
+      arcadeResults: []
+    };
+
+    /* =========================================================================
+       5. WEB AUDIO API SFX ENGINE & SPEECH SYNTHESIS GUARD
+       ========================================================================= */
+    var audioCtx = null;
+
+    function stopSpeech() {
+      try {
+        if (window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      stopSpeech();
+      if (state.isMuted) return;
+      try {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = state.lang === 'vi' ? 'vi-VN' : 'en-GB';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.isMuted) return;
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      function tone(freq, dur, wave, vol, delay, slideTo) {
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = wave || 'sine';
+          osc.frequency.setValueAtTime(freq, now + (delay || 0));
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + (delay || 0) + dur);
+          }
+          gain.gain.setValueAtTime(0.001, now + (delay || 0));
+          gain.gain.linearRampToValueAtTime(vol || 0.11, now + (delay || 0) + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (delay || 0) + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (delay || 0));
+          osc.stop(now + (delay || 0) + dur + 0.02);
+        } catch (e) {}
+      }
+
+      if (type === 'click') {
+        tone(560, 0.065, 'triangle', 0.09, 0, 740);
+      } else if (type === 'lock') {
+        tone(175, 0.09, 'sawtooth', 0.11, 0, 120);
+        tone(140, 0.09, 'square', 0.07, 0.06, 95);
+      } else if (type === 'whoosh') {
+        tone(320, 0.16, 'sine', 0.08, 0, 620);
+      } else if (type === 'clean') {
+        tone(523.25, 0.12, 'sine', 0.09, 0);
+        tone(783.99, 0.18, 'triangle', 0.10, 0.08);
+      } else if (type === 'smog') {
+        tone(220, 0.16, 'sawtooth', 0.07, 0, 150);
+      } else if (type === 'correct') {
+        tone(523.25, 0.13, 'triangle', 0.13, 0);
+        tone(659.25, 0.14, 'triangle', 0.13, 0.09);
+        tone(783.99, 0.22, 'triangle', 0.14, 0.18);
+      } else if (type === 'wrong') {
+        tone(280, 0.16, 'sawtooth', 0.08, 0, 210);
+        tone(210, 0.22, 'sawtooth', 0.08, 0.12, 165);
+      } else if (type === 'victory') {
+        tone(523.25, 0.12, 'triangle', 0.13, 0);
+        tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+        tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+        tone(1046.5, 0.34, 'triangle', 0.16, 0.32);
+      }
+    }
+
+    /* =========================================================================
+       6. 8-ROUND ANTI-SPOILER DIAGNOSTIC ARCADE (BALANCED 2A / 2B / 2C / 2D)
+       ========================================================================= */
+    var ARCADE_ROUNDS = [
+      {
+        // Round 1 -> Correct: B (1) | 5Cm.01: Solid 3x3x3 Crystal Lattice
+        chamber: 1,
+        correct: 1,
+        setup: function () {
+          state.m1State = 'solid';
+          state.m1SlowMo = false;
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1SlowMo = false;
+          syncM1Visuals();
+        },
+        en: {
+          clue: 'Inspect the 3D transparent chamber. The 27 spheres are arranged in neat rows, touching tightly and only vibrating in place. Which state of matter is modelled here?',
+          options: [
+            'A gas, because the spheres are far apart and fill the entire cube.',
+            'A solid, because the particles are tightly packed in a regular fixed pattern and vibrate on the spot.',
+            'A liquid, because the particles have huge empty spaces and zoom up to the lid.',
+            'A mixture of air and dust, because solid particles never move at all.'
+          ],
+          okTitle: 'Spot On! Solid Particle Lattice! (5Cm.01)',
+          okBody: 'Solid particles are tightly packed in a regular arrangement and vibrate gently in fixed places, giving solids a fixed shape and fixed volume.',
+          badTitle: 'Look Closely at the 3×3×3 Rows!',
+          badBody: 'When particles are packed tightly in neat rows and only vibrate in place without changing neighbours, they represent a solid!'
+        },
+        vi: {
+          clue: 'Quan sát buồng trong suốt 3D. 27 hạt cầu xếp thành các hàng ngay ngắn, chạm sát khít nhau và chỉ rung nhẹ tại chỗ. Mô hình này biểu diễn thể nào của vật chất?',
+          options: [
+            'Thể khí, vì các hạt cách rất xa nhau và lấp đầy cả khối lập phương.',
+            'Thể rắn, vì các hạt xếp sát khít theo trật tự cố định và chỉ rung nhẹ tại chỗ.',
+            'Thể lỏng, vì các hạt có khoảng trống rất lớn và bay vọt lên nắp hộp.',
+            'Hỗn hợp không khí và bụi, vì các hạt chất rắn hoàn toàn đứng im.'
+          ],
+          okTitle: 'Chính Xác! Mạng Hạt Chất Rắn! (5Cm.01)',
+          okBody: 'Các hạt chất rắn xếp sát khít theo trật tự đều đặn và rung nhẹ tại vị trí cố định, giúp chất rắn giữ hình dạng và thể tích cố định.',
+          badTitle: 'Hãy Nhìn Kỹ Khối Hàng 3×3×3!',
+          badBody: 'Khi các hạt xếp sát khít thành hàng đều đặn và chỉ rung tại chỗ mà không đổi vị trí cho nhau, đó là mô hình của chất rắn!'
+        }
+      },
+      {
+        // Round 2 -> Correct: D (3) | 5Cm.02: 5 Common Room-Temperature Gases
+        chamber: 1,
+        correct: 3,
+        setup: function () {
+          state.m1State = 'gas';
+          state.m1Gas = 'oxygen';
+          state.m1SlowMo = false;
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1Gas = 'hydrogen';
+          syncM1Visuals();
+        },
+        en: {
+          clue: 'Look at the glowing particles zooming rapidly across the whole 3D cube. Which group names ONLY substances that are common gases at room temperature?',
+          options: [
+            'Oxygen, iron, sand, nitrogen, and wood',
+            'Carbon dioxide, liquid oil, hydrogen, brick, and clay',
+            'Nitrogen, honey, glass, oxygen, and copper',
+            'Oxygen, carbon dioxide, water vapour, nitrogen, and hydrogen'
+          ],
+          okTitle: 'Brilliant! All Five Room-Temperature Gases! (5Cm.02)',
+          okBody: 'Oxygen, carbon dioxide, water vapour, nitrogen, and hydrogen are all common gases at room temperature with fast-moving, far-apart particles!',
+          badTitle: 'Check Which Substances Are Gases at Room Temperature!',
+          badBody: 'Iron, sand, wood, oil, honey, glass, and copper are solids or liquids at room temperature. The five gases are oxygen, carbon dioxide, water vapour, nitrogen, and hydrogen.'
+        },
+        vi: {
+          clue: 'Quan sát các hạt phát sáng đang bay nhanh khắp khối lập phương 3D. Nhóm nào sau đây CHỈ gồm các chất khí phổ biến ở nhiệt độ phòng?',
+          options: [
+            'Ô-xy, sắt, cát, Ni-tơ và gỗ',
+            'Các-bon đi-ô-xít, dầu ăn lỏng, Hi-đrô, gạch và đất sét',
+            'Ni-tơ, mật ong, thủy tinh, Ô-xy và đồng',
+            'Ô-xy, Các-bon đi-ô-xít, hơi nước, Ni-tơ và Hi-đrô'
+          ],
+          okTitle: 'Tuyệt Vời! Đủ Cả 5 Chất Khí Ở Nhiệt Độ Phòng! (5Cm.02)',
+          okBody: 'Ô-xy, Các-bon đi-ô-xít, hơi nước, Ni-tơ và Hi-đrô đều là các chất khí phổ biến ở nhiệt độ phòng với các hạt cách xa và chuyển động nhanh!',
+          badTitle: 'Kiểm Tra Lại Thể Của Các Chất Ở Nhiệt Độ Phòng!',
+          badBody: 'Sắt, cát, gỗ, dầu, mật ong, thủy tinh và đồng là chất rắn hoặc chất lỏng. Năm chất khí ở nhiệt độ phòng là Ô-xy, Các-bon đi-ô-xít, hơi nước, Ni-tơ và Hi-đrô.'
+        }
+      },
+      {
+        // Round 3 -> Correct: A (0) | 5Cm.01: Compressing Gas Shrinks Empty Space Only
+        chamber: 2,
+        correct: 0,
+        setup: function () {
+          state.m2Material = 'air';
+          state.m2Compression = 58;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Compression = 65;
+          syncM2Visuals();
+        },
+        en: {
+          clue: 'Inspect the sealed glass syringe filled with air. The plunger has been pushed down so the air occupies much less volume. What happened to the gas particles inside?',
+          options: [
+            'The empty spaces between the gas particles shrank, while particle size and count stayed the same.',
+            'Half of the gas particles vanished through the solid glass wall.',
+            'Each individual gas particle was squashed flat into a much smaller dot.',
+            'The air particles turned into solid sand grains at the bottom.'
+          ],
+          okTitle: 'Spot On! Empty Spaces Shrink — Not the Particles!',
+          okBody: 'Gases compress because their particles have huge empty spaces between them. Pushing the plunger squeezes particles closer together without changing their size or number!',
+          badTitle: 'Watch the Sphere Sizes Inside the Syringe!',
+          badBody: 'Individual particles NEVER shrink or disappear inside a sealed syringe! Only the empty space between the gas particles gets smaller.'
+        },
+        vi: {
+          clue: 'Quan sát xi-lanh thủy tinh đậy kín chứa không khí. Pít-tông đã được đẩy sâu xuống làm thể tích không khí nhỏ hơn nhiều. Điều gì đã xảy ra với các hạt khí bên trong?',
+          options: [
+            'Khoảng trống giữa các hạt khí bị thu nhỏ lại, còn kích thước và số lượng hạt giữ nguyên.',
+            'Một nửa số hạt khí đã biến mất xuyên qua thành thủy tinh.',
+            'Mỗi hạt khí bị ép bẹp lại thành hạt nhỏ hơn rất nhiều.',
+            'Các hạt không khí biến thành hạt cát rắn dưới đáy xi-lanh.'
+          ],
+          okTitle: 'Chính Xác! Chỉ Có Khoảng Trống Bị Thu Nhỏ!',
+          okBody: 'Chất khí nén được nhờ có khoảng trống lớn giữa các hạt. Khi đẩy pít-tông, các hạt tiến sát nhau hơn nhưng số lượng và kích thước hạt hoàn toàn không đổi!',
+          badTitle: 'Hãy Nhìn Kỹ Kích Thước Các Hạt Trong Xi-lanh!',
+          badBody: 'Bản thân từng hạt vật chất KHÔNG bao giờ nhỏ lại hay biến mất trong xi-lanh kín! Chỉ có khoảng trống giữa các hạt khí thu hẹp lại.'
+        }
+      },
+      {
+        // Round 4 -> Correct: C (2) | 5Cm.01: Incompressibility of Solids & Liquids
+        chamber: 2,
+        correct: 2,
+        setup: function () {
+          state.m2Material = 'water';
+          state.m2Compression = 0;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2LockFlash = 0.6;
+          playSfx('lock');
+        },
+        en: {
+          clue: 'A pupil seals a syringe filled with liquid water (and another filled with solid sand) and tries to push both plungers down. Neither plunger moves past 0%. Why?',
+          options: [
+            'Liquid water has huge empty gaps, so the plunger gets stuck in the air.',
+            'Only transparent gases have any particles inside them.',
+            'Solid and liquid particles are already closely packed or touching with almost no empty spaces to squeeze.',
+            'Sand and water particles expand to twice their diameter whenever pushed.'
+          ],
+          okTitle: 'Superb! No Big Empty Spaces in Solids or Liquids!',
+          okBody: 'Because solid particles are tightly packed and liquid particles are already touching each other, there is virtually no empty space to push them closer!',
+          badTitle: 'Compare the Gaps in Solids, Liquids & Gases!',
+          badBody: 'Unlike gases, both solids (sand) and liquids (water) have particles that are already packed closely/touching, so a sealed plunger cannot compress them.'
+        },
+        vi: {
+          clue: 'Một học sinh đậy kín đầu xi-lanh chứa nước lỏng (và một xi-lanh khác chứa cát rắn) rồi cố đẩy cả hai pít-tông xuống. Cả hai pít-tông đều bị khóa ở 0%. Vì sao?',
+          options: [
+            'Nước lỏng có khoảng trống khổng lồ nên pít-tông bị kẹt trong không khí.',
+            'Chỉ có chất khí trong suốt mới được tạo thành từ các hạt.',
+            'Các hạt chất rắn và chất lỏng đã xếp sát hoặc chạm nhau, hầu như không còn khoảng trống để nén.',
+            'Các hạt cát và nước nở gấp đôi đường kính mỗi khi bị đẩy.'
+          ],
+          okTitle: 'Xuất Sắc! Chất Rắn & Lỏng Không Có Khoảng Trống Lớn!',
+          okBody: 'Vì hạt chất rắn xếp khít và hạt chất lỏng đã chạm sát nhau nên hầu như không còn khoảng trống để ép chúng lại gần hơn!',
+          badTitle: 'Hãy So Sánh Khoảng Trống Giữa Ba Thể!',
+          badBody: 'Khác với chất khí, cả chất rắn (cát) lẫn chất lỏng (nước) đều có các hạt đã sát nhau hoặc chạm nhau nên pít-tông không thể nén xuống được.'
+        }
+      },
+      {
+        // Round 5 -> Correct: B (1) | 5ESp.01: Earth's Atmosphere Gas Proportions
+        chamber: 3,
+        correct: 1,
+        setup: function () {
+          state.m3CleanTech = true;
+          syncM3Visuals();
+        },
+        proof: function () {
+          moveCameraTo('3d');
+        },
+        en: {
+          clue: 'Examine the 100 gas spheres orbiting Earth\'s translucent atmosphere layer (78 violet spheres, 21 sky-blue spheres, and 1 amber sphere). What is Earth\'s atmosphere mostly made of?',
+          options: [
+            'Mostly carbon dioxide (~78%) and hydrogen (~21%), with tiny oxygen.',
+            'Mostly nitrogen (~78%) and oxygen (~21%), plus about 1% other gases including carbon dioxide.',
+            '100% pure oxygen with zero nitrogen anywhere around Earth.',
+            'Equal thirds of oxygen, carbon dioxide, and water vapour.'
+          ],
+          okTitle: 'Spot On! ~78% Nitrogen & ~21% Oxygen! (5ESp.01)',
+          okBody: 'Earth\'s atmosphere is a mixture of gases: roughly 78% nitrogen, 21% oxygen, and around 1% other gases (including argon, carbon dioxide, and water vapour)!',
+          badTitle: 'Count the Orbiting Atmosphere Spheres!',
+          badBody: 'Air is NOT 100% oxygen! Earth\'s atmosphere is made of about 78% nitrogen, 21% oxygen, and ~1% other gases (including carbon dioxide).'
+        },
+        vi: {
+          clue: 'Quan sát 100 hạt khí đang quay quanh lớp khí quyển trong suốt của Trái Đất (78 hạt tím, 21 hạt xanh da trời và 1 hạt vàng). Khí quyển Trái Đất chủ yếu gồm những khí nào?',
+          options: [
+            'Chủ yếu là Các-bon đi-ô-xít (~78%) và Hi-đrô (~21%), rất ít Ô-xy.',
+            'Chủ yếu là Ni-tơ (~78%) và Ô-xy (~21%), cùng khoảng 1% các khí khác gồm Các-bon đi-ô-xít.',
+            '100% là khí Ô-xy tinh khiết, không có Ni-tơ quanh Trái Đất.',
+            'Chia đều ba phần bằng nhau gồm Ô-xy, Các-bon đi-ô-xít và hơi nước.'
+          ],
+          okTitle: 'Chính Xác! ~78% Ni-tơ & ~21% Ô-xy! (5ESp.01)',
+          okBody: 'Khí quyển Trái Đất là hỗn hợp gồm khoảng 78% khí Ni-tơ, 21% khí Ô-xy và khoảng 1% các khí khác (gồm Các-bon đi-ô-xít và hơi nước)!',
+          badTitle: 'Hãy Nhìn Tỉ Lệ 100 Hạt Khí Quanh Trái Đất!',
+          badBody: 'Không khí KHÔNG phải 100% Ô-xy! Khí quyển Trái Đất gồm khoảng 78% Ni-tơ, 21% Ô-xy và khoảng 1% các khí khác (trong đó có Các-bon đi-ô-xít).'
+        }
+      },
+      {
+        // Round 6 -> Correct: D (3) | 5ESp.03 & 5SIC.05: Hanoi Clean-Air Technology
+        chamber: 3,
+        correct: 3,
+        setup: function () {
+          state.m3CleanTech = false;
+          syncM3Visuals();
+        },
+        proof: function () {
+          state.m3CleanTech = true;
+          syncM3Visuals();
+          playSfx('clean');
+        },
+        en: {
+          clue: 'Look at the dark smoke and soot rising from petrol traffic and factory stacks in the 3D city dome. How does switching to electric buses, rooftop solar panels, and urban trees help Hanoi\'s air?',
+          options: [
+            'It removes all nitrogen from the atmosphere so only carbon dioxide remains.',
+            'It increases factory smoke to make clouds thicker over the city.',
+            'It stops oxygen particles from moving in the air around people.',
+            'It cuts harmful exhaust gases and soot dust released into the air, making air healthier for living things.'
+          ],
+          okTitle: 'Clean-Air Science Champion! (5ESp.03 • 5SIC.05)',
+          okBody: 'Electric buses and solar panels do not burn petrol or coal, and urban trees help trap airborne dust — greatly reducing air pollution for humans, animals, and plants!',
+          badTitle: 'Think About What Causes Air Pollution!',
+          badBody: 'Air pollution happens when harmful gases and soot particles enter the air. Electric buses, solar power, and trees cut those pollutants and keep our atmosphere cleaner.'
+        },
+        vi: {
+          clue: 'Quan sát khói đen và bụi bồ hóng bốc lên từ xe chạy xăng và ống khói nhà máy trong mô hình đô thị 3D. Việc chuyển sang xe buýt điện, pin mặt trời và trồng cây xanh giúp ích gì cho không khí Hà Nội?',
+          options: [
+            'Loại bỏ toàn bộ khí Ni-tơ khỏi khí quyển để chỉ còn lại Các-bon đi-ô-xít.',
+            'Tăng thêm khói nhà máy để làm mây dày hơn trên bầu trời.',
+            'Làm ngừng hoàn toàn chuyển động của các hạt Ô-xy xung quanh người.',
+            'Giảm khí thải độc hại và bụi bồ hóng thải ra không khí, giúp không khí trong lành hơn cho sinh vật.'
+          ],
+          okTitle: 'Nhà Vô Địch Công Nghệ Xanh! (5ESp.03 • 5SIC.05)',
+          okBody: 'Xe buýt điện và pin mặt trời không đốt xăng than, còn cây xanh đô thị giúp giữ bụi — làm giảm mạnh ô nhiễm không khí cho người, động vật và thực vật!',
+          badTitle: 'Hãy Nhớ Nguyên Nhân Gây Ô Nhiễm Không Khí!',
+          badBody: 'Ô nhiễm không khí xảy ra khi khí độc và hạt bụi thải vào khí quyển. Xe buýt điện, năng lượng mặt trời và cây xanh giúp cắt giảm các chất ô nhiễm này.'
+        }
+      },
+      {
+        // Round 7 -> Correct: A (0) | 5TWSa.05: Interpreting Dot-Plot Air-Dust Data
+        chamber: 3,
+        correct: 0,
+        setup: function () {
+          state.m3CleanTech = false;
+          syncM3Visuals();
+        },
+        proof: function () {
+          state.m3CleanTech = true;
+          syncM3Visuals();
+        },
+        en: {
+          clue: 'Stage 5 pupils hung sticky dust cards on 5 streets. A busy petrol-traffic road trapped 18, 22, 20, 24, and 19 specks, while an electric-bus avenue with trees trapped 4, 5, 3, 6, and 4 specks. What pattern does this dot-plot evidence show?',
+          options: [
+            'Streets with heavy petrol traffic release far more airborne dust particles than streets using electric buses and trees.',
+            'Electric buses create four times as much soot dust as petrol motorbikes.',
+            'There is no difference at all between the two sets of street readings.',
+            'Urban trees produce 24 specks of factory smoke on every sticky card.'
+          ],
+          okTitle: 'Data Pattern Expert! (5TWSa.05)',
+          okBody: 'Comparing the two dot clusters (18–24 specks vs 3–6 specks) reveals a clear scientific pattern: cleaner transport and urban trees lead to much lower airborne dust!',
+          badTitle: 'Compare the Two Clusters of Numbers!',
+          badBody: 'Notice how every petrol-road reading (18 to 24 specks) is much higher than every clean-tech avenue reading (3 to 6 specks) — strong evidence of cleaner air!'
+        },
+        vi: {
+          clue: 'Học sinh Lớp 4 treo thẻ dính bắt bụi ở 5 tuyến phố. Đường đông xe xăng thu được 18, 22, 20, 24 và 19 hạt bụi; còn phố xe buýt điện nhiều cây xanh chỉ thu được 4, 5, 3, 6 và 4 hạt. Dữ liệu này cho thấy quy luật gì?',
+          options: [
+            'Đường nhiều xe xăng phát tán lượng hạt bụi trong không khí lớn hơn nhiều so với phố có xe buýt điện và cây xanh.',
+            'Xe buýt điện tạo ra lượng bụi bồ hóng gấp bốn lần xe máy chạy xăng.',
+            'Không có bất kỳ sự khác biệt nào giữa hai nhóm số liệu đo được.',
+            'Cây xanh đô thị tạo ra 24 hạt khói nhà máy trên mỗi tấm thẻ dính.'
+          ],
+          okTitle: 'Chuyên Gia Phân Tích Số Liệu! (5TWSa.05)',
+          okBody: 'So sánh hai cụm số liệu (18–24 hạt so với 3–6 hạt) cho thấy quy luật khoa học rõ ràng: giao thông xanh và cây xanh giúp giảm mạnh bụi trong không khí!',
+          badTitle: 'Hãy So Sánh Hai Cụm Số Liệu Đo Được!',
+          badBody: 'Mọi kết quả trên đường xe xăng (18–24 hạt bụi) đều cao hơn rất nhiều so với phố công nghệ xanh (3–6 hạt) — chứng minh không khí sạch hơn rõ rệt!'
+        }
+      },
+      {
+        // Round 8 -> Correct: C (2) | 5Cm.01: Liquid vs Gas Particle Arrangement
+        chamber: 1,
+        correct: 2,
+        setup: function () {
+          state.m1State = 'liquid';
+          state.m1SlowMo = false;
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1State = 'gas';
+          state.m1Gas = 'vapour';
+          syncM1Visuals();
+        },
+        en: {
+          clue: 'Observe the 27 spheres in the 3D chamber now: they stay closely packed and touching at the bottom while sliding smoothly past one another. Why does this state NOT fill the top of the cube like a gas?',
+          options: [
+            'Because liquid particles are glued rigidly into a fixed 3×3×3 square lattice.',
+            'Because liquid particles are heavier than the glass walls and cannot move at all.',
+            'Because liquid particles stay closely packed and touching as they flow, whereas gas particles are far apart and spread out to fill the whole space.',
+            'Because only solid particles are able to slide around a container.'
+          ],
+          okTitle: 'Particle Model Master! (5Cm.01)',
+          okBody: 'Liquid particles stay touching while sliding past one another, so a liquid flows to take the shape of the bottom of its container without expanding to fill the whole cube like a gas!',
+          badTitle: 'Compare Liquid vs Gas Particle Spacing!',
+          badBody: 'Liquid particles are NOT glued rigidly like solids, nor far apart like gases — they stay closely packed and touching while sliding smoothly around the bottom.'
+        },
+        vi: {
+          clue: 'Quan sát 27 hạt cầu trong buồng 3D lúc này: chúng vẫn sát gần, chạm nhau ở nửa dưới và trượt êm qua nhau. Vì sao thể này KHÔNG bay đầy lên nắp hộp như chất khí?',
+          options: [
+            'Vì các hạt chất lỏng bị dán cứng cố định thành khung vuông 3×3×3.',
+            'Vì các hạt chất lỏng nặng hơn thành kính nên hoàn toàn bất động.',
+            'Vì các hạt chất lỏng luôn ở gần và chạm nhau khi chảy, trong khi các hạt chất khí cách xa và lan tỏa lấp đầy toàn bộ bình.',
+            'Vì chỉ các hạt chất rắn mới có thể trượt qua nhau trong bình.'
+          ],
+          okTitle: 'Bậc Thầy Mô Hình Hạt! (5Cm.01)',
+          okBody: 'Các hạt chất lỏng luôn chạm nhau khi trượt qua nhau nên chất lỏng chảy theo hình dạng phần đáy bình, không lan tỏa lấp đầy cả hộp như chất khí!',
+          badTitle: 'Hãy So Sánh Khoảng Cách Hạt Lỏng & Khí!',
+          badBody: 'Hạt chất lỏng không bị cố định cứng như chất rắn và cũng không cách xa như chất khí — chúng xếp sát nhau và trượt êm qua nhau ở phần đáy bình.'
+        }
+      }
+    ];
+
+    /* =========================================================================
+       7. THREE.JS 3D SCENE ARCHITECTURE, CLEAN DISPOSAL & CANVASES
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer, scene, camera, controls, clock;
+    var animFrameId = null;
+    var resizeObserver = null;
+    var webglReady = false;
+
+    // 3D Mode Groups
+    var groupM1 = null, groupM2 = null, groupM3 = null;
+    var plinthGroup = null;
+
+    // Mode 1 Refs
+    var m1Particles = [];
+    var m1LatticeBonds = null;
+    var m1CubeEdges = null;
+    var m1RimLed = null;
+    var m1PlaqueCanvas = null, m1PlaqueCtx = null, m1PlaqueTex = null;
+
+    // Mode 2 Refs
+    var m2PlungerGroup = null;
+    var m2SandGroup = null, m2SandCol = null;
+    var m2WaterGroup = null, m2WaterCol = null, m2WaterTop = null;
+    var m2AirParticles = [];
+    var m2WaterParticles = [];
+    var m2SandParticles = [];
+    var m2SyringeGroup = null;
+    var m2PlaqueCanvas = null, m2PlaqueCtx = null, m2PlaqueTex = null;
+
+    // Mode 3 Refs
+    var m3EarthMesh = null, m3CloudMesh = null, m3AtmoShell = null;
+    var m3OrbitGroup = null;
+    var m3PollutedCity = null, m3CleanCity = null;
+    var m3SmokePuffs = [];
+    var m3CleanBreeze = [];
+    var m3PlaqueCanvas = null, m3PlaqueCtx = null, m3PlaqueTex = null;
+
+    // Smooth Camera Transition State
+    var camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0
+    };
+
+    // Built-in Pointer-Capture Orbit Fallback (if CDN OrbitControls fails)
+    var fallbackOrbit = {
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.68,
+      phi: 1.05,
+      radius: 6.4,
+      target: new THREE.Vector3(0, 1.55, 0)
+    };
+
+    function getCameraPreset(view) {
+      if (state.chamber === 1) {
+        if (view === 'side') return { pos: [0, 1.85, 5.9], target: [0, 1.75, 0] };
+        if (view === 'top')  return { pos: [0, 6.9, 1.15], target: [0, 1.65, 0] };
+        return { pos: [3.8, 3.2, 4.9], target: [0, 1.68, 0] };
+      }
+      if (state.chamber === 2) {
+        if (view === 'side') return { pos: [0, 2.35, 6.2], target: [0, 2.15, 0] };
+        if (view === 'top')  return { pos: [0, 7.2, 1.3], target: [0, 2.0, 0] };
+        return { pos: [3.6, 3.3, 5.2], target: [0, 2.15, 0] };
+      }
+      // Chamber 3: Earth Atmosphere & Hanoi Dome
+      if (view === 'side') return { pos: [0.2, 2.0, 7.1], target: [0.15, 1.8, 0] };
+      if (view === 'top')  return { pos: [0.15, 7.6, 1.5], target: [0.15, 1.75, 0] };
+      return { pos: [3.8, 3.1, 6.2], target: [0.15, 1.8, 0] };
+    }
+
+    function moveCameraTo(view) {
+      if (!camera) return;
+      var preset = getCameraPreset(view);
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      if (controls) {
+        camAnim.startTarget.copy(controls.target);
+      } else {
+        camAnim.startTarget.copy(fallbackOrbit.target);
+      }
+      camAnim.endTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    }
+
+    function applyFallbackCamera() {
+      if (!camera) return;
+      var sp = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + fallbackOrbit.radius * sp * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + fallbackOrbit.radius * sp * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function attachPointerCaptureFallback(domEl) {
+      function releaseDrag(e) {
+        if (fallbackOrbit.pointerId !== null && domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      }
+
+      domEl.addEventListener('pointerdown', function (e) {
+        camAnim.active = false;
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.008));
+        applyFallbackCamera();
+      });
+
+      domEl.addEventListener('pointerup', releaseDrag);
+      domEl.addEventListener('pointercancel', releaseDrag);
+      domEl.addEventListener('lostpointercapture', releaseDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camAnim.active = false;
+        fallbackOrbit.radius = Math.max(2.8, Math.min(14, fallbackOrbit.radius + e.deltaY * 0.005));
+        applyFallbackCamera();
+      }, { passive: false });
+    }
+
+    /* Clean Three.js Resource Disposal */
+    function disposeMaterial(mat) {
+      if (!mat) return;
+      if (mat.map && mat.map.dispose) mat.map.dispose();
+      if (mat.dispose) mat.dispose();
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse(function (child) {
+        if (child.geometry && child.geometry.dispose) {
+          child.geometry.dispose();
+        }
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var i = 0; i < child.material.length; i++) {
+              disposeMaterial(child.material[i]);
+            }
+          } else {
+            disposeMaterial(child.material);
+          }
+        }
+      });
+    }
+
+    function disposeScene() {
+      stopSpeech();
+      if (animFrameId !== null) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (resizeObserver) {
+        try { resizeObserver.disconnect(); } catch (e) {}
+      }
+      window.removeEventListener('resize', handleResize);
+      if (controls && controls.dispose) controls.dispose();
+      if (scene) disposeObject(scene);
+      if (renderer && renderer.dispose) renderer.dispose();
+    }
+
+    /* Clamped Bilingual 3D Plaque Drawing Helper (Guaranteed maxWidth Clamping!) */
+    function drawClampedPlaque(ctx, tex, borderHex, line1, line1Color, line1Size, line2, line2Color, line2Size) {
+      if (!ctx || !tex) return;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = borderHex || '#38bdf8';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 144);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = line1Color || '#7dd3fc';
+      ctx.font = 'bold ' + (line1Size || 40) + 'px Inter, sans-serif';
+      ctx.fillText(line1, 256, 74, 464);
+
+      ctx.fillStyle = line2Color || '#e2e8f0';
+      ctx.font = 'bold ' + (line2Size || 24) + 'px Inter, sans-serif';
+      ctx.fillText(line2, 256, 124, 464);
+
+      tex.needsUpdate = true;
+    }
+
+    function createSyringeScaleTexture() {
+      var c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 512;
+      var ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 512);
+
+      // Map 60 mL near top (y=46) to 0 mL near bottom (y=466)
+      for (var ml = 0; ml <= 60; ml += 5) {
+        var frac = ml / 60;
+        var y = 466 - frac * 420;
+        var major = (ml % 10 === 0);
+        ctx.strokeStyle = major ? '#ffffff' : 'rgba(255,255,255,0.68)';
+        ctx.lineWidth = major ? 5 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(86, y);
+        ctx.lineTo(major ? 142 : 122, y);
+        ctx.stroke();
+
+        if (major) {
+          ctx.fillStyle = ml === 60 ? '#fde047' : '#ffffff';
+          ctx.font = 'bold 26px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(ml + ' mL', 150, y + 8, 98);
+        }
+      }
+      var tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createEarthTexture() {
+      var c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      var ctx = c.getContext('2d');
+
+      // Deep ocean gradient
+      var grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#0369a1');
+      grad.addColorStop(0.5, '#0284c7');
+      grad.addColorStop(1, '#075985');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Stylised continents
+      ctx.fillStyle = '#22c55e';
+      // Americas
+      ctx.beginPath();
+      ctx.ellipse(112, 92, 42, 34, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(138, 168, 28, 42, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      // Europe & Africa
+      ctx.beginPath();
+      ctx.ellipse(264, 78, 34, 24, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(274, 146, 36, 46, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Asia & SE Asia (including Vietnam!)
+      ctx.beginPath();
+      ctx.ellipse(368, 86, 68, 38, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(394, 134, 20, 24, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Australia
+      ctx.beginPath();
+      ctx.ellipse(422, 186, 28, 20, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle warm desert & highland accents
+      ctx.fillStyle = '#86efac';
+      ctx.beginPath();
+      ctx.ellipse(376, 94, 34, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(274, 128, 24, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Polar ice caps
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 512, 18);
+      ctx.fillRect(0, 238, 512, 18);
+
+      // Subtle Vietnam / Hanoi golden pin marker
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(392, 118, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      var tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('THREE not loaded');
+        }
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth || 640, stageEl.clientHeight || 520);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        clock = new THREE.Clock();
+
+        camera = new THREE.PerspectiveCamera(42, (stageEl.clientWidth || 640) / (stageEl.clientHeight || 520), 0.1, 100);
+        camera.position.set(3.8, 3.2, 4.9);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.8;
+          controls.maxDistance = 14.5;
+          controls.maxPolarAngle = Math.PI * 0.48;
+          controls.target.set(0, 1.68, 0);
+          controls.addEventListener('start', function () {
+            camAnim.active = false;
+          });
+          renderer.domElement.addEventListener('pointercancel', function () {
+            if (controls) controls.update();
+          });
+          renderer.domElement.addEventListener('lostpointercapture', function () {
+            if (controls) controls.update();
+          });
+        } else {
+          attachPointerCaptureFallback(renderer.domElement);
+        }
+
+        // Studio Lighting
+        var hemi = new THREE.HemisphereLight(0xf0f9ff, 0xcbd5e1, 0.96);
+        hemi.position.set(0, 12, 0);
+        scene.add(hemi);
+
+        var sun = new THREE.DirectionalLight(0xfffbeb, 1.08);
+        sun.position.set(6, 11, 7);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 28;
+        sun.shadow.camera.left = -7;
+        sun.shadow.camera.right = 7;
+        sun.shadow.camera.top = 7;
+        sun.shadow.camera.bottom = -7;
+        scene.add(sun);
+
+        var rim = new THREE.DirectionalLight(0xbae6fd, 0.48);
+        rim.position.set(-6, 5, -5);
+        scene.add(rim);
+
+        // Shared Circular Lab Plinth
+        plinthGroup = new THREE.Group();
+        scene.add(plinthGroup);
+
+        var benchTop = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.5, 5.75, 0.34, 48),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.06 })
+        );
+        benchTop.position.y = -0.18;
+        benchTop.receiveShadow = true;
+        plinthGroup.add(benchTop);
+
+        var benchTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(5.56, 0.06, 12, 64),
+          new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.35, metalness: 0.25 })
+        );
+        benchTrim.rotation.x = Math.PI / 2;
+        benchTrim.position.y = -0.01;
+        plinthGroup.add(benchTrim);
+
+        // Build all 3 interactive 3D chambers
+        buildChamber1();
+        buildChamber2();
+        buildChamber3();
+
+        setChamberVisibility();
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+        webglReady = true;
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('beforeunload', disposeScene);
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(function () { handleResize(); });
+          resizeObserver.observe(stageEl);
+        }
+
+        animate();
+      } catch (err) {
+        console.warn('WebGL fallback triggered:', err);
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 1: 3D PARTICLE STATE CHAMBER (SOLID / LIQUID / GAS + 5 GASES)
+       ------------------------------------------------------------------------- */
+    function buildChamber1() {
+      groupM1 = new THREE.Group();
+      scene.add(groupM1);
+
+      // Pedestal Base
+      var base = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.36, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.22 })
+      );
+      base.position.set(0, 0.18, 0);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      groupM1.add(base);
+
+      // Glowing State LED Ring around cube base
+      m1RimLed = new THREE.Mesh(
+        new THREE.BoxGeometry(2.44, 0.08, 2.44),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      m1RimLed.position.set(0, 0.38, 0);
+      groupM1.add(m1RimLed);
+
+      // Transparent 3D Containment Cube (inner bounds: x,z in [-1.08, 1.08], y in [0.46, 2.74])
+      var cubeGeo = new THREE.BoxGeometry(2.36, 2.36, 2.36);
+      var cubeGlass = new THREE.Mesh(
+        cubeGeo,
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.16,
+          roughness: 0.08,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      cubeGlass.position.set(0, 1.60, 0);
+      groupM1.add(cubeGlass);
+
+      // Crisp metallic wireframe edges of cube
+      var edgesGeo = new THREE.EdgesGeometry(cubeGeo);
+      m1CubeEdges = new THREE.LineSegments(
+        edgesGeo,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      );
+      m1CubeEdges.position.set(0, 1.60, 0);
+      groupM1.add(m1CubeEdges);
+
+      // 4 sleek corner vertical frame posts
+      var postGeo = new THREE.CylinderGeometry(0.032, 0.032, 2.42, 12);
+      var postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 });
+      var corners = [[-1.18, -1.18], [1.18, -1.18], [-1.18, 1.18], [1.18, 1.18]];
+      for (var c = 0; c < corners.length; c++) {
+        var post = new THREE.Mesh(postGeo, postMat);
+        post.position.set(corners[c][0], 1.60, corners[c][1]);
+        groupM1.add(post);
+      }
+
+      // Subtle Solid 3x3x3 Lattice Bond Wireframe (visible only in Solid state!)
+      m1LatticeBonds = new THREE.Group();
+      var bondMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.42 });
+      var spacing = 0.36;
+      var x0 = -spacing, y0 = 0.64, z0 = -spacing;
+      for (var ix = 0; ix < 3; ix++) {
+        for (var iy = 0; iy < 3; iy++) {
+          for (var iz = 0; iz < 3; iz++) {
+            var px = x0 + ix * spacing;
+            var py = y0 + iy * spacing;
+            var pz = z0 + iz * spacing;
+            if (ix < 2) {
+              var bx = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, spacing, 6), bondMat);
+              bx.rotation.z = Math.PI / 2;
+              bx.position.set(px + spacing / 2, py, pz);
+              m1LatticeBonds.add(bx);
+            }
+            if (iy < 2) {
+              var by = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, spacing, 6), bondMat);
+              by.position.set(px, py + spacing / 2, pz);
+              m1LatticeBonds.add(by);
+            }
+            if (iz < 2) {
+              var bz = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, spacing, 6), bondMat);
+              bz.rotation.x = Math.PI / 2;
+              bz.position.set(px, py, pz + spacing / 2);
+              m1LatticeBonds.add(bz);
+            }
+          }
+        }
+      }
+      groupM1.add(m1LatticeBonds);
+
+      // 27 Constant-Diameter Particle Spheres (radius = 0.15 across Solid, Liquid & Gas!)
+      var sphereGeo = new THREE.SphereGeometry(0.15, 22, 22);
+      m1Particles = [];
+      var idx = 0;
+      for (var sx = 0; sx < 3; sx++) {
+        for (var sy = 0; sy < 3; sy++) {
+          for (var sz = 0; sz < 3; sz++) {
+            var pMat = new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.35,
+              roughness: 0.22,
+              metalness: 0.12
+            });
+            var sp = new THREE.Mesh(sphereGeo, pMat);
+            sp.castShadow = true;
+
+            // Lattice anchor (3x3x3 cube resting cleanly at bottom centre)
+            var lx = -spacing + sx * spacing;
+            var ly = 0.64 + sy * spacing;
+            var lz = -spacing + sz * spacing;
+
+            // Randomised liquid & gas trajectories
+            var angle = (idx / 27) * Math.PI * 2 + (idx % 3) * 0.7;
+            var liqRing = (idx % 9) === 0 ? 0.18 : (0.34 + (idx % 4) * 0.19);
+            var liqLayer = Math.floor(idx / 9); // 0, 1, 2 closely touching bottom layers
+
+            var dirX = (Math.random() - 0.5) * 2;
+            var dirY = (Math.random() - 0.5) * 2;
+            var dirZ = (Math.random() - 0.5) * 2;
+            var mag = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ) || 1;
+
+            sp.userData = {
+              solidPos: new THREE.Vector3(lx, ly, lz),
+              phase: idx * 0.93,
+              liqAngle: angle,
+              liqRad: Math.min(0.86, liqRing),
+              liqBaseY: 0.61 + liqLayer * 0.26,
+              liqSpeed: (liqLayer % 2 === 0 ? 1 : -1) * (0.65 + (idx % 5) * 0.14),
+              gasPos: new THREE.Vector3((Math.random() - 0.5) * 1.75, 0.75 + Math.random() * 1.75, (Math.random() - 0.5) * 1.75),
+              gasVel: new THREE.Vector3((dirX / mag) * 2.15, (dirY / mag) * 2.15, (dirZ / mag) * 2.15)
+            };
+            sp.position.copy(sp.userData.gasPos);
+            groupM1.add(sp);
+            m1Particles.push(sp);
+            idx++;
+          }
+        }
+      }
+
+      // 3D Digital Bench Plaque (Bilingual, Clamped maxWidth, Masked during Arcade!)
+      m1PlaqueCanvas = document.createElement('canvas');
+      m1PlaqueCanvas.width = 512;
+      m1PlaqueCanvas.height = 160;
+      m1PlaqueCtx = m1PlaqueCanvas.getContext('2d');
+      m1PlaqueTex = new THREE.CanvasTexture(m1PlaqueCanvas);
+
+      var plaqueBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.25, 0.58, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      plaqueBox.position.set(0, 0.36, 1.98);
+      plaqueBox.rotation.x = -0.36;
+      groupM1.add(plaqueBox);
+
+      var plaqueFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.08, 0.46),
+        new THREE.MeshBasicMaterial({ map: m1PlaqueTex })
+      );
+      plaqueFace.position.set(0, 0.39, 2.07);
+      plaqueFace.rotation.x = -0.36;
+      groupM1.add(plaqueFace);
+    }
+
+    function updateM1Plaque() {
+      var isVi = state.lang === 'vi';
+      if (state.arcadeActive || state.mode === 'arcade') {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#f59e0b',
+          isVi ? 'ĐANG QUÉT THÍ NGHIỆM' : 'LAB SCAN ACTIVE', '#fbbf24', 36,
+          isVi ? 'QUAN SÁT MÔ HÌNH HẠT 3D' : 'INSPECT 3D PARTICLE MODEL', '#94a3b8', 24
+        );
+        return;
+      }
+
+      if (state.m1State === 'solid') {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#60a5fa',
+          isVi ? 'THỂ RẮN (MẠNG 3×3×3)' : 'SOLID (3×3×3 LATTICE)', '#93c5fd', 38,
+          isVi ? 'XẾP KHÍT • RUNG TẠI CHỖ' : 'TIGHTLY PACKED • VIBRATING', '#e2e8f0', 23
+        );
+      } else if (state.m1State === 'liquid') {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#0ea5e9',
+          isVi ? 'THỂ LỎNG (CHẢY MƯỢT)' : 'LIQUID (FLOWING)', '#7dd3fc', 38,
+          isVi ? 'CHẠM SÁT NHAU • TRƯỢT QUA NHAU' : 'TOUCHING • SLIDING AT BOTTOM', '#e2e8f0', 23
+        );
+      } else {
+        var gObj = GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen;
+        var gName = gObj[state.lang].name.toUpperCase();
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#38bdf8',
+          (isVi ? 'KHÍ: ' : 'GAS: ') + gName + ' (' + gObj.formula + ')', '#38bdf8', 34,
+          isVi ? 'CÁCH XA • LẤP ĐẦY CẢ HỘP' : 'FAR APART • FILLS WHOLE CUBE', '#e2e8f0', 23
+        );
+      }
+    }
+
+    function syncM1Visuals() {
+      if (!groupM1) return;
+      var isSolid = state.m1State === 'solid';
+      var isLiquid = state.m1State === 'liquid';
+      var gObj = GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen;
+
+      var colHex = isSolid ? 0x60a5fa : (isLiquid ? 0x0284c7 : gObj.hex);
+      var emHex = isSolid ? 0x1d4ed8 : (isLiquid ? 0x0369a1 : gObj.emissive);
+      var emInt = isSolid ? 0.16 : (isLiquid ? 0.24 : 0.45);
+
+      if (m1RimLed) m1RimLed.material.color.setHex(colHex);
+      if (m1CubeEdges) m1CubeEdges.material.color.setHex(colHex);
+      if (m1LatticeBonds) m1LatticeBonds.visible = isSolid;
+
+      for (var i = 0; i < m1Particles.length; i++) {
+        var p = m1Particles[i];
+        p.material.color.setHex(colHex);
+        p.material.emissive.setHex(emHex);
+        p.material.emissiveIntensity = emInt;
+      }
+      updateM1Plaque();
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 2: 3D SEALED SYRINGE COMPRESSION BENCH (SAND / WATER / AIR)
+       ------------------------------------------------------------------------- */
+    function buildChamber2() {
+      groupM2 = new THREE.Group();
+      scene.add(groupM2);
+
+      // Lab Support Stand Base
+      var standBase = new THREE.Mesh(
+        new THREE.BoxGeometry(3.6, 0.28, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.62, metalness: 0.08 })
+      );
+      standBase.position.set(0, 0.14, 0);
+      standBase.receiveShadow = true;
+      standBase.castShadow = true;
+      groupM2.add(standBase);
+
+      // Metal Retort Rod & Clamp holding syringe upright cleanly
+      var rod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 4.1, 16),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.28 })
+      );
+      rod.position.set(-1.35, 2.15, -0.3);
+      rod.castShadow = true;
+      groupM2.add(rod);
+
+      var clampArm = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.12, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.35 })
+      );
+      clampArm.position.set(-0.68, 2.35, -0.15);
+      groupM2.add(clampArm);
+
+      var clampRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.76, 0.055, 12, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 })
+      );
+      clampRing.rotation.x = Math.PI / 2;
+      clampRing.position.set(0, 2.35, 0);
+      groupM2.add(clampRing);
+
+      // Main Syringe Assembly (centred at x=0, z=0; inner chamber y in [0.92, 3.32] -> height = 2.40 for 60 mL)
+      m2SyringeGroup = new THREE.Group();
+      groupM2.add(m2SyringeGroup);
+
+      // Sealed Red Rubber Cap at the bottom nozzle (proves ZERO air/water/sand can escape!)
+      var sealCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.34, 0.34, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 })
+      );
+      sealCap.position.set(0, 0.45, 0);
+      sealCap.castShadow = true;
+      m2SyringeGroup.add(sealCap);
+
+      var sealRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.30, 0.045, 10, 24),
+        new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 })
+      );
+      sealRim.rotation.x = Math.PI / 2;
+      sealRim.position.set(0, 0.60, 0);
+      m2SyringeGroup.add(sealRim);
+
+      // Tapered Glass Nozzle & Syringe Bottom Cone
+      var nozzle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.14, 0.28, 20),
+        new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5, roughness: 0.1 })
+      );
+      nozzle.position.set(0, 0.72, 0);
+      m2SyringeGroup.add(nozzle);
+
+      var barrelFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.22, 0.14, 36),
+        new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.42, roughness: 0.1 })
+      );
+      barrelFloor.position.set(0, 0.85, 0);
+      m2SyringeGroup.add(barrelFloor);
+
+      // Hollow Open-Ended Borosilicate Glass Barrel (y from 0.92 to 3.72 -> height = 2.80)
+      var glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.26,
+        roughness: 0.06,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      var barrelWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.70, 0.70, 2.80, 44, 1, true),
+        glassMat
+      );
+      barrelWall.position.set(0, 2.32, 0);
+      m2SyringeGroup.add(barrelWall);
+
+      // Flared Top Finger Flange
+      var flange = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.06, 1.06, 0.08, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85, roughness: 0.2 })
+      );
+      flange.position.set(0, 3.74, 0);
+      m2SyringeGroup.add(flange);
+
+      // Graduated mL Scale Sleeve (60 mL -> 3.320, 30 mL -> 2.120, 0 mL -> 0.920)
+      var scaleTex = createSyringeScaleTexture();
+      var scaleSleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.715, 0.715, 2.926, 36, 1, true, -0.55, 1.25),
+        new THREE.MeshBasicMaterial({ map: scaleTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      scaleSleeve.position.set(0, 2.12, 0);
+      m2SyringeGroup.add(scaleSleeve);
+
+      // 60 mL Baseline Indicator Ring (at y = 3.32)
+      var ring60 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.725, 0.02, 10, 44),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      ring60.rotation.x = Math.PI / 2;
+      ring60.position.set(0, 3.32, 0);
+      m2SyringeGroup.add(ring60);
+
+      // --- CONTENTS 1: SOLID (SAND) ---
+      m2SandGroup = new THREE.Group();
+      m2SyringeGroup.add(m2SandGroup);
+
+      m2SandCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.62, 0.62, 2.38, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.34, roughness: 0.85 })
+      );
+      m2SandCol.position.set(0, 2.11, 0);
+      m2SandGroup.add(m2SandCol);
+
+      var grainGeo = new THREE.SphereGeometry(0.115, 14, 14);
+      var grainMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 });
+      m2SandParticles = [];
+      for (var gy = 0; gy < 9; gy++) {
+        var rowY = 1.06 + gy * 0.255;
+        for (var ga = 0; ga < 7; ga++) {
+          var rad = ga === 0 ? 0.0 : 0.37;
+          var ang = (ga - 1) * (Math.PI / 3) + (gy % 2) * 0.5;
+          var gMesh = new THREE.Mesh(grainGeo, grainMat);
+          gMesh.position.set(Math.cos(ang) * rad, rowY, Math.sin(ang) * rad);
+          gMesh.userData = { baseY: rowY, baseX: Math.cos(ang) * rad, baseZ: Math.sin(ang) * rad, ph: gy * 1.1 + ga };
+          m2SandGroup.add(gMesh);
+          m2SandParticles.push(gMesh);
+        }
+      }
+
+      // --- CONTENTS 2: LIQUID (WATER) ---
+      m2WaterGroup = new THREE.Group();
+      m2SyringeGroup.add(m2WaterGroup);
+
+      m2WaterCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.63, 0.63, 2.38, 36),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.42, roughness: 0.14, depthWrite: false })
+      );
+      m2WaterCol.position.set(0, 2.11, 0);
+      m2WaterGroup.add(m2WaterCol);
+
+      m2WaterTop = new THREE.Mesh(
+        new THREE.CircleGeometry(0.63, 36),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      m2WaterTop.rotation.x = -Math.PI / 2;
+      m2WaterTop.position.set(0, 3.30, 0);
+      m2WaterGroup.add(m2WaterTop);
+
+      var wOrbGeo = new THREE.SphereGeometry(0.115, 14, 14);
+      var wOrbMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.25, roughness: 0.2 });
+      m2WaterParticles = [];
+      for (var wy = 0; wy < 8; wy++) {
+        for (var wa = 0; wa < 6; wa++) {
+          var wRad = wa === 0 ? 0.08 : 0.36;
+          var wAng = (wa / 5) * Math.PI * 2 + wy * 0.6;
+          var wOrb = new THREE.Mesh(wOrbGeo, wOrbMat);
+          wOrb.userData = {
+            baseY: 1.09 + wy * 0.285,
+            rad: wRad,
+            ang: wAng,
+            spd: (wy % 2 === 0 ? 1 : -1) * (0.65 + (wa % 3) * 0.18),
+            ph: wy + wa * 0.8
+          };
+          m2WaterGroup.add(wOrb);
+          m2WaterParticles.push(wOrb);
+        }
+      }
+
+      // --- CONTENTS 3: GAS (AIR — 28 CONSTANT-DIAMETER GLOWING SPHERES!) ---
+      var airGeo = new THREE.SphereGeometry(0.105, 16, 16);
+      var airMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.55,
+        roughness: 0.18
+      });
+      m2AirParticles = [];
+      for (var a = 0; a < 28; a++) {
+        var aMesh = new THREE.Mesh(airGeo, airMat);
+        var r = Math.random() * 0.48;
+        var th = Math.random() * Math.PI * 2;
+        var vx = (Math.random() - 0.5) * 2.2;
+        var vy = (Math.random() - 0.5) * 2.2;
+        var vz = (Math.random() - 0.5) * 2.2;
+        aMesh.userData = {
+          pos: new THREE.Vector3(Math.cos(th) * r, 1.08 + Math.random() * 2.05, Math.sin(th) * r),
+          vel: new THREE.Vector3(vx, vy, vz)
+        };
+        aMesh.position.copy(aMesh.userData.pos);
+        m2SyringeGroup.add(aMesh);
+        m2AirParticles.push(aMesh);
+      }
+
+      // --- MOVABLE PLUNGER ASSEMBLY (Rubber seal bottom sits at y = 3.32 at 0% compression!) ---
+      m2PlungerGroup = new THREE.Group();
+      m2PlungerGroup.position.set(0, 3.32, 0);
+      m2SyringeGroup.add(m2PlungerGroup);
+
+      var rubberSeal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.65, 0.20, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 })
+      );
+      rubberSeal.position.y = 0.10;
+      m2PlungerGroup.add(rubberSeal);
+
+      var sealGroove = new THREE.Mesh(
+        new THREE.TorusGeometry(0.655, 0.025, 10, 36),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 })
+      );
+      sealGroove.rotation.x = Math.PI / 2;
+      sealGroove.position.y = 0.10;
+      m2PlungerGroup.add(sealGroove);
+
+      var plungerRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 2.05, 16),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.2 })
+      );
+      plungerRod.position.y = 1.22;
+      m2PlungerGroup.add(plungerRod);
+
+      var thumbPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.72, 0.68, 0.14, 32),
+        new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.32, metalness: 0.12 })
+      );
+      thumbPad.position.y = 2.28;
+      thumbPad.castShadow = true;
+      m2PlungerGroup.add(thumbPad);
+
+      // 3D Digital Bench Plaque (Bilingual, Clamped maxWidth, Masked during Arcade!)
+      m2PlaqueCanvas = document.createElement('canvas');
+      m2PlaqueCanvas.width = 512;
+      m2PlaqueCanvas.height = 160;
+      m2PlaqueCtx = m2PlaqueCanvas.getContext('2d');
+      m2PlaqueTex = new THREE.CanvasTexture(m2PlaqueCanvas);
+
+      var pBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.25, 0.58, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      pBox.position.set(0.35, 0.42, 1.56);
+      pBox.rotation.x = -0.36;
+      groupM2.add(pBox);
+
+      var pFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.08, 0.46),
+        new THREE.MeshBasicMaterial({ map: m2PlaqueTex })
+      );
+      pFace.position.set(0.35, 0.45, 1.65);
+      pFace.rotation.x = -0.36;
+      groupM2.add(pFace);
+    }
+
+    function updateM2Plaque() {
+      var isVi = state.lang === 'vi';
+      if (state.arcadeActive || state.mode === 'arcade') {
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#f59e0b',
+          isVi ? 'ĐANG QUÉT XI-LANH' : 'LAB SCAN ACTIVE', '#fbbf24', 36,
+          isVi ? 'QUAN SÁT MÔ HÌNH 3D' : 'INSPECT 3D SYRINGE', '#94a3b8', 24
+        );
+        return;
+      }
+
+      if (state.m2Material === 'sand') {
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#f59e0b',
+          isVi ? 'CÁT RẮN • 60 mL (0%)' : 'SAND SOLID • 60 mL (0%)', '#fcd34d', 34,
+          isVi ? 'KHÓA CỨNG • KHÔNG NÉN ĐƯỢC' : 'LOCKED • CANNOT COMPRESS', '#fca5a5', 23
+        );
+      } else if (state.m2Material === 'water') {
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#0ea5e9',
+          isVi ? 'NƯỚC LỎNG • 60 mL (0%)' : 'WATER LIQUID • 60 mL (0%)', '#7dd3fc', 34,
+          isVi ? 'KHÓA CỨNG • HẠT CHẠM NHAU' : 'LOCKED • TOUCHING PARTICLES', '#fca5a5', 23
+        );
+      } else {
+        var vol = Math.round(60 * (1 - state.m2Compression / 100));
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#6366f1',
+          (isVi ? 'KHÍ • ' : 'AIR • ') + vol + ' mL (' + state.m2Compression + '%)', '#a5b4fc', 36,
+          isVi ? 'CỠ HẠT GIỮ NGUYÊN • THU HẸP KHOẢNG TRỐNG' : 'SAME SPHERE SIZE • SMALLER GAPS', '#34d399', 21
+        );
+      }
+    }
+
+    function syncM2Visuals() {
+      if (!groupM2) return;
+      var isSand = state.m2Material === 'sand';
+      var isWater = state.m2Material === 'water';
+      var isAir = state.m2Material === 'air';
+
+      if (!isAir) state.m2Compression = 0;
+
+      if (m2SandGroup) m2SandGroup.visible = isSand;
+      if (m2WaterGroup) m2WaterGroup.visible = isWater;
+      for (var i = 0; i < m2AirParticles.length; i++) {
+        m2AirParticles[i].visible = isAir;
+      }
+
+      // Compute plunger seal bottom height: 0% -> y=3.32 (60 mL), 65% -> y=1.76 (21 mL)
+      var compFrac = state.m2Compression / 100;
+      var pistonY = 3.32 - compFrac * 2.40;
+      if (m2PlungerGroup) {
+        m2PlungerGroup.position.y = pistonY;
+      }
+
+      // Clamp any air spheres cleanly below the new piston ceiling
+      if (isAir) {
+        var maxY = pistonY - 0.13;
+        for (var a = 0; a < m2AirParticles.length; a++) {
+          var ap = m2AirParticles[a];
+          if (ap.userData.pos.y > maxY) {
+            ap.userData.pos.y = maxY;
+            if (ap.userData.vel.y > 0) ap.userData.vel.y *= -1;
+          }
+          ap.position.copy(ap.userData.pos);
+        }
+      }
+      updateM2Plaque();
+    }
+
+    /* -------------------------------------------------------------------------
+       CHAMBER 3: 3D EARTH ATMOSPHERE (78% N2 / 21% O2 / 1% OTHER) & HANOI DOME
+       ------------------------------------------------------------------------- */
+    function buildChamber3() {
+      groupM3 = new THREE.Group();
+      scene.add(groupM3);
+
+      // Left-Centre: Rotating 3D Earth + Translucent Atmosphere Shell + 100 Proportional Gas Spheres
+      var earthHolder = new THREE.Group();
+      earthHolder.position.set(-1.15, 2.05, 0);
+      groupM3.add(earthHolder);
+
+      var earthTex = createEarthTexture();
+      m3EarthMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.18, 40, 40),
+        new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.62, metalness: 0.05 })
+      );
+      m3EarthMesh.castShadow = true;
+      earthHolder.add(m3EarthMesh);
+
+      // Translucent Atmosphere Layer Shell
+      m3AtmoShell = new THREE.Mesh(
+        new THREE.SphereGeometry(1.44, 36, 36),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.22,
+          transparent: true,
+          opacity: 0.24,
+          roughness: 0.12,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      earthHolder.add(m3AtmoShell);
+
+      // 100 Orbiting Atmosphere Gas Spheres (EXACT 78 Nitrogen, 21 Oxygen, 1 Other/CO2!)
+      m3OrbitGroup = new THREE.Group();
+      earthHolder.add(m3OrbitGroup);
+
+      var gasGeo = new THREE.SphereGeometry(0.058, 12, 12);
+      var matN2 = new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4338ca, emissiveIntensity: 0.55 });
+      var matO2 = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 });
+      var matCO2 = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.85 });
+
+      var goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (var g = 0; g < 100; g++) {
+        var matUse = g < 78 ? matN2 : (g < 99 ? matO2 : matCO2);
+        var orb = new THREE.Mesh(gasGeo, matUse);
+        if (g === 99) orb.scale.set(1.45, 1.45, 1.45); // Make the 1% golden sphere easy to spot!
+
+        // Fibonacci sphere distribution around atmosphere shell (radius 1.54..1.72)
+        var yNorm = 1 - (g / 99) * 2;
+        var radXZ = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+        var theta = goldenAngle * g;
+        var orbitR = 1.54 + (g % 4) * 0.05;
+        orb.position.set(
+          Math.cos(theta) * radXZ * orbitR,
+          yNorm * orbitR,
+          Math.sin(theta) * radXZ * orbitR
+        );
+        m3OrbitGroup.add(orb);
+      }
+
+      // Earth Orbital Pedestal Ring below Earth
+      var orbBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.82, 1.0, 0.20, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 })
+      );
+      orbBase.position.set(-1.15, 0.10, 0);
+      groupM3.add(orbBase);
+
+      var orbHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.035, 10, 40),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      orbHalo.rotation.x = Math.PI / 2;
+      orbHalo.position.set(-1.15, 0.22, 0);
+      groupM3.add(orbHalo);
+
+      // Right Side: Hanoi Air-Quality Miniature City Dome (x = +2.05)
+      var hanoiPad = new THREE.Group();
+      hanoiPad.position.set(2.05, 0.16, 0.15);
+      groupM3.add(hanoiPad);
+
+      var cityDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.55, 1.68, 0.26, 40),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 })
+      );
+      cityDisc.receiveShadow = true;
+      hanoiPad.add(cityDisc);
+
+      // Road Strip across Hanoi Pad
+      var roadStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(2.65, 0.03, 0.72),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+      );
+      roadStrip.position.set(0, 0.14, 0.35);
+      hanoiPad.add(roadStrip);
+
+      // Transparent Protective Air Dome Over Hanoi Pad
+      var airDome = new THREE.Mesh(
+        new THREE.SphereGeometry(1.52, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.15,
+          roughness: 0.08,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      airDome.position.set(0, 0.13, 0);
+      hanoiPad.add(airDome);
+
+      // --- HANOI STATE A: POLLUTED (PETROL TRAFFIC + FACTORY SMOKE) ---
+      m3PollutedCity = new THREE.Group();
+      hanoiPad.add(m3PollutedCity);
+
+      var factBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.62, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 })
+      );
+      factBody.position.set(-0.22, 0.44, -0.45);
+      m3PollutedCity.add(factBody);
+
+      var stackMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+      for (var st = 0; st < 2; st++) {
+        var stack = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.88, 16), stackMat);
+        stack.position.set(-0.46 + st * 0.44, 0.96, -0.45);
+        m3PollutedCity.add(stack);
+      }
+
+      // Petrol Cars & Motorbikes on road
+      var carMat1 = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+      var carMat2 = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+      var pCar1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.30), carMat1);
+      pCar1.position.set(-0.48, 0.28, 0.35);
+      m3PollutedCity.add(pCar1);
+
+      var pCar2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.22, 0.28), carMat2);
+      pCar2.position.set(0.42, 0.27, 0.38);
+      m3PollutedCity.add(pCar2);
+
+      // Rising Dark Soot / Smoke Puffs Pool
+      var smkGeo = new THREE.SphereGeometry(0.13, 10, 10);
+      m3SmokePuffs = [];
+      for (var sm = 0; sm < 24; sm++) {
+        var smMat = new THREE.MeshBasicMaterial({ color: sm % 3 === 0 ? 0x475569 : 0x78716c, transparent: true, opacity: 0.72 });
+        var smMesh = new THREE.Mesh(smkGeo, smMat);
+        smMesh.userData = {
+          srcX: sm < 16 ? (-0.46 + (sm % 2) * 0.44) : (-0.75 + (sm % 3) * 0.58),
+          srcZ: sm < 16 ? -0.45 : 0.35,
+          baseY: sm < 16 ? 1.38 : 0.32,
+          prog: Math.random(),
+          spd: 0.42 + Math.random() * 0.35,
+          drift: (Math.random() - 0.5) * 0.4
+        };
+        m3PollutedCity.add(smMesh);
+        m3SmokePuffs.push(smMesh);
+      }
+
+      // --- HANOI STATE B: CLEAN-AIR TECH (ELECTRIC BUSES, SOLAR PANELS & URBAN TREES) ---
+      m3CleanCity = new THREE.Group();
+      hanoiPad.add(m3CleanCity);
+
+      // Modern Eco Building with Blue Solar Panel Array on Roof
+      var ecoBldg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.58, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 })
+      );
+      ecoBldg.position.set(-0.25, 0.42, -0.46);
+      m3CleanCity.add(ecoBldg);
+
+      var solarMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.3, roughness: 0.18, metalness: 0.45 });
+      for (var sp = 0; sp < 2; sp++) {
+        var panel = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.04, 0.46), solarMat);
+        panel.position.set(-0.47 + sp * 0.45, 0.78, -0.46);
+        panel.rotation.x = 0.28;
+        m3CleanCity.add(panel);
+      }
+
+      // Sleek Hanoi Emerald Electric Bus on road
+      var eBus = new THREE.Mesh(
+        new THREE.BoxGeometry(1.02, 0.36, 0.36),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 })
+      );
+      eBus.position.set(0.05, 0.34, 0.35);
+      m3CleanCity.add(eBus);
+
+      var busWin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.84, 0.12, 0.37),
+        new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.15 })
+      );
+      busWin.position.set(0.05, 0.40, 0.35);
+      m3CleanCity.add(busWin);
+
+      // Lush Hanoi Urban Trees
+      var trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+      var leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
+      var treeCoords = [[0.78, -0.42], [1.05, -0.08], [-0.98, -0.25], [-0.88, 0.82], [0.85, 0.80]];
+      for (var t = 0; t < treeCoords.length; t++) {
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.32, 8), trunkMat);
+        trunk.position.set(treeCoords[t][0], 0.28, treeCoords[t][1]);
+        m3CleanCity.add(trunk);
+
+        var crown = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), leafMat);
+        crown.position.set(treeCoords[t][0], 0.56, treeCoords[t][1]);
+        m3CleanCity.add(crown);
+      }
+
+      // Gentle Sparkle Clean-Air Breeze Specks
+      var brGeo = new THREE.SphereGeometry(0.04, 8, 8);
+      var brMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85 });
+      m3CleanBreeze = [];
+      for (var br = 0; br < 14; br++) {
+        var brMesh = new THREE.Mesh(brGeo, brMat);
+        brMesh.userData = {
+          ang: (br / 14) * Math.PI * 2,
+          rad: 0.45 + (br % 3) * 0.34,
+          y: 0.55 + (br % 4) * 0.22
+        };
+        m3CleanCity.add(brMesh);
+        m3CleanBreeze.push(brMesh);
+      }
+
+      // 3D Digital Bench Plaque (Bilingual, Clamped maxWidth, Masked during Arcade!)
+      m3PlaqueCanvas = document.createElement('canvas');
+      m3PlaqueCanvas.width = 512;
+      m3PlaqueCanvas.height = 160;
+      m3PlaqueCtx = m3PlaqueCanvas.getContext('2d');
+      m3PlaqueTex = new THREE.CanvasTexture(m3PlaqueCanvas);
+
+      var pBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.55, 0.58, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      pBox.position.set(0.35, 0.40, 2.38);
+      pBox.rotation.x = -0.36;
+      groupM3.add(pBox);
+
+      var pFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.38, 0.46),
+        new THREE.MeshBasicMaterial({ map: m3PlaqueTex })
+      );
+      pFace.position.set(0.35, 0.43, 2.47);
+      pFace.rotation.x = -0.36;
+      groupM3.add(pFace);
+    }
+
+    function updateM3Plaque() {
+      var isVi = state.lang === 'vi';
+      if (state.arcadeActive || state.mode === 'arcade') {
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#f59e0b',
+          isVi ? 'ĐANG QUÉT KHÍ QUYỂN' : 'LAB SCAN ACTIVE', '#fbbf24', 36,
+          isVi ? 'QUAN SÁT TRÁI ĐẤT & HÀ NỘI' : 'INSPECT EARTH & CITY DOME', '#94a3b8', 23
+        );
+        return;
+      }
+
+      if (state.m3CleanTech) {
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#10b981',
+          isVi ? '78% N₂ • 21% O₂ • ~1% KHÁC' : '78% N₂ • 21% O₂ • ~1% OTHER', '#38bdf8', 32,
+          isVi ? 'HÀ NỘI: CÔNG NGHỆ XANH SẠCH BỤI' : 'HANOI: CLEAN-AIR TECH ACTIVE', '#34d399', 22
+        );
+      } else {
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#f97316',
+          isVi ? '78% N₂ • 21% O₂ • ~1% KHÁC' : '78% N₂ • 21% O₂ • ~1% OTHER', '#7dd3fc', 32,
+          isVi ? 'CẢNH BÁO: KHÓI XĂNG & NHÀ MÁY' : 'ALERT: PETROL & FACTORY SMOKE', '#fb923c', 22
+        );
+      }
+    }
+
+    function syncM3Visuals() {
+      if (!groupM3) return;
+      if (m3PollutedCity) m3PollutedCity.visible = !state.m3CleanTech;
+      if (m3CleanCity) m3CleanCity.visible = state.m3CleanTech;
+      if (m3AtmoShell) {
+        m3AtmoShell.material.color.setHex(state.m3CleanTech ? 0x38bdf8 : 0xa8a29e);
+        m3AtmoShell.material.emissive.setHex(state.m3CleanTech ? 0x0284c7 : 0x78716c);
+        m3AtmoShell.material.opacity = state.m3CleanTech ? 0.24 : 0.34;
+      }
+      updateM3Plaque();
+    }
+
+    function setChamberVisibility() {
+      if (groupM1) groupM1.visible = (state.chamber === 1);
+      if (groupM2) groupM2.visible = (state.chamber === 2);
+      if (groupM3) groupM3.visible = (state.chamber === 3);
+      if (stageEl) {
+        stageEl.classList.toggle('space-sky', state.chamber === 3);
+      }
+    }
+
+    /* =========================================================================
+       8. MAIN 60FPS ANIMATION LOOP
+       ========================================================================= */
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var elapsed = clock.elapsedTime;
+
+      // Smooth Camera Preset Lerp
+      if (camAnim.active) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.8);
+        var ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (controls) {
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        } else {
+          fallbackOrbit.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camAnim.t >= 1) camAnim.active = false;
+      }
+      if (controls) controls.update();
+
+      // --- ANIMATE CHAMBER 1: PARTICLE STATE CHAMBER ---
+      if (state.chamber === 1 && groupM1 && groupM1.visible) {
+        var speedMult = state.m1SlowMo ? 0.3 : 1.0;
+        var gSpeed = (GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen).speed;
+
+        for (var i = 0; i < m1Particles.length; i++) {
+          var p = m1Particles[i];
+          var ud = p.userData;
+          if (state.m1State === 'solid') {
+            var vib = 0.024;
+            var tV = elapsed * 14 * speedMult + ud.phase;
+            p.position.set(
+              ud.solidPos.x + Math.sin(tV) * vib,
+              ud.solidPos.y + Math.cos(tV * 1.17) * vib,
+              ud.solidPos.z + Math.sin(tV * 0.89) * vib
+            );
+          } else if (state.m1State === 'liquid') {
+            ud.liqAngle += dt * ud.liqSpeed * speedMult;
+            var tx = Math.cos(ud.liqAngle) * ud.liqRad;
+            var tz = Math.sin(ud.liqAngle) * ud.liqRad;
+            var ty = ud.liqBaseY + Math.sin(elapsed * 2.6 * speedMult + ud.phase) * 0.065;
+            p.position.x += (tx - p.position.x) * Math.min(1, dt * 6);
+            p.position.y += (ty - p.position.y) * Math.min(1, dt * 6);
+            p.position.z += (tz - p.position.z) * Math.min(1, dt * 6);
+          } else {
+            // Gas: fast straight-line elastic bounces inside inner cube bounds [-0.98..0.98], y [0.58..2.62]
+            var step = dt * speedMult * gSpeed;
+            ud.gasPos.x += ud.gasVel.x * step;
+            ud.gasPos.y += ud.gasVel.y * step;
+            ud.gasPos.z += ud.gasVel.z * step;
+
+            if (ud.gasPos.x > 0.98)  { ud.gasPos.x = 0.98;  ud.gasVel.x = -Math.abs(ud.gasVel.x); }
+            if (ud.gasPos.x < -0.98) { ud.gasPos.x = -0.98; ud.gasVel.x =  Math.abs(ud.gasVel.x); }
+            if (ud.gasPos.y > 2.62)  { ud.gasPos.y = 2.62;  ud.gasVel.y = -Math.abs(ud.gasVel.y); }
+            if (ud.gasPos.y < 0.58)  { ud.gasPos.y = 0.58;  ud.gasVel.y =  Math.abs(ud.gasVel.y); }
+            if (ud.gasPos.z > 0.98)  { ud.gasPos.z = 0.98;  ud.gasVel.z = -Math.abs(ud.gasVel.z); }
+            if (ud.gasPos.z < -0.98) { ud.gasPos.z = -0.98; ud.gasVel.z =  Math.abs(ud.gasVel.z); }
+            p.position.copy(ud.gasPos);
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 2: SEALED SYRINGE BENCH ---
+      if (state.chamber === 2 && groupM2 && groupM2.visible) {
+        // Gentle vibration on plunger if user tries pushing locked Sand/Water!
+        if (state.m2LockFlash > 0) {
+          state.m2LockFlash = Math.max(0, state.m2LockFlash - dt);
+          if (m2PlungerGroup) {
+            m2PlungerGroup.position.y = 3.32 - Math.abs(Math.sin(elapsed * 42)) * 0.04;
+          }
+        } else if (m2PlungerGroup && state.m2Material !== 'air') {
+          m2PlungerGroup.position.y = 3.32;
+        }
+
+        if (state.m2Material === 'sand') {
+          for (var si = 0; si < m2SandParticles.length; si++) {
+            var sp = m2SandParticles[si];
+            sp.position.y = sp.userData.baseY + Math.sin(elapsed * 10 + sp.userData.ph) * 0.004;
+          }
+        } else if (state.m2Material === 'water') {
+          for (var wi = 0; wi < m2WaterParticles.length; wi++) {
+            var wp = m2WaterParticles[wi];
+            var wud = wp.userData;
+            wud.ang += dt * wud.spd;
+            wp.position.set(
+              Math.cos(wud.ang) * wud.rad,
+              wud.baseY + Math.sin(elapsed * 2.4 + wud.ph) * 0.035,
+              Math.sin(wud.ang) * wud.rad
+            );
+          }
+        } else {
+          // Gas (Air): dynamic piston ceiling & faster collisions as empty space shrinks!
+          var pistonY = 3.32 - (state.m2Compression / 100) * 2.40;
+          var maxY = pistonY - 0.12;
+          var minY = 1.04;
+          var maxR = 0.54;
+          var boost = 1.0 + (state.m2Compression / 65) * 0.85;
+
+          for (var ai = 0; ai < m2AirParticles.length; ai++) {
+            var ap = m2AirParticles[ai];
+            var aud = ap.userData;
+            aud.pos.x += aud.vel.x * dt * boost;
+            aud.pos.y += aud.vel.y * dt * boost;
+            aud.pos.z += aud.vel.z * dt * boost;
+
+            if (aud.pos.y > maxY) { aud.pos.y = maxY; aud.vel.y = -Math.abs(aud.vel.y); }
+            if (aud.pos.y < minY) { aud.pos.y = minY; aud.vel.y =  Math.abs(aud.vel.y); }
+
+            var radSq = aud.pos.x * aud.pos.x + aud.pos.z * aud.pos.z;
+            if (radSq > maxR * maxR) {
+              var dist = Math.sqrt(radSq) || 0.001;
+              var nx = aud.pos.x / dist;
+              var nz = aud.pos.z / dist;
+              aud.pos.x = nx * maxR;
+              aud.pos.z = nz * maxR;
+              var dot = aud.vel.x * nx + aud.vel.z * nz;
+              if (dot > 0) {
+                aud.vel.x -= 2 * dot * nx;
+                aud.vel.z -= 2 * dot * nz;
+              }
+            }
+            ap.position.copy(aud.pos);
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 3: EARTH ATMOSPHERE & HANOI DOME ---
+      if (state.chamber === 3 && groupM3 && groupM3.visible) {
+        if (m3EarthMesh) m3EarthMesh.rotation.y += dt * 0.22;
+        if (m3OrbitGroup) {
+          m3OrbitGroup.rotation.y += dt * 0.34;
+          m3OrbitGroup.rotation.z = Math.sin(elapsed * 0.3) * 0.14;
+        }
+        if (!state.m3CleanTech) {
+          for (var sm = 0; sm < m3SmokePuffs.length; sm++) {
+            var puff = m3SmokePuffs[sm];
+            var pud = puff.userData;
+            pud.prog += dt * pud.spd;
+            if (pud.prog > 1) pud.prog = 0;
+            puff.position.set(
+              pud.srcX + Math.sin(elapsed * 1.8 + sm) * 0.12 + pud.drift * pud.prog,
+              pud.baseY + pud.prog * 1.05,
+              pud.srcZ + Math.cos(elapsed * 1.5 + sm) * 0.10
+            );
+            var sc = 0.65 + pud.prog * 0.85;
+            puff.scale.set(sc, sc, sc);
+            puff.material.opacity = (1 - pud.prog) * 0.72;
+          }
+        } else {
+          for (var br = 0; br < m3CleanBreeze.length; br++) {
+            var bOrb = m3CleanBreeze[br];
+            var bud = bOrb.userData;
+            bud.ang += dt * 0.65;
+            bOrb.position.set(
+              Math.cos(bud.ang) * bud.rad,
+              bud.y + Math.sin(elapsed * 2.2 + br) * 0.08,
+              Math.sin(bud.ang) * bud.rad
+            );
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       9. UI SYNC, DOT-PLOT RENDERER & ANTI-SPOILER LOCK
+       ========================================================================= */
+    function setText(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function setHTML(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = val;
+    }
+
+    function generateDotPlotSample() {
+      var arr = [];
+      for (var i = 0; i < 5; i++) {
+        if (state.m3CleanTech) {
+          arr.push(3 + Math.floor(Math.random() * 4)); // 3..6 specks
+        } else {
+          arr.push(17 + Math.floor(Math.random() * 8)); // 17..24 specks
+        }
+      }
+      state.m3DotData = arr;
+    }
+
+    function renderDotPlot() {
+      var ticksG = document.getElementById('dot-plot-ticks');
+      var dotsG = document.getElementById('dot-plot-dots');
+      if (!ticksG || !dotsG) return;
+
+      // X-scale: 0..25 maps to x = 26..294
+      var ticksHtml = '';
+      for (var v = 0; v <= 25; v += 5) {
+        var x = 26 + (v / 25) * 268;
+        ticksHtml += '<line x1="' + x.toFixed(1) + '" y1="84" x2="' + x.toFixed(1) + '" y2="92" stroke="#64748b" stroke-width="1.5" />';
+        ticksHtml += '<text x="' + x.toFixed(1) + '" y="100">' + v + '</text>';
+      }
+      ticksG.innerHTML = ticksHtml;
+
+      // Stack dots cleanly at identical counts
+      var counts = {};
+      var dotsHtml = '';
+      var sum = 0;
+      var fillCol = state.m3CleanTech ? '#10b981' : '#f97316';
+      var strokeCol = state.m3CleanTech ? '#047857' : '#c2410c';
+
+      for (var i = 0; i < state.m3DotData.length; i++) {
+        var val = state.m3DotData[i];
+        sum += val;
+        counts[val] = (counts[val] || 0) + 1;
+        var cx = 26 + (val / 25) * 268;
+        var cy = 78 - (counts[val] - 1) * 14;
+        dotsHtml += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5.5" fill="' + fillCol + '" stroke="' + strokeCol + '" stroke-width="1.5" />';
+      }
+      dotsG.innerHTML = dotsHtml;
+
+      var avg = (sum / state.m3DotData.length).toFixed(1);
+      var avgEl = document.getElementById('c3-dot-avg');
+      if (avgEl) {
+        avgEl.textContent = (state.lang === 'vi' ? 'TB: ' : 'Avg: ') + avg;
+        avgEl.className = state.m3CleanTech
+          ? 'px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-mono font-bold text-xs'
+          : 'px-2 py-0.5 rounded-lg bg-orange-100 text-orange-900 font-mono font-bold text-xs';
+      }
+    }
+
+    function updateScienceSecret() {
+      var isVi = state.lang === 'vi';
+      var title = '';
+      var body = '';
+
+      if (state.chamber === 1) {
+        if (state.m1State === 'solid') {
+          title = isVi ? 'Vì Sao Chất Rắn Giữ Hình Dạng Cố Định?' : 'Why Do Solids Keep a Fixed Shape?';
+          body = isVi
+            ? 'Trong chất rắn, các hạt xếp sát khít thành mạng đều đặn 3×3×3 và chỉ rung nhẹ tại chỗ. Chúng không thể trượt sang vị trí khác nên chất rắn giữ nguyên hình dạng!'
+            : 'In a solid, particles are tightly packed in a regular 3×3×3 lattice and only vibrate in place. Because they cannot slide around, solids keep a fixed shape and volume!';
+        } else if (state.m1State === 'liquid') {
+          title = isVi ? 'Vì Sao Chất Lỏng Chảy Được Nhưng Không Nén Được?' : 'Why Do Liquids Flow Yet Stay at the Bottom?';
+          body = isVi
+            ? 'Các hạt chất lỏng vẫn chạm sát nhau nhưng có thể trượt êm qua nhau. Nhờ vậy chất lỏng chảy theo hình dạng đáy bình mà không bay đầy lên nắp hộp như chất khí!'
+            : 'Liquid particles stay closely packed and touching while sliding smoothly past each other. That is why liquids flow to fit the bottom of a container without filling the whole cube!';
+        } else {
+          var gObj = GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen;
+          title = isVi ? 'Vì Sao Chất Khí Lấp Đầy Cả Hộp?' : 'Why Do Gases Fill the Whole Container?';
+          body = isVi
+            ? 'Các hạt khí ' + gObj.vi.name + ' (' + gObj.formula + ') cách nhau rất xa và bay nhanh theo mọi hướng cho đến khi bật lại từ thành hộp. Hãy thử chọn cả 5 chất khí ở nhiệt độ phòng!'
+            : gObj.en.name + ' (' + gObj.formula + ') gas particles are far apart with big empty spaces, zooming rapidly in all directions until they bounce off every wall of the cube!';
+        }
+      } else if (state.chamber === 2) {
+        if (state.m2Material === 'sand') {
+          title = isVi ? 'Cát Rắn Không Nén Được Trong Xi-lanh!' : 'Why Does Solid Sand Lock at 0%?';
+          body = isVi
+            ? 'Các hạt cát rắn đã xếp sát khít nhau nên không còn khoảng trống lớn để pít-tông ép xuống thêm. Vì vậy thể tích giữ nguyên ở 60 mL!'
+            : 'Solid sand particles are already tightly packed with no big empty spaces between them, so the sealed plunger locks firmly at 0% (60 mL)!';
+        } else if (state.m2Material === 'water') {
+          title = isVi ? 'Nước Lỏng Cũng Khóa Cứng Ở 0%!' : 'Why Does Liquid Water Lock at 0%?';
+          body = isVi
+            ? 'Tuy các hạt nước lỏng trượt qua nhau được nhưng chúng vẫn chạm sát nhau và hầu như không có khoảng trống. Pít-tông không thể nén nước xuống!'
+            : 'Even though liquid water particles slide around, they are still touching each other with almost no empty gaps — so a sealed plunger cannot compress liquid water!';
+        } else {
+          title = isVi ? 'Bí Mật Khi Nén Không Khí: Hạt Không Nhỏ Lại!' : 'The Air Compression Secret: Particles Stay the Same Size!';
+          body = isVi
+            ? 'Không khí nén được tới 65% vì có nhiều khoảng trống lớn giữa các hạt khí. Chú ý 28 hạt cầu vẫn giữ nguyên đường kính và số lượng — chỉ có khoảng trống giữa chúng thu nhỏ lại!'
+            : 'Air compresses smoothly up to 65% because of the big empty spaces between gas particles. Watch closely: all 28 spheres keep the exact same diameter — only the empty gaps shrink!';
+        }
+      } else {
+        if (state.m3CleanTech) {
+          title = isVi ? 'Khí Quyển Trái Đất & Công Nghệ Xanh Hà Nội!' : 'Earth\'s Atmosphere & Hanoi Clean-Air Tech!';
+          body = isVi
+            ? 'Khí quyển quanh Trái Đất gồm ~78% Ni-tơ, ~21% Ô-xy và ~1% khí khác (gồm CO₂). Xe buýt điện, pin mặt trời và cây xanh giúp giữ bầu không khí Hà Nội sạch bụi cho mọi sinh vật!'
+            : 'Earth\'s atmosphere contains ~78% nitrogen, ~21% oxygen, and ~1% other gases (incl. CO₂). Electric buses, solar panels, and urban trees keep Hanoi\'s air cleaner with far fewer dust specks!';
+        } else {
+          title = isVi ? 'Ô Nhiễm Không Khí Từ Xe Xăng & Khói Nhà Máy (5ESp.03)' : 'How Petrol Traffic & Factory Smoke Pollute Air (5ESp.03)';
+          body = isVi
+            ? 'Đốt xăng và than thải thêm khí độc hại và hạt bụi bồ hóng vào khí quyển. Nhìn biểu đồ chấm: số hạt bụi trên thẻ dính tăng vọt lên 17–24 hạt! Hãy bật Công Nghệ Xanh để so sánh!'
+            : 'Burning petrol and factory fuel adds harmful exhaust gases and soot dust into the atmosphere. Look at the dot-plot: dust specks jump to 17–24 per card! Toggle Clean-Air Tech to compare!';
+        }
+      }
+
+      setText('secret-title', title);
+      setText('secret-body', body);
+    }
+
+    function updateSandboxHUD() {
+      var isVi = state.lang === 'vi';
+      var icon = '⚛️';
+      var pText = '';
+      var sText = '';
+      var legendHtml = '';
+
+      if (state.chamber === 1) {
+        if (state.m1State === 'solid') {
+          icon = '🧊';
+          pText = isVi ? 'Thể Rắn • Mạng 3×3×3' : 'Solid • 3×3×3 Lattice';
+          sText = isVi ? 'Xếp khít • Rung tại chỗ' : 'Tightly Packed • Vibrating';
+        } else if (state.m1State === 'liquid') {
+          icon = '💧';
+          pText = isVi ? 'Thể Lỏng • Chảy Ở Đáy' : 'Liquid • Bottom Flow';
+          sText = isVi ? 'Chạm sát • Trượt qua nhau' : 'Touching • Sliding Smoothly';
+        } else {
+          var gObj = GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen;
+          icon = '💨';
+          pText = (isVi ? 'Thể Khí • ' : 'Gas • ') + gObj[state.lang].name + ' (' + gObj.formula + ')';
+          sText = isVi ? 'Cách xa • Lấp đầy hộp' : 'Far Apart • Fills Whole Cube';
+        }
+        legendHtml = isVi
+          ? '<span>🔵 27 Hạt Cùng Đường Kính</span><span>📦 Buồng Kính Trong Suốt 3D</span><span>⏱️ Hỗ Trợ Quay Chậm</span>'
+          : '<span>🔵 27 Equal-Size Spheres</span><span>📦 3D Transparent Cube</span><span>⏱️ Slow-Mo Supported</span>';
+      } else if (state.chamber === 2) {
+        var vol = Math.round(60 * (1 - state.m2Compression / 100));
+        icon = '💉';
+        if (state.m2Material === 'sand') {
+          pText = isVi ? 'Cát Rắn • 60 mL (Khóa 0%)' : 'Solid Sand • 60 mL (Locked 0%)';
+          sText = isVi ? 'Không có khoảng trống lớn' : 'No Empty Gaps to Squeeze';
+        } else if (state.m2Material === 'water') {
+          pText = isVi ? 'Nước Lỏng • 60 mL (Khóa 0%)' : 'Liquid Water • 60 mL (Locked 0%)';
+          sText = isVi ? 'Các hạt chạm sát nhau' : 'Touching Particles • Locked';
+        } else {
+          pText = (isVi ? 'Không Khí • ' : 'Air (Gas) • ') + vol + ' mL (' + state.m2Compression + '%)';
+          sText = isVi ? '28 hạt giữ nguyên kích cỡ' : '28 Spheres • Constant Size';
+        }
+        legendHtml = isVi
+          ? '<span>🔴 Nắp Cao Su Đậy Kín</span><span>🟡 Vạch Chuẩn 60 mL</span><span>🔵 Kích Thước Hạt Không Đổi</span>'
+          : '<span>🔴 Sealed Rubber Cap</span><span>🟡 60 mL Baseline Ring</span><span>🔵 Constant Sphere Diameter</span>';
+      } else {
+        icon = '🌍';
+        pText = isVi ? 'Khí Quyển: 78% N₂ • 21% O₂ • ~1% Khác' : 'Atmosphere: 78% N₂ • 21% O₂ • ~1% Other';
+        sText = state.m3CleanTech
+          ? (isVi ? 'Hà Nội: Công Nghệ Xanh BẬT' : 'Hanoi: Clean-Air Tech ON')
+          : (isVi ? 'Hà Nội: Khói Xe Xăng & Nhà Máy' : 'Hanoi: Petrol & Factory Smoke');
+        legendHtml = isVi
+          ? '<span>🟣 78 Hạt Ni-tơ</span><span>🔵 21 Hạt Ô-xy</span><span>🟡 1 Hạt Khí Khác (CO₂)</span>'
+          : '<span>🟣 78 Nitrogen Spheres</span><span>🔵 21 Oxygen Spheres</span><span>🟡 1 Other Gas (CO₂)</span>';
+      }
+
+      setText('hud-primary-icon', icon);
+      setText('hud-primary-text', pText);
+      setText('hud-secondary-text', sText);
+      setHTML('legend-items', legendHtml);
+    }
+
+    function updateAntiSpoilerVisibility() {
+      var locked = state.arcadeActive || state.mode === 'arcade';
+      var T = I18N[state.lang];
+
+      document.getElementById('chamber-switcher').classList.toggle('hidden', locked);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', locked);
+      document.getElementById('hud-arcade-lock').classList.toggle('hidden', !locked);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', locked);
+      document.getElementById('sandbox-panel').classList.toggle('hidden', locked);
+      document.getElementById('arcade-panel').classList.toggle('hidden', !locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+
+      if (locked) {
+        setText('hud-arcade-lock-text', state.arcadeCompleted ? T.arcadeCompleteLockText : T.arcadeLockText);
+      }
+
+      updateM1Plaque();
+      updateM2Plaque();
+      updateM3Plaque();
+    }
+
+    function updateMode2Readouts() {
+      var T = I18N[state.lang];
+      var isVi = state.lang === 'vi';
+      var slider = document.getElementById('m2-plunger-slider');
+      var lockAlert = document.getElementById('c2-lock-alert');
+      var gapBar = document.getElementById('c2-gap-bar');
+
+      var isAir = state.m2Material === 'air';
+      var vol = Math.round(60 * (1 - state.m2Compression / 100));
+
+      if (slider) {
+        slider.value = String(state.m2Compression);
+        slider.classList.toggle('locked-slider', !isAir);
+      }
+
+      setText('c2-comp-badge', isAir
+        ? (state.m2Compression + (isVi ? '% Đã Nén' : '% Compressed'))
+        : (isVi ? 'Khóa 0%' : 'Locked 0%'));
+      setText('c2-vol-val', vol + ' mL (' + state.m2Compression + '%)');
+      var matCount = state.m2Material === 'sand' ? 63 : (state.m2Material === 'water' ? 48 : 28);
+      setText('c2-v-count', isVi ? (matCount + ' Hạt (Không Đổi)') : (matCount + ' (Constant)'));
+
+      if (!isAir) {
+        lockAlert.classList.remove('hidden');
+        setText('c2-lock-alert', state.m2Material === 'sand' ? T.c2LockSand : T.c2LockWater);
+        setText('c2-v-gap', state.m2Material === 'sand' ? T.c2GapNone : T.c2GapTouch);
+        if (gapBar) gapBar.style.width = state.m2Material === 'sand' ? '6%' : '12%';
+      } else {
+        lockAlert.classList.add('hidden');
+        if (state.m2Compression < 20) setText('c2-v-gap', T.c2GapLarge);
+        else if (state.m2Compression < 50) setText('c2-v-gap', T.c2GapMed);
+        else setText('c2-v-gap', T.c2GapSmall);
+        if (gapBar) gapBar.style.width = Math.max(18, Math.round(100 - state.m2Compression * 1.2)) + '%';
+      }
+      updateSandboxHUD();
+    }
+
+    function updateUI() {
+      var T = I18N[state.lang];
+      var isVi = state.lang === 'vi';
+      document.documentElement.lang = T.htmlLang;
+
+      // Header & SVG Flag
+      setText('hdr-unit-badge', T.hdrUnit);
+      setText('hdr-mode-badge', T.hdrMode);
+      setText('hdr-title', T.hdrTitle);
+      setHTML('lang-flag-wrap', FLAG_SVG[state.lang]);
+      setText('lang-label', T.langLabel);
+      setText('mute-icon', state.isMuted ? '🔇' : '🔊');
+      setText('mute-label', state.isMuted ? T.soundOff : T.soundOn);
+      setText('arcade-toggle-text', state.arcadeActive ? T.arcadeToggleActive : T.arcadeTogglePlay);
+      setText('header-score-pill', state.arcadeBest + '/8');
+
+      // Chamber Switcher
+      setText('m1-tab-title', T.m1Title);
+      setText('m1-tab-sub', T.m1Sub);
+      setText('m2-tab-title', T.m2Title);
+      setText('m2-tab-sub', T.m2Sub);
+      setText('m3-tab-title', T.m3Title);
+      setText('m3-tab-sub', T.m3Sub);
+      setText('m4-tab-title', T.m4Title);
+      setText('m4-tab-sub', T.m4Sub);
+
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        var ch = chBtns[i].getAttribute('data-chamber');
+        chBtns[i].classList.remove('chamber-pill-active', 'chamber-pill-arcade-active', 'chamber-pill-idle');
+        if (ch === 'arcade' && state.arcadeActive) chBtns[i].classList.add('chamber-pill-arcade-active');
+        else if (!state.arcadeActive && String(state.chamber) === ch) chBtns[i].classList.add('chamber-pill-active');
+        else chBtns[i].classList.add('chamber-pill-idle');
+      }
+
+      document.getElementById('controls-chamber-1').classList.toggle('hidden', state.chamber !== 1);
+      document.getElementById('controls-chamber-2').classList.toggle('hidden', state.chamber !== 2);
+      document.getElementById('controls-chamber-3').classList.toggle('hidden', state.chamber !== 3);
+
+      // Camera & Stage Text
+      setText('cam-btn-3d', T.cam3d);
+      setText('cam-btn-side', T.camSide);
+      setText('cam-btn-top', T.camTop);
+      setText('cam-btn-reset', T.camReset);
+      setText('drag-hint-pill', T.dragHint);
+      setText('legend-tip', T.legendTip);
+      setText('webgl-err-title', T.webglTitle);
+      setText('webgl-err-body', T.webglBody);
+
+      // --- MODE 1 UI ---
+      setText('c1-heading-text', T.c1Heading);
+      setText('c1-state-lbl', T.c1StateLbl);
+      setText('c1-st-solid', T.c1StSolid);
+      setText('c1-st-solid-sub', T.c1StSolidSub);
+      setText('c1-st-liquid', T.c1StLiquid);
+      setText('c1-st-liquid-sub', T.c1StLiquidSub);
+      setText('c1-st-gas', T.c1StGas);
+      setText('c1-st-gas-sub', T.c1StGasSub);
+      setText('c1-gas-lbl', T.c1GasLbl);
+      setText('c1-g-o2', T.c1GO2);
+      setText('c1-g-co2', T.c1GCO2);
+      setText('c1-g-h2o', T.c1GH2O);
+      setText('c1-g-n2', T.c1GN2);
+      setText('c1-g-h2', T.c1GH2);
+      setText('c1-g-h2-sub', T.c1GH2Sub);
+      setText('c1-p-pack-k', T.c1PackK);
+      setText('c1-p-move-k', T.c1MoveK);
+      setText('c1-p-size-k', T.c1SizeK);
+      setText('c1-p-size-v', T.c1SizeV);
+      setText('c1-slowmo-text', state.m1SlowMo ? T.c1SlowOn : T.c1SlowOff);
+
+      var gCur = GAS_LIBRARY[state.m1Gas] || GAS_LIBRARY.oxygen;
+      setText('c1-gas-formula', gCur.formula);
+      setHTML('c1-gas-fact', gCur[state.lang].fact);
+
+      if (state.m1State === 'solid') {
+        setText('c1-state-badge', isVi ? 'Thể Rắn' : 'Solid State');
+        setText('c1-p-pack-v', isVi ? 'Xếp Khít' : 'Tight Lattice');
+        setText('c1-p-move-v', isVi ? 'Rung Tại Chỗ' : 'Vibrate In Place');
+      } else if (state.m1State === 'liquid') {
+        setText('c1-state-badge', isVi ? 'Thể Lỏng' : 'Liquid State');
+        setText('c1-p-pack-v', isVi ? 'Chạm Sát Nhau' : 'Close & Touching');
+        setText('c1-p-move-v', isVi ? 'Trượt Qua Nhau' : 'Slide Around');
+      } else {
+        setText('c1-state-badge', isVi ? 'Thể Khí' : 'Gas State');
+        setText('c1-p-pack-v', isVi ? 'Cách Rất Xa' : 'Far Apart');
+        setText('c1-p-move-v', isVi ? 'Bay Mọi Hướng' : 'Fast All Ways');
+      }
+
+      var stBtns = document.querySelectorAll('.m1-state-btn');
+      for (var sbi = 0; sbi < stBtns.length; sbi++) {
+        var sv = stBtns[sbi].getAttribute('data-state');
+        stBtns[sbi].className = sv === state.m1State
+          ? 'm1-state-btn btn-chunky py-2.5 px-2 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-center'
+          : 'm1-state-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center';
+      }
+
+      var gasBtns = document.querySelectorAll('.m1-gas-btn');
+      for (var gbi = 0; gbi < gasBtns.length; gbi++) {
+        var gv = gasBtns[gbi].getAttribute('data-gas');
+        var isWide = gv === 'hydrogen' ? ' col-span-2 sm:col-span-2' : '';
+        var isActiveGas = (state.m1State === 'gas' && gv === state.m1Gas);
+        gasBtns[gbi].className = (isActiveGas
+          ? 'm1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-sky-600 text-white border-2 border-sky-600 font-bold text-xs text-left'
+          : 'm1-gas-btn btn-chunky py-2 px-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 border-2 border-slate-200 font-bold text-xs text-left') + isWide;
+      }
+
+      var slowBtn = document.getElementById('btn-m1-slowmo');
+      if (slowBtn) {
+        slowBtn.className = state.m1SlowMo
+          ? 'w-full btn-chunky py-2.5 px-4 rounded-xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs flex items-center justify-center gap-2'
+          : 'w-full btn-chunky py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-xs flex items-center justify-center gap-2';
+      }
+
+      // --- MODE 2 UI ---
+      setText('c2-heading-text', T.c2Heading);
+      setText('c2-mat-lbl', T.c2MatLbl);
+      setText('c2-m-sand', T.c2MSand);
+      setText('c2-m-sand-sub', T.c2MSandSub);
+      setText('c2-m-water', T.c2MWater);
+      setText('c2-m-water-sub', T.c2MWaterSub);
+      setText('c2-m-air', T.c2MAir);
+      setText('c2-m-air-sub', T.c2MAirSub);
+      setText('c2-slider-lbl', T.c2SliderLbl);
+      setText('c2-p-0', T.c2P0);
+      setText('c2-p-35', T.c2P35);
+      setText('c2-p-65', T.c2P65);
+      setText('c2-k-count', T.c2KCount);
+      setText('c2-k-diam', T.c2KDiam);
+      setText('c2-v-diam', T.c2VDiam);
+      setText('c2-k-gap', T.c2KGap);
+
+      var syrBtns = document.querySelectorAll('.m2-syr-btn');
+      for (var syi = 0; syi < syrBtns.length; syi++) {
+        var mv = syrBtns[syi].getAttribute('data-syr');
+        syrBtns[syi].className = mv === state.m2Material
+          ? 'm2-syr-btn btn-chunky py-2.5 px-2 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-center'
+          : 'm2-syr-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center';
+      }
+      updateMode2Readouts();
+
+      // --- MODE 3 UI ---
+      setText('c3-heading-text', T.c3Heading);
+      setText('c3-air-badge', state.m3CleanTech ? T.c3AirBadgeClean : T.c3AirBadgePol);
+      var airBadge = document.getElementById('c3-air-badge');
+      if (airBadge) {
+        airBadge.className = state.m3CleanTech
+          ? 'px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs border border-emerald-200 shrink-0'
+          : 'px-3 py-1 rounded-xl bg-orange-100 text-orange-900 font-display font-bold text-xs border border-orange-200 shrink-0';
+      }
+      setText('c3-comp-title', T.c3CompTitle);
+      setText('c3-leg-n2', T.c3LegN2);
+      setText('c3-leg-o2', T.c3LegO2);
+      setText('c3-leg-oth', T.c3LegOth);
+      setText('c3-tech-lbl', T.c3TechLbl);
+      setText('c3-pol-title', T.c3PolTitle);
+      setText('c3-pol-sub', T.c3PolSub);
+      setText('c3-cln-title', T.c3ClnTitle);
+      setText('c3-cln-sub', T.c3ClnSub);
+      setText('c3-dot-title', T.c3DotTitle);
+      setText('dot-plot-xlabel', T.c3DotXLabel);
+      setText('c3-sample-btn', T.c3SampleBtn);
+
+      var bPol = document.getElementById('btn-m3-polluted');
+      var bCln = document.getElementById('btn-m3-clean');
+      if (state.m3CleanTech) {
+        bPol.className = 'm3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-slate-100 hover:bg-orange-50 text-slate-800 border-2 border-slate-300 font-bold text-xs text-left';
+        bCln.className = 'm3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs text-left';
+      } else {
+        bPol.className = 'm3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-orange-600 text-white border-2 border-orange-600 font-bold text-xs text-left';
+        bCln.className = 'm3-air-btn btn-chunky py-3 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border-2 border-emerald-200 font-bold text-xs text-left';
+      }
+      renderDotPlot();
+
+      // Science Secret
+      setText('secret-badge', T.secretBadge);
+      setText('secret-listen-lbl', T.secretListen);
+      updateScienceSecret();
+
+      // Lower Explorer
+      setText('lower-tab-explore', T.lowerExplore);
+      setText('lower-tab-compare', T.lowerCompare);
+      setText('lower-tab-challenge', T.lowerChallenge);
+      setText('lower-curriculum-tag', T.lowerTag);
+      setText('exp-c1-title', T.expC1Title);
+      setHTML('exp-c1-body', T.expC1Body);
+      setText('exp-c2-title', T.expC2Title);
+      setHTML('exp-c2-body', T.expC2Body);
+      setText('exp-c3-title', T.expC3Title);
+      setHTML('exp-c3-body', T.expC3Body);
+      setText('exp-c4-title', T.expC4Title);
+      setHTML('exp-c4-body', T.expC4Body);
+
+      setText('tbl-h1', T.tblH1);
+      setText('tbl-h2', T.tblH2);
+      setText('tbl-h3', T.tblH3);
+      setText('tbl-h4', T.tblH4);
+
+      var tbody = document.getElementById('compare-table-body');
+      if (tbody) {
+        var rowsHtml = '';
+        for (var tr = 0; tr < T.tblRows.length; tr++) {
+          var rw = T.tblRows[tr];
+          rowsHtml += '<tr class="' + (tr % 2 === 0 ? 'bg-white' : 'bg-slate-50') + '">' +
+            '<td class="p-3 font-bold text-slate-900">' + rw[0] + '</td>' +
+            '<td class="p-3 text-amber-950">' + rw[1] + '</td>' +
+            '<td class="p-3 text-sky-950">' + rw[2] + '</td>' +
+            '<td class="p-3 text-indigo-950 font-medium">' + rw[3] + '</td>' +
+            '</tr>';
+        }
+        tbody.innerHTML = rowsHtml;
+      }
+
+      setText('cmp-box1-title', T.cmpBox1Title);
+      setHTML('cmp-box1-list', T.cmpBox1Items.map(function (it) { return '<li>' + it + '</li>'; }).join(''));
+      setText('cmp-box2-title', T.cmpBox2Title);
+      setHTML('cmp-box2-list', T.cmpBox2Items.map(function (it) { return '<li>' + it + '</li>'; }).join(''));
+
+      setText('hub-anti-badge', T.hubAntiBadge);
+      setText('hub-title', T.hubTitle);
+      setText('hub-desc', T.hubDesc);
+      setText('hub-best-lbl', T.hubBestLbl);
+      setText('best-score-val', state.arcadeBest + ' / 8');
+      setText('hub-topics-pill', T.hubTopicsPill);
+      setText('hub-start-btn', T.hubStartBtn);
+
+      // Arcade Static Labels
+      setText('arcade-panel-title', T.arcadeTitle);
+      setText('arcade-score-lbl', T.arcadeScoreLbl);
+      setText('arcade-clue-lbl', T.arcadeClueLbl);
+      setText('btn-arcade-exit', T.arcadeBackBtn);
+      setText('summary-score-lbl', T.summaryScoreLbl);
+      setText('btn-arcade-replay', T.summaryReplay);
+      setText('btn-summary-sandbox', T.summarySandbox);
+
+      updateSandboxHUD();
+      updateAntiSpoilerVisibility();
+
+      // Safe Mid-Round EN/VN translation without resetting or soft-locking
+      if (state.arcadeActive) {
+        if (state.arcadeCompleted || state.arcadeRound >= ARCADE_ROUNDS.length) {
+          refreshArcadeSummaryText();
+        } else {
+          renderArcadeRound(false);
+        }
+      }
+    }
+
+    /* =========================================================================
+       10. ARCADE ENGINE (ANTI-SPOILER + MID-ROUND SAFE + POST-SUMMARY LOCK)
+       ========================================================================= */
+    function startArcade() {
+      stopSpeech();
+      playSfx('click');
+      state.arcadeActive = true;
+      state.arcadeCompleted = false;
+      state.mode = 'arcade';
+      state.arcadeRound = 0;
+      state.arcadeScore = 0;
+      state.arcadeAnswered = false;
+      state.arcadeSelectedOpt = -1;
+      state.arcadeResults = [];
+      document.getElementById('arcade-question-box').classList.remove('hidden');
+      document.getElementById('arcade-summary').classList.add('hidden');
+      loadArcadeRound(0);
+      updateUI();
+    }
+
+    function exitArcade() {
+      stopSpeech();
+      playSfx('click');
+      state.arcadeActive = false;
+      state.arcadeCompleted = false;
+      state.mode = 'chamber' + state.chamber;
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      updateUI();
+      moveCameraTo('3d');
+    }
+
+    function loadArcadeRound(idx) {
+      if (state.arcadeCompleted) return;
+      state.arcadeRound = idx;
+      state.arcadeAnswered = false;
+      state.arcadeSelectedOpt = -1;
+      var roundObj = ARCADE_ROUNDS[idx];
+      state.chamber = roundObj.chamber;
+      setChamberVisibility();
+      roundObj.setup();
+      moveCameraTo('3d');
+      renderArcadeRound(true);
+    }
+
+    function renderArcadeRound(resetFeedback) {
+      var T = I18N[state.lang];
+      var idx = state.arcadeRound;
+      if (state.arcadeCompleted || idx >= ARCADE_ROUNDS.length) {
+        showArcadeSummary();
+        return;
+      }
+      var roundObj = ARCADE_ROUNDS[idx];
+      var copy = roundObj[state.lang];
+
+      setText('arcade-round-badge', (state.lang === 'vi' ? 'Vòng ' : 'Round ') + (idx + 1) + (state.lang === 'vi' ? ' / 8' : ' of 8'));
+      setText('arcade-score-big', state.arcadeScore + ' / 8');
+      setText('arcade-clue-text', copy.clue);
+
+      // Render 8 progress dots
+      var dotsEl = document.getElementById('arcade-dots');
+      var dotsHtml = '';
+      for (var d = 0; d < 8; d++) {
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (d < state.arcadeResults.length) {
+          cls += state.arcadeResults[d] ? 'bg-emerald-500' : 'bg-rose-400';
+        } else if (d === idx) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dotsHtml += '<div class="' + cls + '"></div>';
+      }
+      dotsEl.innerHTML = dotsHtml;
+
+      // Render 4 balanced options (preserving answered state across mid-round EN/VN switch)
+      var optWrap = document.getElementById('arcade-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < copy.options.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.arcadeAnswered || state.arcadeCompleted;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.arcadeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === roundObj.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else if (optIdx === state.arcadeSelectedOpt) {
+            baseCls += 'bg-rose-50 text-rose-900 border-rose-400';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + copy.options[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitArcadeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('arcade-feedback');
+      var nextBtn = document.getElementById('btn-arcade-next');
+      if (resetFeedback || !state.arcadeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.arcadeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('arcade-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? copy.okTitle : copy.badTitle));
+        setText('arcade-feedback-body', wasRight ? copy.okBody : copy.badBody);
+        nextBtn.classList.remove('hidden');
+        setText('btn-arcade-next', idx === 7 ? T.arcadeFinishBtn : T.arcadeNextBtn);
+      }
+    }
+
+    function submitArcadeAnswer(optIdx) {
+      // Strict post-summary & double-answer lock
+      if (state.arcadeAnswered || state.arcadeCompleted || state.arcadeRound >= ARCADE_ROUNDS.length) return;
+      state.arcadeAnswered = true;
+      state.arcadeSelectedOpt = optIdx;
+      var roundObj = ARCADE_ROUNDS[state.arcadeRound];
+      var isRight = optIdx === roundObj.correct;
+      if (isRight) {
+        state.arcadeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.arcadeResults[state.arcadeRound] = isRight;
+      if (state.arcadeScore > state.arcadeBest) {
+        state.arcadeBest = state.arcadeScore;
+      }
+      setText('header-score-pill', state.arcadeBest + '/8');
+      setText('best-score-val', state.arcadeBest + ' / 8');
+
+      if (roundObj.proof) roundObj.proof();
+      renderArcadeRound(false);
+    }
+
+    function refreshArcadeSummaryText() {
+      var T = I18N[state.lang];
+      setText('summary-score', state.arcadeScore + ' / 8');
+      setText('arcade-score-big', state.arcadeScore + ' / 8');
+      setText('arcade-round-badge', state.lang === 'vi' ? 'Hoàn Thành 8 / 8' : 'Complete • 8 of 8');
+      setText('hud-arcade-lock-text', T.arcadeCompleteLockText);
+
+      var isVi = state.lang === 'vi';
+      var rank = '';
+      var msg = '';
+      var trophy = '🏆';
+      if (state.arcadeScore === 8) {
+        trophy = '🏆';
+        rank = isVi ? 'Bậc Thầy Khí Quyển & Hạt 3D!' : 'Grand Atmosphere Scientist!';
+        msg = isVi
+          ? 'Tuyệt đối 8/8! Em đã làm chủ mô hình hạt 3 thể, 5 chất khí ở nhiệt độ phòng, xi-lanh nén khí và công nghệ không khí sạch Hà Nội!'
+          : 'A flawless 8/8! You mastered the particle model, all 5 room-temperature gases, sealed syringe compression, and Hanoi clean-air science!';
+      } else if (state.arcadeScore >= 6) {
+        trophy = '🥇';
+        rank = isVi ? 'Nhà Khoa Học Khí Quyển Xuất Sắc!' : 'Senior Atmosphere Investigator!';
+        msg = isVi
+          ? 'Tư duy khoa học rất vững vàng! Hãy thử thêm một lượt để chinh phục trọn vẹn 8/8 nhé.'
+          : 'Superb scientific thinking! Play one more round to aim for a clean 8/8 score.';
+      } else {
+        trophy = '💨';
+        rank = isVi ? 'Nhà Thám Hiểm Phòng Lab!' : 'Junior Lab Explorer!';
+        msg = isVi
+          ? 'Khởi đầu tốt lắm! Quay lại Phòng thí nghiệm 3D thử đẩy pít-tông xi-lanh và bật Công Nghệ Xanh Hà Nội rồi thi lại nhé!'
+          : 'Great start! Jump back into the 3D Lab to test the particle chamber, sealed syringe, and Hanoi Clean-Air Dome, then try again!';
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    function showArcadeSummary() {
+      if (!state.arcadeCompleted) {
+        state.arcadeCompleted = true;
+        playSfx('victory');
+      }
+      document.getElementById('arcade-question-box').classList.add('hidden');
+      document.getElementById('arcade-summary').classList.remove('hidden');
+      refreshArcadeSummaryText();
+    }
+
+    /* =========================================================================
+       11. EVENT BINDINGS
+       ========================================================================= */
+    function triggerSyringeLockFeedback() {
+      state.m2Compression = 0;
+      state.m2LockFlash = 0.45;
+      playSfx('lock');
+      var slider = document.getElementById('m2-plunger-slider');
+      var box = document.getElementById('c2-slider-box');
+      if (slider) slider.value = '0';
+      if (box) {
+        box.classList.remove('shake-lock');
+        void box.offsetWidth;
+        box.classList.add('shake-lock');
+      }
+      syncM2Visuals();
+      updateMode2Readouts();
+    }
+
+    function bindEvents() {
+      // Bilingual EN/VN Toggle (cancels speechSynthesis & preserves mid-round Arcade state!)
+      document.getElementById('btn-lang').addEventListener('click', function () {
+        stopSpeech();
+        playSfx('click');
+        state.lang = state.lang === 'en' ? 'vi' : 'en';
+        updateUI();
+      });
+
+      // Mute Toggle (respects isMuted & cancels speechSynthesis immediately!)
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.isMuted = !state.isMuted;
+        stopSpeech();
+        if (!state.isMuted) playSfx('click');
+        updateUI();
+      });
+
+      // Header Arcade Toggle
+      document.getElementById('btn-arcade-toggle').addEventListener('click', function () {
+        if (state.arcadeActive) exitArcade();
+        else startArcade();
+      });
+
+      // 4-Mode Chamber Switcher
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        chBtns[i].addEventListener('click', function () {
+          var target = this.getAttribute('data-chamber');
+          if (target === 'arcade') {
+            startArcade();
+            return;
+          }
+          if (state.arcadeActive) return;
+          stopSpeech();
+          playSfx('click');
+          state.chamber = parseInt(target, 10);
+          state.mode = 'chamber' + state.chamber;
+          setChamberVisibility();
+          moveCameraTo('3d');
+          updateUI();
+        });
+      }
+
+      // Camera View Controls (3D / Side / Top / Reset)
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var k = 0; k < camBtns.length; k++) {
+        camBtns[k].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          var resolved = view === 'reset' ? '3d' : view;
+          for (var c2 = 0; c2 < camBtns.length; c2++) {
+            var cv = camBtns[c2].getAttribute('data-cam');
+            var active = cv === resolved;
+            camBtns[c2].className = active
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          moveCameraTo(resolved);
+        });
+      }
+
+      // Read Science Secret Aloud (strictly respects isMuted!)
+      document.getElementById('btn-read-secret').addEventListener('click', function () {
+        if (state.isMuted) return;
+        var ttl = document.getElementById('secret-title').textContent;
+        var bdy = document.getElementById('secret-body').textContent;
+        speakText(ttl + '. ' + bdy);
+      });
+
+      // --- MODE 1 EVENTS ---
+      var stBtns = document.querySelectorAll('.m1-state-btn');
+      for (var sbi = 0; sbi < stBtns.length; sbi++) {
+        stBtns[sbi].addEventListener('click', function () {
+          stopSpeech();
+          playSfx('click');
+          state.m1State = this.getAttribute('data-state');
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      var gasBtns = document.querySelectorAll('.m1-gas-btn');
+      for (var gbi = 0; gbi < gasBtns.length; gbi++) {
+        gasBtns[gbi].addEventListener('click', function () {
+          stopSpeech();
+          playSfx('whoosh');
+          state.m1State = 'gas';
+          state.m1Gas = this.getAttribute('data-gas');
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m1-slowmo').addEventListener('click', function () {
+        playSfx('click');
+        state.m1SlowMo = !state.m1SlowMo;
+        updateUI();
+      });
+
+      // --- MODE 2 EVENTS ---
+      var syrBtns = document.querySelectorAll('.m2-syr-btn');
+      for (var syi = 0; syi < syrBtns.length; syi++) {
+        syrBtns[syi].addEventListener('click', function () {
+          stopSpeech();
+          playSfx('click');
+          state.m2Material = this.getAttribute('data-syr');
+          state.m2Compression = 0;
+          syncM2Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('m2-plunger-slider').addEventListener('input', function () {
+        var val = parseInt(this.value, 10) || 0;
+        if (state.m2Material !== 'air') {
+          if (val > 0) triggerSyringeLockFeedback();
+          return;
+        }
+        state.m2Compression = Math.max(0, Math.min(65, val));
+        syncM2Visuals();
+        updateMode2Readouts();
+      });
+
+      var pushBtns = document.querySelectorAll('.m2-push-btn');
+      for (var pbi = 0; pbi < pushBtns.length; pbi++) {
+        pushBtns[pbi].addEventListener('click', function () {
+          var target = parseInt(this.getAttribute('data-push'), 10) || 0;
+          if (state.m2Material !== 'air') {
+            if (target > 0) triggerSyringeLockFeedback();
+            else playSfx('click');
+            return;
+          }
+          playSfx('whoosh');
+          state.m2Compression = target;
+          syncM2Visuals();
+          updateMode2Readouts();
+        });
+      }
+
+      // --- MODE 3 EVENTS ---
+      var airBtns = document.querySelectorAll('.m3-air-btn');
+      for (var abi = 0; abi < airBtns.length; abi++) {
+        airBtns[abi].addEventListener('click', function () {
+          stopSpeech();
+          var isClean = this.getAttribute('data-air') === 'clean';
+          state.m3CleanTech = isClean;
+          generateDotPlotSample();
+          playSfx(isClean ? 'clean' : 'smog');
+          syncM3Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m3-sample').addEventListener('click', function () {
+        playSfx('click');
+        generateDotPlotSample();
+        renderDotPlot();
+      });
+
+      // --- LOWER EXPLORER TABS ---
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          playSfx('click');
+          var tName = this.getAttribute('data-tab');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // --- ARCADE LAUNCH & NAVIGATION ---
+      document.getElementById('btn-launch-arcade-lower').addEventListener('click', startArcade);
+      document.getElementById('btn-arcade-exit').addEventListener('click', exitArcade);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitArcade);
+      document.getElementById('btn-arcade-replay').addEventListener('click', startArcade);
+      document.getElementById('btn-arcade-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.arcadeRound + 1 < ARCADE_ROUNDS.length) {
+          loadArcadeRound(state.arcadeRound + 1);
+          updateUI();
+        } else {
+          state.arcadeRound = ARCADE_ROUNDS.length;
+          showArcadeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       12. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
