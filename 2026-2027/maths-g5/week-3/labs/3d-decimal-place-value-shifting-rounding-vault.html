@@ -1,0 +1,4020 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Decimal Place-Value, Shifting &amp; Rounding Vault — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #f0f9ff 0%, #f8fafc 46%, #eef2ff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 22%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].lab-slider.emerald-slider {
+      background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #059669 100%);
+    }
+    input[type="range"].lab-slider.cyan-slider {
+      background: linear-gradient(90deg, #0284c7 0%, #06b6d4 50%, #38bdf8 100%);
+    }
+    input[type="range"].lab-slider.violet-slider {
+      background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+    }
+    input[type="range"].lab-slider.amber-slider {
+      background: linear-gradient(90deg, #0ea5e9 0%, #f59e0b 50%, #10b981 100%);
+    }
+    input[type="range"].lab-slider.rose-slider {
+      background: linear-gradient(90deg, #f97316 0%, #f43f5e 50%, #fbbf24 100%);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.emerald-slider::-webkit-slider-thumb { border-color: #059669; }
+    input[type="range"].lab-slider.cyan-slider::-webkit-slider-thumb { border-color: #0284c7; }
+    input[type="range"].lab-slider.violet-slider::-webkit-slider-thumb { border-color: #7c3aed; }
+    input[type="range"].lab-slider.rose-slider::-webkit-slider-thumb { border-color: #e11d48; }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.emerald-slider::-moz-range-thumb { border-color: #059669; }
+    input[type="range"].lab-slider.cyan-slider::-moz-range-thumb { border-color: #0284c7; }
+    input[type="range"].lab-slider.violet-slider::-moz-range-thumb { border-color: #7c3aed; }
+    input[type="range"].lab-slider.rose-slider::-moz-range-thumb { border-color: #e11d48; }
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-gold {
+      animation: goldPulse 2.1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-amber-400/50 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-amber-700 text-sm">U1</span>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Decimal Place-Value, Shifting &amp; Rounding Vault
+          </h1>
+          <p class="text-xs text-amber-300 font-medium">
+            Cambridge Stage 6 Maths (Unit 1 Consolidation · 6Np.01–6Np.04) · Week 3: Decimals to Thousandths
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Reference Drawer & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnTowers" type="button" onclick="setMode('towers')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow">
+            1. PV Towers
+          </button>
+          <button id="modeBtnConveyor" type="button" onclick="setMode('conveyor')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            2. ×/÷ Conveyor
+          </button>
+          <button id="modeBtnSplitter" type="button" onclick="setMode('splitter')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            3. Regroup Split
+          </button>
+          <button id="modeBtnHill" type="button" onclick="setMode('hill')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            4. Rounding Hill
+          </button>
+          <button id="modeBtnChallenge" type="button" onclick="setMode('challenge')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            5. Mastery (6)
+          </button>
+        </div>
+
+        <button id="refDrawerBtn" type="button" onclick="toggleRefDrawer()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 flex items-center gap-1" aria-expanded="false">
+          <span>📘</span>
+          <span>Reference</span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Quick Reference Drawer (Strictly hidden during Mastery Challenge!) -->
+    <div id="refDrawerPanel" class="hidden bg-slate-900/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-800/90 border border-emerald-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-emerald-300 text-sm">1. Thousandths Place Value (6Np.01)</div>
+          <p class="text-slate-200 leading-relaxed">
+            Each column to the right is <strong>10 times smaller</strong>: Ones (<strong>1</strong>), Tenths (<strong>0.1</strong>), Hundredths (<strong>0.01</strong>), Thousandths (<strong>0.001</strong>). In <strong>3.425</strong>, the <strong>5</strong> is worth <strong>0.005</strong> (5 thousandths).
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-amber-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-amber-300 text-sm">2. Fixed Decimal Point Shift (6Np.02)</div>
+          <p class="text-slate-200 leading-relaxed">
+            The decimal point NEVER moves! Multiplying by <strong>10, 100, 1000</strong> slides every digit <strong>1, 2, 3 places LEFT</strong>. Dividing slides digits <strong>1, 2, 3 places RIGHT</strong>. Never "just add a zero"!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-violet-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-violet-300 text-sm">3. Flexible Regrouping (6Np.03)</div>
+          <p class="text-slate-200 leading-relaxed">
+            <strong>1 One = 10 Tenths</strong>, <strong>1 Tenth = 10 Hundredths</strong>, <strong>1 Hundredth = 10 Thousandths</strong>. Splitting a crystal changes how a decimal is partitioned, NEVER its total value!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-cyan-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-cyan-300 text-sm">4. Rounding 2 d.p. Rules (6Np.04)</div>
+          <p class="text-slate-200 leading-relaxed">
+            Look ONLY at the deciding digit: <strong>0–4 rolls left</strong> (down), <strong>5–9 rolls right</strong> (up). Keep the <strong>.0</strong> on rollovers like <strong>7.96 ➔ 8.0</strong>, and NEVER double-round (<strong>4.48 ➔ 4</strong>)!
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[490px] sm:min-h-[560px]">
+          <canvas id="labCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-20">
+            <div class="text-4xl mb-3">🏛️</div>
+            <h2 class="text-xl font-bold mb-2 text-amber-300">3D Decimal Vault Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still explore Thousandths Place Value, the Digit-Conveyor Bridge, Decimal Regrouping, Rounding Hills, and the 6-Question Mastery Challenge using the panels!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-amber-400/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">
+                  3D Thousandths Towers
+                </span>
+                <span id="hudObjPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 mono-num">
+                  6Np.01
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                3.425 = 3 + 0.4 + 0.02 + 0.005
+              </div>
+            </div>
+
+            <div id="hudSpecialBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/60 text-xs font-bold text-amber-200 shadow-lg">
+              ★ Decimal Vault Active!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT CHALLENGE SPOILER-FREE STATUS BAR -->
+          <div id="hudChallengeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudChallRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Question 1 / 6
+              </span>
+              <span id="hudChallScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudChallTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudChallShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60">
+              3D
+            </button>
+            <button id="camBtnSide" type="button" onclick="setCameraView('side')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Side
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 hover:text-cyan-200 border border-cyan-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: STAGE METRICS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Compare giant Ones cubes down to micro Thousandths!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-amber-400/40 text-xs font-bold text-amber-300 mono-num">
+                Value: 3.425
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Card Stage Readout -->
+            <div class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-2 py-1">
+                <div id="subLbl1" class="text-[10px] font-bold uppercase text-amber-300">Decimal Number</div>
+                <div id="subVal1" class="text-sm sm:text-base font-extrabold text-white">3.425</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLbl2" class="text-[10px] font-bold uppercase text-emerald-300">Spotlight Digit</div>
+                <div id="subVal2" class="text-sm sm:text-base font-extrabold text-white">5 ➔ 0.005</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLbl3" class="text-[10px] font-bold uppercase text-cyan-300">Fraction Total</div>
+                <div id="subVal3" class="text-sm sm:text-base font-extrabold text-cyan-200">3 + 425/1000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span id="legDot1" class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legTxt1">Ones Cubes (1)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot2" class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legTxt2">Golden Decimal Beacon</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot3" class="w-3.5 h-3.5 rounded bg-cyan-400 inline-block shadow-sm"></span> <span id="legTxt3">Tenths Slices (0.1)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot4" class="w-3.5 h-3.5 rounded bg-rose-500 inline-block shadow-sm"></span> <span id="legTxt4">Hundredths &amp; Thousandths</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANELS -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: 3D THOUSANDTHS PLACE-VALUE TOWERS (6Np.01) ================= -->
+        <section id="panelTowers" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">3D Thousandths Place-Value Towers</h2>
+              <p class="text-xs text-slate-500">Stack proportional 3D cubes, slices, rods &amp; micro-cubes across the Golden Decimal Beacon!</p>
+            </div>
+            <span id="pvNumberPill" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-base mono-num">
+              3.425
+            </span>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Decimal Presets
+            </div>
+            <div id="pvPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- 4 Digit Sliders -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+            <!-- Ones -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <button type="button" onclick="setPvSpotlight(0)" class="font-extrabold uppercase tracking-wider text-emerald-800 hover:underline">
+                  Ones (1)
+                </button>
+                <span id="pvValBadge0" class="font-display font-bold text-emerald-700 mono-num">3 ➔ 3</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgePvDigit(0, -1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 font-bold text-slate-800" aria-label="Decrease ones">−</button>
+                <input id="pvSlider0" type="range" min="0" max="9" value="3" oninput="onPvSlide(0, this.value)" class="w-full lab-slider emerald-slider" />
+                <button type="button" onclick="nudgePvDigit(0, 1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 font-bold text-slate-800" aria-label="Increase ones">+</button>
+              </div>
+            </div>
+
+            <!-- Tenths -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <button type="button" onclick="setPvSpotlight(1)" class="font-extrabold uppercase tracking-wider text-cyan-800 hover:underline">
+                  Tenths (0.1 · 1/10)
+                </button>
+                <span id="pvValBadge1" class="font-display font-bold text-cyan-700 mono-num">4 ➔ 0.4</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgePvDigit(1, -1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-cyan-100 border border-cyan-300 font-bold text-slate-800" aria-label="Decrease tenths">−</button>
+                <input id="pvSlider1" type="range" min="0" max="9" value="4" oninput="onPvSlide(1, this.value)" class="w-full lab-slider cyan-slider" />
+                <button type="button" onclick="nudgePvDigit(1, 1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-cyan-100 border border-cyan-300 font-bold text-slate-800" aria-label="Increase tenths">+</button>
+              </div>
+            </div>
+
+            <!-- Hundredths -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <button type="button" onclick="setPvSpotlight(2)" class="font-extrabold uppercase tracking-wider text-violet-800 hover:underline">
+                  Hundredths (0.01 · 1/100)
+                </button>
+                <span id="pvValBadge2" class="font-display font-bold text-violet-700 mono-num">2 ➔ 0.02</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgePvDigit(2, -1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-violet-100 border border-violet-300 font-bold text-slate-800" aria-label="Decrease hundredths">−</button>
+                <input id="pvSlider2" type="range" min="0" max="9" value="2" oninput="onPvSlide(2, this.value)" class="w-full lab-slider violet-slider" />
+                <button type="button" onclick="nudgePvDigit(2, 1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-violet-100 border border-violet-300 font-bold text-slate-800" aria-label="Increase hundredths">+</button>
+              </div>
+            </div>
+
+            <!-- Thousandths -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <button type="button" onclick="setPvSpotlight(3)" class="font-extrabold uppercase tracking-wider text-rose-800 hover:underline">
+                  Thousandths (0.001 · 1/1000)
+                </button>
+                <span id="pvValBadge3" class="font-display font-bold text-rose-700 mono-num">5 ➔ 0.005</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgePvDigit(3, -1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-rose-100 border border-rose-300 font-bold text-slate-800" aria-label="Decrease thousandths">−</button>
+                <input id="pvSlider3" type="range" min="0" max="9" value="5" oninput="onPvSlide(3, this.value)" class="w-full lab-slider rose-slider" />
+                <button type="button" onclick="nudgePvDigit(3, 1)" class="tactile-btn w-7 h-7 shrink-0 rounded-lg bg-white hover:bg-rose-100 border border-rose-300 font-bold text-slate-800" aria-label="Increase thousandths">+</button>
+              </div>
+            </div>
+
+            <!-- Spotlight Column Selector -->
+            <div class="pt-1 space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                🔍 Digit Value Spotlight (Tap a Column!)
+              </div>
+              <div id="pvSpotGrid" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Expanded & Fraction Value Readout -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Exact Expanded Value</span>
+              <span id="pvSpotTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/25 text-rose-200 border border-rose-400/40">5 thousandths = 0.005</span>
+            </div>
+            <div id="pvExpandedDec" class="text-sm sm:text-base font-display font-bold text-white">
+              3.425 = 3 + 0.4 + 0.02 + 0.005
+            </div>
+            <div id="pvExpandedFrac" class="text-xs font-semibold text-cyan-300">
+              Fraction form: 3 + 4/10 + 2/100 + 5/1000
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretTowersText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-[11px] font-bold text-emerald-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretTowersText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: 3D ×/÷ 10, 100, 1000 DIGIT-CONVEYOR BRIDGE (6Np.02) ================= -->
+        <section id="panelConveyor" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">×/÷ 10, 100, 1000 Digit-Conveyor</h2>
+              <p class="text-xs text-slate-500">Slide digits across the FIXED Golden Decimal Arch — busting "just add a zero"!</p>
+            </div>
+            <span id="convCurrentPill" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-base mono-num">
+              3.4
+            </span>
+          </div>
+
+          <!-- Starting Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Load a Number onto the 3D Conveyor
+            </div>
+            <div id="convPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Operation Buttons -->
+          <div class="rounded-2xl bg-amber-50/85 border border-amber-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold uppercase tracking-wider text-emerald-900">⬅ Multiply (Digits Slide LEFT)</span>
+                <span class="text-[11px] font-bold text-emerald-700">Gets Bigger</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="convMul10" type="button" onclick="applyConveyorShift(1)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                  × 10
+                </button>
+                <button id="convMul100" type="button" onclick="applyConveyorShift(2)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                  × 100
+                </button>
+                <button id="convMul1000" type="button" onclick="applyConveyorShift(3)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-700 hover:bg-emerald-800 text-white border-2 border-emerald-900 shadow">
+                  × 1000
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold uppercase tracking-wider text-cyan-900">➡ Divide (Digits Slide RIGHT)</span>
+                <span class="text-[11px] font-bold text-cyan-700">Gets Smaller</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="convDiv10" type="button" onclick="applyConveyorShift(-1)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-cyan-600 hover:bg-cyan-700 text-white border-2 border-cyan-800 shadow">
+                  ÷ 10
+                </button>
+                <button id="convDiv100" type="button" onclick="applyConveyorShift(-2)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-cyan-600 hover:bg-cyan-700 text-white border-2 border-cyan-800 shadow">
+                  ÷ 100
+                </button>
+                <button id="convDiv1000" type="button" onclick="applyConveyorShift(-3)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-cyan-700 hover:bg-cyan-800 text-white border-2 border-cyan-900 shadow">
+                  ÷ 1000
+                </button>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="demoZeroTrap()" class="tactile-btn pulse-gold flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-display font-bold text-xs shadow">
+                ⚡ Bust "Just Add a Zero" (3.4 × 10)
+              </button>
+              <button type="button" onclick="resetConveyor()" class="tactile-btn py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-xs shadow">
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Conveyor Shift Log & Place-Value Table -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Live Conveyor Readout</span>
+              <span id="convShiftBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/25 text-amber-200 border border-amber-400/40">Decimal Point Bolted!</span>
+            </div>
+            <div id="convEquationLine" class="text-base font-display font-bold text-white">
+              Ready: 3.4 on conveyor track
+            </div>
+            <div id="convSlotGrid" class="grid grid-cols-7 gap-1 text-center text-[11px]"></div>
+            <div id="convTrapNote" class="rounded-xl bg-rose-500/15 border border-rose-400/40 p-2 text-xs font-semibold text-rose-100 leading-relaxed">
+              Watch how digits glide past the bolted Golden Decimal Arch — NEVER just stick a 0 on the end of a decimal!
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretConveyorText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretConveyorText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 3D DECIMAL REGROUPING CRYSTAL SPLITTER (6Np.03) ================= -->
+        <section id="panelSplitter" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Decimal Regrouping Crystal Splitter</h2>
+              <p class="text-xs text-slate-500">Shatter 1 crystal into 10 smaller blocks and prove the total decimal NEVER changes!</p>
+            </div>
+            <span id="spTotalPill" class="px-3 py-1 rounded-xl bg-violet-100 text-violet-900 border border-violet-300 font-display font-bold text-base mono-num">
+              3.425
+            </span>
+          </div>
+
+          <!-- Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Choose a 3 d.p. Decimal Crystal Set
+            </div>
+            <div id="spPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Split & Bundle Action Buttons -->
+          <div class="rounded-2xl bg-violet-50/85 border border-violet-200 p-3.5 space-y-2.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-violet-900">
+              ⚡ Split 1 Crystal ➔ 10 Smaller Crystals (Regroup Right)
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <button id="spSplit01" type="button" onclick="regroupSplit(0)" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow flex items-center justify-between">
+                <span>💎 Regroup 1 One ➔ 10 Tenths</span>
+                <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-lg mono-num">1 ➔ 10 × 0.1</span>
+              </button>
+              <button id="spSplit12" type="button" onclick="regroupSplit(1)" class="tactile-btn pulse-gold py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 hover:bg-cyan-700 text-white border-2 border-cyan-800 shadow flex items-center justify-between">
+                <span>💎 Regroup 1 Tenth ➔ 10 Hundredths</span>
+                <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-lg mono-num">0.1 ➔ 10 × 0.01</span>
+              </button>
+              <button id="spSplit23" type="button" onclick="regroupSplit(2)" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-violet-600 hover:bg-violet-700 text-white border-2 border-violet-800 shadow flex items-center justify-between">
+                <span>💎 Regroup 1 Hundredth ➔ 10 Thousandths</span>
+                <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-lg mono-num">0.01 ➔ 10 × 0.001</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="spBundleBtn" type="button" onclick="bundleOverflowOnce()" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-white hover:bg-violet-100 text-violet-900 border-2 border-violet-300 shadow-sm">
+                🧲 Bundle 10 ➔ 1 Back
+              </button>
+              <button type="button" onclick="resetSplitter()" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-slate-800 hover:bg-slate-700 text-white shadow">
+                ↺ Standard Form
+              </button>
+            </div>
+          </div>
+
+          <!-- Proof of Equal Value Panel -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-300">Conservation of Value Proof</span>
+              <span id="spModeTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">Standard Partition</span>
+            </div>
+            <div id="spCountsGrid" class="grid grid-cols-4 gap-1.5 text-center"></div>
+            <div id="spEquationBox" class="rounded-xl bg-violet-500/20 border border-violet-400/45 p-2.5 text-xs font-bold text-amber-200 leading-relaxed">
+              3.425 = 3 + 0.4 + 0.02 + 0.005
+            </div>
+            <div id="spWordFormBox" class="text-[11px] font-semibold text-cyan-200">
+              3 ones + 4 tenths + 2 hundredths + 5 thousandths
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretSplitterText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-violet-100 border border-violet-300 text-[11px] font-bold text-violet-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretSplitterText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 4: 3D ROUNDING HILL & BOUNDARY ROLLERCOASTER (6Np.04) ================= -->
+        <section id="panelHill" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Rounding Hill &amp; Boundary Rollercoaster</h2>
+              <p class="text-xs text-slate-500">Slide any 2 d.p. marble along the 3D ridge and release it past the Golden Summit Flag!</p>
+            </div>
+            <span id="hillResultPill" class="px-3 py-1 rounded-xl bg-cyan-100 text-cyan-900 border border-cyan-300 font-display font-bold text-sm mono-num">
+              6.48 ➔ 6
+            </span>
+          </div>
+
+          <!-- Sub-Mode Toggle: Nearest Whole vs Nearest Tenth (1 d.p.) -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+            <button id="hillModeWholeBtn" type="button" onclick="setHillTarget('whole')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow">
+              Nearest Whole (1)
+            </button>
+            <button id="hillModeTenthBtn" type="button" onclick="setHillTarget('tenth')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white">
+              Nearest Tenth (1 d.p.)
+            </button>
+          </div>
+
+          <!-- Dedicated Spotlight Demos -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Famous Rounding Traps &amp; Spotlight Demos
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <button type="button" onclick="launchHillDemo('rollover')" class="tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 shadow-sm">
+                🌟 .95–.99 Rollover (7.96 ➔ 8.0)
+              </button>
+              <button type="button" onclick="launchHillDemo('doubletrap')" class="tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-rose-100 hover:bg-rose-200 text-rose-950 border border-rose-300 shadow-sm">
+                🚫 Double-Round Trap (4.48 ➔ 4)
+              </button>
+              <button type="button" onclick="launchHillDemo('midpoint')" class="tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 shadow-sm">
+                🚩 Exact Summit (6.50 ➔ 7)
+              </button>
+              <button type="button" onclick="launchHillDemo('boundary')" class="tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-bold bg-indigo-100 hover:bg-indigo-200 text-indigo-950 border border-indigo-300 shadow-sm">
+                🎯 Max 2 d.p. Boundary (6.44 vs 6.45)
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Marble Slider & Release -->
+          <div class="rounded-2xl bg-cyan-50/85 border border-cyan-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="hillSlider" id="hillSliderLbl" class="text-xs font-extrabold uppercase tracking-wider text-cyan-900">
+                  Place 2 d.p. Marble (6.00 to 7.00)
+                </label>
+                <span id="hillMarbleBadge" class="text-base font-display font-bold text-indigo-700 mono-num">6.48</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeHillMarble(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-cyan-100 border-2 border-cyan-300 font-display font-bold text-base text-slate-800" aria-label="Decrease marble value">−</button>
+                <input id="hillSlider" type="range" min="0" max="100" value="48" oninput="onHillSlide(this.value)" class="w-full lab-slider amber-slider" />
+                <button type="button" onclick="nudgeHillMarble(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-cyan-100 border-2 border-cyan-300 font-display font-bold text-base text-slate-800" aria-label="Increase marble value">+</button>
+              </div>
+              <div class="flex justify-between text-[10px] font-bold text-slate-500 mono-num px-1">
+                <span id="hillMinTick">6.00</span>
+                <span id="hillMidTick" class="text-amber-700 font-extrabold">🚩 Summit: 6.50</span>
+                <span id="hillMaxTick">7.00</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button id="hillReleaseBtn" type="button" onclick="releaseHillMarble()" class="tactile-btn pulse-gold col-span-2 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-500 to-emerald-500 hover:from-cyan-500 hover:to-emerald-400 text-white font-display font-bold text-xs sm:text-sm shadow-lg">
+                🎢 Release Marble Down Hill!
+              </button>
+              <button id="hillZoneBtn" type="button" onclick="toggleHillZones()" class="tactile-btn py-2.5 px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-display font-bold text-xs shadow">
+                Zones: ON
+              </button>
+            </div>
+          </div>
+
+          <!-- Deciding Digit & Trap Buster Box -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Deciding Digit &amp; Slope Proof</span>
+              <span id="hillDirectionTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40">⬅ Rolls Down to 6</span>
+            </div>
+            <div id="hillDetailText" class="rounded-xl bg-slate-800/90 border border-cyan-400/35 p-2.5 text-xs font-semibold text-cyan-100 leading-relaxed">
+              Slide the marble or click Release to see which side of the Golden Summit Flag it sits on!
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-sky-50 border border-cyan-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-cyan-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretHillText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-cyan-100 border border-cyan-300 text-[11px] font-bold text-cyan-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretHillText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 5: GUIDED 6-QUESTION 3D MASTERY CHALLENGE ================= -->
+        <section id="panelChallenge" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">6-Question 3D Mastery Challenge</h2>
+              <p class="text-xs text-slate-500">Prove mastery of thousandths, ×/÷ 10–1000 shifting, regrouping &amp; 2 d.p. rounding!</p>
+            </div>
+            <div class="flex items-center gap-1.5 mono-num">
+              <span id="challScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">0 / 6</span>
+              <span id="challStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">🔥 0</span>
+              <button type="button" onclick="startChallenge(true)" class="tactile-btn px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold" title="Restart Challenge">↺</button>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="challDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question Card -->
+          <div id="challQuestionBox" class="space-y-3.5">
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="challRoundLabel" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 text-[11px] font-extrabold uppercase">
+                  Question 1 of 6
+                </span>
+                <div class="flex items-center gap-2">
+                  <span id="challSkillTag" class="text-[11px] font-bold text-amber-300">
+                    Thousandths Value
+                  </span>
+                  <button type="button" onclick="speakChallengePrompt()" class="tactile-btn px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px]" aria-label="Read question aloud">🔊</button>
+                </div>
+              </div>
+              <h3 id="challPrompt" class="text-base sm:text-lg font-display font-bold leading-snug text-white">
+                Loading challenge...
+              </h3>
+              <p id="challSubPrompt" class="text-xs text-slate-300"></p>
+            </div>
+
+            <!-- Multiple Choice Buttons (Locked after selection) -->
+            <div id="challChoices" class="grid grid-cols-2 gap-2.5"></div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="challHintBtn" type="button" onclick="toggleChallengeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint
+              </button>
+              <span class="text-[11px] font-bold text-slate-500">
+                🔒 Readouts, Explorer &amp; Reference locked
+              </span>
+            </div>
+
+            <div id="challHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Question -->
+            <div id="challFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="challFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="challFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="challNextBtn" type="button" onclick="nextChallengeRound()" class="tactile-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Question ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mastery Celebration Summary Card -->
+          <div id="challSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-amber-400/50 text-center space-y-3">
+            <div id="challTrophyIcon" class="text-5xl">🏆</div>
+            <h3 id="challSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Mastery Challenge Complete!</h3>
+            <p id="challSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="challSkillBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2 flex-wrap">
+              <button type="button" onclick="startChallenge(true)" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button type="button" onclick="setMode('towers')" class="tactile-btn px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-display font-bold text-sm">
+                Back to 3D Vault
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 class="font-display font-bold text-base sm:text-lg">Unit 1 Decimal Vault Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+            Explore Models
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Concepts
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Misconception Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE MODELS -->
+      <div id="expTabPanel1" class="p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Inspect 3.425 in 3D</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Compare solid emerald <strong>Ones cubes</strong>, flat <strong>Tenths slices</strong>, slim <strong>Hundredths rods</strong>, and magnified <strong>Thousandths micro-cubes</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchTowersFromExplorer(3, 4, 2, 5, 3)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Spotlight 0.005 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50/75 border border-amber-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Bolted Decimal Arch</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Load <strong>0.425</strong> on the conveyor and press <strong>× 1000</strong> to watch every digit glide 3 bays left to <strong>425</strong> while the decimal point stays bolted!
+              </p>
+            </div>
+            <button type="button" onclick="launchConveyorFromExplorer(0.425, 3)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              Slide 0.425 × 1000 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-violet-50/75 border border-violet-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Crystal Shatter Proof</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Take <strong>3.425</strong> and shatter <strong>1 tenth into 10 hundredths</strong> to prove <strong>3 + 0.3 + 0.12 + 0.005 = 3.425</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchSplitterFromExplorer(0, 1)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Split 1 Tenth in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-cyan-50/75 border border-cyan-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">The 7.96 ➔ 8.0 Rollover</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Release a marble from <strong>7.96</strong> on the zoomed <strong>7.90–8.00</strong> ridge and watch why <strong>8.0</strong> must keep its trailing zero!
+              </p>
+            </div>
+            <button type="button" onclick="launchHillFromExplorer('rollover')" class="tactile-btn w-full py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Roll 7.96 to 8.0 ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE CONCEPTS -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">1. Standard vs Flexible Partitioning</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Standard partitioning splits by each column: <strong>5.168 = 5 + 0.1 + 0.06 + 0.008</strong>. Flexible regrouping trades 1 crystal for 10 smaller ones (e.g. <strong>4 + 1.1 + 0.06 + 0.008</strong>) — handy for mental subtraction and measuring!
+              </p>
+            </div>
+            <button type="button" onclick="launchSplitterFromExplorer(1, 0)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Split 5.168 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">2. ×10, ×100, ×1000 vs ÷10, ÷100, ÷1000</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Count the zeros in 10 (1), 100 (2), 1000 (3)! Multiplying glides every digit <strong>LEFT</strong> by that many columns (10×, 100×, 1000× larger); dividing glides every digit <strong>RIGHT</strong> (10×, 100×, 1000× smaller)!
+              </p>
+            </div>
+            <button type="button" onclick="launchConveyorFromExplorer(45.6, -2)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              Slide 45.6 ÷ 100 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">3. Nearest Whole vs Nearest Tenth</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Rounding <strong>4.48</strong> to the <strong>nearest tenth</strong> looks at the hundredths digit (8 ➔ <strong>4.5</strong>). Rounding <strong>4.48</strong> to the <strong>nearest whole number</strong> looks ONLY at the tenths digit (4 ➔ <strong>4</strong>)!
+              </p>
+            </div>
+            <button type="button" onclick="launchHillFromExplorer('doubletrap')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Test 4.48 on 3D Hill ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MISCONCEPTION BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: "Just Add a Zero" for ×10</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Writing <strong>3.4 × 10 = 3.40</strong> does NOT make 3.4 bigger — <strong>3.40 equals 3.4</strong>! Sliding both digits 1 bay left across the bolted decimal point gives <strong>34</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchConveyorFromExplorer(3.4, 1)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Prove 3.4 × 10 = 34 on Conveyor
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Trap 2: Double-Rounding 4.48 ➔ 4.5 ➔ 5</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                When rounding <strong>4.48</strong> to the nearest whole number, NEVER round to tenths first! On the <strong>4.00–5.00</strong> hill, 4.48 sits LEFT of the <strong>4.50</strong> summit, so it rolls straight to <strong>4</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchHillFromExplorer('doubletrap')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Prove 4.48 ➔ 4 on Rounding Hill
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[10px] font-extrabold uppercase">Trap 3: Writing 7.96 ➔ 7.10 or Dropping .0</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Rounding <strong>7.96</strong> to 1 decimal place adds 1 tenth to 9 tenths = 10 tenths = 1 whole, carrying cleanly to <strong>8.0</strong>! Keep the <strong>.0</strong> to show nearest-tenth precision (and NEVER write 7.10!).
+              </p>
+            </div>
+            <button type="button" onclick="launchHillFromExplorer('rollover')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Prove 7.96 ➔ 8.0 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase">Trap 4: Confusing Thousandths with Thousands</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                A <strong>thousandth (0.001)</strong> is 1,000 times SMALLER than 1 whole — the third place AFTER the decimal point! Compare a tiny amber micro-cube in <strong>0.007</strong> against a giant emerald Ones cube!
+              </p>
+            </div>
+            <button type="button" onclick="launchTowersFromExplorer(1, 0, 0, 7, 3)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Compare 1 vs 0.007 in 3D
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, PRESETS & APPLICATION STATE
+    // =========================================================================
+    var PV_PRESETS = [
+      { digits: [3, 4, 2, 5], label: '3.425' },
+      { digits: [0, 0, 0, 7], label: '0.007' },
+      { digits: [4, 8, 0, 9], label: '4.809' },
+      { digits: [6, 0, 5, 2], label: '6.052' },
+      { digits: [9, 9, 9, 9], label: '9.999' }
+    ];
+
+    var PV_COLS = [
+      { name: 'Ones',        short: 'O',  unit: '1',     frac: '1',    hex: 0x10b981, emHex: 0x059669, cssBg: 'bg-emerald-600', cssBorder: 'border-emerald-800', badgeBg: 'rgba(6, 78, 59, 0.94)',   badgeBorder: '#34d399', x: -4.2 },
+      { name: 'Tenths',      short: 't',  unit: '0.1',   frac: '10',   hex: 0x06b6d4, emHex: 0x0284c7, cssBg: 'bg-cyan-600',    cssBorder: 'border-cyan-800',    badgeBg: 'rgba(8, 51, 68, 0.94)',   badgeBorder: '#38bdf8', x: -0.35 },
+      { name: 'Hundredths',  short: 'h',  unit: '0.01',  frac: '100',  hex: 0x8b5cf6, emHex: 0x6d28d9, cssBg: 'bg-violet-600',  cssBorder: 'border-violet-800',  badgeBg: 'rgba(46, 16, 101, 0.94)', badgeBorder: '#a78bfa', x: 2.05 },
+      { name: 'Thousandths', short: 'th', unit: '0.001', frac: '1000', hex: 0xf43f5e, emHex: 0xe11d48, cssBg: 'bg-rose-600',    cssBorder: 'border-rose-800',    badgeBg: 'rgba(76, 5, 25, 0.94)',   badgeBorder: '#fb7185', x: 4.45 }
+    ];
+
+    // 7 Conveyor Slots: Th(0), H(1), T(2), O(3) | FIXED ARCH | t(4), h(5), th(6)
+    var CONV_SLOTS = [
+      { short: 'Th', label: '1000',  pow: 3,  x: -5.35, hex: 0x059669, border: '#34d399' },
+      { short: 'H',  label: '100',   pow: 2,  x: -3.75, hex: 0x0d9488, border: '#2dd4bf' },
+      { short: 'T',  label: '10',    pow: 1,  x: -2.15, hex: 0x10b981, border: '#6ee7b7' },
+      { short: 'O',  label: '1',     pow: 0,  x: -0.55, hex: 0xf59e0b, border: '#fcd34d' },
+      { short: 't',  label: '0.1',   pow: -1, x: 1.45,  hex: 0x0284c7, border: '#38bdf8' },
+      { short: 'h',  label: '0.01',  pow: -2, x: 3.05,  hex: 0x7c3aed, border: '#a78bfa' },
+      { short: 'th', label: '0.001', pow: -3, x: 4.65,  hex: 0xe11d48, border: '#fb7185' }
+    ];
+    var CONV_ARCH_X = 0.45;
+
+    var CONV_PRESETS = [
+      { val: 3.4,   label: '3.4' },
+      { val: 0.425, label: '0.425' },
+      { val: 45.6,  label: '45.6' },
+      { val: 7,     label: '7' },
+      { val: 520,   label: '520' },
+      { val: 2.08,  label: '2.08' }
+    ];
+
+    var SPLITTER_PRESETS = [
+      { digits: [3, 4, 2, 5], label: '3.425' },
+      { digits: [5, 1, 6, 8], label: '5.168' },
+      { digits: [2, 7, 0, 4], label: '2.704' },
+      { digits: [4, 0, 3, 6], label: '4.036' },
+      { digits: [1, 2, 5, 0], label: '1.250' }
+    ];
+
+    var state = {
+      mode: 'towers', // 'towers' | 'conveyor' | 'splitter' | 'hill' | 'challenge'
+      challengeActive: false,
+      challengeCompleted: false,
+      challInProgress: false,
+      isMuted: false,
+      refDrawerOpen: false,
+      explorerTab: 1,
+
+      // Mode 1: Thousandths Place-Value Towers
+      pvDigits: [3, 4, 2, 5],
+      pvSpotlight: 3, // 0=Ones, 1=Tenths, 2=Hundredths, 3=Thousandths
+
+      // Mode 2: ×/÷ 10, 100, 1000 Digit-Conveyor Bridge
+      convBaseVal: 3.4,
+      convVal: 3.4,
+      convLastOp: '',
+      convLastShift: 0, // +1,+2,+3 (left) or -1,-2,-3 (right)
+      convAnim: { active: false, progress: 1, shiftSlots: 0, fromMap: null, toMap: null, dirLabel: '' },
+      convTrapActive: false,
+
+      // Mode 3: Decimal Regrouping Crystal Splitter
+      spPresetIdx: 0,
+      spBaseDigits: [3, 4, 2, 5],
+      spCounts: [3, 4, 2, 5],
+      spAnim: { active: false, progress: 1, fromCol: 0, toCol: 1, isBundle: false },
+
+      // Mode 4: Rounding Hill & Boundary Rollercoaster
+      hillTarget: 'whole', // 'whole' | 'tenth'
+      hillBaseInt: 600,    // lower bound in hundredths (e.g. 600 = 6.00, 790 = 7.90, 400 = 4.00)
+      hillSpanInt: 100,    // 100 for whole (6.00..7.00), 10 for tenth (7.90..8.00)
+      hillOffset: 48,      // 0..100 slider steps along hill (for tenth, 0..100 maps smoothly or 0..10 in hundredths)
+      hillShowZones: true,
+      hillDemoMode: '',    // '' | 'rollover' | 'doubletrap' | 'midpoint' | 'boundary'
+      hillRoll: { active: false, uStart: 0.48, uCur: 0.48, uTarget: 0, settled: false, roundedUp: false, speed: 0 },
+
+      // Mode 5: Guided 6-Question 3D Mastery Challenge
+      challRoundIdx: 0,
+      challScore: 0,
+      challStreak: 0,
+      challAnswered: false,
+      challChosenIdx: -1,
+      challHintOpen: false,
+      challStartTime: 0,
+      challElapsedSec: 0,
+      challBaseElapsedSec: 0,
+      challResults: [],
+      challTimerInterval: null
+    };
+
+    // =========================================================================
+    // 2. PURE MATHS & DECIMAL FORMATTING HELPERS
+    // =========================================================================
+    function roundThousandths(v) {
+      return Math.round(v * 1000) / 1000;
+    }
+
+    function fmtDecimalClean(v) {
+      var r = roundThousandths(v);
+      if (Math.abs(r) < 0.0005) return '0';
+      var s = r.toFixed(3);
+      s = s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+      return s;
+    }
+
+    function fmtFixed2(hundredthsInt) {
+      return (hundredthsInt / 100).toFixed(2);
+    }
+
+    function fmtFixed1(tenthsVal) {
+      return tenthsVal.toFixed(1);
+    }
+
+    function pvDigitsToString(d) {
+      return d[0] + '.' + d[1] + d[2] + d[3];
+    }
+
+    function pvDigitPartString(colIdx, digit) {
+      if (digit === 0) return '0';
+      if (colIdx === 0) return String(digit);
+      if (colIdx === 1) return '0.' + digit;
+      if (colIdx === 2) return '0.0' + digit;
+      return '0.00' + digit;
+    }
+
+    function buildExpandedDecimal(d) {
+      var parts = [];
+      for (var i = 0; i < 4; i++) {
+        if (d[i] > 0) parts.push(pvDigitPartString(i, d[i]));
+      }
+      if (parts.length === 0) return '0';
+      return parts.join(' + ');
+    }
+
+    function buildExpandedFraction(d) {
+      var parts = [];
+      if (d[0] > 0) parts.push(String(d[0]));
+      if (d[1] > 0) parts.push(d[1] + '/10');
+      if (d[2] > 0) parts.push(d[2] + '/100');
+      if (d[3] > 0) parts.push(d[3] + '/1000');
+      if (parts.length === 0) return '0';
+      return parts.join(' + ');
+    }
+
+    // Convert numeric value (precision to 0.001, up to 9999.999) into 7-slot digit map
+    // Returns array of 7 entries: { digit: 0..9 or null, isPlaceholder: bool }
+    function valueToConveyorSlots(val) {
+      var scaled = Math.round(roundThousandths(val) * 1000); // integer thousandths
+      var raw = [];
+      var temp = Math.abs(scaled);
+      for (var i = 6; i >= 0; i--) {
+        raw[i] = temp % 10;
+        temp = Math.floor(temp / 10);
+      }
+      // Find leftmost non-zero digit and rightmost non-zero digit
+      var firstNz = -1;
+      var lastNz = -1;
+      for (var j = 0; j < 7; j++) {
+        if (raw[j] !== 0) {
+          if (firstNz === -1) firstNz = j;
+          lastNz = j;
+        }
+      }
+      var slots = [];
+      for (var k = 0; k < 7; k++) {
+        slots.push({ digit: null, isPlaceholder: false });
+      }
+      if (firstNz === -1) {
+        slots[3] = { digit: 0, isPlaceholder: false };
+        return slots;
+      }
+      // Active range covers at least from min(firstNz, 3) to max(lastNz, 3)
+      var startIdx = Math.min(firstNz, 3);
+      var endIdx = Math.max(lastNz, 3);
+      for (var m = startIdx; m <= endIdx; m++) {
+        var d = raw[m];
+        var isPh = (d === 0 && (m < firstNz || m > lastNz));
+        slots[m] = { digit: d, isPlaceholder: isPh };
+      }
+      return slots;
+    }
+
+    // Check whether shifting current value by shiftSlots (+1/+2/+3 left for ×, -1/-2/-3 right for ÷) stays inside Th..th
+    function canConveyorShift(val, shiftSlots) {
+      var scaled = Math.round(roundThousandths(val) * 1000);
+      if (scaled === 0) return false;
+      var raw = [];
+      var temp = Math.abs(scaled);
+      for (var i = 6; i >= 0; i--) {
+        raw[i] = temp % 10;
+        temp = Math.floor(temp / 10);
+      }
+      for (var j = 0; j < 7; j++) {
+        if (raw[j] !== 0) {
+          var targetIdx = j - shiftSlots;
+          if (targetIdx < 0 || targetIdx > 6) return false;
+        }
+      }
+      return true;
+    }
+
+    function fmtRegroupedTerm(colIdx, count) {
+      if (count === 0) return '0';
+      if (colIdx === 0) return String(count);
+      if (colIdx === 1) return fmtDecimalClean(count * 0.1);
+      if (colIdx === 2) return fmtDecimalClean(count * 0.01);
+      return fmtDecimalClean(count * 0.001);
+    }
+
+    function getHillCurrentHundredths() {
+      if (state.hillTarget === 'whole') {
+        return state.hillBaseInt + state.hillOffset; // 0..100 -> base..base+1.00
+      } else {
+        // slider 0..100 maps cleanly to 0..10 hundredths in steps of 1 hundredth (slider min=0, max=10)
+        return state.hillBaseInt + state.hillOffset;
+      }
+    }
+
+    function getHillU() {
+      var maxOff = (state.hillTarget === 'whole') ? 100 : 10;
+      return Math.max(0, Math.min(1, state.hillOffset / maxOff));
+    }
+
+    function getHillRoundedInfo(hundredthsInt, target, baseInt) {
+      if (target === 'whole') {
+        var lower = Math.floor(baseInt / 100);
+        var upper = lower + 1;
+        var off = hundredthsInt - baseInt; // 0..100
+        var tenthsDigit = Math.floor(off / 10) % 10;
+        var up = (off >= 50);
+        var roundedVal = up ? upper : lower;
+        return {
+          lowerLabel: String(lower),
+          upperLabel: String(upper),
+          midLabel: fmtFixed2(baseInt + 50),
+          roundedLabel: String(roundedVal),
+          up: up,
+          decidingName: 'tenths digit',
+          decidingDigit: (off === 100) ? 0 : tenthsDigit
+        };
+      } else {
+        var lowerT = baseInt / 100;
+        var upperT = (baseInt + 10) / 100;
+        var offH = hundredthsInt - baseInt; // 0..10
+        var hundDigit = offH % 10;
+        var upT = (offH >= 5);
+        var roundedT = upT ? upperT : lowerT;
+        return {
+          lowerLabel: fmtFixed1(lowerT),
+          upperLabel: fmtFixed1(upperT),
+          midLabel: fmtFixed2(baseInt + 5),
+          roundedLabel: fmtFixed1(roundedT),
+          up: upT,
+          decidingName: 'hundredths digit',
+          decidingDigit: (offH === 10) ? 0 : hundDigit
+        };
+      }
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API OFFLINE SOUND EFFECTS & SPEECH SYNTHESIS
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { audioCtx = new AC(); } catch (ignore) {}
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (ignore) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.1, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (ignore) {}
+    }
+
+    function playClick() {
+      playTone(540, 0.055, 'triangle', 0.075, 0);
+    }
+
+    function playSlideSfx(isMul) {
+      if (isMul) {
+        playTone(420, 0.09, 'triangle', 0.09, 0);
+        playTone(620, 0.12, 'sine', 0.1, 0.06);
+        playTone(840, 0.16, 'sine', 0.1, 0.12);
+      } else {
+        playTone(760, 0.09, 'triangle', 0.09, 0);
+        playTone(540, 0.12, 'sine', 0.1, 0.06);
+        playTone(380, 0.16, 'sine', 0.1, 0.12);
+      }
+    }
+
+    function playShatterSfx() {
+      playTone(660, 0.08, 'triangle', 0.1, 0);
+      playTone(990, 0.09, 'sine', 0.11, 0.05);
+      playTone(1320, 0.15, 'sine', 0.11, 0.10);
+      playTone(1568, 0.2, 'triangle', 0.09, 0.15);
+    }
+
+    function playRollDoneSfx(isUp) {
+      if (isUp) {
+        playTone(523.25, 0.11, 'triangle', 0.1, 0);
+        playTone(783.99, 0.2, 'sine', 0.12, 0.08);
+      } else {
+        playTone(523.25, 0.11, 'triangle', 0.1, 0);
+        playTone(392.0, 0.2, 'sine', 0.12, 0.08);
+      }
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.15, 'triangle', 0.13, 0);
+      playTone(659.25, 0.15, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.15, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    function cancelSpeech() {
+      if (typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (ignore) {}
+      }
+    }
+
+    function speakText(txt) {
+      if (state.isMuted || typeof window.speechSynthesis === 'undefined') return;
+      cancelSpeech();
+      try {
+        var u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'en-GB';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (ignore) {}
+    }
+
+    window.speakTextById = function (id) {
+      var el = document.getElementById(id);
+      if (el && el.textContent) speakText(el.textContent);
+    };
+
+    window.speakChallengePrompt = function () {
+      var p = document.getElementById('challPrompt');
+      var s = document.getElementById('challSubPrompt');
+      if (p) speakText(p.textContent + '. ' + (s ? s.textContent : ''));
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      if (state.isMuted) cancelSpeech();
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? 'Muted' : 'SFX On';
+      document.getElementById('muteBtn').setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 4. THREE.JS 3D ENGINE, CLEAN DISPOSAL & SAFE PLAQUES (WITH maxWidth!)
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+    var clockTime = 0;
+
+    // 4 Top-Level 3D Chamber Groups
+    var towersGroup = null;
+    var towersDynamicGroup = null;
+    var pvBeaconOrb = null;
+    var pvBeaconRing = null;
+
+    var conveyorGroup = null;
+    var conveyorDynamicGroup = null;
+    var convArchOrb = null;
+    var convArchRing = null;
+    var convRollers = [];
+    var convTileMeshes = [];
+
+    var splitterGroup = null;
+    var splitterDynamicGroup = null;
+    var spShardGroup = null;
+    var spBeaconOrb = null;
+
+    var hillGroup = null;
+    var hillDynamicGroup = null;
+    var hillMarble = null;
+    var hillMarbleHalo = null;
+    var hillFlagPennant = null;
+
+    var celebrationGroup = null;
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual pointer orbit (with pointercancel, lostpointercapture & syncFallbackOrbitFromCamera!)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.16,
+      phi: 1.08,
+      radius: 14.2,
+      target: null
+    };
+
+    function disposeGroupChildren(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        var child = grp.children[0];
+        grp.remove(child);
+        if (child.children && child.children.length > 0) {
+          disposeGroupChildren(child);
+        }
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var m = 0; m < child.material.length; m++) {
+              if (child.material[m].map) child.material[m].map.dispose();
+              child.material[m].dispose();
+            }
+          } else {
+            if (child.material.map) child.material.map.dispose();
+            child.material.dispose();
+          }
+        }
+      }
+    }
+
+    // MANDATORY QA HYGIENE: Explicit maxWidth on EVERY ctx.fillText call!
+    function drawPlaqueCanvas(ctx, w, h, line1, line2, bgColor, borderColor, textColor, subColor) {
+      ctx.clearRect(0, 0, w, h);
+      var pad = 10;
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#fbbf24';
+      ctx.stroke();
+
+      var safeMaxW = w - 44;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (line2) {
+        var f1 = line1.length > 24 ? 26 : (line1.length > 16 ? 32 : 38);
+        ctx.font = 'bold ' + f1 + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h * 0.37, safeMaxW);
+
+        var f2 = line2.length > 28 ? 20 : 24;
+        ctx.font = 'bold ' + f2 + 'px Inter, sans-serif';
+        ctx.fillStyle = subColor || '#fde68a';
+        ctx.fillText(line2, w / 2, h * 0.72, safeMaxW);
+      } else {
+        var fSingle = line1.length > 24 ? 25 : (line1.length > 15 ? 32 : 40);
+        ctx.font = 'bold ' + fSingle + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h / 2 + 2, safeMaxW);
+      }
+    }
+
+    function createTextSprite(line1, bgColor, borderColor, textColor, scaleW, scaleH, line2, subColor) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = line2 ? 140 : 104;
+      var ctx = canvas.getContext('2d');
+      drawPlaqueCanvas(ctx, canvas.width, canvas.height, String(line1), line2 ? String(line2) : '', bgColor, borderColor, textColor, subColor);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 2.8, scaleH || (line2 ? 0.82 : 0.58), 1);
+      return sprite;
+    }
+
+    function createCircleBadgeSprite(numText, bgColor, borderColor, textColor, scaleSize) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 160, 160);
+
+      ctx.beginPath();
+      ctx.arc(80, 80, 68, 0, Math.PI * 2);
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = borderColor || '#fbbf24';
+      ctx.stroke();
+
+      var str = String(numText);
+      var fSize = str.length >= 4 ? 36 : (str.length === 3 ? 44 : (str.length === 2 ? 54 : 66));
+      ctx.font = 'bold ' + fSize + 'px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.fillText(str, 80, 83, 114);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      var s = scaleSize || 0.72;
+      sprite.scale.set(s, s, 1);
+      return sprite;
+    }
+
+    // Create front-face CanvasTexture for 3D Conveyor Digit Tiles (with explicit maxWidth!)
+    function createDigitTileTexture(digitChar, isPlaceholder, slotBorder) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      var ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = isPlaceholder ? '#1e293b' : '#0f172a';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Luminous inner frame
+      ctx.lineWidth = 16;
+      ctx.strokeStyle = isPlaceholder ? '#38bdf8' : (slotBorder || '#fbbf24');
+      ctx.strokeRect(14, 14, 228, 228);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 148px Fredoka, Inter, sans-serif';
+      ctx.fillStyle = isPlaceholder ? '#7dd3fc' : '#ffffff';
+      ctx.fillText(String(digitChar), 128, 128, 180);
+
+      if (isPlaceholder) {
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('ZERO HOLDER', 128, 214, 200);
+      }
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('labCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 200);
+        camera.position.set(0.6, 5.8, 13.8);
+        renderer.setSize(w, h, false);
+
+        // Luminous Vault Studio Lighting
+        var hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x1e1b4b, 1.12);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(9, 16, 11);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var amberRim = new THREE.PointLight(0xf59e0b, 1.15, 36);
+        amberRim.position.set(-9, 6, 7);
+        scene.add(amberRim);
+
+        var cyanRim = new THREE.PointLight(0x38bdf8, 1.1, 36);
+        cyanRim.position.set(9, 5, 7);
+        scene.add(cyanRim);
+
+        var violetRim = new THREE.PointLight(0xa855f7, 0.85, 32);
+        violetRim.position.set(0, 7, -9);
+        scene.add(violetRim);
+
+        // Build all 4 3D Chambers + Celebration Layer
+        buildTowersChamber();
+        buildConveyorChamber();
+        buildSplitterChamber();
+        buildHillChamber();
+
+        celebrationGroup = new THREE.Group();
+        celebrationGroup.visible = false;
+        scene.add(celebrationGroup);
+
+        camTargetPos = new THREE.Vector3(0.5, 5.4, 13.8);
+        camTargetLook = new THREE.Vector3(0, 1.3, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 5.5;
+          orbitControls.maxDistance = 30;
+          orbitControls.maxPolarAngle = Math.PI * 0.48;
+          orbitControls.target.set(0, 1.3, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function releaseFallbackPointer(el) {
+      fallbackOrbit.active = false;
+      if (el && el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+        try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+      }
+      fallbackOrbit.pointerId = null;
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(0, 1.3, 0);
+      el.addEventListener('pointerdown', function (e) {
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.18, Math.min(1.46, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function () { releaseFallbackPointer(el); });
+      el.addEventListener('pointercancel', function () { releaseFallbackPointer(el); });
+      el.addEventListener('lostpointercapture', function () { releaseFallbackPointer(el); });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.radius = Math.max(5.5, Math.min(28, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      syncFallbackOrbitFromCamera();
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var dx = camera.position.x - fallbackOrbit.target.x;
+      var dy = camera.position.y - fallbackOrbit.target.y;
+      var dz = camera.position.z - fallbackOrbit.target.z;
+      var r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(5.5, Math.min(28, r));
+      fallbackOrbit.phi = Math.max(0.18, Math.min(1.48, Math.acos(Math.max(-1, Math.min(1, dy / r)))));
+      fallbackOrbit.theta = Math.atan2(dx, dz);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // =========================================================================
+    // 5. CHAMBER 1: 3D THOUSANDTHS PLACE-VALUE TOWERS (6Np.01)
+    // =========================================================================
+    function buildTowersChamber() {
+      towersGroup = new THREE.Group();
+      scene.add(towersGroup);
+
+      // Vault Floor Plinth
+      var floor = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.42, 4.4),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.38 })
+      );
+      floor.position.set(0.1, -0.21, 0);
+      floor.receiveShadow = true;
+      towersGroup.add(floor);
+
+      // Glowing border trim
+      var trim = new THREE.Mesh(
+        new THREE.BoxGeometry(12.3, 0.07, 4.5),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55 })
+      );
+      trim.position.set(0.1, 0.01, 0);
+      towersGroup.add(trim);
+
+      // 4 Architectural Pedestal Bays
+      for (var i = 0; i < PV_COLS.length; i++) {
+        var col = PV_COLS[i];
+        var bay = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 0.14, 2.6),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: col.emHex, emissiveIntensity: 0.18, roughness: 0.4, metalness: 0.45 })
+        );
+        bay.position.set(col.x, 0.08, 0);
+        bay.receiveShadow = true;
+        towersGroup.add(bay);
+
+        var edge = new THREE.Mesh(
+          new THREE.BoxGeometry(2.04, 0.05, 2.64),
+          new THREE.MeshStandardMaterial({ color: col.hex, emissive: col.emHex, emissiveIntensity: 0.7 })
+        );
+        edge.position.set(col.x, 0.16, 0);
+        towersGroup.add(edge);
+      }
+
+      // Golden Decimal Point Beacon between Ones (-4.2) and Tenths (-0.35) at x = -2.28
+      var beaconX = -2.28;
+      var bPillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.34, 1.35, 20),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, emissive: 0x78350f, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.25 })
+      );
+      bPillar.position.set(beaconX, 0.7, 0);
+      towersGroup.add(bPillar);
+
+      pvBeaconOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.95, metalness: 0.4, roughness: 0.15 })
+      );
+      pvBeaconOrb.position.set(beaconX, 1.65, 0);
+      towersGroup.add(pvBeaconOrb);
+
+      pvBeaconRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.05, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.85, metalness: 0.6, roughness: 0.2 })
+      );
+      pvBeaconRing.position.set(beaconX, 1.65, 0);
+      towersGroup.add(pvBeaconRing);
+
+      var decSpr = createTextSprite('• DECIMAL POINT', 'rgba(120, 53, 15, 0.96)', '#fde047', '#fef9c3', 2.2, 0.46);
+      decSpr.position.set(beaconX, 2.55, 0);
+      towersGroup.add(decSpr);
+
+      towersDynamicGroup = new THREE.Group();
+      towersGroup.add(towersDynamicGroup);
+    }
+
+    function rebuildTowers3D(digits, spotlightCol, isMystery, mysteryTargetCol) {
+      if (!webglReady || !towersDynamicGroup) return;
+      disposeGroupChildren(towersDynamicGroup);
+
+      for (var c = 0; c < 4; c++) {
+        var col = PV_COLS[c];
+        var cnt = digits[c];
+        var isSpot = (!isMystery && spotlightCol === c) || (isMystery && mysteryTargetCol === c);
+
+        // Dedicated spotlight floor ring for highlighted column
+        if (isSpot) {
+          var ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.02, 1.24, 36),
+            new THREE.MeshBasicMaterial({ color: isMystery ? 0xfacc15 : col.hex, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(col.x, 0.2, 0);
+          towersDynamicGroup.add(ring);
+        }
+
+        // Build proportionally distinct 3D blocks for each column (strictly separate material per block!)
+        var topY = 0.6;
+        if (c === 0) {
+          // ONES: Giant whole cubes stacked vertically
+          for (var i = 0; i < cnt; i++) {
+            var mat0 = new THREE.MeshStandardMaterial({
+              color: isMystery ? 0x64748b : col.hex,
+              emissive: isMystery ? 0x334155 : col.emHex,
+              emissiveIntensity: isSpot ? 0.62 : 0.28,
+              roughness: 0.28,
+              metalness: 0.22
+            });
+            var cube = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.44, 1.12), mat0);
+            cube.position.set(col.x, 0.44 + i * 0.48, 0);
+            cube.castShadow = true;
+            towersDynamicGroup.add(cube);
+            topY = 0.72 + i * 0.48;
+          }
+        } else if (c === 1) {
+          // TENTHS: Flat wide 0.1 slices
+          for (var t = 0; t < cnt; t++) {
+            var mat1 = new THREE.MeshStandardMaterial({
+              color: isMystery ? 0x64748b : col.hex,
+              emissive: isMystery ? 0x334155 : col.emHex,
+              emissiveIntensity: isSpot ? 0.68 : 0.3,
+              roughness: 0.25,
+              metalness: 0.25
+            });
+            var slice = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 1.06), mat1);
+            slice.position.set(col.x, 0.28 + t * 0.22, 0);
+            slice.castShadow = true;
+            towersDynamicGroup.add(slice);
+            topY = 0.46 + t * 0.22;
+          }
+        } else if (c === 2) {
+          // HUNDREDTHS: Slender violet rods arrayed cleanly in a vertical ladder
+          for (var h = 0; h < cnt; h++) {
+            var mat2 = new THREE.MeshStandardMaterial({
+              color: isMystery ? 0x64748b : col.hex,
+              emissive: isMystery ? 0x334155 : col.emHex,
+              emissiveIntensity: isSpot ? 0.72 : 0.34,
+              roughness: 0.22,
+              metalness: 0.28
+            });
+            var rod = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.18), mat2);
+            var rowZ = (h % 2 === 0) ? -0.26 : 0.26;
+            var tierY = 0.32 + Math.floor(h / 2) * 0.24;
+            rod.position.set(col.x, tierY, rowZ);
+            rod.castShadow = true;
+            towersDynamicGroup.add(rod);
+            topY = Math.max(topY, tierY + 0.26);
+          }
+        } else {
+          // THOUSANDTHS: Elevated crystal magnifier tray holding micro-cubes!
+          var trayBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.86, 0.72, 0.14, 24),
+            new THREE.MeshStandardMaterial({ color: 0x334155, emissive: isSpot ? 0xf43f5e : 0x1e293b, emissiveIntensity: isSpot ? 0.45 : 0.15, transparent: true, opacity: 0.82 })
+          );
+          trayBase.position.set(col.x, 0.56, 0);
+          towersDynamicGroup.add(trayBase);
+
+          var magRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.92, 0.045, 10, 32),
+            new THREE.MeshStandardMaterial({ color: isMystery ? 0xfacc15 : 0xfb7185, emissive: isMystery ? 0xd97706 : 0xe11d48, emissiveIntensity: 0.75 })
+          );
+          magRing.rotation.x = Math.PI / 2;
+          magRing.position.set(col.x, 0.64, 0);
+          towersDynamicGroup.add(magRing);
+
+          for (var th = 0; th < cnt; th++) {
+            var mat3 = new THREE.MeshStandardMaterial({
+              color: isMystery ? 0xfacc15 : col.hex,
+              emissive: isMystery ? 0xd97706 : col.emHex,
+              emissiveIntensity: isSpot ? 0.85 : 0.42,
+              roughness: 0.18,
+              metalness: 0.25
+            });
+            var micro = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), mat3);
+            var gx = (th % 3 - 1) * 0.38;
+            var gz = (Math.floor(th / 3) - 1) * 0.38;
+            micro.position.set(col.x + gx, 0.78, gz);
+            micro.castShadow = true;
+            towersDynamicGroup.add(micro);
+          }
+          topY = 1.25;
+        }
+
+        // Front Digit Badge
+        var badgeBg = isMystery ? (isSpot ? 'rgba(120, 53, 15, 0.96)' : 'rgba(30, 41, 59, 0.95)') : col.badgeBg;
+        var badgeBorder = isMystery ? (isSpot ? '#fde047' : '#94a3b8') : col.badgeBorder;
+        var dBadge = createCircleBadgeSprite(String(cnt), badgeBg, badgeBorder, '#ffffff', 0.78);
+        dBadge.position.set(col.x, 0.62, 1.56);
+        towersDynamicGroup.add(dBadge);
+
+        // Overhead Column Plaque (Strictly spoiler-free during Mystery Challenge!)
+        var topLine1 = isMystery
+          ? (isSpot ? ('Digit ' + cnt + ' = ?') : ('Digit ' + cnt))
+          : (col.name + ' (' + col.unit + ')');
+        var topLine2 = isMystery
+          ? (isSpot ? 'What is its true value?' : 'Place-Value Bay')
+          : (cnt + ' × ' + col.unit + ' = ' + pvDigitPartString(c, cnt));
+        var plaque = createTextSprite(
+          topLine1,
+          badgeBg,
+          badgeBorder,
+          '#ffffff',
+          2.35,
+          0.74,
+          topLine2,
+          isSpot ? '#fde047' : '#e2e8f0'
+        );
+        plaque.position.set(col.x, Math.max(2.15, topY + 0.95), 0);
+        towersDynamicGroup.add(plaque);
+      }
+    }
+
+    // =========================================================================
+    // 6. CHAMBER 2: 3D ×/÷ 10, 100, 1000 DIGIT-CONVEYOR BRIDGE (6Np.02)
+    // =========================================================================
+    function buildConveyorChamber() {
+      conveyorGroup = new THREE.Group();
+      conveyorGroup.visible = false;
+      scene.add(conveyorGroup);
+
+      // Conveyor Main Deck spanning Th (-5.35) to th (+4.65)
+      var deck = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.42, 2.7),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48, metalness: 0.42 })
+      );
+      deck.position.set(-0.35, -0.21, 0);
+      deck.receiveShadow = true;
+      conveyorGroup.add(deck);
+
+      // Conveyor Belt Rails (front & back glowing tracks)
+      var railZ = [-1.25, 1.25];
+      for (var rz = 0; rz < railZ.length; rz++) {
+        var rail = new THREE.Mesh(
+          new THREE.BoxGeometry(12.1, 0.1, 0.1),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+        );
+        rail.position.set(-0.35, 0.05, railZ[rz]);
+        conveyorGroup.add(rail);
+      }
+
+      // Animated Conveyor Rollers underneath the track
+      convRollers = [];
+      for (var r = -5.6; r <= 5.0; r += 0.95) {
+        var roller = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 2.3, 12),
+          new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x0ea5e9, emissiveIntensity: 0.25, metalness: 0.6, roughness: 0.3 })
+        );
+        roller.rotation.x = Math.PI / 2;
+        roller.position.set(r, 0.02, 0);
+        conveyorGroup.add(roller);
+        convRollers.push(roller);
+      }
+
+      // 7 Place-Value Bays (Th · H · T · O | FIXED • | t · h · th)
+      for (var i = 0; i < CONV_SLOTS.length; i++) {
+        var sl = CONV_SLOTS[i];
+        var pad = new THREE.Mesh(
+          new THREE.BoxGeometry(1.36, 0.08, 1.85),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: sl.hex, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.35 })
+        );
+        pad.position.set(sl.x, 0.06, 0);
+        conveyorGroup.add(pad);
+
+        var slotLbl = createTextSprite(
+          sl.short,
+          'rgba(15, 23, 42, 0.94)',
+          sl.border,
+          '#ffffff',
+          1.35,
+          0.56,
+          sl.label,
+          '#fde68a'
+        );
+        slotLbl.position.set(sl.x, -0.58, 1.55);
+        conveyorGroup.add(slotLbl);
+      }
+
+      // FIXED GOLDEN DECIMAL POINT ARCH BOLTED TO THE FLOOR AT CONV_ARCH_X!
+      var archGrp = new THREE.Group();
+      archGrp.position.set(CONV_ARCH_X, 0.04, 0);
+
+      var boltPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.14, 2.9),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, emissive: 0x92400e, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.25 })
+      );
+      archGrp.add(boltPlate);
+
+      // 4 Visible Metallic Floor Bolts proving the Decimal Point is physically bolted!
+      var boltCoords = [[-0.18, -1.2], [0.18, -1.2], [-0.18, 1.2], [0.18, 1.2]];
+      for (var b = 0; b < boltCoords.length; b++) {
+        var bolt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.22, 6),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, metalness: 0.85, roughness: 0.18 })
+        );
+        bolt.position.set(boltCoords[b][0], 0.08, boltCoords[b][1]);
+        archGrp.add(bolt);
+      }
+
+      var goldenArch = new THREE.Mesh(
+        new THREE.TorusGeometry(1.42, 0.11, 16, 48, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.8, metalness: 0.75, roughness: 0.2 })
+      );
+      goldenArch.rotation.y = Math.PI / 2;
+      archGrp.add(goldenArch);
+
+      convArchOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.95, metalness: 0.4, roughness: 0.15 })
+      );
+      convArchOrb.position.set(0, 0.42, 1.18);
+      archGrp.add(convArchOrb);
+
+      convArchRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.42, 0.04, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      convArchRing.position.set(0, 0.42, 1.18);
+      archGrp.add(convArchRing);
+
+      var fixedPlaque = createTextSprite('• FIXED ARCH', 'rgba(120, 53, 15, 0.96)', '#fde047', '#fef9c3', 2.4, 0.68, 'NEVER MOVES!', '#fcd34d');
+      fixedPlaque.position.set(0, 2.25, 0);
+      archGrp.add(fixedPlaque);
+
+      conveyorGroup.add(archGrp);
+
+      conveyorDynamicGroup = new THREE.Group();
+      conveyorGroup.add(conveyorDynamicGroup);
+    }
+
+    function createConveyorTileMesh(digitChar, isPlaceholder, slotBorder, slotHex) {
+      var frontTex = createDigitTileTexture(digitChar, isPlaceholder, slotBorder);
+      var sideMat = new THREE.MeshStandardMaterial({
+        color: isPlaceholder ? 0x334155 : slotHex,
+        emissive: isPlaceholder ? 0x0284c7 : slotHex,
+        emissiveIntensity: isPlaceholder ? 0.25 : 0.35,
+        roughness: 0.3,
+        metalness: 0.35
+      });
+      var faceMat = new THREE.MeshStandardMaterial({
+        map: frontTex,
+        emissive: isPlaceholder ? 0x0c4a6e : 0x1e293b,
+        emissiveIntensity: 0.28,
+        roughness: 0.25,
+        metalness: 0.15
+      });
+      // Strictly separate materials array per tile mesh
+      var mats = [
+        sideMat.clone(), sideMat.clone(), sideMat.clone(), sideMat.clone(),
+        faceMat,
+        faceMat.clone()
+      ];
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.38, 0.36), mats);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function rebuildConveyor3D(val, animObj, bannerOverride) {
+      if (!webglReady || !conveyorDynamicGroup) return;
+      disposeGroupChildren(conveyorDynamicGroup);
+      convTileMeshes = [];
+
+      var slots = valueToConveyorSlots(val);
+      for (var i = 0; i < 7; i++) {
+        if (slots[i].digit === null) continue;
+        var sl = CONV_SLOTS[i];
+        var tile = createConveyorTileMesh(slots[i].digit, slots[i].isPlaceholder, sl.border, sl.hex);
+
+        var startX = sl.x;
+        var targetX = sl.x;
+        var isNewHolder = false;
+
+        if (animObj && animObj.active && animObj.shiftSlots !== 0) {
+          var prevIdx = i + animObj.shiftSlots;
+          if (prevIdx >= 0 && prevIdx < 7 && animObj.fromMap && animObj.fromMap[prevIdx].digit !== null && !slots[i].isPlaceholder) {
+            startX = CONV_SLOTS[prevIdx].x;
+          } else {
+            isNewHolder = true;
+          }
+        }
+
+        tile.position.set(startX, 0.86, 0);
+        tile.userData = {
+          startX: startX,
+          targetX: targetX,
+          isNewHolder: isNewHolder,
+          baseY: 0.86
+        };
+        if (isNewHolder && animObj && animObj.active) {
+          tile.scale.set(0.01, 0.01, 0.01);
+        }
+        conveyorDynamicGroup.add(tile);
+        convTileMeshes.push(tile);
+      }
+
+      // Directional Motion Banner above the track
+      if (bannerOverride) {
+        var bSpr = createTextSprite(bannerOverride.line1, bannerOverride.bg || 'rgba(15, 23, 42, 0.95)', bannerOverride.border || '#fbbf24', '#ffffff', 4.3, 0.85, bannerOverride.line2 || '', '#fde68a');
+        bSpr.position.set(-0.35, 3.45, 0);
+        conveyorDynamicGroup.add(bSpr);
+      } else if (state.convLastOp) {
+        var isMul = state.convLastShift > 0;
+        var arrowTxt = isMul
+          ? ('⬅ DIGITS SLID ' + Math.abs(state.convLastShift) + ' PLACE' + (Math.abs(state.convLastShift) > 1 ? 'S' : '') + ' LEFT (' + state.convLastOp + ')')
+          : ('➡ DIGITS SLID ' + Math.abs(state.convLastShift) + ' PLACE' + (Math.abs(state.convLastShift) > 1 ? 'S' : '') + ' RIGHT (' + state.convLastOp + ')');
+        var mSpr = createTextSprite(
+          arrowTxt,
+          isMul ? 'rgba(6, 78, 59, 0.95)' : 'rgba(8, 51, 68, 0.95)',
+          isMul ? '#34d399' : '#38bdf8',
+          '#ffffff',
+          4.8,
+          0.74
+        );
+        mSpr.position.set(-0.35, 3.45, 0);
+        conveyorDynamicGroup.add(mSpr);
+      }
+    }
+
+    // =========================================================================
+    // 7. CHAMBER 3: 3D DECIMAL REGROUPING CRYSTAL SPLITTER (6Np.03)
+    // =========================================================================
+    function buildSplitterChamber() {
+      splitterGroup = new THREE.Group();
+      splitterGroup.visible = false;
+      scene.add(splitterGroup);
+
+      // Vault Base
+      var base = new THREE.Mesh(
+        new THREE.BoxGeometry(12.6, 0.42, 4.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.4 })
+      );
+      base.position.set(0.1, -0.21, 0);
+      base.receiveShadow = true;
+      splitterGroup.add(base);
+
+      // 4 Crystal Chambers
+      for (var i = 0; i < PV_COLS.length; i++) {
+        var col = PV_COLS[i];
+        var pad = new THREE.Mesh(
+          new THREE.BoxGeometry(2.15, 0.14, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: col.emHex, emissiveIntensity: 0.22, roughness: 0.35, metalness: 0.4 })
+        );
+        pad.position.set(col.x, 0.08, 0);
+        splitterGroup.add(pad);
+
+        // Overflow Rack Frame in rear of each decimal bay
+        if (i > 0) {
+          var rack = new THREE.Mesh(
+            new THREE.BoxGeometry(1.9, 0.08, 1.05),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, emissive: 0xd97706, emissiveIntensity: 0.38, roughness: 0.3 })
+          );
+          rack.position.set(col.x, 0.17, -0.82);
+          splitterGroup.add(rack);
+        }
+      }
+
+      // Golden Decimal Beacon between Ones & Tenths
+      var bx = -2.28;
+      var pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.28, 1.2, 16),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, metalness: 0.7, roughness: 0.25 })
+      );
+      pillar.position.set(bx, 0.62, 0);
+      splitterGroup.add(pillar);
+
+      spBeaconOrb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.15 })
+      );
+      spBeaconOrb.position.set(bx, 1.5, 0);
+      splitterGroup.add(spBeaconOrb);
+
+      splitterDynamicGroup = new THREE.Group();
+      splitterGroup.add(splitterDynamicGroup);
+
+      spShardGroup = new THREE.Group();
+      splitterGroup.add(spShardGroup);
+    }
+
+    function rebuildSplitter3D(counts, totalStr, isMystery, mysteryBanner) {
+      if (!webglReady || !splitterDynamicGroup) return;
+      disposeGroupChildren(splitterDynamicGroup);
+
+      // High-Altitude Value Proof Arch Plaque
+      var archTitle = isMystery ? mysteryBanner : ('TOTAL VALUE LOCKED: ' + totalStr);
+      var archSub = isMystery ? 'Total value never changes when regrouping!' : 'Regrouping NEVER changes the total value!';
+      var archSpr = createTextSprite(
+        archTitle,
+        isMystery ? 'rgba(46, 16, 101, 0.96)' : 'rgba(6, 78, 59, 0.96)',
+        isMystery ? '#e879f9' : '#34d399',
+        '#ffffff',
+        5.1,
+        0.9,
+        archSub,
+        '#fde68a'
+      );
+      archSpr.position.set(0.1, 4.15, -0.4);
+      splitterDynamicGroup.add(archSpr);
+
+      for (var c = 0; c < 4; c++) {
+        var col = PV_COLS[c];
+        var cnt = counts[c];
+
+        // Primary blocks (up to 9) in front zone, Overflow regrouped blocks (above 9, gold-tinted!) in rear overflow rack!
+        var primaryCnt = Math.min(cnt, 9);
+        var extraCnt = Math.max(0, cnt - 9);
+
+        for (var p = 0; p < primaryCnt; p++) {
+          var matP = new THREE.MeshStandardMaterial({
+            color: col.hex,
+            emissive: col.emHex,
+            emissiveIntensity: 0.35,
+            roughness: 0.2,
+            metalness: 0.28
+          });
+          var meshP;
+          if (c === 0) {
+            meshP = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.92), matP);
+            meshP.position.set(col.x, 0.38 + p * 0.46, 0.45);
+          } else if (c === 1) {
+            meshP = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.85), matP);
+            meshP.position.set(col.x, 0.26 + p * 0.2, 0.45);
+          } else if (c === 2) {
+            meshP = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.13, 0.16), matP);
+            meshP.position.set(col.x, 0.26 + Math.floor(p / 2) * 0.22, 0.22 + (p % 2) * 0.42);
+          } else {
+            meshP = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), matP);
+            meshP.position.set(col.x + (p % 3 - 1) * 0.38, 0.32 + Math.floor(p / 9) * 0.3, 0.15 + Math.floor(p / 3) * 0.34);
+          }
+          meshP.castShadow = true;
+          splitterDynamicGroup.add(meshP);
+        }
+
+        // Golden Overflow Regrouped Crystals (10th..29th blocks) neatly stacked in rear golden rack
+        for (var e = 0; e < extraCnt; e++) {
+          var matE = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.65,
+            roughness: 0.18,
+            metalness: 0.35
+          });
+          var gx = ((e % 5) - 2) * 0.34;
+          var gy = 0.34 + Math.floor(e / 5) * 0.28;
+          var gz = -0.82;
+          var shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), matE);
+          shard.position.set(col.x + gx, gy, gz);
+          splitterDynamicGroup.add(shard);
+        }
+
+        // Count & Value Plaque
+        var countLabel = isMystery ? (cnt + ' ' + col.short) : (cnt + ' × ' + col.unit);
+        var valLabel = isMystery ? col.name : ('= ' + fmtRegroupedTerm(c, cnt));
+        var spr = createTextSprite(
+          countLabel,
+          extraCnt > 0 ? 'rgba(120, 53, 15, 0.96)' : col.badgeBg,
+          extraCnt > 0 ? '#fde047' : col.badgeBorder,
+          '#ffffff',
+          2.25,
+          0.72,
+          valLabel,
+          extraCnt > 0 ? '#fef08a' : '#e2e8f0'
+        );
+        spr.position.set(col.x, 2.75, 0.2);
+        splitterDynamicGroup.add(spr);
+      }
+    }
+
+    function launchSplitterShatterAnim(fromCol, toCol, isBundle) {
+      if (!webglReady || !spShardGroup) return;
+      disposeGroupChildren(spShardGroup);
+      state.spAnim = { active: true, progress: 0, fromCol: fromCol, toCol: toCol, isBundle: !!isBundle };
+
+      for (var s = 0; s < 10; s++) {
+        var mat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.95,
+          roughness: 0.15,
+          metalness: 0.4
+        });
+        var crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), mat);
+        crystal.userData = {
+          idx: s,
+          spreadX: ((s % 5) - 2) * 0.32,
+          spreadZ: (s < 5 ? -0.95 : -0.65),
+          arcBoost: 1.4 + (s % 3) * 0.42
+        };
+        spShardGroup.add(crystal);
+      }
+    }
+
+    // =========================================================================
+    // 8. CHAMBER 4: 3D ROUNDING HILL & BOUNDARY ROLLERCOASTER (6Np.04)
+    // =========================================================================
+    function hillUToX(u) {
+      return (u - 0.5) * 11.0;
+    }
+
+    function hillUToY(u) {
+      var clamped = Math.max(0, Math.min(1, u));
+      return 0.42 + 3.05 * Math.pow(Math.sin(Math.PI * clamped), 1.32);
+    }
+
+    function buildHillChamber() {
+      hillGroup = new THREE.Group();
+      hillGroup.visible = false;
+      scene.add(hillGroup);
+
+      // Dark Valley Floor
+      var floor = new THREE.Mesh(
+        new THREE.BoxGeometry(14.0, 0.36, 4.4),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.3 })
+      );
+      floor.position.set(0, -0.18, 0);
+      floor.receiveShadow = true;
+      hillGroup.add(floor);
+
+      // Sculpted Curved 3D Rounding Hill Segments (Left = Sky Cyan Downslope, Right = Emerald-Gold Upslope)
+      var segs = 40;
+      for (var i = 0; i < segs; i++) {
+        var u1 = i / segs;
+        var u2 = (i + 1) / segs;
+        var uMid = (u1 + u2) / 2;
+        var x1 = hillUToX(u1);
+        var y1 = hillUToY(u1);
+        var x2 = hillUToX(u2);
+        var y2 = hillUToY(u2);
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var ang = Math.atan2(dy, dx);
+
+        var isSummitSeg = (Math.abs(uMid - 0.5) < 0.045);
+        var isRight = (uMid >= 0.5);
+        var segCol = isSummitSeg ? 0xfacc15 : (isRight ? 0x10b981 : 0x0ea5e9);
+        var segEm = isSummitSeg ? 0xd97706 : (isRight ? 0x047857 : 0x0369a1);
+
+        var plank = new THREE.Mesh(
+          new THREE.BoxGeometry(len + 0.04, 0.2, 1.85),
+          new THREE.MeshStandardMaterial({ color: segCol, emissive: segEm, emissiveIntensity: isSummitSeg ? 0.72 : 0.28, roughness: 0.35, metalness: 0.25 })
+        );
+        plank.position.set((x1 + x2) / 2, (y1 + y2) / 2 - 0.1, 0);
+        plank.rotation.z = ang;
+        plank.receiveShadow = true;
+        hillGroup.add(plank);
+
+        // Under-hill translucent support rib every 4 segments
+        if (i % 4 === 2) {
+          var hRib = Math.max(0.2, (y1 + y2) / 2 - 0.15);
+          var rib = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, hRib, 1.5),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.3 })
+          );
+          rib.position.set((x1 + x2) / 2, hRib / 2, 0);
+          hillGroup.add(rib);
+        }
+      }
+
+      // Radiant Golden Summit Flag at u = 0.5 (x = 0, y = 3.47)
+      var summitY = hillUToY(0.5);
+      var pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.65, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.2 })
+      );
+      pole.position.set(0, summitY + 0.82, -0.55);
+      hillGroup.add(pole);
+
+      hillFlagPennant = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.45, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.25 })
+      );
+      hillFlagPennant.position.set(0.55, summitY + 1.38, -0.55);
+      hillGroup.add(hillFlagPennant);
+
+      // Left & Right Glowing Landing Cradles
+      var leftCradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.75 })
+      );
+      leftCradle.rotation.x = Math.PI / 2;
+      leftCradle.position.set(hillUToX(0), 0.38, 0);
+      hillGroup.add(leftCradle);
+
+      var rightCradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.75 })
+      );
+      rightCradle.rotation.x = Math.PI / 2;
+      rightCradle.position.set(hillUToX(1), 0.38, 0);
+      hillGroup.add(rightCradle);
+
+      // Animated 3D Rounding Marble + Halo
+      hillMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85, metalness: 0.28, roughness: 0.14 })
+      );
+      hillMarble.castShadow = true;
+      hillGroup.add(hillMarble);
+
+      hillMarbleHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.48, 0.045, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 })
+      );
+      hillMarbleHalo.rotation.x = Math.PI / 2;
+      hillMarble.add(hillMarbleHalo);
+
+      hillDynamicGroup = new THREE.Group();
+      hillGroup.add(hillDynamicGroup);
+    }
+
+    function positionHillMarbleAtU(u) {
+      if (!hillMarble) return;
+      var x = hillUToX(u);
+      var y = hillUToY(u) + 0.34;
+      hillMarble.position.set(x, y, 0);
+    }
+
+    function rebuildHill3D(baseInt, target, marbleHundredths, showZones, isMystery, mysteryBanner) {
+      if (!webglReady || !hillDynamicGroup) return;
+      disposeGroupChildren(hillDynamicGroup);
+
+      var info = getHillRoundedInfo(marbleHundredths, target, baseInt);
+      var span = (target === 'whole') ? 100 : 10;
+
+      // 11 Tick Markers along the curved hill (0..10)
+      for (var t = 0; t <= 10; t++) {
+        var u = t / 10;
+        var tx = hillUToX(u);
+        var ty = hillUToY(u);
+        var isMid = (t === 5);
+        var isEnd = (t === 0 || t === 10);
+
+        var tick = new THREE.Mesh(
+          new THREE.BoxGeometry(isMid ? 0.1 : 0.05, 0.08, isEnd || isMid ? 1.9 : 1.1),
+          new THREE.MeshBasicMaterial({ color: isMid ? 0xfef08a : (t < 5 ? 0x7dd3fc : 0x6ee7b7) })
+        );
+        tick.position.set(tx, ty + 0.03, 0);
+        hillDynamicGroup.add(tick);
+
+        if (t === 0 || t === 5 || t === 10 || t === 2 || t === 8) {
+          var tickVal = fmtFixed2(baseInt + Math.round(u * span));
+          var lbl = createTextSprite(
+            tickVal,
+            isMid ? 'rgba(120, 53, 15, 0.96)' : 'rgba(15, 23, 42, 0.92)',
+            isMid ? '#fde047' : (t < 5 ? '#38bdf8' : '#34d399'),
+            '#ffffff',
+            1.42,
+            0.44
+          );
+          lbl.position.set(tx, ty - 0.52, 1.38);
+          hillDynamicGroup.add(lbl);
+        }
+      }
+
+      // Left & Right Valley Target Plaques
+      var leftSpr = createTextSprite(
+        isMystery ? '?' : info.lowerLabel,
+        'rgba(8, 51, 68, 0.96)',
+        '#38bdf8',
+        '#ffffff',
+        2.0,
+        0.72,
+        isMystery ? 'Lower Target' : 'Rounds DOWN',
+        '#7dd3fc'
+      );
+      leftSpr.position.set(hillUToX(0) - 0.2, 1.55, 0);
+      hillDynamicGroup.add(leftSpr);
+
+      var rightSpr = createTextSprite(
+        isMystery ? '?' : info.upperLabel,
+        'rgba(6, 78, 59, 0.96)',
+        '#34d399',
+        '#ffffff',
+        2.0,
+        0.72,
+        isMystery ? 'Upper Target' : 'Rounds UP',
+        '#6ee7b7'
+      );
+      rightSpr.position.set(hillUToX(1) + 0.2, 1.55, 0);
+      hillDynamicGroup.add(rightSpr);
+
+      // Golden Summit Flag Plaque
+      var sumSpr = createTextSprite(
+        'SUMMIT: ' + info.midLabel,
+        'rgba(120, 53, 15, 0.96)',
+        '#fde047',
+        '#fef9c3',
+        2.65,
+        0.72,
+        isMystery ? 'Midpoint Ridge' : '5 or more ➔ Roll RIGHT!',
+        '#fde68a'
+      );
+      sumSpr.position.set(0, hillUToY(0.5) + 2.05, 0);
+      hillDynamicGroup.add(sumSpr);
+
+      // Optional Boundary Zone Glow Pins (e.g. .49 / .04 vs .50 / .05)
+      if (showZones && !isMystery) {
+        var maxDownU = (target === 'whole') ? 0.49 : 0.40; // 4.49 vs 4.50 or 6.44 vs 6.45
+        var pinDown = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 0.85, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        pinDown.position.set(hillUToX(maxDownU), hillUToY(maxDownU) + 0.42, 0.72);
+        hillDynamicGroup.add(pinDown);
+
+        var maxDownVal = fmtFixed2(baseInt + ((target === 'whole') ? 49 : 4));
+        var downBadge = createTextSprite('Max Down: ' + maxDownVal, 'rgba(8, 51, 68, 0.94)', '#38bdf8', '#e0f2fe', 2.2, 0.45);
+        downBadge.position.set(hillUToX(maxDownU) - 1.35, hillUToY(maxDownU) + 1.05, 0.72);
+        hillDynamicGroup.add(downBadge);
+      }
+
+      // Floating Marble Value Tag (or Mystery Prompt Banner)
+      var uNow = Math.max(0, Math.min(1, (marbleHundredths - baseInt) / span));
+      if (!state.hillRoll.active) {
+        positionHillMarbleAtU(uNow);
+      }
+
+      if (mysteryBanner) {
+        var mSpr = createTextSprite(mysteryBanner, 'rgba(46, 16, 101, 0.96)', '#e879f9', '#ffffff', 4.3, 0.74);
+        mSpr.position.set(0, 5.75, 0);
+        hillDynamicGroup.add(mSpr);
+      }
+    }
+
+    // =========================================================================
+    // 9. CELEBRATION 3D GEMS & MAIN ANIMATION LOOP
+    // =========================================================================
+    function triggerCelebration3D() {
+      if (!webglReady || !celebrationGroup) return;
+      disposeGroupChildren(celebrationGroup);
+      var cols = [0xfacc15, 0x34d399, 0x38bdf8, 0xf472b6, 0xa78bfa];
+      for (var i = 0; i < 20; i++) {
+        var mat = new THREE.MeshStandardMaterial({
+          color: cols[i % cols.length],
+          emissive: cols[i % cols.length],
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+          metalness: 0.35
+        });
+        var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mat);
+        gem.userData = {
+          ang: (i / 20) * Math.PI * 2,
+          rad: 3.4 + (i % 4) * 0.9,
+          baseY: 2.2 + (i % 5) * 0.65,
+          spd: 0.65 + (i % 3) * 0.25
+        };
+        celebrationGroup.add(gem);
+      }
+      celebrationGroup.visible = true;
+    }
+
+    function hideCelebration3D() {
+      if (!celebrationGroup) return;
+      celebrationGroup.visible = false;
+      disposeGroupChildren(celebrationGroup);
+    }
+
+    var lastFrameTime = performance.now();
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var now = performance.now();
+      var dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      clockTime += dt;
+
+      // Smooth Camera Preset Transitions
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        var factor = Math.min(1, dt * 6.0);
+        camera.position.lerp(camTargetPos, factor);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, factor);
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, factor);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camera.position.copy(camTargetPos);
+          if (orbitControls) orbitControls.target.copy(camTargetLook);
+          else if (fallbackOrbit.target) {
+            fallbackOrbit.target.copy(camTargetLook);
+            camera.lookAt(fallbackOrbit.target);
+            syncFallbackOrbitFromCamera();
+          }
+          camLerpActive = false;
+        }
+      }
+      if (orbitControls) orbitControls.update();
+
+      // Mode 1: Decimal Beacon Gentle Pulse & Spin
+      if (towersGroup && towersGroup.visible) {
+        if (pvBeaconOrb) pvBeaconOrb.position.y = 1.65 + Math.sin(clockTime * 2.6) * 0.08;
+        if (pvBeaconRing) {
+          pvBeaconRing.rotation.y = clockTime * 1.4;
+          pvBeaconRing.rotation.x = Math.sin(clockTime * 1.1) * 0.35;
+        }
+      }
+
+      // Mode 2: Conveyor Sliding Digit Animation & Spinning Rollers
+      if (conveyorGroup && conveyorGroup.visible) {
+        if (convArchRing) convArchRing.rotation.z = clockTime * 1.6;
+        if (convArchOrb) {
+          var s = 1 + Math.sin(clockTime * 3.5) * 0.07;
+          convArchOrb.scale.set(s, s, s);
+        }
+
+        if (state.convAnim.active) {
+          state.convAnim.progress = Math.min(1, state.convAnim.progress + dt * 1.75);
+          var p = state.convAnim.progress;
+          var ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          var rollerDir = state.convAnim.shiftSlots > 0 ? 1 : -1;
+
+          for (var r = 0; r < convRollers.length; r++) {
+            convRollers[r].rotation.y += dt * 7.5 * rollerDir;
+          }
+
+          for (var ti = 0; ti < convTileMeshes.length; ti++) {
+            var tile = convTileMeshes[ti];
+            var ud = tile.userData;
+            if (ud.isNewHolder) {
+              var sc = Math.max(0.01, ease);
+              tile.scale.set(sc, sc, sc);
+              tile.position.set(ud.targetX, ud.baseY, 0);
+            } else {
+              var curX = ud.startX + (ud.targetX - ud.startX) * ease;
+              var hopY = ud.baseY + Math.sin(p * Math.PI) * 0.42;
+              tile.position.set(curX, hopY, 0);
+            }
+          }
+
+          if (state.convAnim.progress >= 1) {
+            state.convAnim.active = false;
+            for (var tj = 0; tj < convTileMeshes.length; tj++) {
+              var tm = convTileMeshes[tj];
+              tm.scale.set(1, 1, 1);
+              tm.position.set(tm.userData.targetX, tm.userData.baseY, 0);
+            }
+          }
+        }
+      }
+
+      // Mode 3: Crystal Splitter Shatter Flight Animation
+      if (splitterGroup && splitterGroup.visible) {
+        if (spBeaconOrb) spBeaconOrb.rotation.y = clockTime * 1.3;
+        if (state.spAnim.active && spShardGroup) {
+          state.spAnim.progress = Math.min(1, state.spAnim.progress + dt * 1.45);
+          var sp = state.spAnim.progress;
+          var se = 1 - Math.pow(1 - sp, 3);
+          var fromX = PV_COLS[state.spAnim.fromCol].x;
+          var toX = PV_COLS[state.spAnim.toCol].x;
+
+          for (var k = 0; k < spShardGroup.children.length; k++) {
+            var sh = spShardGroup.children[k];
+            var d = sh.userData;
+            var tx = toX + d.spreadX;
+            var cx = fromX + (tx - fromX) * se;
+            var cy = 0.8 + Math.sin(sp * Math.PI) * d.arcBoost;
+            var cz = 0.4 * (1 - se) + d.spreadZ * se;
+            sh.position.set(cx, cy, cz);
+            sh.rotation.x = clockTime * 5 + k;
+            sh.rotation.y = clockTime * 4;
+          }
+          if (state.spAnim.progress >= 1) {
+            state.spAnim.active = false;
+            disposeGroupChildren(spShardGroup);
+          }
+        }
+      }
+
+      // Mode 4: Rounding Hill Marble Gravity Roll & Summit Flag Wave
+      if (hillGroup && hillGroup.visible) {
+        if (hillFlagPennant) {
+          hillFlagPennant.rotation.y = Math.sin(clockTime * 3.8) * 0.16;
+        }
+        if (hillMarbleHalo) {
+          hillMarbleHalo.rotation.z = clockTime * 2.2;
+        }
+        if (state.hillRoll.active) {
+          var hr = state.hillRoll;
+          hr.speed = Math.min(1.85, hr.speed + dt * 2.4);
+          var dir = hr.roundedUp ? 1 : -1;
+          hr.uCur += dir * hr.speed * dt;
+          if ((hr.roundedUp && hr.uCur >= 1) || (!hr.roundedUp && hr.uCur <= 0)) {
+            hr.uCur = hr.roundedUp ? 1 : 0;
+            hr.active = false;
+            hr.settled = true;
+            playRollDoneSfx(hr.roundedUp);
+          }
+          positionHillMarbleAtU(hr.uCur);
+        }
+      }
+
+      // Celebration Gems Spin
+      if (celebrationGroup && celebrationGroup.visible) {
+        for (var g = 0; g < celebrationGroup.children.length; g++) {
+          var gem = celebrationGroup.children[g];
+          var ang = gem.userData.ang + clockTime * gem.userData.spd;
+          gem.position.set(
+            Math.cos(ang) * gem.userData.rad,
+            gem.userData.baseY + Math.sin(clockTime * 3 + g) * 0.25,
+            Math.sin(ang) * gem.userData.rad
+          );
+          gem.rotation.y = clockTime * 2.2;
+          gem.rotation.x = clockTime * 1.4;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 10. CAMERA VIEW PRESETS & CHAMBER VISIBILITY
+    // =========================================================================
+    function setChamberVisibility(chamber) {
+      if (towersGroup) towersGroup.visible = (chamber === 'towers');
+      if (conveyorGroup) conveyorGroup.visible = (chamber === 'conveyor');
+      if (splitterGroup) splitterGroup.visible = (chamber === 'splitter');
+      if (hillGroup) hillGroup.visible = (chamber === 'hill');
+    }
+
+    function getActiveChamber() {
+      if (state.mode === 'challenge') {
+        var r = CHALLENGE_ROUNDS[state.challRoundIdx];
+        return r ? r.chamber : 'towers';
+      }
+      return state.mode;
+    }
+
+    window.setCameraView = function (view) {
+      if (!camera) return;
+      playClick();
+      var ch = getActiveChamber();
+
+      var presets = {
+        towers: {
+          iso:  { pos: [0.5, 5.5, 13.8],  look: [0.1, 1.35, 0] },
+          side: { pos: [0.1, 2.5, 15.8],  look: [0.1, 1.4, 0] },
+          top:  { pos: [0.1, 15.6, 1.0],  look: [0.1, 0, 0] }
+        },
+        conveyor: {
+          iso:  { pos: [-0.2, 5.2, 14.0], look: [-0.35, 1.0, 0] },
+          side: { pos: [-0.35, 2.2, 16.0], look: [-0.35, 1.0, 0] },
+          top:  { pos: [-0.35, 15.8, 0.9], look: [-0.35, 0, 0] }
+        },
+        splitter: {
+          iso:  { pos: [0.6, 5.8, 14.2],  look: [0.1, 1.4, 0] },
+          side: { pos: [0.1, 2.6, 16.0],  look: [0.1, 1.5, 0] },
+          top:  { pos: [0.1, 15.8, 1.0],  look: [0.1, 0, 0] }
+        },
+        hill: {
+          iso:  { pos: [0.4, 5.5, 14.5],  look: [0, 1.9, 0] },
+          side: { pos: [0, 2.8, 16.2],    look: [0, 2.0, 0] },
+          top:  { pos: [0, 16.2, 1.2],    look: [0, 0.8, 0] }
+        }
+      };
+
+      var key = (view === 'reset') ? 'iso' : view;
+      var cfg = (presets[ch] || presets.towers)[key];
+
+      camTargetPos = new THREE.Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+      camTargetLook = new THREE.Vector3(cfg.look[0], cfg.look[1], cfg.look[2]);
+      camLerpActive = true;
+
+      var map = { iso: 'camBtn3D', side: 'camBtnSide', top: 'camBtnTop' };
+      var ids = ['camBtn3D', 'camBtnSide', 'camBtnTop'];
+      for (var i = 0; i < ids.length; i++) {
+        var b = document.getElementById(ids[i]);
+        if (!b) continue;
+        var isAct = (ids[i] === map[key]);
+        b.className = isAct
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70';
+      }
+    };
+
+    // =========================================================================
+    // 11. MODE SWITCHING, ANTI-SPOILER SHIELD & LEGEND UPDATES
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      var locked = (state.challengeActive || state.mode === 'challenge');
+      document.getElementById('hudReadoutCard').classList.toggle('hidden', locked);
+      document.getElementById('hudBottomStrip').classList.toggle('hidden', locked);
+      document.getElementById('stageLegendStrip').classList.toggle('hidden', locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+      document.getElementById('hudChallengeBar').classList.toggle('hidden', !locked);
+
+      var refBtn = document.getElementById('refDrawerBtn');
+      var refPanel = document.getElementById('refDrawerPanel');
+      if (locked) {
+        state.refDrawerOpen = false;
+        if (refPanel) refPanel.classList.add('hidden');
+        if (refBtn) {
+          refBtn.disabled = true;
+          refBtn.setAttribute('aria-expanded', 'false');
+        }
+      } else if (refBtn) {
+        refBtn.disabled = false;
+      }
+    }
+
+    function updateLegendForMode(mode) {
+      var configs = {
+        towers: [
+          ['bg-emerald-500', 'Ones Cubes (1)'],
+          ['bg-amber-400',   'Golden Decimal Beacon'],
+          ['bg-cyan-400',    'Tenths Slices (0.1)'],
+          ['bg-rose-500',    'Hundredths & Thousandths']
+        ],
+        conveyor: [
+          ['bg-emerald-500', 'Whole Bays (Th · H · T · O)'],
+          ['bg-amber-400',   'FIXED Bolted Decimal Arch'],
+          ['bg-cyan-400',    'Decimal Bays (t · h · th)'],
+          ['bg-sky-300',     'Placeholder Zero Tile']
+        ],
+        splitter: [
+          ['bg-emerald-500', 'Primary Crystal Blocks'],
+          ['bg-amber-400',   'Regrouped 10-Crystal Overflow'],
+          ['bg-cyan-400',    'Decimal Column Divider'],
+          ['bg-violet-500',  'Value-Locked Total Arch']
+        ],
+        hill: [
+          ['bg-sky-400',     'Left Slope (Rounds DOWN)'],
+          ['bg-amber-400',   'Golden Summit Flag (5+)'],
+          ['bg-emerald-500', 'Right Slope (Rounds UP)'],
+          ['bg-yellow-300',  '2 d.p. Rolling Marble']
+        ]
+      };
+      var items = configs[mode] || configs.towers;
+      for (var i = 0; i < 4; i++) {
+        var dot = document.getElementById('legDot' + (i + 1));
+        var txt = document.getElementById('legTxt' + (i + 1));
+        if (dot) dot.className = 'w-3.5 h-3.5 rounded inline-block shadow-sm ' + items[i][0];
+        if (txt) txt.textContent = items[i][1];
+      }
+    }
+
+    window.toggleRefDrawer = function () {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.refDrawerOpen = !state.refDrawerOpen;
+      document.getElementById('refDrawerPanel').classList.toggle('hidden', !state.refDrawerOpen);
+      document.getElementById('refDrawerBtn').setAttribute('aria-expanded', state.refDrawerOpen ? 'true' : 'false');
+    };
+
+    window.setMode = function (newMode) {
+      if (newMode === 'challenge' && state.challengeActive && state.challInProgress) return;
+      cancelSpeech();
+      playClick();
+      hideCelebration3D();
+      state.hillRoll.active = false;
+      state.convAnim.active = false;
+      state.spAnim.active = false;
+
+      if (newMode !== 'challenge') {
+        // Pause timer cleanly without wiping an in-progress run so resumption has ZERO soft-lock!
+        stopChallengeTimer();
+        if (state.challengeActive && state.challInProgress) {
+          state.challBaseElapsedSec = state.challElapsedSec;
+        }
+        state.challengeActive = false;
+      }
+      state.mode = newMode;
+
+      var modeBtns = {
+        towers: 'modeBtnTowers',
+        conveyor: 'modeBtnConveyor',
+        splitter: 'modeBtnSplitter',
+        hill: 'modeBtnHill',
+        challenge: 'modeBtnChallenge'
+      };
+      var modePanels = {
+        towers: 'panelTowers',
+        conveyor: 'panelConveyor',
+        splitter: 'panelSplitter',
+        hill: 'panelHill',
+        challenge: 'panelChallenge'
+      };
+
+      var keys = ['towers', 'conveyor', 'splitter', 'hill', 'challenge'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var btn = document.getElementById(modeBtns[k]);
+        var pan = document.getElementById(modePanels[k]);
+        var act = (k === newMode);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow'
+            : 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+        if (pan) pan.classList.toggle('hidden', !act);
+      }
+
+      syncAntiSpoilerUI();
+
+      if (newMode === 'towers') {
+        setChamberVisibility('towers');
+        updateLegendForMode('towers');
+        updateTowersUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'conveyor') {
+        setChamberVisibility('conveyor');
+        updateLegendForMode('conveyor');
+        updateConveyorUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'splitter') {
+        setChamberVisibility('splitter');
+        updateLegendForMode('splitter');
+        updateSplitterUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'hill') {
+        setChamberVisibility('hill');
+        updateLegendForMode('hill');
+        updateHillUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'challenge') {
+        var shouldReset = (!state.challInProgress || state.challengeCompleted);
+        window.startChallenge(shouldReset);
+      }
+    };
+
+    // =========================================================================
+    // 12. MODE 1 LOGIC: 3D THOUSANDTHS PLACE-VALUE TOWERS (6Np.01)
+    // =========================================================================
+    function renderPvPresets() {
+      var wrap = document.getElementById('pvPresetWrap');
+      if (!wrap) return;
+      var curStr = pvDigitsToString(state.pvDigits);
+      var html = '';
+      for (var i = 0; i < PV_PRESETS.length; i++) {
+        var p = PV_PRESETS[i];
+        var act = (curStr === p.label);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white border-2 border-emerald-800 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-emerald-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectPvPreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderPvSpotlightButtons() {
+      var wrap = document.getElementById('pvSpotGrid');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < 4; i++) {
+        var c = PV_COLS[i];
+        var act = (state.pvSpotlight === i);
+        var cls = act
+          ? ('tactile-btn py-1.5 px-1 rounded-xl text-[11px] font-extrabold text-white border-2 shadow-sm mono-num ' + c.cssBg + ' ' + c.cssBorder)
+          : 'tactile-btn py-1.5 px-1 rounded-xl text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="setPvSpotlight(' + i + ')" class="' + cls + '">' + c.short + ' (' + c.unit + ')</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectPvPreset = function (idx) {
+      var p = PV_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.pvDigits = p.digits.slice();
+      updateTowersUI();
+    };
+
+    window.onPvSlide = function (colIdx, val) {
+      var n = Math.max(0, Math.min(9, parseInt(val, 10) || 0));
+      if (state.pvDigits[colIdx] !== n) {
+        state.pvDigits[colIdx] = n;
+        state.pvSpotlight = colIdx;
+        playClick();
+        updateTowersUI();
+      }
+    };
+
+    window.nudgePvDigit = function (colIdx, delta) {
+      var nxt = Math.max(0, Math.min(9, state.pvDigits[colIdx] + delta));
+      if (nxt !== state.pvDigits[colIdx]) window.onPvSlide(colIdx, nxt);
+    };
+
+    window.setPvSpotlight = function (colIdx) {
+      playClick();
+      state.pvSpotlight = colIdx;
+      updateTowersUI();
+    };
+
+    function updateTowersUI() {
+      var d = state.pvDigits;
+      var numStr = pvDigitsToString(d);
+      var sp = state.pvSpotlight;
+      var spCol = PV_COLS[sp];
+      var spDigit = d[sp];
+      var spVal = pvDigitPartString(sp, spDigit);
+      var expDec = buildExpandedDecimal(d);
+      var expFrac = buildExpandedFraction(d);
+      var fracTotalInt = d[1] * 100 + d[2] * 10 + d[3];
+
+      renderPvPresets();
+      renderPvSpotlightButtons();
+
+      document.getElementById('pvNumberPill').textContent = numStr;
+      for (var i = 0; i < 4; i++) {
+        document.getElementById('pvSlider' + i).value = String(d[i]);
+        document.getElementById('pvValBadge' + i).textContent = d[i] + ' ➔ ' + pvDigitPartString(i, d[i]);
+      }
+
+      document.getElementById('pvSpotTag').textContent = spDigit + ' ' + spCol.name.toLowerCase() + ' = ' + spVal;
+      document.getElementById('pvExpandedDec').textContent = numStr + ' = ' + expDec;
+      document.getElementById('pvExpandedFrac').textContent = 'Fraction form: ' + expFrac;
+
+      document.getElementById('secretTowersText').textContent =
+        'Look at the proportional 3D sizes! Each column to the right is 10 times smaller: 10 tenths make 1 whole cube, 100 hundredths make 1 whole cube, and 1,000 tiny thousandth micro-cubes make 1 whole cube! In ' + numStr + ', the digit ' + spDigit + ' in the ' + spCol.name + ' column is worth ' + spVal + '.';
+
+      if (!state.challengeActive && state.mode === 'towers') {
+        document.getElementById('hudModePill').textContent = '3D Thousandths Place-Value Towers';
+        document.getElementById('hudObjPill').textContent = '6Np.01';
+        document.getElementById('hudMainEquation').textContent = numStr + ' = ' + expDec;
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Compare whole Ones cubes down to magnified Thousandths micro-cubes!';
+        document.getElementById('hudStatusBadge').textContent = 'Spotlight: ' + spDigit + ' ➔ ' + spVal;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        spBan.textContent = '🔍 Spotlight (' + spCol.name + '): Digit ' + spDigit + ' has value ' + spVal + ' (' + spDigit + (sp === 0 ? ' whole' : '/' + spCol.frac) + ')';
+        spBan.classList.remove('hidden');
+
+        document.getElementById('subLbl1').textContent = 'Decimal Number';
+        document.getElementById('subVal1').textContent = numStr;
+        document.getElementById('subLbl2').textContent = spCol.name + ' Value';
+        document.getElementById('subVal2').textContent = spDigit + ' ➔ ' + spVal;
+        document.getElementById('subLbl3').textContent = 'Thousandths Mix';
+        document.getElementById('subVal3').textContent = (d[0] > 0 ? d[0] + ' + ' : '') + fracTotalInt + '/1000';
+
+        rebuildTowers3D(d, sp, false, -1);
+      }
+    }
+
+    // =========================================================================
+    // 13. MODE 2 LOGIC: 3D ×/÷ 10, 100, 1000 DIGIT-CONVEYOR BRIDGE (6Np.02)
+    // =========================================================================
+    function renderConveyorPresets() {
+      var wrap = document.getElementById('convPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < CONV_PRESETS.length; i++) {
+        var p = CONV_PRESETS[i];
+        var act = (Math.abs(state.convBaseVal - p.val) < 0.0001 && state.convLastOp === '');
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 border-2 border-amber-700 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectConveyorPreset(' + p.val + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectConveyorPreset = function (val) {
+      playClick();
+      state.convBaseVal = val;
+      state.convVal = val;
+      state.convLastOp = '';
+      state.convLastShift = 0;
+      state.convTrapActive = false;
+      state.convAnim = { active: false, progress: 1, shiftSlots: 0, fromMap: null, toMap: null, dirLabel: '' };
+      updateConveyorUI();
+    };
+
+    window.applyConveyorShift = function (shiftSlots) {
+      if (!canConveyorShift(state.convVal, shiftSlots)) return;
+      var prevVal = state.convVal;
+      var fromMap = valueToConveyorSlots(prevVal);
+      var factor = Math.pow(10, Math.abs(shiftSlots));
+      var nextVal = shiftSlots > 0 ? roundThousandths(prevVal * factor) : roundThousandths(prevVal / factor);
+      var toMap = valueToConveyorSlots(nextVal);
+
+      state.convVal = nextVal;
+      state.convLastShift = shiftSlots;
+      state.convLastOp = (shiftSlots > 0 ? '× ' : '÷ ') + factor;
+      state.convTrapActive = (shiftSlots > 0 && Math.abs(prevVal - Math.round(prevVal)) > 0.0005);
+      state.convAnim = {
+        active: true,
+        progress: 0,
+        shiftSlots: shiftSlots,
+        fromMap: fromMap,
+        toMap: toMap,
+        prevStr: fmtDecimalClean(prevVal)
+      };
+
+      playSlideSfx(shiftSlots > 0);
+      updateConveyorUI();
+    };
+
+    window.demoZeroTrap = function () {
+      state.convBaseVal = 3.4;
+      state.convVal = 3.4;
+      state.convLastOp = '';
+      state.convLastShift = 0;
+      window.applyConveyorShift(1);
+    };
+
+    window.resetConveyor = function () {
+      window.selectConveyorPreset(state.convBaseVal);
+    };
+
+    function updateConveyorUI() {
+      var valStr = fmtDecimalClean(state.convVal);
+      var slots = valueToConveyorSlots(state.convVal);
+      renderConveyorPresets();
+
+      document.getElementById('convCurrentPill').textContent = valStr;
+
+      // Enable/disable buttons cleanly so digits never fly off the 7-bay bridge
+      document.getElementById('convMul10').disabled = !canConveyorShift(state.convVal, 1);
+      document.getElementById('convMul100').disabled = !canConveyorShift(state.convVal, 2);
+      document.getElementById('convMul1000').disabled = !canConveyorShift(state.convVal, 3);
+      document.getElementById('convDiv10').disabled = !canConveyorShift(state.convVal, -1);
+      document.getElementById('convDiv100').disabled = !canConveyorShift(state.convVal, -2);
+      document.getElementById('convDiv1000').disabled = !canConveyorShift(state.convVal, -3);
+
+      // 7-Bay Mini Table
+      var gridHtml = '';
+      for (var i = 0; i < 7; i++) {
+        var sl = CONV_SLOTS[i];
+        var dObj = slots[i];
+        var digitTxt = (dObj.digit === null) ? '·' : String(dObj.digit);
+        var boxCls = (dObj.digit === null)
+          ? 'bg-slate-800/70 text-slate-600 border-slate-700'
+          : (dObj.isPlaceholder
+            ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+            : 'bg-amber-400/20 text-white border-amber-400/60');
+        var dotMark = (i === 3) ? ' <span class="text-amber-300">•</span>' : '';
+        gridHtml += '<div class="rounded-lg border py-1.5 px-0.5 ' + boxCls + '">' +
+          '<div class="text-[9px] font-bold text-slate-400">' + sl.short + dotMark + '</div>' +
+          '<div class="text-sm font-extrabold">' + digitTxt + '</div>' +
+          '</div>';
+      }
+      document.getElementById('convSlotGrid').innerHTML = gridHtml;
+
+      var eqLine = document.getElementById('convEquationLine');
+      var trapNote = document.getElementById('convTrapNote');
+      var shiftBadge = document.getElementById('convShiftBadge');
+
+      if (state.convLastOp) {
+        var prevS = state.convAnim.prevStr || fmtDecimalClean(state.convBaseVal);
+        var places = Math.abs(state.convLastShift);
+        var dirWord = state.convLastShift > 0 ? 'LEFT' : 'RIGHT';
+        eqLine.textContent = prevS + ' ' + state.convLastOp + ' = ' + valStr;
+        shiftBadge.textContent = places + ' place' + (places > 1 ? 's' : '') + ' ' + dirWord + '!';
+        if (state.convTrapActive) {
+          trapNote.innerHTML = '<strong>Trap Busted!</strong> ' + prevS + ' ' + state.convLastOp + ' = <strong>' + valStr + '</strong> — NEVER "' + prevS + '0"! Every digit slid <strong>' + places + ' place' + (places > 1 ? 's' : '') + ' LEFT</strong> past the bolted Golden Decimal Arch!';
+        } else {
+          trapNote.innerHTML = 'Every digit glided <strong>' + places + ' place' + (places > 1 ? 's' : '') + ' ' + dirWord + '</strong> while the Golden Decimal Arch stayed bolted to the floor! Notice any glowing blue <strong>0</strong> placeholder tiles filling empty bays.';
+        }
+      } else {
+        eqLine.textContent = 'Loaded on conveyor: ' + valStr;
+        shiftBadge.textContent = 'Decimal Point Bolted!';
+        trapNote.innerHTML = 'Press <strong>× 10, × 100, × 1000</strong> to glide digits LEFT (bigger) or <strong>÷ 10, ÷ 100, ÷ 1000</strong> to glide digits RIGHT (smaller)!';
+      }
+
+      document.getElementById('secretConveyorText').textContent =
+        'The decimal point is bolted to the floor and NEVER moves! Multiplying by 10, 100 or 1000 shifts every digit 1, 2 or 3 columns LEFT; dividing shifts every digit 1, 2 or 3 columns RIGHT. That is why 3.4 × 10 = 34 (NEVER 3.40)!';
+
+      if (!state.challengeActive && state.mode === 'conveyor') {
+        document.getElementById('hudModePill').textContent = '3D ×/÷ Digit-Conveyor Bridge';
+        document.getElementById('hudObjPill').textContent = '6Np.02';
+        document.getElementById('hudMainEquation').textContent = eqLine.textContent;
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Watch the 3D digit tiles slide past the BOLTED Golden Decimal Arch!';
+        document.getElementById('hudStatusBadge').textContent = 'Result: ' + valStr;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (state.convLastOp) {
+          spBan.textContent = (state.convLastShift > 0 ? '⬅ ' : '➡ ') + eqLine.textContent + ' (Decimal Arch NEVER moved!)';
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = 'Start Value';
+        document.getElementById('subVal1').textContent = fmtDecimalClean(state.convBaseVal);
+        document.getElementById('subLbl2').textContent = 'Last Shift';
+        document.getElementById('subVal2').textContent = state.convLastOp || 'None yet';
+        document.getElementById('subLbl3').textContent = 'Conveyor Value';
+        document.getElementById('subVal3').textContent = valStr;
+
+        rebuildConveyor3D(state.convVal, state.convAnim, null);
+      }
+    }
+
+    // =========================================================================
+    // 14. MODE 3 LOGIC: 3D DECIMAL REGROUPING CRYSTAL SPLITTER (6Np.03)
+    // =========================================================================
+    function renderSplitterPresets() {
+      var wrap = document.getElementById('spPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < SPLITTER_PRESETS.length; i++) {
+        var act = (state.spPresetIdx === i);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-violet-600 text-white border-2 border-violet-800 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-violet-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectSplitterPreset(' + i + ')" class="' + cls + '">' + SPLITTER_PRESETS[i].label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectSplitterPreset = function (idx) {
+      var p = SPLITTER_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.spPresetIdx = idx;
+      state.spBaseDigits = p.digits.slice();
+      state.spCounts = p.digits.slice();
+      state.spAnim.active = false;
+      if (spShardGroup) disposeGroupChildren(spShardGroup);
+      updateSplitterUI();
+    };
+
+    window.regroupSplit = function (fromCol) {
+      var toCol = fromCol + 1;
+      if (fromCol < 0 || fromCol > 2) return;
+      if (state.spCounts[fromCol] <= 0 || state.spCounts[toCol] >= 19) return;
+      state.spCounts[fromCol] -= 1;
+      state.spCounts[toCol] += 10;
+      playShatterSfx();
+      launchSplitterShatterAnim(fromCol, toCol, false);
+      updateSplitterUI();
+    };
+
+    window.bundleOverflowOnce = function () {
+      for (var c = 3; c >= 1; c--) {
+        if (state.spCounts[c] >= 10) {
+          state.spCounts[c] -= 10;
+          state.spCounts[c - 1] += 1;
+          playClick();
+          launchSplitterShatterAnim(c, c - 1, true);
+          updateSplitterUI();
+          return;
+        }
+      }
+    };
+
+    window.resetSplitter = function () {
+      playClick();
+      state.spCounts = state.spBaseDigits.slice();
+      state.spAnim.active = false;
+      if (spShardGroup) disposeGroupChildren(spShardGroup);
+      updateSplitterUI();
+    };
+
+    function updateSplitterUI() {
+      var baseStr = pvDigitsToString(state.spBaseDigits);
+      var c = state.spCounts;
+      var isStandard = (c[0] === state.spBaseDigits[0] && c[1] === state.spBaseDigits[1] && c[2] === state.spBaseDigits[2] && c[3] === state.spBaseDigits[3]);
+      var hasOverflow = (c[1] >= 10 || c[2] >= 10 || c[3] >= 10);
+
+      renderSplitterPresets();
+      document.getElementById('spTotalPill').textContent = baseStr;
+
+      document.getElementById('spSplit01').disabled = (c[0] <= 0 || c[1] >= 19);
+      document.getElementById('spSplit12').disabled = (c[1] <= 0 || c[2] >= 19);
+      document.getElementById('spSplit23').disabled = (c[2] <= 0 || c[3] >= 19);
+      document.getElementById('spBundleBtn').disabled = !hasOverflow;
+
+      var modeTag = document.getElementById('spModeTag');
+      modeTag.textContent = isStandard ? 'Standard Partition' : 'Regrouped Equivalent!';
+      modeTag.className = isStandard
+        ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+        : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/30 text-amber-200 border border-amber-400/50';
+
+      // Counts Grid
+      var gHtml = '';
+      for (var i = 0; i < 4; i++) {
+        var col = PV_COLS[i];
+        var over = (c[i] >= 10);
+        gHtml += '<div class="rounded-xl p-1.5 border ' + (over ? 'bg-amber-500/20 border-amber-400/60' : 'bg-slate-800 border-slate-700') + '">' +
+          '<div class="text-[9px] font-bold text-slate-400">' + col.name + '</div>' +
+          '<div class="text-sm font-extrabold ' + (over ? 'text-amber-300' : 'text-white') + '">' + c[i] + '</div>' +
+          '<div class="text-[10px] text-cyan-300">' + fmtRegroupedTerm(i, c[i]) + '</div>' +
+          '</div>';
+      }
+      document.getElementById('spCountsGrid').innerHTML = gHtml;
+
+      var eqParts = [];
+      var wordParts = [];
+      var names = ['ones', 'tenths', 'hundredths', 'thousandths'];
+      for (var j = 0; j < 4; j++) {
+        eqParts.push(fmtRegroupedTerm(j, c[j]));
+        wordParts.push(c[j] + ' ' + names[j]);
+      }
+      var eqText = baseStr + ' = ' + eqParts.join(' + ');
+      document.getElementById('spEquationBox').textContent = eqText;
+      document.getElementById('spWordFormBox').textContent = wordParts.join(' + ');
+
+      document.getElementById('secretSplitterText').textContent =
+        'Every place-value column trades in exact groups of 10! Splitting 1 tenth into 10 hundredths turns 0.1 into 10 × 0.01 = 0.10, so the total decimal value stays locked at ' + baseStr + '!';
+
+      if (!state.challengeActive && state.mode === 'splitter') {
+        document.getElementById('hudModePill').textContent = '3D Regrouping Crystal Splitter';
+        document.getElementById('hudObjPill').textContent = '6Np.03';
+        document.getElementById('hudMainEquation').textContent = eqText;
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Shatter a crystal into 10 golden overflow shards in the next bay!';
+        document.getElementById('hudStatusBadge').textContent = 'Total Locked: ' + baseStr;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (!isStandard) {
+          spBan.textContent = '💎 Regrouped Proof: ' + eqText + ' (Identical Value!)';
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = 'Locked Total';
+        document.getElementById('subVal1').textContent = baseStr;
+        document.getElementById('subLbl2').textContent = 'Partition Type';
+        document.getElementById('subVal2').textContent = isStandard ? 'Standard' : 'Flexible Regroup';
+        document.getElementById('subLbl3').textContent = 'Overflow Shards';
+        document.getElementById('subVal3').textContent = String(Math.max(0, c[1] - 9) + Math.max(0, c[2] - 9) + Math.max(0, c[3] - 9));
+
+        rebuildSplitter3D(c, baseStr, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 15. MODE 4 LOGIC: 3D ROUNDING HILL & BOUNDARY ROLLERCOASTER (6Np.04)
+    // =========================================================================
+    window.setHillTarget = function (target) {
+      playClick();
+      state.hillTarget = target;
+      state.hillDemoMode = '';
+      state.hillRoll.active = false;
+      state.hillRoll.settled = false;
+      if (target === 'whole') {
+        state.hillBaseInt = 600; // 6.00..7.00
+        state.hillOffset = 48;   // 6.48
+      } else {
+        state.hillBaseInt = 790; // 7.90..8.00
+        state.hillOffset = 6;    // 7.96
+      }
+      updateHillUI();
+    };
+
+    window.launchHillDemo = function (demoName) {
+      playClick();
+      state.hillDemoMode = demoName;
+      state.hillRoll.active = false;
+      state.hillRoll.settled = false;
+      if (demoName === 'rollover') {
+        state.hillTarget = 'tenth';
+        state.hillBaseInt = 790; // 7.90..8.00
+        state.hillOffset = 6;    // 7.96 -> 8.0
+      } else if (demoName === 'doubletrap') {
+        state.hillTarget = 'whole';
+        state.hillBaseInt = 400; // 4.00..5.00
+        state.hillOffset = 48;   // 4.48 -> 4 (NOT 4.5 -> 5!)
+      } else if (demoName === 'midpoint') {
+        state.hillTarget = 'whole';
+        state.hillBaseInt = 600; // 6.00..7.00
+        state.hillOffset = 50;   // 6.50 -> 7
+      } else if (demoName === 'boundary') {
+        state.hillTarget = 'tenth';
+        state.hillBaseInt = 640; // 6.40..6.50 (summit 6.45, max down = 6.44!)
+        state.hillOffset = 4;    // 6.44
+        state.hillShowZones = true;
+      }
+      updateHillUI();
+      window.releaseHillMarble();
+    };
+
+    window.onHillSlide = function (val) {
+      var maxOff = (state.hillTarget === 'whole') ? 100 : 10;
+      var n = Math.max(0, Math.min(maxOff, parseInt(val, 10) || 0));
+      state.hillOffset = n;
+      state.hillRoll.active = false;
+      state.hillRoll.settled = false;
+      playClick();
+      updateHillUI();
+    };
+
+    window.nudgeHillMarble = function (delta) {
+      var maxOff = (state.hillTarget === 'whole') ? 100 : 10;
+      var nxt = Math.max(0, Math.min(maxOff, state.hillOffset + delta));
+      if (nxt !== state.hillOffset) window.onHillSlide(nxt);
+    };
+
+    window.toggleHillZones = function () {
+      playClick();
+      state.hillShowZones = !state.hillShowZones;
+      updateHillUI();
+    };
+
+    window.releaseHillMarble = function () {
+      var u = getHillU();
+      var hundredthsInt = getHillCurrentHundredths();
+      var info = getHillRoundedInfo(hundredthsInt, state.hillTarget, state.hillBaseInt);
+      state.hillRoll = {
+        active: true,
+        uStart: u,
+        uCur: u,
+        uTarget: info.up ? 1 : 0,
+        settled: false,
+        roundedUp: info.up,
+        speed: 0.42
+      };
+      playSlideSfx(info.up);
+      updateHillUI();
+    };
+
+    function updateHillUI() {
+      var isWhole = (state.hillTarget === 'whole');
+      var maxOff = isWhole ? 100 : 10;
+      var hundredthsInt = getHillCurrentHundredths();
+      var valStr = fmtFixed2(hundredthsInt);
+      var info = getHillRoundedInfo(hundredthsInt, state.hillTarget, state.hillBaseInt);
+
+      var wBtn = document.getElementById('hillModeWholeBtn');
+      var tBtn = document.getElementById('hillModeTenthBtn');
+      wBtn.className = isWhole
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+      tBtn.className = !isWhole
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+
+      var slider = document.getElementById('hillSlider');
+      slider.min = '0';
+      slider.max = String(maxOff);
+      slider.value = String(state.hillOffset);
+
+      document.getElementById('hillSliderLbl').textContent = 'Place 2 d.p. Marble (' + fmtFixed2(state.hillBaseInt) + ' to ' + fmtFixed2(state.hillBaseInt + maxOff) + ')';
+      document.getElementById('hillMarbleBadge').textContent = valStr;
+      document.getElementById('hillResultPill').textContent = valStr + ' ➔ ' + info.roundedLabel;
+      document.getElementById('hillMinTick').textContent = fmtFixed2(state.hillBaseInt);
+      document.getElementById('hillMidTick').textContent = '🚩 Summit: ' + info.midLabel;
+      document.getElementById('hillMaxTick').textContent = fmtFixed2(state.hillBaseInt + maxOff);
+
+      document.getElementById('hillZoneBtn').textContent = 'Zones: ' + (state.hillShowZones ? 'ON' : 'OFF');
+
+      var dirTag = document.getElementById('hillDirectionTag');
+      dirTag.textContent = info.up ? ('➡ Rolls UP to ' + info.upperLabel) : ('⬅ Rolls DOWN to ' + info.lowerLabel);
+      dirTag.className = info.up
+        ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+        : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40';
+
+      var detail = document.getElementById('hillDetailText');
+      if (state.hillDemoMode === 'rollover' && !isWhole && hundredthsInt >= 795) {
+        detail.innerHTML = '<strong>🌟 .95–.99 Rollover Demo:</strong> <strong>' + valStr + '</strong> has hundredths digit <strong>' + info.decidingDigit + '</strong> (5 or more), so it rolls right past 7.95 to <strong>8.0</strong>! Always keep the <strong>.0</strong> to show nearest-tenth (1 d.p.) precision — NEVER write 7.10!';
+      } else if (state.hillDemoMode === 'doubletrap' && isWhole && hundredthsInt === 448) {
+        detail.innerHTML = '<strong>🚫 Double-Rounding Trap Busted!</strong> Look at <strong>4.48</strong> on the 4.00–5.00 hill: it sits LEFT of the <strong>4.50</strong> summit! Its tenths digit is <strong>4</strong>, so it rolls cleanly to <strong>4</strong> (NEVER round 4.48 ➔ 4.5 ➔ 5)!';
+      } else if (state.hillDemoMode === 'boundary' && !isWhole && state.hillBaseInt === 640) {
+        detail.innerHTML = '<strong>🎯 Rounding Boundary Check:</strong> Every 2 d.p. number from <strong>6.35 to 6.44</strong> rounds to <strong>6.4</strong>! At <strong>6.44</strong>, the marble sits just LEFT of the <strong>6.45</strong> summit, whereas <strong>6.45</strong> tips forward to <strong>6.5</strong>!';
+      } else {
+        detail.innerHTML = 'Check the <strong>' + info.decidingName + '</strong> of <strong>' + valStr + '</strong>: it is <strong>' + info.decidingDigit + '</strong>. Since ' + valStr + ' sits ' + (info.up ? 'AT OR RIGHT of the <strong>' + info.midLabel + '</strong> summit' : 'strictly LEFT of the <strong>' + info.midLabel + '</strong> summit') + ', it rounds to <strong>' + info.roundedLabel + '</strong>!';
+      }
+
+      document.getElementById('secretHillText').textContent = isWhole
+        ? 'To round a 2 d.p. number to the nearest whole number, look ONLY at the tenths digit (the first digit after the decimal point). If it is 0–4, roll left; if it is 5–9, roll right! Never double-round via the hundredths digit!'
+        : 'To round a 2 d.p. number to the nearest tenth (1 d.p.), look at the hundredths digit (0–4 rolls left, 5–9 rolls right). On rollovers like 7.96 ➔ 8.0, always write the .0 to prove you rounded to 1 decimal place!';
+
+      if (!state.challengeActive && state.mode === 'hill') {
+        document.getElementById('hudModePill').textContent = isWhole ? '3D Rounding Hill (Nearest Whole)' : '3D Rounding Hill (Nearest Tenth)';
+        document.getElementById('hudObjPill').textContent = '6Np.04';
+        document.getElementById('hudMainEquation').textContent = valStr + ' ➔ ' + info.roundedLabel + ' (' + (isWhole ? 'nearest whole' : 'nearest tenth') + ')';
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Slide the marble and press Release to watch gravity prove the rounding rule!';
+        document.getElementById('hudStatusBadge').textContent = 'Summit: ' + info.midLabel;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (state.hillDemoMode === 'rollover') {
+          spBan.textContent = '🌟 Rollover Spotlight: ' + valStr + ' ➔ 8.0 (Keep the .0 for 1 d.p.!)';
+          spBan.classList.remove('hidden');
+        } else if (state.hillDemoMode === 'doubletrap') {
+          spBan.textContent = '🚫 Trap Busted: 4.48 sits LEFT of 4.50 ➔ rounds to 4 (NOT 5!)';
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = '2 d.p. Marble';
+        document.getElementById('subVal1').textContent = valStr;
+        document.getElementById('subLbl2').textContent = 'Midpoint Summit';
+        document.getElementById('subVal2').textContent = info.midLabel;
+        document.getElementById('subLbl3').textContent = 'Rounded Result';
+        document.getElementById('subVal3').textContent = info.roundedLabel;
+
+        rebuildHill3D(state.hillBaseInt, state.hillTarget, hundredthsInt, state.hillShowZones, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 16. MODE 5 LOGIC: GUIDED 6-QUESTION 3D MASTERY CHALLENGE (ANTI-SPOILER!)
+    //     Balanced correct answer positions: [1, 2, 0, 3, 0, 1]
+    // =========================================================================
+    var CHALLENGE_ROUNDS = [
+      {
+        id: 1,
+        chamber: 'towers',
+        bucket: 'pv',
+        tag: 'Thousandths Digit Value (6Np.01)',
+        digits: [4, 3, 7, 6],
+        targetCol: 3,
+        correctIdx: 1,
+        choices: ['600', '0.006 (6 thousandths)', '0.06 (6 hundredths)', '6 ones'],
+        prompt: 'In the decimal number 4.376, what is the true place value of the highlighted digit 6?',
+        sub: 'Count how many places the digit 6 sits to the right of the Golden Decimal Point Beacon!',
+        hint: 'The 1st place after the decimal point is tenths (0.1), the 2nd is hundredths (0.01), and the 3rd is thousandths (0.001).',
+        explain: 'The digit 6 sits in the 3rd place after the decimal point — the Thousandths column! So its value is 6 × 0.001 = 0.006 (6 thousandths).'
+      },
+      {
+        id: 2,
+        chamber: 'conveyor',
+        bucket: 'shift',
+        tag: 'Multiply by 1000 Shift (6Np.02)',
+        startVal: 2.45,
+        shiftSlots: 3,
+        endVal: 2450,
+        mysteryLine1: '2.45 × 1000 = ?',
+        mysteryLine2: 'Slide every digit 3 bays LEFT across the bolted arch!',
+        correctIdx: 2,
+        choices: ['24.5', '245', '2450', '2.45000'],
+        prompt: 'A pupil multiplies 2.45 by 1000 on the 3D Conveyor Bridge. Each digit slides 3 places LEFT while the decimal point stays bolted. What is 2.45 × 1000?',
+        sub: 'Never just stick zeros on the end of a decimal — slide the digits across the fixed arch!',
+        hint: 'Sliding 2 (Ones) three bays left moves it into the Thousands bay (2000). Follow the 4 and 5, then add a placeholder 0 in the Ones bay!',
+        explain: 'Sliding 2.45 three columns left moves 2 ➔ Thousands, 4 ➔ Hundreds, 5 ➔ Tens, and puts a placeholder 0 in Ones = 2450!'
+      },
+      {
+        id: 3,
+        chamber: 'conveyor',
+        bucket: 'shift',
+        tag: 'Divide by 100 Shift (6Np.02)',
+        startVal: 38.4,
+        shiftSlots: -2,
+        endVal: 0.384,
+        mysteryLine1: '38.4 ÷ 100 = ?',
+        mysteryLine2: 'Slide every digit 2 bays RIGHT across the bolted arch!',
+        correctIdx: 0,
+        choices: ['0.384', '3.84', '0.0384', '3840'],
+        prompt: 'A pupil divides 38.4 by 100. Every digit slides 2 places RIGHT across the fixed Golden Decimal Arch. What is 38.4 ÷ 100?',
+        sub: 'Dividing by 100 makes a number 100 times smaller — move every digit two bays right!',
+        hint: 'Start with the 3 in the Tens bay: 1 bay right reaches Ones, 2 bays right reaches Tenths (0.3)!',
+        explain: 'Sliding every digit 2 bays right moves 3 ➔ Tenths, 8 ➔ Hundredths, and 4 ➔ Thousandths, with a 0 in Ones = 0.384!'
+      },
+      {
+        id: 4,
+        chamber: 'splitter',
+        bucket: 'pv',
+        tag: 'Flexible Regrouping (6Np.03)',
+        baseDigits: [5, 3, 2, 4],
+        regroupCounts: [5, 2, 12, 4],
+        mysteryBanner: '5.324: Split 1 Tenth ➔ 10 Hundredths!',
+        correctIdx: 3,
+        choices: [
+          '5 + 0.3 + 0.12 + 0.004',
+          '4 + 1.2 + 0.02 + 0.004',
+          '5 + 0.2 + 0.012 + 0.004',
+          '5 + 0.2 + 0.12 + 0.004'
+        ],
+        prompt: 'A pupil starts with 5.324 and shatters 1 tenth into 10 hundredths. Which regrouped partition is still equal to 5.324?',
+        sub: 'Remember: taking 1 from the tenths column adds 10 hundredths (0.10) to the hundredths column!',
+        hint: '3 tenths − 1 tenth = 2 tenths (0.2). Meanwhile, 2 hundredths + 10 hundredths = 12 hundredths = 0.12!',
+        explain: 'Splitting 1 tenth (0.1) into 10 hundredths (0.10) gives 5 + 0.2 + 0.12 + 0.004 = 5.324! The total value is completely unchanged!'
+      },
+      {
+        id: 5,
+        chamber: 'hill',
+        bucket: 'round',
+        tag: '.96 Tenth Rollover (6Np.04)',
+        hillBaseInt: 790,
+        hillTarget: 'tenth',
+        marbleHundredths: 796,
+        mysteryBanner: 'Round 7.96 to the nearest tenth (1 d.p.)!',
+        correctIdx: 0,
+        choices: ['8.0', '7.9', '7.10', '7.95'],
+        prompt: 'Look at the 3D Rounding Hill from 7.90 to 8.00. What is 7.96 rounded to the nearest tenth (1 decimal place)?',
+        sub: 'Check which side of the 7.95 Golden Summit Flag the marble sits on, and remember the rollover precision rule!',
+        hint: 'The hundredths digit is 6 (5 or more), so 7.96 rolls right! Adding 1 tenth to 7.9 carries into 8.0 — keep the .0!',
+        explain: '7.96 sits right of the 7.95 summit and rolls smoothly to 8.0! We always keep the .0 to show 1 decimal place accuracy (NEVER 7.10!).'
+      },
+      {
+        id: 6,
+        chamber: 'hill',
+        bucket: 'round',
+        tag: 'Rounding Boundaries (6Np.04)',
+        hillBaseInt: 640,
+        hillTarget: 'tenth',
+        marbleHundredths: 644,
+        mysteryBanner: 'Greatest 2 d.p. number that rounds to 6.4?',
+        correctIdx: 1,
+        choices: ['6.45', '6.44', '6.49', '6.39'],
+        prompt: 'A 2-decimal-place number rounds to 6.4 when rounded to the nearest tenth. What is the GREATEST possible 2 d.p. number it could be?',
+        sub: 'Inspect the 6.40 to 6.50 Rounding Hill — which 2 d.p. marble is the last one that still rolls LEFT to 6.4?',
+        hint: 'At the 6.45 summit, a marble tips RIGHT to 6.5. Step just 0.01 back to the left of the summit!',
+        explain: '6.45 sits on the summit and rounds UP to 6.5, so 6.44 is the GREATEST 2 d.p. number that still rolls left to 6.4! (The full range is 6.35 to 6.44.)'
+      }
+    ];
+
+    function stopChallengeTimer() {
+      if (state.challTimerInterval) {
+        clearInterval(state.challTimerInterval);
+        state.challTimerInterval = null;
+      }
+    }
+
+    function updateChallengeTimerDisplay() {
+      var el = document.getElementById('hudChallTimer');
+      if (!el) return;
+      var sec = state.challBaseElapsedSec + Math.max(0, Math.floor((Date.now() - state.challStartTime) / 1000));
+      state.challElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    // Clean startChallenge(reset) supporting BOTH fresh replay AND seamless mode-switch resumption!
+    window.startChallenge = function (reset) {
+      var doReset = (reset !== false);
+      cancelSpeech();
+      stopChallengeTimer();
+      hideCelebration3D();
+
+      if (doReset) {
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challInProgress = true;
+        state.challRoundIdx = 0;
+        state.challScore = 0;
+        state.challStreak = 0;
+        state.challAnswered = false;
+        state.challChosenIdx = -1;
+        state.challHintOpen = false;
+        state.challResults = [];
+        state.challBaseElapsedSec = 0;
+        state.challElapsedSec = 0;
+        state.challStartTime = Date.now();
+
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        loadChallengeRound(0);
+      } else {
+        // Seamless resumption from mode switch — ZERO soft-lock!
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challStartTime = Date.now();
+
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        restoreChallengeRoundUI(state.challRoundIdx);
+        window.setCameraView('iso');
+      }
+    };
+
+    function renderChallengeDots() {
+      var wrap = document.getElementById('challDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var res = state.challResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) cls += 'bg-emerald-500';
+        else if (res === false) cls += 'bg-rose-500';
+        else if (i === state.challRoundIdx && state.challengeActive) cls += 'bg-amber-400 ring-2 ring-amber-300';
+        else cls += 'bg-slate-200';
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderChallengeRound3D(round, revealed) {
+      setChamberVisibility(round.chamber);
+      if (round.chamber === 'towers') {
+        rebuildTowers3D(round.digits, round.targetCol, !revealed, round.targetCol);
+      } else if (round.chamber === 'conveyor') {
+        if (!revealed) {
+          state.convAnim.active = false;
+          rebuildConveyor3D(round.startVal, null, {
+            line1: round.mysteryLine1,
+            line2: round.mysteryLine2,
+            bg: 'rgba(46, 16, 101, 0.96)',
+            border: '#e879f9'
+          });
+        } else {
+          var fromM = valueToConveyorSlots(round.startVal);
+          var toM = valueToConveyorSlots(round.endVal);
+          state.convAnim = { active: true, progress: 0, shiftSlots: round.shiftSlots, fromMap: fromM, toMap: toM };
+          rebuildConveyor3D(round.endVal, state.convAnim, {
+            line1: fmtDecimalClean(round.startVal) + (round.shiftSlots > 0 ? ' × ' : ' ÷ ') + Math.pow(10, Math.abs(round.shiftSlots)) + ' = ' + fmtDecimalClean(round.endVal),
+            line2: 'Digits slid ' + Math.abs(round.shiftSlots) + ' bays ' + (round.shiftSlots > 0 ? 'LEFT' : 'RIGHT') + '!',
+            bg: 'rgba(6, 78, 59, 0.96)',
+            border: '#34d399'
+          });
+        }
+      } else if (round.chamber === 'splitter') {
+        var baseStr = pvDigitsToString(round.baseDigits);
+        if (!revealed) {
+          state.spAnim.active = false;
+          if (spShardGroup) disposeGroupChildren(spShardGroup);
+          rebuildSplitter3D(round.baseDigits, baseStr, true, round.mysteryBanner);
+        } else {
+          rebuildSplitter3D(round.regroupCounts, baseStr, false, '');
+          launchSplitterShatterAnim(1, 2, false);
+        }
+      } else if (round.chamber === 'hill') {
+        var span = (round.hillTarget === 'whole') ? 100 : 10;
+        var uStart = (round.marbleHundredths - round.hillBaseInt) / span;
+        var info = getHillRoundedInfo(round.marbleHundredths, round.hillTarget, round.hillBaseInt);
+        if (!revealed) {
+          state.hillRoll.active = false;
+          // For Q6 boundary question, park marble neutral at summit 6.45 before answer so it doesn't spoil 6.44!
+          var showHund = (round.id === 6) ? (round.hillBaseInt + 5) : round.marbleHundredths;
+          rebuildHill3D(round.hillBaseInt, round.hillTarget, showHund, false, true, round.mysteryBanner);
+          positionHillMarbleAtU((showHund - round.hillBaseInt) / span);
+        } else {
+          state.hillRoll = {
+            active: true,
+            uStart: uStart,
+            uCur: uStart,
+            uTarget: info.up ? 1 : 0,
+            settled: false,
+            roundedUp: info.up,
+            speed: 0.45
+          };
+          rebuildHill3D(round.hillBaseInt, round.hillTarget, round.marbleHundredths, true, false, fmtFixed2(round.marbleHundredths) + ' ➔ ' + info.roundedLabel + '!');
+        }
+      }
+    }
+
+    function renderChallengeChoices(round) {
+      var wrap = document.getElementById('challChoices');
+      if (!wrap) return;
+      var hasLong = false;
+      for (var m = 0; m < round.choices.length; m++) {
+        if (round.choices[m].length > 10) hasLong = true;
+      }
+      wrap.className = hasLong ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2.5';
+
+      var letters = ['A', 'B', 'C', 'D'];
+      var html = '';
+      for (var c = 0; c < round.choices.length; c++) {
+        var base = 'tactile-btn py-3 px-3.5 rounded-2xl font-display font-bold mono-num flex items-center gap-2.5 ' + (hasLong ? 'text-xs sm:text-sm justify-start text-left' : 'text-lg justify-center');
+        var cls = base + ' bg-slate-100 hover:bg-amber-50 border-2 border-slate-300 hover:border-amber-400 text-slate-900 shadow-sm';
+        var disAttr = '';
+        if (state.challAnswered || state.challengeCompleted) {
+          disAttr = ' disabled';
+          if (c === round.correctIdx) {
+            cls = base + ' bg-emerald-500 text-white border-2 border-emerald-700 shadow-md';
+          } else if (c === state.challChosenIdx && c !== round.correctIdx) {
+            cls = base + ' bg-rose-500 text-white border-2 border-rose-700 shadow-md';
+          } else {
+            cls = base + ' bg-slate-100 text-slate-400 border-2 border-slate-200';
+          }
+        }
+        html += '<button type="button" onclick="submitChallengeChoice(' + c + ')"' + disAttr + ' class="' + cls + '">' +
+          '<span class="px-2 py-0.5 rounded-lg bg-slate-900/10 text-xs font-extrabold shrink-0">' + letters[c] + '</span>' +
+          '<span>' + round.choices[c] + '</span>' +
+          '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function restoreChallengeRoundUI(idx) {
+      var round = CHALLENGE_ROUNDS[idx];
+      if (!round) return;
+
+      renderChallengeDots();
+      document.getElementById('challScorePill').textContent = state.challScore + ' / 6';
+      document.getElementById('challStreakPill').textContent = '🔥 ' + state.challStreak;
+      document.getElementById('hudChallRound').textContent = 'Question ' + (idx + 1) + ' / 6';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + state.challScore;
+      document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+      document.getElementById('challRoundLabel').textContent = 'Question ' + (idx + 1) + ' of 6';
+      document.getElementById('challSkillTag').textContent = round.tag;
+      document.getElementById('challPrompt').textContent = round.prompt;
+      document.getElementById('challSubPrompt').textContent = round.sub;
+
+      var hintBox = document.getElementById('challHintBox');
+      hintBox.textContent = round.hint;
+      hintBox.classList.toggle('hidden', !state.challHintOpen);
+
+      renderChallengeChoices(round);
+      renderChallengeRound3D(round, state.challAnswered);
+
+      var fbBox = document.getElementById('challFeedbackBox');
+      if (state.challAnswered) {
+        var isCorrect = (state.challChosenIdx === round.correctIdx);
+        fbBox.className = isCorrect
+          ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+          : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+        document.getElementById('challFeedbackTitle').textContent = isCorrect
+          ? '✅ Brilliant! Inspect the 3D proof!'
+          : '💡 Not quite — watch the 3D proof!';
+        document.getElementById('challFeedbackText').textContent = round.explain;
+        document.getElementById('challNextBtn').textContent = (idx >= CHALLENGE_ROUNDS.length - 1)
+          ? 'View Mastery Results 🏆'
+          : 'Next Question ➔';
+        fbBox.classList.remove('hidden');
+      } else {
+        fbBox.classList.add('hidden');
+      }
+    }
+
+    function loadChallengeRound(idx) {
+      state.challRoundIdx = idx;
+      state.challAnswered = false;
+      state.challChosenIdx = -1;
+      state.challHintOpen = false;
+      syncAntiSpoilerUI();
+      restoreChallengeRoundUI(idx);
+      window.setCameraView('iso');
+    }
+
+    window.toggleChallengeHint = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      playClick();
+      state.challHintOpen = !state.challHintOpen;
+      document.getElementById('challHintBox').classList.toggle('hidden', !state.challHintOpen);
+    };
+
+    window.submitChallengeChoice = function (choiceIdx) {
+      if (state.challAnswered || !state.challengeActive || state.challengeCompleted) return;
+      state.challAnswered = true;
+      state.challChosenIdx = choiceIdx;
+
+      var round = CHALLENGE_ROUNDS[state.challRoundIdx];
+      var isCorrect = (choiceIdx === round.correctIdx);
+      state.challResults[state.challRoundIdx] = isCorrect;
+
+      if (isCorrect) {
+        state.challScore += 1;
+        state.challStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.challStreak = 0;
+        playWrongSfx();
+      }
+
+      restoreChallengeRoundUI(state.challRoundIdx);
+    };
+
+    window.nextChallengeRound = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      cancelSpeech();
+      playClick();
+      if (state.challRoundIdx + 1 < CHALLENGE_ROUNDS.length) {
+        loadChallengeRound(state.challRoundIdx + 1);
+      } else {
+        finishChallengeRun();
+      }
+    };
+
+    function finishChallengeRun() {
+      stopChallengeTimer();
+      playVictorySfx();
+      state.challengeActive = false;
+      state.challengeCompleted = true;
+      state.challInProgress = false;
+
+      syncAntiSpoilerUI();
+      var lastRound = CHALLENGE_ROUNDS[CHALLENGE_ROUNDS.length - 1];
+      if (lastRound) renderChallengeRound3D(lastRound, true);
+      triggerCelebration3D();
+
+      var score = state.challScore;
+      var trophy = score >= 5 ? '🏆' : (score >= 4 ? '🌟' : '🧭');
+      var heading = score === 6
+        ? 'Perfect 6 / 6 — Decimal Vault Grandmaster!'
+        : (score >= 4 ? 'Great Work — Decimal Vault Explorer!' : 'Good Effort — Keep Practising in 3D!');
+
+      document.getElementById('hudChallRound').textContent = 'Mastery Challenge Complete';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + score + ' / 6';
+      document.getElementById('hudChallShield').textContent = '🏆 ' + score + '/6';
+
+      document.getElementById('challTrophyIcon').textContent = trophy;
+      document.getElementById('challSummaryHeading').textContent = heading;
+      document.getElementById('challSummaryScore').textContent = 'Score: ' + score + ' / 6 · Time: ' + state.challElapsedSec + ' seconds';
+
+      var buckets = {
+        pv:    { ok: 0, tot: 0, label: 'PV & Regrouping' },
+        shift: { ok: 0, tot: 0, label: '×/÷ 10, 100, 1000' },
+        round: { ok: 0, tot: 0, label: 'Rounding & Bounds' }
+      };
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var r = CHALLENGE_ROUNDS[i];
+        buckets[r.bucket].tot += 1;
+        if (state.challResults[i]) buckets[r.bucket].ok += 1;
+      }
+
+      var bKeys = ['pv', 'shift', 'round'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">' +
+          '<div class="text-[10px] font-bold uppercase text-amber-300">' + b.label + '</div>' +
+          '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>' +
+          '</div>';
+      }
+      document.getElementById('challSkillBreakdown').innerHTML = bdHtml;
+
+      document.getElementById('challQuestionBox').classList.add('hidden');
+      document.getElementById('challSummaryBox').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 17. LOWER TABBED EXPLORER & ONE-CLICK 3D LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var act = (i === tabNum);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !act);
+      }
+    };
+
+    window.launchTowersFromExplorer = function (d0, d1, d2, d3, spotCol) {
+      state.pvDigits = [d0, d1, d2, d3];
+      state.pvSpotlight = (typeof spotCol === 'number') ? spotCol : 3;
+      window.setMode('towers');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchConveyorFromExplorer = function (val, shiftSlots) {
+      state.convBaseVal = val;
+      state.convVal = val;
+      state.convLastOp = '';
+      state.convLastShift = 0;
+      window.setMode('conveyor');
+      if (shiftSlots) {
+        window.applyConveyorShift(shiftSlots);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchSplitterFromExplorer = function (presetIdx, splitCol) {
+      var p = SPLITTER_PRESETS[presetIdx] || SPLITTER_PRESETS[0];
+      state.spPresetIdx = presetIdx || 0;
+      state.spBaseDigits = p.digits.slice();
+      state.spCounts = p.digits.slice();
+      window.setMode('splitter');
+      if (typeof splitCol === 'number') {
+        window.regroupSplit(splitCol);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchHillFromExplorer = function (demoName) {
+      window.setMode('hill');
+      window.launchHillDemo(demoName || 'rollover');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 18. INITIALISATION
+    // =========================================================================
+    function initApp() {
+      init3DScene();
+      renderPvPresets();
+      renderPvSpotlightButtons();
+      renderConveyorPresets();
+      renderSplitterPresets();
+      updateLegendForMode('towers');
+      updateTowersUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  })();
+  </script>
+</body>
+</html>

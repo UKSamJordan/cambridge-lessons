@@ -1,0 +1,3781 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Seed Dispersal Adaptations &amp; Dichotomous Key Explorer — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls (with built-in pointer-capture fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 48%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #bae6fd 0%, #34d399 52%, #059669 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #059669;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    input[type="range"].tension-slider {
+      background: linear-gradient(90deg, #4ade80 0%, #facc15 55%, #ea580c 100%);
+    }
+    input[type="range"].tension-slider::-webkit-slider-thumb {
+      border-color: #ea580c;
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 22%, #f0f9ff 0%, #bae6fd 52%, #d1fae5 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.9), 0 18px 38px -12px rgba(5, 150, 105, 0.24);
+      touch-action: none;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+    #stage-container.wind-sky {
+      background: radial-gradient(circle at 50% 18%, #f0f9ff 0%, #bae6fd 52%, #e0f2fe 100%);
+    }
+    #stage-container.water-sky {
+      background: radial-gradient(circle at 50% 18%, #ecfeff 0%, #a5f3fc 52%, #bae6fd 100%);
+    }
+    #stage-container.meadow-sky {
+      background: radial-gradient(circle at 50% 18%, #fefce8 0%, #dcfce7 52%, #bbf7d0 100%);
+    }
+    #stage-container.garden-sky {
+      background: radial-gradient(circle at 50% 18%, #fffbeb 0%, #d1fae5 55%, #bae6fd 100%);
+    }
+    #stage-container.key-sky {
+      background: radial-gradient(circle at 50% 20%, #f8fafc 0%, #e0e7ff 56%, #d1fae5 100%);
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 430px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .mode-pill-active {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.34);
+    }
+    .mode-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm flex items-center justify-center text-2xl shrink-0" aria-hidden="true">
+          🍁
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-900 border border-emerald-200">
+              Stage 5 Science • 1.3 How Seeds Are Spread
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+              5Be.02 • 5Bp.03 • 5TWSc.01–02
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Seed Dispersal Adaptations &amp; Dichotomous Key Explorer
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- 6-Question Mastery Challenge Launcher -->
+        <button id="btn-challenge-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span aria-hidden="true">🏆</span>
+          <span id="challenge-toggle-text">Mastery Challenge</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/6</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-MODE LAB SWITCHER (STRICTLY HIDDEN during Mastery Challenge to prevent spoilers) -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-mode-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky mode-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🌬️</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">1. Wind &amp; Water Tunnel</div>
+          <div class="text-[11px] opacity-90 truncate">5Be.02 Wings • Spongy Floaters</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">💥</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">2. Animal &amp; Explosion</div>
+          <div class="text-[11px] opacity-80 truncate">5Be.02 Hooks • Fruit • Burst Pods</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🌳</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">3. Overcrowded Garden</div>
+          <div class="text-[11px] opacity-80 truncate">5Bp.03 Light • Water • Space</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-4" type="button" data-chamber="4"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🔑</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">4. Dichotomous Key</div>
+          <div class="text-[11px] opacity-80 truncate">5TWSc.02 Yes/No Seed Sorter</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container" class="wind-sky">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (STRICTLY HIDDEN during Mastery Challenge) -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon" aria-hidden="true">🌬️</span>
+                <span id="hud-primary-text">Wind Dispersal Tunnel • 3.5 m/s</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Maple Wings &amp; Dandelion Parachute</span>
+              </div>
+            </div>
+
+            <!-- Neutral Anti-Spoiler Lock Pill (Shown ONLY during Mastery Challenge) -->
+            <div id="hud-challenge-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span aria-hidden="true">🔒</span>
+              <span id="hud-challenge-lock-text">Lab Scan Active • Inspect 3D Specimen</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">3D</button>
+              <button type="button" data-cam="side" id="cam-btn-side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Side</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-emerald-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2" aria-hidden="true">🍁</div>
+            <h3 class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Legend Strip (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-emerald-700">Tip: Drag to spin and inspect each 3D seed adaptation!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 6-QUESTION MASTERY CHALLENGE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: 3D WIND & WATER DISPERSAL TUNNEL (5Be.02) -->
+          <div id="controls-mode-1" class="bg-white rounded-3xl p-5 border-2 border-sky-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌬️</span>
+                <span>Wind &amp; Water Tunnel</span>
+              </h2>
+              <span id="m1-sub-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-xs border border-sky-200 shrink-0">
+                Wind Mode
+              </span>
+            </div>
+
+            <!-- Wind vs Water Toggle -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btn-m1-wind" type="button"
+                class="btn-chunky py-2.5 px-3 rounded-2xl bg-sky-600 text-white border-2 border-sky-600 font-display font-bold text-sm flex items-center justify-center gap-1.5">
+                <span aria-hidden="true">🌬️</span>
+                <span>Wind Tunnel</span>
+              </button>
+              <button id="btn-m1-water" type="button"
+                class="btn-chunky py-2.5 px-3 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-sm flex items-center justify-center gap-1.5">
+                <span aria-hidden="true">🌊</span>
+                <span>Water River</span>
+              </button>
+            </div>
+
+            <!-- WIND SUB-CONTROLS -->
+            <div id="m1-wind-controls" class="space-y-3">
+              <div class="rounded-2xl bg-sky-50/80 border-2 border-sky-200 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-bold gap-2">
+                  <label for="m1-wind-slider" class="text-slate-800 flex items-center gap-1.5">
+                    <span aria-hidden="true">💨</span>
+                    <span>Wind Speed</span>
+                  </label>
+                  <span id="m1-wind-val" class="px-2 py-0.5 rounded-lg bg-white text-sky-900 border border-sky-200 font-mono font-bold">3.5 m/s</span>
+                </div>
+                <input id="m1-wind-slider" type="range" min="0.5" max="6.0" step="0.5" value="3.5" class="lab-slider" />
+                <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                  <button type="button" data-wind="1.0" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Calm (1 m/s)</button>
+                  <button type="button" data-wind="3.5" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Breeze (3.5)</button>
+                  <button type="button" data-wind="6.0" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Gust (6 m/s)</button>
+                </div>
+              </div>
+
+              <!-- Highlightable Wind Specimens -->
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-m1focus="maple" class="m1-focus-btn btn-chunky p-2.5 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 text-left text-xs font-bold">
+                  <div>🍁 Maple Samara</div>
+                  <div class="text-[10px] opacity-90 font-normal">Spinning Helicopter Wings</div>
+                </button>
+                <button type="button" data-m1focus="dandelion" class="m1-focus-btn btn-chunky p-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 text-left text-xs font-bold">
+                  <div>🌼 Dandelion Seed</div>
+                  <div class="text-[10px] opacity-80 font-normal">Silky Drifting Parachute</div>
+                </button>
+              </div>
+
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">Estimated Dispersal Range:</span>
+                <span id="m1-wind-range" class="font-display font-bold text-base text-sky-700">28 metres</span>
+              </div>
+            </div>
+
+            <!-- WATER SUB-CONTROLS -->
+            <div id="m1-water-controls" class="hidden space-y-3">
+              <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-slate-700 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold text-cyan-300 uppercase tracking-wide">Cutaway Air-Pocket Viewer</div>
+                  <div id="m1-cutaway-sub" class="text-xs text-slate-300 mt-0.5">Slice open the coconut husk to inspect its spongy air layer!</div>
+                </div>
+                <button id="btn-m1-cutaway" type="button"
+                  class="btn-chunky px-3.5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display font-bold text-xs shrink-0 flex items-center gap-1.5">
+                  <span aria-hidden="true">🥥</span>
+                  <span id="m1-cutaway-lbl">Open Spongy Cutaway</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-m1focus="coconut" class="m1-focus-btn btn-chunky p-2.5 rounded-xl bg-cyan-600 text-white border-2 border-cyan-600 text-left text-xs font-bold">
+                  <div>🥥 Coconut Fruit</div>
+                  <div class="text-[10px] opacity-90 font-normal">Waterproof + Spongy Husk</div>
+                </button>
+                <button type="button" data-m1focus="lotus" class="m1-focus-btn btn-chunky p-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 text-left text-xs font-bold">
+                  <div>🪷 Lotus Seed Pod</div>
+                  <div class="text-[10px] opacity-80 font-normal">Buoyant Spongy Float Bowl</div>
+                </button>
+              </div>
+
+              <div class="rounded-2xl bg-cyan-50 border border-cyan-200 p-3 flex items-center justify-between text-xs">
+                <span class="font-bold text-cyan-950">Buoyancy Status:</span>
+                <span id="m1-water-status" class="font-display font-bold text-sm text-cyan-800">Floating High • Air Pockets Sealed!</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 2 CONTROLS: 3D ANIMAL & EXPLOSION LAUNCH BENCH (5Be.02) -->
+          <div id="controls-mode-2" class="hidden bg-white rounded-3xl p-5 border-2 border-orange-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">💥</span>
+                <span>Animal &amp; Explosion Bench</span>
+              </h2>
+              <span id="m2-sub-badge" class="px-3 py-1 rounded-xl bg-orange-100 text-orange-900 font-display font-bold text-xs border border-orange-200 shrink-0">
+                Animal Hooks
+              </span>
+            </div>
+
+            <!-- 3 Mechanism Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-m2sub="hooks" class="m2-sub-btn btn-chunky py-2.5 px-2 rounded-2xl bg-amber-600 text-white border-2 border-amber-600 font-display font-bold text-xs text-center">
+                <div class="text-lg">🦊</div>
+                <div>Animal Hooks</div>
+              </button>
+              <button type="button" data-m2sub="fruit" class="m2-sub-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-xs text-center">
+                <div class="text-lg">🥭</div>
+                <div>Animal Fruit</div>
+              </button>
+              <button type="button" data-m2sub="explosion" class="m2-sub-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-xs text-center">
+                <div class="text-lg">💥</div>
+                <div>Explosion Pod</div>
+              </button>
+            </div>
+
+            <!-- HOOKS SUB-PANEL -->
+            <div id="m2-hooks-panel" class="space-y-3">
+              <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-slate-700 leading-relaxed">
+                Inspect the tiny curved <strong>hooks</strong> covering the burdock burr. Send the furry woodland fox past the meadow plant to see how seeds hitch a free ride!
+              </div>
+              <button id="btn-m2-run-hooks" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-sm flex items-center justify-center gap-2">
+                <span aria-hidden="true">🦊</span>
+                <span id="m2-hooks-btn-lbl">Walk Furry Animal Past Burdock</span>
+              </button>
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">Burr Status:</span>
+                <span id="m2-hooks-status" class="font-bold text-amber-800">Waiting on Parent Plant</span>
+              </div>
+            </div>
+
+            <!-- FRUIT SUB-PANEL -->
+            <div id="m2-fruit-panel" class="hidden space-y-3">
+              <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-xs text-slate-700 leading-relaxed">
+                Bright red berries and sweet golden mango fruit attract hungry animals. Watch the woodland bird eat the juicy flesh and carry the tough seeds far away!
+              </div>
+              <button id="btn-m2-run-fruit" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-display font-bold text-sm flex items-center justify-center gap-2">
+                <span aria-hidden="true">🐦</span>
+                <span id="m2-fruit-btn-lbl">Send Bird to Eat &amp; Disperse Fruit</span>
+              </button>
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">Fruit Dispersal Stage:</span>
+                <span id="m2-fruit-status" class="font-bold text-rose-800">Ripe Sweet Fruit Ready</span>
+              </div>
+            </div>
+
+            <!-- EXPLOSION SUB-PANEL -->
+            <div id="m2-explosion-panel" class="hidden space-y-3">
+              <div class="rounded-2xl bg-orange-50 border-2 border-orange-200 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-bold">
+                  <label for="m2-tension-slider" class="text-slate-800 flex items-center gap-1.5">
+                    <span aria-hidden="true">☀️</span>
+                    <span>Pod Drying &amp; Twist Tension</span>
+                  </label>
+                  <span id="m2-tension-val" class="px-2 py-0.5 rounded-lg bg-white text-orange-900 border border-orange-200 font-mono font-bold">20%</span>
+                </div>
+                <input id="m2-tension-slider" type="range" min="0" max="100" step="5" value="20" class="lab-slider tension-slider" />
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                  <button id="btn-m2-explode" type="button"
+                    class="btn-chunky py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                    <span aria-hidden="true">💥</span>
+                    <span>Dry &amp; Explode Pod!</span>
+                  </button>
+                  <button id="btn-m2-reset-pod" type="button"
+                    class="btn-chunky py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-display font-bold text-xs">
+                    ↺ Fresh Green Pod
+                  </button>
+                </div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">Seed Launch Distance:</span>
+                <span id="m2-explode-dist" class="font-mono font-bold text-orange-700">0 cm (Pod Closed)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: 3D OVERCROWDED VS DISPERSED SEEDLINGS GARDEN (5Bp.03) -->
+          <div id="controls-mode-3" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌳</span>
+                <span>Overcrowded vs Dispersed</span>
+              </h2>
+              <span id="m3-week-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs border border-emerald-200 shrink-0">
+                Week 6 / 6
+              </span>
+            </div>
+
+            <!-- Growth Week Slider + Auto-Grow -->
+            <div class="rounded-2xl bg-emerald-50/80 border-2 border-emerald-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <label for="m3-week-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">⏳</span>
+                  <span>Seedling Growth (Week 1 ➔ 6)</span>
+                </label>
+                <span id="m3-growth-tag" class="px-2 py-0.5 rounded-lg bg-white text-emerald-900 border border-emerald-200 font-bold text-[11px]">Full Comparison</span>
+              </div>
+              <input id="m3-week-slider" type="range" min="1" max="6" step="0.1" value="6" class="lab-slider" />
+              <div class="grid grid-cols-3 gap-2 pt-0.5">
+                <button id="btn-m3-autogrow" type="button"
+                  class="col-span-2 btn-chunky py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">▶️</span>
+                  <span id="m3-autogrow-lbl">Replay Week 1 ➔ 6</span>
+                </button>
+                <button id="btn-m3-focus" type="button"
+                  class="btn-chunky py-2 px-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-display font-bold text-xs">
+                  🔎 Both Plots
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Light / Water / Space Competition Meters -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <!-- Crowded Plot Readout -->
+              <div class="rounded-2xl bg-rose-50 border-2 border-rose-200 p-3 space-y-2">
+                <div class="font-display font-bold text-rose-900 text-sm">Left: Crowded Plot</div>
+                <div class="text-[11px] font-semibold text-rose-700">8 stunted seedlings in shade</div>
+                <div class="space-y-1.5">
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>☀️ Light</span><span id="m3-crowd-light">18%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-rose-200"><div id="m3-bar-cl" class="h-full bg-amber-400" style="width:18%"></div></div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>💧 Water</span><span id="m3-crowd-water">22%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-rose-200"><div id="m3-bar-cw" class="h-full bg-sky-500" style="width:22%"></div></div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>📏 Space</span><span id="m3-crowd-space">15%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-rose-200"><div id="m3-bar-cs" class="h-full bg-rose-500" style="width:15%"></div></div>
+                  </div>
+                </div>
+                <div id="m3-crowd-height" class="text-[11px] font-mono font-bold text-rose-800 pt-0.5">Avg Height: 4.5 cm</div>
+              </div>
+
+              <!-- Dispersed Plot Readout -->
+              <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3 space-y-2">
+                <div class="font-display font-bold text-emerald-900 text-sm">Right: Dispersed Plot</div>
+                <div class="text-[11px] font-semibold text-emerald-700">5 tall healthy seedlings</div>
+                <div class="space-y-1.5">
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>☀️ Light</span><span id="m3-disp-light">96%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-emerald-200"><div id="m3-bar-dl" class="h-full bg-amber-400" style="width:96%"></div></div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>💧 Water</span><span id="m3-disp-water">92%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-emerald-200"><div id="m3-bar-dw" class="h-full bg-sky-500" style="width:92%"></div></div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold text-slate-700"><span>📏 Space</span><span id="m3-disp-space">95%</span></div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-emerald-200"><div id="m3-bar-ds" class="h-full bg-emerald-500" style="width:95%"></div></div>
+                  </div>
+                </div>
+                <div id="m3-disp-height" class="text-[11px] font-mono font-bold text-emerald-800 pt-0.5">Avg Height: 18.0 cm</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 4 CONTROLS: 3D INTERACTIVE DICHOTOMOUS IDENTIFICATION KEY SORTER (5TWSc.02) -->
+          <div id="controls-mode-4" class="hidden bg-white rounded-3xl p-5 border-2 border-indigo-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🔑</span>
+                <span>Dichotomous Key Sorter</span>
+              </h2>
+              <span id="m4-solved-badge" class="px-3 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-display font-bold text-xs border border-indigo-200 shrink-0">
+                Sorted: 0 / 4
+              </span>
+            </div>
+
+            <!-- Mystery Specimen Picker -->
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Load a Mystery 3D Specimen on the Turntable
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-mystery="0" class="m4-spec-btn btn-chunky py-2 px-1.5 rounded-xl bg-indigo-600 text-white border-2 border-indigo-600 font-bold text-xs text-center">Seed #1</button>
+                <button type="button" data-mystery="1" class="m4-spec-btn btn-chunky py-2 px-1.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Seed #2</button>
+                <button type="button" data-mystery="2" class="m4-spec-btn btn-chunky py-2 px-1.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Seed #3</button>
+                <button type="button" data-mystery="3" class="m4-spec-btn btn-chunky py-2 px-1.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Seed #4</button>
+              </div>
+            </div>
+
+            <!-- Glowing Branching Dichotomous Key Trail -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-indigo-400 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] font-bold text-indigo-300 uppercase tracking-wide">
+                <span id="m4-step-label">Key Step 1 of 3 • Observable Yes/No</span>
+                <button id="btn-m4-restart-key" type="button" class="text-amber-300 hover:underline font-bold">↺ Restart Key</button>
+              </div>
+
+              <!-- Branch Progress Nodes -->
+              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
+                <div id="m4-node-1" class="rounded-lg py-1 px-1.5 bg-indigo-500 text-white border border-indigo-300">1. Wings?</div>
+                <div id="m4-node-2" class="rounded-lg py-1 px-1.5 bg-slate-800 text-slate-400 border border-slate-700">2. Spongy?</div>
+                <div id="m4-node-3" class="rounded-lg py-1 px-1.5 bg-slate-800 text-slate-400 border border-slate-700">3. Hooks?</div>
+              </div>
+
+              <!-- Active Yes/No Question Prompt -->
+              <p id="m4-question-text" class="text-sm font-semibold text-white leading-snug pt-0.5">
+                Inspect the 3D specimen on the turntable. Does it have thin papery wings that spin in the wind?
+              </p>
+
+              <!-- YES / NO Buttons -->
+              <div id="m4-yn-row" class="grid grid-cols-2 gap-2.5 pt-1">
+                <button id="btn-m4-yes" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm">
+                  ✅ YES
+                </button>
+                <button id="btn-m4-no" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold text-sm">
+                  ❌ NO
+                </button>
+              </div>
+
+              <!-- Feedback / Classification Unlock Banner -->
+              <div id="m4-feedback" class="hidden rounded-xl p-2.5 text-xs font-semibold"></div>
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (STRICTLY HIDDEN during Mastery Challenge!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-emerald-50 via-white to-amber-50 rounded-3xl p-5 border-2 border-emerald-200 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-emerald-600 text-white">
+                  Science Secret
+                </span>
+                <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                  Built to Fly on Moving Air!
+                </h3>
+              </div>
+              <button id="btn-read-secret" type="button"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center gap-1"
+                aria-label="Read Science Secret aloud">
+                <span aria-hidden="true">🗣️</span>
+                <span>Listen</span>
+              </button>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Wind-dispersed seeds are lightweight and have special shapes — like spinning helicopter wings on maple seeds or silky parachutes on dandelions — to stay airborne and travel far from the parent plant!
+            </p>
+          </div>
+        </div>
+
+        <!-- GUIDED 6-QUESTION 3D MASTERY CHALLENGE PANEL (Replaces Sandbox Panel during Challenge!) -->
+        <div id="challenge-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="challenge-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Question 1 of 6
+              </span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+                <span aria-hidden="true">🏆</span>
+                <span>1.3 Seed Dispersal Challenge</span>
+              </h2>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="challenge-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 6</div>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="challenge-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="challenge-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/85 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span aria-hidden="true">🔎</span>
+                <span>3D Lab Observation Clue</span>
+              </div>
+              <p id="challenge-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="challenge-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Shown only after submitting an answer) -->
+            <div id="challenge-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="challenge-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="challenge-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-challenge-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-challenge-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-display font-bold text-sm">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary -->
+          <div id="challenge-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl" aria-hidden="true">🏆</div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Seed Dispersal Champion!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">6 / 6</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-challenge-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm">
+                🔁 Try Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm">
+                🍁 Explore 3D Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE DURATION OF MASTERY CHALLENGE!) -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl border-2 border-slate-200 shadow-lg overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" id="lower-tab-explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🔬 Explore 1.3 Seed Dispersal
+          </button>
+          <button type="button" data-tab="compare" id="lower-tab-compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            📊 Compare Dispersal Adaptations
+          </button>
+          <button type="button" data-tab="challenge" id="lower-tab-challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🏆 6-Question Mastery Hub
+          </button>
+        </div>
+        <span class="text-xs font-bold text-slate-500">
+          Cambridge Primary Stage 5 • 1.3 How Seeds Are Spread
+        </span>
+      </div>
+
+      <!-- TAB 1: EXPLORE -->
+      <div id="tab-panel-explore" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🌬️</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Wind &amp; Water</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Wind seeds have <strong>papery wings</strong> or <strong>silky parachutes</strong> to glide through the air. Water fruits like coconuts have a waterproof outer shell and a thick <strong>spongy</strong> air-filled husk to float!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-orange-50 border border-orange-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">💥</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Animals &amp; Explosion</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Burrs use tiny <strong>hooks</strong> to cling to fur, sweet <strong>fleshy fruits</strong> are eaten by animals, and drying pea pods twist under tension until they <strong>explode</strong> seeds outwards!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🌳</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Avoiding Overcrowding</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            If all seeds fall right under the parent tree, young <strong>seedlings</strong> become overcrowded and compete for <strong>light, water, and space</strong> — growing small and pale instead of tall and healthy.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🔑</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Dichotomous Keys</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Scientists organise and recognise seeds using a branching <strong>identification key</strong> made of clear, observable <strong>Yes / No</strong> questions about visible structures.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE ADAPTATIONS TABLE -->
+      <div id="tab-panel-compare" class="hidden p-5">
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-900 text-white font-display">
+              <tr>
+                <th class="px-4 py-3">Dispersal Method</th>
+                <th class="px-4 py-3">Example Seed / Fruit</th>
+                <th class="px-4 py-3">Key Structural Adaptation</th>
+                <th class="px-4 py-3">How It Helps Seedlings</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="bg-sky-50/60">
+                <td class="px-4 py-3 font-bold text-sky-900">Wind</td>
+                <td class="px-4 py-3">Maple Samara &amp; Dandelion</td>
+                <td class="px-4 py-3">Lightweight with papery spinning wings or feathery parachute</td>
+                <td class="px-4 py-3">Stays airborne longer so breezes carry seeds far away</td>
+              </tr>
+              <tr class="bg-cyan-50/60">
+                <td class="px-4 py-3 font-bold text-cyan-900">Water</td>
+                <td class="px-4 py-3">Coconut &amp; Lotus Pod</td>
+                <td class="px-4 py-3">Waterproof skin + fibrous <strong>spongy</strong> air-filled layer</td>
+                <td class="px-4 py-3">Floats across rivers and seas to new sunny shores</td>
+              </tr>
+              <tr class="bg-amber-50/60">
+                <td class="px-4 py-3 font-bold text-amber-900">Animals (Fur)</td>
+                <td class="px-4 py-3">Burdock Burr</td>
+                <td class="px-4 py-3">Tiny curved hooks or barbs on the seed coat</td>
+                <td class="px-4 py-3">Clings onto passing fur and drops off in a new place</td>
+              </tr>
+              <tr class="bg-rose-50/60">
+                <td class="px-4 py-3 font-bold text-rose-900">Animals (Eaten)</td>
+                <td class="px-4 py-3">Mango &amp; Bright Berries</td>
+                <td class="px-4 py-3">Bright colour, sweet juicy flesh, tough inner seed coat</td>
+                <td class="px-4 py-3">Eaten by birds/mammals; seeds pass out away from parent</td>
+              </tr>
+              <tr class="bg-orange-50/60">
+                <td class="px-4 py-3 font-bold text-orange-900">Explosion</td>
+                <td class="px-4 py-3">Pea &amp; Balsam Pods</td>
+                <td class="px-4 py-3">Dry pods twist under tension and split suddenly</td>
+                <td class="px-4 py-3">Fires seeds outwards so they land with room to grow</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: MASTERY CHALLENGE HUB -->
+      <div id="tab-panel-challenge" class="hidden p-6 text-center space-y-4 bg-gradient-to-br from-amber-50/60 to-emerald-50/60">
+        <div class="text-5xl" aria-hidden="true">🏆</div>
+        <h3 class="font-display text-2xl font-bold text-slate-900">Ready for the 1.3 Seed Dispersal Mastery Challenge?</h3>
+        <p class="text-sm text-slate-600 max-w-xl mx-auto">
+          Test your observation skills across 6 interactive 3D lab questions! While the challenge is active, all sandbox labels and spoilers lock automatically so you can prove your scientific thinking.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <div class="px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">
+            Best Score: <span id="best-score-val" class="text-amber-600">0 / 6</span>
+          </div>
+          <button id="btn-launch-challenge-lower" type="button"
+            class="btn-chunky px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-base">
+            🏆 Start 6-Question Mastery Challenge
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. BOTANICAL SEED DISPERSAL & DICHOTOMOUS KEY DATA (STRICT BRITISH ENGLISH)
+       ========================================================================= */
+    var KEY_SPECIMENS = [
+      {
+        id: 'maple',
+        title: 'Maple Samara',
+        method: 'Wind Dispersal',
+        badge: '🍁 Spinning Wing',
+        answers: [true], // Q1: Wings? -> YES!
+        fact: 'Paper-thin wings spin like helicopter blades to slow its fall so moving air carries it far away!'
+      },
+      {
+        id: 'coconut',
+        title: 'Coconut Fruit',
+        method: 'Water Dispersal',
+        badge: '🥥 Spongy Float Husk',
+        answers: [false, true], // Q1: NO -> Q2: Spongy waterproof husk? -> YES!
+        fact: 'A waterproof shell and thick fibrous spongy husk trap air pockets so it floats across rivers and oceans!'
+      },
+      {
+        id: 'burdock',
+        title: 'Burdock Burr',
+        method: 'Animal Fur Dispersal',
+        badge: '🪝 Curved Hooks',
+        answers: [false, false, true], // Q1: NO -> Q2: NO -> Q3: Hooks? -> YES!
+        fact: 'Dozens of tiny curved hooks catch tightly onto passing animal fur so the seed travels far from the parent plant!'
+      },
+      {
+        id: 'pea',
+        title: 'Drying Pea Pod',
+        method: 'Explosion Dispersal',
+        badge: '💥 Twisting Burst Pod',
+        answers: [false, false, false], // Q1: NO -> Q2: NO -> Q3: NO -> Pea Pod!
+        fact: 'As the pod dries out in the sun, tension builds until the two valves split and twist to explode seeds outwards!'
+      }
+    ];
+
+    var KEY_QUESTIONS = [
+      'Step 1: Does the seed have thin papery wings or feathery hairs that catch the wind?',
+      'Step 2: Does the fruit have a thick, fibrous, spongy waterproof husk filled with air pockets?',
+      'Step 3: Does the outer seed coat have tiny sharp curved hooks that cling to animal fur?'
+    ];
+
+    /* =========================================================================
+       2. APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      isMuted: false,
+      chamber: 1, // 1: Wind & Water, 2: Animal & Explosion, 3: Overcrowded Garden, 4: Dichotomous Key
+      activeTab: 'explore',
+
+      // Mode 1: Wind & Water Tunnel
+      m1Sub: 'wind', // 'wind' | 'water'
+      m1WindSpeed: 3.5,
+      m1Focus: 'maple', // 'maple' | 'dandelion' | 'coconut' | 'lotus'
+      m1Cutaway: false,
+      m1CutawayLerp: 0,
+
+      // Mode 2: Animal & Explosion Bench
+      m2Sub: 'hooks', // 'hooks' | 'fruit' | 'explosion'
+      m2HooksRunning: false,
+      m2HooksProg: 0,
+      m2FruitRunning: false,
+      m2FruitProg: 0,
+      m2Tension: 20,
+      m2Exploded: false,
+      m2ExplodeTime: 0,
+
+      // Mode 3: Overcrowded vs Dispersed Garden
+      m3Week: 6.0,
+      m3AutoGrow: false,
+      m3FocusMode: 'both', // 'both' | 'crowded' | 'dispersed'
+
+      // Mode 4: Dichotomous Identification Key Sorter
+      m4MysteryIdx: 0,
+      m4KeyStep: 0, // 0, 1, 2
+      m4Solved: false,
+      m4SolvedMask: [false, false, false, false],
+      m4CelebrateTime: 0,
+      m4WrongHint: '',
+
+      // Guided 6-Question Mastery Challenge
+      challengeActive: false,
+      challengeCompleted: false,
+      challengeRound: 0,
+      challengeScore: 0,
+      challengeBest: 0,
+      challengeAnswered: false,
+      challengeSelectedOpt: -1,
+      challengeResults: []
+    };
+
+    /* =========================================================================
+       3. WEB AUDIO API SFX ENGINE & SPEECH SYNTHESIS GUARD
+       ========================================================================= */
+    var audioCtx = null;
+
+    function stopSpeech() {
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      stopSpeech();
+      if (state.isMuted) return;
+      try {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-GB';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.isMuted) return;
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      function tone(freq, dur, wave, vol, delay, slideTo) {
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = wave || 'sine';
+          osc.frequency.setValueAtTime(freq, now + (delay || 0));
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + (delay || 0) + dur);
+          }
+          gain.gain.setValueAtTime(0.001, now + (delay || 0));
+          gain.gain.linearRampToValueAtTime(vol || 0.11, now + (delay || 0) + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (delay || 0) + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (delay || 0));
+          osc.stop(now + (delay || 0) + dur + 0.02);
+        } catch (e) {}
+      }
+
+      if (type === 'click') {
+        tone(560, 0.065, 'triangle', 0.09, 0, 740);
+      } else if (type === 'whoosh') {
+        tone(280, 0.24, 'sine', 0.09, 0, 590);
+      } else if (type === 'pop') {
+        tone(220, 0.07, 'square', 0.13, 0, 620);
+        tone(440, 0.14, 'triangle', 0.12, 0.05, 160);
+      } else if (type === 'splash') {
+        tone(340, 0.14, 'sine', 0.09, 0, 520);
+        tone(480, 0.16, 'triangle', 0.08, 0.07, 300);
+      } else if (type === 'chime') {
+        tone(587.33, 0.14, 'sine', 0.10, 0);
+        tone(880.0, 0.22, 'triangle', 0.11, 0.09);
+      } else if (type === 'correct') {
+        tone(523.25, 0.13, 'triangle', 0.13, 0);
+        tone(659.25, 0.14, 'triangle', 0.13, 0.09);
+        tone(783.99, 0.22, 'triangle', 0.14, 0.18);
+      } else if (type === 'wrong') {
+        tone(280, 0.16, 'sawtooth', 0.08, 0, 210);
+        tone(210, 0.22, 'sawtooth', 0.08, 0.12, 165);
+      } else if (type === 'victory') {
+        tone(523.25, 0.12, 'triangle', 0.13, 0);
+        tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+        tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+        tone(1046.5, 0.34, 'triangle', 0.16, 0.32);
+      }
+    }
+
+    /* =========================================================================
+       4. GUIDED 6-QUESTION ANTI-SPOILER MASTERY CHALLENGE
+          Balanced correct indices across 0, 1, 2, 3: [2, 0, 3, 1, 0, 2]
+       ========================================================================= */
+    var CHALLENGE_QUESTIONS = [
+      {
+        // Q1 -> Correct: C (2) | Overcrowding Competition for Seedlings (5Bp.03)
+        chamber: 3,
+        correct: 2,
+        setup: function () {
+          state.m3Week = 6.0;
+          state.m3AutoGrow = false;
+          state.m3FocusMode = 'both';
+          syncM3Visuals();
+        },
+        proof: function () {
+          moveCameraTo('3d');
+          playSfx('chime');
+        },
+        clue: 'Compare Plot A (under the shady parent tree) with Plot B (in open sunshine). Why is it essential for seeds to be spread away from the parent plant?',
+        options: [
+          'So that young seedlings can hide in the darkest shadow and avoid all sunlight.',
+          'Because adult trees pull roots out of the soil whenever a single seed lands near them.',
+          'So young seedlings avoid overcrowding and do not have to compete for light, water, and space.',
+          'Because seeds can only turn green if they travel at least one kilometre across an ocean.'
+        ],
+        okTitle: 'Brilliant Ecological Reasoning! (5Bp.03)',
+        okBody: 'Spot on! Dispersing seeds away from the parent plant prevents overcrowding so each young seedling gets plenty of sunlight, water, and space to grow tall and strong!',
+        badTitle: 'Compare the Two 3D Garden Plots Closely!',
+        badBody: 'Look under the parent tree on the left: the crowded seedlings stayed tiny and pale because they had to compete for light, water, and space. Dispersal gives seedlings room to thrive!'
+      },
+      {
+        // Q2 -> Correct: A (0) | Wind Wing & Parachute Adaptation (5Be.02)
+        chamber: 1,
+        correct: 0,
+        setup: function () {
+          state.m1Sub = 'wind';
+          state.m1WindSpeed = 4.5;
+          state.m1Focus = 'maple';
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1WindSpeed = 5.5;
+          syncM1Visuals();
+          playSfx('whoosh');
+        },
+        clue: 'Inspect the spinning maple samara and drifting dandelion seed inside the 3D wind tunnel. How do their special structures help them disperse by wind?',
+        options: [
+          'Thin wings and feathery parachutes catch moving air and slow their fall so wind carries them far away.',
+          'Heavy, smooth stones inside the wings pull the seeds straight down beneath the parent tree.',
+          'Sharp curved hooks latch onto passing breezes and glue the seed to dry branches.',
+          'A thick waterproof layer fills with water droplets so the seed sinks rapidly.'
+        ],
+        okTitle: 'Wind-Dispersal Specialist! (5Be.02)',
+        okBody: 'Exactly right! Lightweight seeds with papery helicopter wings or silky parachutes catch moving air currents and stay aloft longer, travelling far from the parent plant!',
+        badTitle: 'Watch How the Wings & Parachute Move in the Breeze!',
+        badBody: 'Maple wings spin like helicopter blades and dandelion tufts act like tiny parachutes — both catch moving air and slow the seed\'s fall so breezes carry it away!'
+      },
+      {
+        // Q3 -> Correct: D (3) | Spongy Waterproof Water Dispersal (5Be.02)
+        chamber: 1,
+        correct: 3,
+        setup: function () {
+          state.m1Sub = 'water';
+          state.m1Focus = 'coconut';
+          state.m1Cutaway = true;
+          state.m1CutawayLerp = 1;
+          syncM1Visuals();
+        },
+        proof: function () {
+          moveCameraTo('side');
+          playSfx('splash');
+        },
+        clue: 'Look inside the cutaway 3D coconut bobbing along the river channel beside the buoyant lotus pod. Which adaptation allows water-dispersed fruits to float safely for long distances?',
+        options: [
+          'Tiny curved hooks that grip onto fish scales underwater.',
+          'Dry twisting valves that explode seeds upwards out of the river.',
+          'Delicate papery wings that flap beneath the water surface.',
+          'A waterproof outer skin and a thick fibrous, spongy husk trapping air pockets so it floats.'
+        ],
+        okTitle: 'Buoyancy Expert! Spongy Air-Filled Husk! (5Be.02)',
+        okBody: 'Superb observation! The waterproof outer coat stops water from soaking in, while the thick fibrous spongy layer traps pockets of air so the fruit floats easily along rivers and seas!',
+        badTitle: 'Inspect the Opened Cutaway Layer Inside the Coconut!',
+        badBody: 'Look at the glowing air bubbles trapped inside the fibrous spongy husk: water-dispersed fruits rely on a waterproof skin plus a spongy, air-filled layer to stay afloat!'
+      },
+      {
+        // Q4 -> Correct: B (1) | Both Animal Dispersal Routes: Hooks vs Fleshy Fruit (5Be.02)
+        chamber: 2,
+        correct: 1,
+        setup: function () {
+          state.m2Sub = 'hooks';
+          state.m2HooksRunning = false;
+          state.m2HooksProg = 0.55;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Sub = 'fruit';
+          state.m2FruitRunning = true;
+          state.m2FruitProg = 0;
+          syncM2Visuals();
+          playSfx('chime');
+        },
+        clue: 'Animals help spread seeds in two different ways — think about the hooked burdock burr on the bench AND bright, sweet fleshy fruits like mangoes or berries. Which pair describes BOTH routes accurately?',
+        options: [
+          'Animals blow on hooked burrs to make them spin, and bury sweet berries underwater so they float.',
+          'Hooked burrs cling onto animal fur and drop off elsewhere, while bright sweet fruits are eaten and the tough seeds pass out far away.',
+          'Both hooked burrs and sweet berries twist dry in sunlight until they explode off the branch.',
+          'Hooked burrs are eaten for their sweet juice, while mangoes stick to fur with sharp barbs.'
+        ],
+        okTitle: 'Master of Animal Dispersal! (5Be.02)',
+        okBody: 'Spot on! Plants recruit animals in two clever ways: sticky hooks hitch a ride on fur, and bright sweet fleshy fruits reward animals for eating them and carrying the tough seeds elsewhere!',
+        badTitle: 'Think About Fur-Hitchers AND Fruit-Eaters!',
+        badBody: 'Hooked burrs cling onto passing animal fur and brush off later, whereas bright sweet berries and mangoes are eaten so the tough inner seeds pass out in droppings far from the parent plant!'
+      },
+      {
+        // Q5 -> Correct: A (0) | Explode Drying-Pod Dispersal (5Be.02)
+        chamber: 2,
+        correct: 0,
+        setup: function () {
+          state.m2Sub = 'explosion';
+          state.m2Tension = 100;
+          state.m2Exploded = true;
+          state.m2ExplodeTime = 0.85;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Exploded = true;
+          state.m2ExplodeTime = 0;
+          playSfx('pop');
+        },
+        clue: 'Inspect the twisted, split pea pod and the seeds flung outwards along curved arcs on the 3D bench. How does this plant disperse its seeds without wind, water, or animals?',
+        options: [
+          'As the pod dries out, tension builds until the pod splits and twists suddenly to explode seeds outwards.',
+          'The pod fills with spongy air pockets so it can float away down a fast stream.',
+          'The green pod grows feathery white hairs that lift the entire plant into the sky.',
+          'Sweet sticky juice inside the pod glues the seeds permanently onto the parent stem.'
+        ],
+        okTitle: 'Explosive Botany Master! (5Be.02)',
+        okBody: 'Boom — spot on! Drying pea and balsam pods tighten under tension until their seams split and curl rapidly, firing seeds outwards in arcs away from the parent plant!',
+        badTitle: 'Look at the Twisted Pod Halves & Flung Seeds!',
+        badBody: 'Notice how the two dried valves curled tightly outwards: drying builds tension until the pod splits and twists to explode seeds clear of the parent plant!'
+      },
+      {
+        // Q6 -> Correct: C (2) | Good Observable Yes/No Dichotomous Key Question (5TWSc.02)
+        chamber: 4,
+        correct: 2,
+        setup: function () {
+          state.m4MysteryIdx = 2; // Burdock Burr rotating on turntable
+          state.m4Solved = false;
+          state.m4CelebrateTime = 0;
+          syncM4Visuals();
+        },
+        proof: function () {
+          state.m4CelebrateTime = 2.0;
+          playSfx('chime');
+        },
+        clue: 'Inspect the mystery 3D seed rotating on the turntable. You are designing a dichotomous identification key to classify four different seeds. Which question is a GOOD scientific Yes/No key question?',
+        options: [
+          '"Is this seed my favourite plant in the whole school garden?"',
+          '"What colour, weight, and smell does this seed have?"',
+          '"Does the outer seed coat have tiny curved hooks or barbs?"',
+          '"Does the seed feel excited about travelling to a new woodland?"'
+        ],
+        okTitle: 'Dichotomous Key Pro! (5TWSc.02)',
+        okBody: 'Excellent scientific thinking! A great dichotomous key question asks about a clear, observable physical structure that every scientist can answer with a definite YES or NO!',
+        badTitle: 'Check What Makes a Dichotomous Key Work!',
+        badBody: 'A dichotomous key splits specimens into two clear groups using an OBSERVABLE physical feature with a definite YES or NO answer — never opinions, feelings, or multi-choice lists!'
+      }
+    ];
+
+    /* =========================================================================
+       5. THREE.JS SCENE, CAMERA, ORBIT CONTROLS & SEPARATE MATERIALS
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer = null, scene = null, camera = null, controls = null, clock = null;
+    var animFrameId = null, resizeObserver = null;
+
+    var plinthGroup = null;
+    var groupM1 = null, groupM2 = null, groupM3 = null, groupM4 = null;
+
+    // --- MODE 1 REFS & STRICTLY SEPARATE HIGHLIGHTABLE MATERIALS ---
+    var m1WindGroup = null, m1WaterGroup = null;
+    var m1MapleGroup = null, m1DandelionGroup = null;
+    var m1WindRibbons = [], m1AirMotes = [];
+    var m1CoconutGroup = null, m1CocoFrontHalf = null, m1CocoAirBubbles = [], m1LotusGroup = null;
+    var m1WaterWaves = [];
+    var m1Mats = {};
+    var m1PlaqueCtx = null, m1PlaqueTex = null;
+
+    // --- MODE 2 REFS (ANIMAL HOOKS, ANIMAL FRUIT, EXPLOSION POD) ---
+    var m2HooksGroup = null, m2FruitGroup = null, m2ExplodeGroup = null;
+    var m2FoxGroup = null, m2PlantBurrs = [], m2FoxBurrs = [];
+    var m2BirdGroup = null, m2CarriedBerry = null, m2DroppedSeed = null, m2BushBerries = [];
+    var m2PodLeftValve = null, m2PodRightValve = null, m2PodMatL = null, m2PodMatR = null;
+    var m2ExplodeSeeds = [], m2LandingRings = [];
+    var m2PlaqueCtx = null, m2PlaqueTex = null;
+
+    // --- MODE 3 REFS (OVERCROWDED VS DISPERSED GARDEN) ---
+    var m3CrowdedSeedlings = [], m3DispersedSeedlings = [], m3SunShafts = [];
+    var m3PlaqueCtx = null, m3PlaqueTex = null;
+    var m3CrowdLabelMesh = null, m3DispLabelMesh = null;
+
+    // --- MODE 4 REFS (DICHOTOMOUS KEY TURNTABLE) ---
+    var m4Turntable = null;
+    var m4SpecimenGroups = [];
+    var m4RingMat = null;
+    var m4PlaqueCtx = null, m4PlaqueTex = null;
+
+    // Smooth Camera Transition State
+    var camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0
+    };
+
+    // Built-in Pointer-Capture Orbit Fallback (if CDN OrbitControls fails)
+    var fallbackOrbit = {
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.42,
+      phi: 1.08,
+      radius: 7.2,
+      target: new THREE.Vector3(0, 1.4, 0)
+    };
+
+    function getCameraPreset(view) {
+      if (state.chamber === 1) {
+        if (view === 'side') return { pos: [0, 2.0, 7.2], target: [0, 1.45, 0] };
+        if (view === 'top')  return { pos: [0, 7.8, 1.3], target: [0, 1.2, 0] };
+        return { pos: [2.5, 3.1, 6.4], target: [0, 1.4, 0] };
+      }
+      if (state.chamber === 2) {
+        if (view === 'side') return { pos: [0, 2.1, 7.0], target: [0, 1.4, 0] };
+        if (view === 'top')  return { pos: [0, 7.6, 1.3], target: [0, 1.2, 0] };
+        return { pos: [2.6, 3.15, 6.2], target: [0, 1.35, 0] };
+      }
+      if (state.chamber === 3) {
+        if (state.m3FocusMode === 'crowded' && view === '3d') {
+          return { pos: [-1.8, 2.55, 4.9], target: [-2.1, 1.15, 0] };
+        }
+        if (state.m3FocusMode === 'dispersed' && view === '3d') {
+          return { pos: [2.4, 2.55, 4.9], target: [2.1, 1.15, 0] };
+        }
+        if (view === 'side') return { pos: [0, 2.15, 7.6], target: [0, 1.3, 0] };
+        if (view === 'top')  return { pos: [0, 8.2, 1.5], target: [0, 1.1, 0] };
+        return { pos: [1.8, 3.65, 7.2], target: [0, 1.3, 0] };
+      }
+      // Chamber 4: Dichotomous Key Turntable
+      if (view === 'side') return { pos: [0, 1.9, 5.2], target: [0, 1.55, 0] };
+      if (view === 'top')  return { pos: [0, 6.0, 1.1], target: [0, 1.4, 0] };
+      return { pos: [2.1, 2.55, 4.65], target: [0, 1.55, 0] };
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera) return;
+      var offset = new THREE.Vector3().subVectors(camera.position, fallbackOrbit.target);
+      var r = offset.length();
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(2.6, Math.min(15.0, r));
+      var cosPhi = Math.max(-1, Math.min(1, offset.y / r));
+      fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, Math.acos(cosPhi)));
+      fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+    }
+
+    function moveCameraTo(view) {
+      if (!camera) return;
+      var preset = getCameraPreset(view);
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      if (controls) {
+        camAnim.startTarget.copy(controls.target);
+      } else {
+        camAnim.startTarget.copy(fallbackOrbit.target);
+      }
+      camAnim.endTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    }
+
+    function applyFallbackCamera() {
+      if (!camera) return;
+      var sp = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + fallbackOrbit.radius * sp * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + fallbackOrbit.radius * sp * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function attachPointerCaptureFallback(domEl) {
+      syncFallbackOrbitFromCamera();
+      function releaseDrag() {
+        if (fallbackOrbit.pointerId !== null && domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      }
+
+      domEl.addEventListener('pointerdown', function (e) {
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.008));
+        applyFallbackCamera();
+      });
+
+      domEl.addEventListener('pointerup', releaseDrag);
+      domEl.addEventListener('pointercancel', releaseDrag);
+      domEl.addEventListener('lostpointercapture', releaseDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.radius = Math.max(2.6, Math.min(15.0, fallbackOrbit.radius + e.deltaY * 0.005));
+        applyFallbackCamera();
+      }, { passive: false });
+    }
+
+    /* Clean Three.js Resource Disposal */
+    function disposeMaterial(mat) {
+      if (!mat) return;
+      if (mat.map && mat.map.dispose) mat.map.dispose();
+      if (mat.dispose) mat.dispose();
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse(function (child) {
+        if (child.geometry && child.geometry.dispose) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var i = 0; i < child.material.length; i++) disposeMaterial(child.material[i]);
+          } else {
+            disposeMaterial(child.material);
+          }
+        }
+      });
+    }
+
+    function disposeScene() {
+      stopSpeech();
+      if (animFrameId !== null) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (resizeObserver) {
+        try { resizeObserver.disconnect(); } catch (e) {}
+      }
+      window.removeEventListener('resize', handleResize);
+      if (controls && controls.dispose) controls.dispose();
+      if (scene) disposeObject(scene);
+      if (renderer && renderer.dispose) renderer.dispose();
+    }
+
+    /* Clamped 3D Bench Plaque Drawing Helper (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function drawClampedPlaque(ctx, tex, borderHex, line1, line1Color, line1Size, line2, line2Color, line2Size) {
+      if (!ctx || !tex) return;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = borderHex || '#10b981';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 144);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = line1Color || '#6ee7b7';
+      ctx.font = 'bold ' + (line1Size || 32) + 'px Inter, sans-serif';
+      ctx.fillText(line1, 256, 74, 464);
+
+      ctx.fillStyle = line2Color || '#e2e8f0';
+      ctx.font = 'bold ' + (line2Size || 22) + 'px Inter, sans-serif';
+      ctx.fillText(line2, 256, 124, 464);
+
+      tex.needsUpdate = true;
+    }
+
+    function makePlaqueAssembly(parentGroup, x, y, z, width) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      var tex = new THREE.CanvasTexture(canvas);
+
+      var w = width || 2.85;
+      var h = w * 0.27;
+      var box = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h + 0.1, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 })
+      );
+      box.position.set(x, y, z);
+      box.rotation.x = -0.38;
+      box.castShadow = true;
+      parentGroup.add(box);
+
+      var face = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.16, h),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      face.position.set(x, y + 0.03, z + 0.09);
+      face.rotation.x = -0.38;
+      parentGroup.add(face);
+
+      return { canvas: canvas, ctx: ctx, tex: tex };
+    }
+
+    /* Clamped Mini Label Plate (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function makeMiniLabelMesh(textLine1, textLine2, bgHex, accentHex, planeW, planeH) {
+      var c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 112;
+      var ctx = c.getContext('2d');
+
+      function redraw(l1, l2, borderCol) {
+        ctx.fillStyle = bgHex || '#0f172a';
+        ctx.fillRect(0, 0, 256, 112);
+        ctx.strokeStyle = borderCol || accentHex || '#34d399';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 246, 102);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillText(l1, 128, 48, 232);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText(l2, 128, 86, 232);
+      }
+
+      redraw(textLine1, textLine2, accentHex);
+      var tex = new THREE.CanvasTexture(c);
+      var mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(planeW || 1.45, planeH || 0.62),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      mesh.userData = { redraw: redraw, tex: tex };
+      return mesh;
+    }
+
+    /* =========================================================================
+       REUSABLE BOTANICAL 3D SPECIMEN BUILDERS (SEPARATE MATERIALS EVERY TIME!)
+       ========================================================================= */
+    function createSamaraWingShape() {
+      var s = new THREE.Shape();
+      s.moveTo(0, 0);
+      s.bezierCurveTo(0.28, 0.24, 0.92, 0.34, 1.38, 0.14);
+      s.bezierCurveTo(1.52, 0.04, 1.45, -0.18, 1.10, -0.22);
+      s.bezierCurveTo(0.65, -0.26, 0.25, -0.14, 0, 0);
+      return s;
+    }
+
+    function buildMapleSamaraMesh(scaleVal, wingMatOverride, nutMatOverride) {
+      var g = new THREE.Group();
+      var wingMat = wingMatOverride || new THREE.MeshStandardMaterial({
+        color: 0xd9a05b, emissive: 0x78350f, emissiveIntensity: 0.12,
+        roughness: 0.55, side: THREE.DoubleSide
+      });
+      var nutMat = nutMatOverride || new THREE.MeshStandardMaterial({
+        color: 0x92400e, emissive: 0x451a03, emissiveIntensity: 0.10, roughness: 0.48
+      });
+
+      var wingGeo = new THREE.ExtrudeGeometry(createSamaraWingShape(), {
+        depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2
+      });
+
+      for (var side = -1; side <= 1; side += 2) {
+        var half = new THREE.Group();
+        var nut = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), nutMat);
+        nut.scale.set(1.15, 0.85, 0.72);
+        nut.position.set(side * 0.14, 0, 0);
+        nut.castShadow = true;
+        half.add(nut);
+
+        var wing = new THREE.Mesh(wingGeo, wingMat);
+        wing.position.set(side * 0.14, 0.02, -0.015);
+        if (side < 0) wing.scale.x = -1;
+        wing.rotation.z = side * 0.24;
+        wing.rotation.x = side * 0.16;
+        wing.castShadow = true;
+        half.add(wing);
+
+        // Leading edge vein ridge
+        var vein = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.012, 1.32, 8), nutMat);
+        vein.rotation.z = Math.PI / 2 - side * 0.12;
+        vein.position.set(side * 0.80, 0.22, 0.01);
+        half.add(vein);
+
+        g.add(half);
+      }
+
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.34, 8), nutMat);
+      stem.position.set(0, 0.19, 0);
+      g.add(stem);
+
+      var sc = scaleVal || 1.0;
+      g.scale.set(sc, sc, sc);
+      return g;
+    }
+
+    function buildDandelionSeedMesh(scaleVal, pappusMatOverride) {
+      var g = new THREE.Group();
+      var seedMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.52 });
+      var stalkMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.45 });
+      var pappusMat = pappusMatOverride || new THREE.MeshStandardMaterial({
+        color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.16, roughness: 0.35
+      });
+
+      var achene = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 12), seedMat);
+      achene.rotation.x = Math.PI;
+      achene.position.y = -0.45;
+      achene.castShadow = true;
+      g.add(achene);
+
+      var beak = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.86, 8), stalkMat);
+      beak.position.y = 0.08;
+      g.add(beak);
+
+      var crown = new THREE.Group();
+      crown.position.y = 0.50;
+      g.add(crown);
+
+      var hub = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), pappusMat);
+      crown.add(hub);
+
+      // 20 silky radiating parachute filaments
+      for (var i = 0; i < 20; i++) {
+        var ang = (i / 20) * Math.PI * 2;
+        var ringTilt = (i % 2 === 0) ? 0.52 : 0.92;
+        var fil = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 0.72, 6), pappusMat);
+        fil.position.set(
+          Math.cos(ang) * Math.sin(ringTilt) * 0.34,
+          Math.cos(ringTilt) * 0.34,
+          Math.sin(ang) * Math.sin(ringTilt) * 0.34
+        );
+        fil.rotation.z = -Math.cos(ang) * ringTilt;
+        fil.rotation.x = Math.sin(ang) * ringTilt;
+        crown.add(fil);
+
+        var tipFluff = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), pappusMat);
+        tipFluff.position.set(
+          Math.cos(ang) * Math.sin(ringTilt) * 0.68,
+          Math.cos(ringTilt) * 0.68,
+          Math.sin(ang) * Math.sin(ringTilt) * 0.68
+        );
+        crown.add(tipFluff);
+      }
+
+      var sc = scaleVal || 1.0;
+      g.scale.set(sc, sc, sc);
+      return g;
+    }
+
+    function buildCoconutCutawayAssembly(scaleVal, outerMatOverride, spongyMatOverride) {
+      var root = new THREE.Group();
+      var outerMat = outerMatOverride || new THREE.MeshStandardMaterial({
+        color: 0x65a30d, emissive: 0x1a2e05, emissiveIntensity: 0.12, roughness: 0.42
+      });
+      var spongyMat = spongyMatOverride || new THREE.MeshStandardMaterial({
+        color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.16, roughness: 0.85
+      });
+      var shellMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.55 });
+      var meatMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 });
+      var airMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.55,
+        transparent: true, opacity: 0.88, roughness: 0.18
+      });
+
+      // Back half (stationary cutaway exposing thick fibrous spongy air-filled husk!)
+      var backHalf = new THREE.Group();
+      root.add(backHalf);
+
+      // Clip via hemisphere rotated to back (-Z)
+      var backHemiOuter = new THREE.Mesh(
+        new THREE.SphereGeometry(0.92, 24, 18, Math.PI, Math.PI),
+        outerMat
+      );
+      backHemiOuter.scale.set(1.12, 0.94, 0.94);
+      backHemiOuter.castShadow = true;
+      backHalf.add(backHemiOuter);
+
+      // Thick fibrous SPONGY cross-section disc on Z=0 plane!
+      var spongyDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.06, 28), spongyMat);
+      spongyDisc.rotation.x = Math.PI / 2;
+      spongyDisc.scale.set(1.10, 1, 0.92);
+      backHalf.add(spongyDisc);
+
+      // Inner hard brown seed shell & white flesh ring
+      var innerShell = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 24), shellMat);
+      innerShell.rotation.x = Math.PI / 2;
+      innerShell.position.z = 0.02;
+      backHalf.add(innerShell);
+
+      var innerMeat = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.10, 24), meatMat);
+      innerMeat.rotation.x = Math.PI / 2;
+      innerMeat.position.z = 0.03;
+      backHalf.add(innerMeat);
+
+      var waterCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.11, 20),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15 })
+      );
+      waterCore.rotation.x = Math.PI / 2;
+      waterCore.position.z = 0.035;
+      backHalf.add(waterCore);
+
+      // 16 glowing blue air-pocket bubbles embedded in the thick fibrous SPONGY husk ring!
+      var bubbles = [];
+      for (var b = 0; b < 16; b++) {
+        var ang = (b / 16) * Math.PI * 2;
+        var rad = (b % 2 === 0) ? 0.68 : 0.74;
+        var bub = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), airMat);
+        bub.position.set(Math.cos(ang) * rad * 1.08, Math.sin(ang) * rad * 0.92, 0.06);
+        backHalf.add(bub);
+        bubbles.push(bub);
+      }
+
+      // Front removable half (slides cleanly open when Cutaway button is toggled!)
+      var frontHalf = new THREE.Group();
+      root.add(frontHalf);
+      var frontHemiOuter = new THREE.Mesh(
+        new THREE.SphereGeometry(0.92, 24, 18, 0, Math.PI),
+        outerMat
+      );
+      frontHemiOuter.scale.set(1.12, 0.94, 0.94);
+      frontHemiOuter.castShadow = true;
+      frontHalf.add(frontHemiOuter);
+
+      // Inner fibrous face on the moving front half too
+      var frontSpongy = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.04, 24), spongyMat);
+      frontSpongy.rotation.x = Math.PI / 2;
+      frontSpongy.scale.set(1.10, 1, 0.92);
+      frontSpongy.position.z = -0.01;
+      frontHalf.add(frontSpongy);
+
+      var sc = scaleVal || 1.0;
+      root.scale.set(sc, sc, sc);
+      return { root: root, frontHalf: frontHalf, bubbles: bubbles };
+    }
+
+    function buildLotusPodMesh(scaleVal, podMatOverride) {
+      var g = new THREE.Group();
+      var podMat = podMatOverride || new THREE.MeshStandardMaterial({
+        color: 0x65a30d, emissive: 0x14532d, emissiveIntensity: 0.12, roughness: 0.72
+      });
+      var holeMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.9 });
+      var seedMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.35 });
+
+      var cone = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.16, 0.72, 20), podMat);
+      cone.position.y = 0.25;
+      cone.castShadow = true;
+      g.add(cone);
+
+      var topRim = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.66, 0.12, 20), podMat);
+      topRim.position.y = 0.60;
+      g.add(topRim);
+
+      // 7 spongy seed sockets with dark oval seeds peeking out
+      var offsets = [[0, 0]];
+      for (var i = 0; i < 6; i++) {
+        var a = (i / 6) * Math.PI * 2;
+        offsets.push([Math.cos(a) * 0.38, Math.sin(a) * 0.38]);
+      }
+      for (var j = 0; j < offsets.length; j++) {
+        var sock = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.06, 12), holeMat);
+        sock.position.set(offsets[j][0], 0.66, offsets[j][1]);
+        g.add(sock);
+        var sd = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), seedMat);
+        sd.scale.set(1, 1.25, 1);
+        sd.position.set(offsets[j][0], 0.71, offsets[j][1]);
+        g.add(sd);
+      }
+
+      var sc = scaleVal || 1.0;
+      g.scale.set(sc, sc, sc);
+      return g;
+    }
+
+    function buildBurdockBurrMesh(scaleVal) {
+      var g = new THREE.Group();
+      var bodyMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.82 });
+      var hookMat = new THREE.MeshStandardMaterial({
+        color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.18, roughness: 0.45
+      });
+
+      var core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 1), bodyMat);
+      core.castShadow = true;
+      g.add(core);
+
+      // 26 tiny outward spikes ending in distinct curved hooks!
+      var goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (var i = 0; i < 26; i++) {
+        var y = 1 - (i / 25) * 2;
+        var radius = Math.sqrt(Math.max(0, 1 - y * y));
+        var theta = goldenAngle * i;
+        var dir = new THREE.Vector3(Math.cos(theta) * radius, y, Math.sin(theta) * radius).normalize();
+
+        var hookUnit = new THREE.Group();
+        var spine = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.30, 6), hookMat);
+        spine.position.y = 0.14;
+        hookUnit.add(spine);
+
+        var crook = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.017, 6, 10, Math.PI * 1.15), hookMat);
+        crook.position.set(0.045, 0.28, 0);
+        crook.rotation.z = 0.25;
+        hookUnit.add(crook);
+
+        hookUnit.position.copy(dir).multiplyScalar(0.42);
+        hookUnit.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        g.add(hookUnit);
+      }
+
+      var sc = scaleVal || 1.0;
+      g.scale.set(sc, sc, sc);
+      return g;
+    }
+
+    function buildPeaPodValveMesh(sideSign, mat) {
+      var g = new THREE.Group();
+      var pts = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(sideSign * 0.16, -0.38, 0.08),
+        new THREE.Vector3(sideSign * 0.20, -0.88, 0.05),
+        new THREE.Vector3(sideSign * 0.12, -1.35, 0),
+        new THREE.Vector3(0, -1.62, 0)
+      ];
+      var curve = new THREE.CatmullRomCurve3(pts);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.19, 10, false), mat);
+      tube.scale.set(0.65, 1, 1.08);
+      tube.castShadow = true;
+      g.add(tube);
+      return g;
+    }
+
+    /* =========================================================================
+       6. BUILD CHAMBER 1: 3D WIND & WATER DISPERSAL TUNNEL (5Be.02)
+       ========================================================================= */
+    function buildChamber1() {
+      groupM1 = new THREE.Group();
+      scene.add(groupM1);
+
+      // Strictly separate highlightable materials!
+      m1Mats = {
+        mapleWing: new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x713f12, emissiveIntensity: 0.12, roughness: 0.48, side: THREE.DoubleSide }),
+        mapleNut: new THREE.MeshStandardMaterial({ color: 0x92400e, emissive: 0x451a03, emissiveIntensity: 0.10, roughness: 0.45 }),
+        dandelion: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x0284c7, emissiveIntensity: 0.18, roughness: 0.30 }),
+        cocoOuter: new THREE.MeshStandardMaterial({ color: 0x65a30d, emissive: 0x1a2e05, emissiveIntensity: 0.12, roughness: 0.42 }),
+        cocoSpongy: new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.18, roughness: 0.86 }),
+        lotusPod: new THREE.MeshStandardMaterial({ color: 0x4d7c0f, emissive: 0x14532d, emissiveIntensity: 0.12, roughness: 0.72 })
+      };
+
+      // --- SUB-SCENE A: 3D WIND TUNNEL ---
+      m1WindGroup = new THREE.Group();
+      groupM1.add(m1WindGroup);
+
+      // Sleek Wind Tunnel Arch Frame & Fan Intake
+      var frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.35 });
+      var glassMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.20, roughness: 0.12, side: THREE.DoubleSide
+      });
+
+      var tunnelBase = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.24, 3.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 }));
+      tunnelBase.position.set(0, 0.12, 0);
+      tunnelBase.receiveShadow = true;
+      m1WindGroup.add(tunnelBase);
+
+      var fanRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.14, 14, 32), frameMat);
+      fanRing.position.set(-3.35, 1.75, 0);
+      fanRing.rotation.y = Math.PI / 2;
+      m1WindGroup.add(fanRing);
+
+      // Tunnel glass top & back backdrop
+      var backGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.8), glassMat);
+      backGlass.position.set(0, 1.7, -1.62);
+      m1WindGroup.add(backGlass);
+
+      // 6 Animated 3D Wind Breeze Ribbons
+      var ribbonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
+      for (var r = 0; r < 6; r++) {
+        var rCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-1.3, 0, 0),
+          new THREE.Vector3(-0.4, 0.16, 0.08),
+          new THREE.Vector3(0.4, -0.14, -0.06),
+          new THREE.Vector3(1.3, 0.08, 0)
+        ]);
+        var rib = new THREE.Mesh(new THREE.TubeGeometry(rCurve, 18, 0.032, 6, false), ribbonMat);
+        rib.userData = {
+          baseY: 0.78 + (r % 3) * 0.82,
+          baseZ: (r < 3 ? -0.78 : 0.72),
+          phase: r * 1.15
+        };
+        m1WindGroup.add(rib);
+        m1WindRibbons.push(rib);
+      }
+
+      // 18 Air Flow Motes
+      var moteMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.65 });
+      for (var m = 0; m < 18; m++) {
+        var mote = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), moteMat);
+        mote.userData = {
+          y: 0.65 + (m % 5) * 0.48,
+          z: ((m % 3) - 1) * 0.92,
+          phase: (m / 18) * 6.4
+        };
+        m1WindGroup.add(mote);
+        m1AirMotes.push(mote);
+      }
+
+      // Spinning Maple Helicopter Samara + Drifting Dandelion Parachute
+      m1MapleGroup = buildMapleSamaraMesh(1.05, m1Mats.mapleWing, m1Mats.mapleNut);
+      m1MapleGroup.position.set(-0.7, 2.05, 0.42);
+      m1WindGroup.add(m1MapleGroup);
+
+      m1DandelionGroup = buildDandelionSeedMesh(0.95, m1Mats.dandelion);
+      m1DandelionGroup.position.set(1.2, 1.95, -0.38);
+      m1WindGroup.add(m1DandelionGroup);
+
+      // --- SUB-SCENE B: 3D WATER RIVER CHANNEL ---
+      m1WaterGroup = new THREE.Group();
+      m1WaterGroup.visible = false;
+      groupM1.add(m1WaterGroup);
+
+      // Mossy Riverbanks
+      var bankMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.85 });
+      var sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 });
+      var bankBack = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.65, 1.15), bankMat);
+      bankBack.position.set(0, 0.32, -1.78);
+      bankBack.receiveShadow = true;
+      m1WaterGroup.add(bankBack);
+
+      var bankFront = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 0.72), sandMat);
+      bankFront.position.set(0, 0.21, 1.68);
+      bankFront.receiveShadow = true;
+      m1WaterGroup.add(bankFront);
+
+      // Riverbed & Translucent Rippling Water Surface
+      var riverBed = new THREE.Mesh(
+        new THREE.BoxGeometry(7.1, 0.16, 2.55),
+        new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.85 })
+      );
+      riverBed.position.set(0, 0.08, 0.05);
+      m1WaterGroup.add(riverBed);
+
+      var waterBody = new THREE.Mesh(
+        new THREE.BoxGeometry(7.1, 0.54, 2.52),
+        new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9, transparent: true, opacity: 0.52, roughness: 0.16, metalness: 0.15
+        })
+      );
+      waterBody.position.set(0, 0.44, 0.05);
+      m1WaterGroup.add(waterBody);
+
+      // Animated Whitewater Current Ripples
+      var waveMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 });
+      for (var w = 0; w < 10; w++) {
+        var wave = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.03, 0.10), waveMat);
+        wave.userData = { z: -0.95 + (w % 5) * 0.48, phase: (w / 10) * 6.8 };
+        wave.position.set(0, 0.72, wave.userData.z);
+        m1WaterGroup.add(wave);
+        m1WaterWaves.push(wave);
+      }
+
+      // Buoyant Coconut with Cutaway Spongy Air-Pocket Viewer
+      var cocoBuilt = buildCoconutCutawayAssembly(0.95, m1Mats.cocoOuter, m1Mats.cocoSpongy);
+      m1CoconutGroup = cocoBuilt.root;
+      m1CocoFrontHalf = cocoBuilt.frontHalf;
+      m1CocoAirBubbles = cocoBuilt.bubbles;
+      m1CoconutGroup.position.set(-0.95, 1.15, 0.10);
+      m1WaterGroup.add(m1CoconutGroup);
+
+      // Buoyant Lotus Seed Pod
+      m1LotusGroup = buildLotusPodMesh(0.92, m1Mats.lotusPod);
+      m1LotusGroup.position.set(1.55, 0.86, -0.08);
+      m1WaterGroup.add(m1LotusGroup);
+
+      // Floating Lily Pad Accent
+      var pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.52, 0.52, 0.04, 18, 1, false, 0.3, Math.PI * 1.82),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 })
+      );
+      pad.position.set(2.55, 0.74, -0.68);
+      m1WaterGroup.add(pad);
+
+      // Front Bench Plaque
+      var pl1 = makePlaqueAssembly(groupM1, 0, 0.42, 3.05, 3.2);
+      m1PlaqueCtx = pl1.ctx;
+      m1PlaqueTex = pl1.tex;
+    }
+
+    function updateM1Plaque() {
+      if (!m1PlaqueCtx || !m1PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m1PlaqueCtx, m1PlaqueTex, '#f59e0b', 'SPECIMEN SCAN ACTIVE', '#fde68a', 28, 'Inspect 3D Seed Adaptations', '#cbd5e1', 21);
+        return;
+      }
+      if (state.m1Sub === 'wind') {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#0ea5e9',
+          'WIND TUNNEL • ' + state.m1WindSpeed.toFixed(1) + ' m/s', '#7dd3fc', 30,
+          'Spinning Wings & Silky Parachute', '#e2e8f0', 21
+        );
+      } else {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#06b6d4',
+          state.m1Cutaway ? 'CUTAWAY: SPONGY AIR HUSK' : 'WATER RIVER CHANNEL', '#67e8f9', 28,
+          'Waterproof Skin + Buoyant Air Pockets', '#e2e8f0', 20
+        );
+      }
+    }
+
+    function syncM1Visuals() {
+      if (!groupM1) return;
+      if (m1WindGroup) m1WindGroup.visible = (state.m1Sub === 'wind');
+      if (m1WaterGroup) m1WaterGroup.visible = (state.m1Sub === 'water');
+
+      // Separate material emissive focus
+      if (m1Mats.mapleWing) {
+        var fM = !state.challengeActive && state.m1Sub === 'wind' && state.m1Focus === 'maple';
+        var fD = !state.challengeActive && state.m1Sub === 'wind' && state.m1Focus === 'dandelion';
+        var fC = !state.challengeActive && state.m1Sub === 'water' && state.m1Focus === 'coconut';
+        var fL = !state.challengeActive && state.m1Sub === 'water' && state.m1Focus === 'lotus';
+        m1Mats.mapleWing.emissiveIntensity = fM ? 0.36 : 0.10;
+        m1Mats.dandelion.emissiveIntensity = fD ? 0.42 : 0.14;
+        m1Mats.cocoSpongy.emissiveIntensity = (fC || state.m1Cutaway) ? 0.40 : 0.14;
+        m1Mats.lotusPod.emissiveIntensity = fL ? 0.38 : 0.10;
+      }
+      updateStageSky();
+      updateM1Plaque();
+    }
+
+    /* =========================================================================
+       7. BUILD CHAMBER 2: 3D ANIMAL & EXPLOSION LAUNCH BENCH (5Be.02)
+       ========================================================================= */
+    function buildWoodlandFox() {
+      var fox = new THREE.Group();
+      var furMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.78 });
+      var bellyMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 });
+      var darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+
+      var body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.56, 0.54), furMat);
+      body.position.set(0, 0.62, 0);
+      body.castShadow = true;
+      fox.add(body);
+
+      var head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.42, 0.44), furMat);
+      head.position.set(0.68, 0.90, 0);
+      head.castShadow = true;
+      fox.add(head);
+
+      var snout = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 8), bellyMat);
+      snout.rotation.z = -Math.PI / 2;
+      snout.position.set(1.04, 0.84, 0);
+      fox.add(snout);
+
+      var nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkMat);
+      nose.position.set(1.22, 0.84, 0);
+      fox.add(nose);
+
+      // Pointy ears & bushy tail
+      for (var e = -1; e <= 1; e += 2) {
+        var ear = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.24, 6), furMat);
+        ear.position.set(0.64, 1.22, e * 0.15);
+        fox.add(ear);
+      }
+      var tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.88, 10), furMat);
+      tail.rotation.z = 1.15;
+      tail.position.set(-0.85, 0.78, 0);
+      fox.add(tail);
+
+      var tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bellyMat);
+      tailTip.position.set(-1.18, 0.92, 0);
+      fox.add(tailTip);
+
+      // 4 legs
+      var legCoords = [[0.38, -0.18], [0.38, 0.18], [-0.38, -0.18], [-0.38, 0.18]];
+      for (var l = 0; l < legCoords.length; l++) {
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.42, 8), darkMat);
+        leg.position.set(legCoords[l][0], 0.21, legCoords[l][1]);
+        fox.add(leg);
+      }
+
+      // 3 Hidden Burrs that become visible latched onto the fox's furry back after brushing the plant!
+      m2FoxBurrs = [];
+      var burrPos = [[-0.12, 0.96, 0.18], [0.18, 0.94, -0.16], [-0.36, 0.88, 0.12]];
+      for (var b = 0; b < burrPos.length; b++) {
+        var fb = buildBurdockBurrMesh(0.28);
+        fb.position.set(burrPos[b][0], burrPos[b][1], burrPos[b][2]);
+        fb.visible = false;
+        fox.add(fb);
+        m2FoxBurrs.push(fb);
+      }
+      return fox;
+    }
+
+    function buildWoodlandBird() {
+      var bird = new THREE.Group();
+      var bodyMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42 });
+      var breastMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+      var wingMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.48 });
+      var beakMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+
+      var body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), bodyMat);
+      body.scale.set(1.35, 0.95, 0.95);
+      bird.add(body);
+
+      var breast = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), breastMat);
+      breast.position.set(0.14, -0.05, 0);
+      bird.add(breast);
+
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), bodyMat);
+      head.position.set(0.34, 0.18, 0);
+      bird.add(head);
+
+      var beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 8), beakMat);
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.set(0.56, 0.16, 0);
+      bird.add(beak);
+
+      var wingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.58), wingMat);
+      wingL.position.set(-0.04, 0.10, -0.36);
+      bird.add(wingL);
+      var wingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.58), wingMat);
+      wingR.position.set(-0.04, 0.10, 0.36);
+      bird.add(wingR);
+
+      m2CarriedBerry = new THREE.Mesh(
+        new THREE.SphereGeometry(0.10, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.25 })
+      );
+      m2CarriedBerry.position.set(0.62, 0.12, 0);
+      m2CarriedBerry.visible = false;
+      bird.add(m2CarriedBerry);
+
+      bird.userData = { wingL: wingL, wingR: wingR };
+      return bird;
+    }
+
+    function buildChamber2() {
+      groupM2 = new THREE.Group();
+      scene.add(groupM2);
+
+      // Shared Meadow Floor Base
+      var meadow = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.6, 4.75, 0.22, 40),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.88 })
+      );
+      meadow.position.y = 0.11;
+      meadow.receiveShadow = true;
+      groupM2.add(meadow);
+
+      // --- SUB-SCENE A: ANIMAL HOOKS (BURDOCK BURR + FURRY WOODLAND FOX) ---
+      m2HooksGroup = new THREE.Group();
+      groupM2.add(m2HooksGroup);
+
+      var stemMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+      var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.95, 10), stemMat);
+      stalk.position.set(-0.25, 1.05, -0.62);
+      stalk.castShadow = true;
+      m2HooksGroup.add(stalk);
+
+      // Hero magnified burr at top + 2 lower meadow burrs that brush onto the fox
+      var heroBurr = buildBurdockBurrMesh(0.98);
+      heroBurr.position.set(-0.25, 2.25, -0.62);
+      m2HooksGroup.add(heroBurr);
+
+      m2PlantBurrs = [];
+      var lowerBurrPos = [[-0.08, 1.05, -0.18], [-0.45, 0.98, -0.22], [-0.20, 1.25, -0.35]];
+      for (var pb = 0; pb < lowerBurrPos.length; pb++) {
+        var bMesh = buildBurdockBurrMesh(0.32);
+        bMesh.position.set(lowerBurrPos[pb][0], lowerBurrPos[pb][1], lowerBurrPos[pb][2]);
+        m2HooksGroup.add(bMesh);
+        m2PlantBurrs.push(bMesh);
+      }
+
+      // Woodland dirt path + Fox
+      var pathMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 0.05, 1.25),
+        new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.92 })
+      );
+      pathMesh.position.set(0, 0.23, 0.45);
+      m2HooksGroup.add(pathMesh);
+
+      m2FoxGroup = buildWoodlandFox();
+      m2FoxGroup.position.set(-2.55, 0.24, 0.45);
+      m2HooksGroup.add(m2FoxGroup);
+
+      // --- SUB-SCENE B: ANIMAL FRUIT (SWEET MANGO / BERRIES + WOODLAND BIRD) ---
+      m2FruitGroup = new THREE.Group();
+      m2FruitGroup.visible = false;
+      groupM2.add(m2FruitGroup);
+
+      var trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.28, 1.75, 12),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
+      );
+      trunk.position.set(-1.75, 1.05, -0.2);
+      trunk.castShadow = true;
+      m2FruitGroup.add(trunk);
+
+      var canopy = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.18, 1),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 })
+      );
+      canopy.position.set(-1.75, 2.25, -0.2);
+      canopy.castShadow = true;
+      m2FruitGroup.add(canopy);
+
+      // Bright sweet berries + hanging golden mango
+      var berryMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.22, roughness: 0.22 });
+      var mangoMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.18, roughness: 0.28 });
+
+      var mango = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mangoMat);
+      mango.scale.set(0.85, 1.28, 0.85);
+      mango.position.set(-1.05, 1.75, 0.48);
+      m2FruitGroup.add(mango);
+
+      m2BushBerries = [];
+      var bCoords = [[-1.15, 2.38, 0.62], [-1.52, 2.65, 0.72], [-2.18, 2.25, 0.65], [-0.95, 2.15, -0.15]];
+      for (var bi = 0; bi < bCoords.length; bi++) {
+        var bm = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), berryMat);
+        bm.position.set(bCoords[bi][0], bCoords[bi][1], bCoords[bi][2]);
+        m2FruitGroup.add(bm);
+        m2BushBerries.push(bm);
+      }
+
+      // Distant Fresh Soil Patch on Right (+X) where seed gets dispersed!
+      var soilPatch = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.85, 0.95, 0.12, 20),
+        new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.92 })
+      );
+      soilPatch.position.set(2.15, 0.24, 0.15);
+      m2FruitGroup.add(soilPatch);
+
+      m2DroppedSeed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.35 })
+      );
+      m2DroppedSeed.scale.set(1.2, 0.8, 0.9);
+      m2DroppedSeed.position.set(2.15, 0.36, 0.15);
+      m2DroppedSeed.visible = false;
+      m2FruitGroup.add(m2DroppedSeed);
+
+      m2BirdGroup = buildWoodlandBird();
+      m2BirdGroup.position.set(-2.9, 3.05, 0.45);
+      m2FruitGroup.add(m2BirdGroup);
+
+      // --- SUB-SCENE C: EXPLOSION DRYING PEA / BALSAM POD ---
+      m2ExplodeGroup = new THREE.Group();
+      m2ExplodeGroup.visible = false;
+      groupM2.add(m2ExplodeGroup);
+
+      // Stalk & Leaves supporting the drying pod
+      var podStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.55, 10), stemMat);
+      podStalk.position.set(0, 1.4, -0.45);
+      podStalk.castShadow = true;
+      m2ExplodeGroup.add(podStalk);
+
+      var branch = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.85, 8), stemMat);
+      branch.rotation.x = Math.PI / 2.6;
+      branch.position.set(0, 2.58, -0.18);
+      m2ExplodeGroup.add(branch);
+
+      // Strictly separate Left & Right pod valve materials that transition from fresh green -> dry golden brown!
+      m2PodMatL = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.58 });
+      m2PodMatR = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.58 });
+
+      var podPivot = new THREE.Group();
+      podPivot.position.set(0, 2.72, 0.15);
+      m2ExplodeGroup.add(podPivot);
+
+      m2PodLeftValve = buildPeaPodValveMesh(-1, m2PodMatL);
+      m2PodRightValve = buildPeaPodValveMesh(1, m2PodMatR);
+      podPivot.add(m2PodLeftValve);
+      podPivot.add(m2PodRightValve);
+
+      // 6 Glossy 3D Pea Seeds that launch outwards along parabolic trajectories!
+      var peaMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x365314, emissiveIntensity: 0.20, roughness: 0.28 });
+      var ringMat = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide });
+      var launchVectors = [
+        { vx: -2.4, vy: 2.3, vz: 1.1 },
+        { vx: 2.5, vy: 2.5, vz: 0.9 },
+        { vx: -1.7, vy: 2.8, vz: -1.5 },
+        { vx: 1.9, vy: 2.6, vz: -1.4 },
+        { vx: -2.7, vy: 1.9, vz: -0.2 },
+        { vx: 2.8, vy: 2.1, vz: 0.3 }
+      ];
+
+      m2ExplodeSeeds = [];
+      m2LandingRings = [];
+      for (var ps = 0; ps < 6; ps++) {
+        var seedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), peaMat);
+        seedMesh.castShadow = true;
+        var restY = 2.42 - ps * 0.21;
+        seedMesh.position.set(0, restY, 0.15);
+        seedMesh.userData = {
+          restX: 0, restY: restY, restZ: 0.15,
+          vx: launchVectors[ps].vx, vy: launchVectors[ps].vy, vz: launchVectors[ps].vz
+        };
+        m2ExplodeGroup.add(seedMesh);
+        m2ExplodeSeeds.push(seedMesh);
+
+        var ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 18), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, 0.24, 0);
+        ring.visible = false;
+        m2ExplodeGroup.add(ring);
+        m2LandingRings.push(ring);
+      }
+
+      // Front Bench Plaque
+      var pl2 = makePlaqueAssembly(groupM2, 0, 0.42, 3.15, 3.3);
+      m2PlaqueCtx = pl2.ctx;
+      m2PlaqueTex = pl2.tex;
+    }
+
+    function updateM2Plaque() {
+      if (!m2PlaqueCtx || !m2PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m2PlaqueCtx, m2PlaqueTex, '#f59e0b', 'SPECIMEN SCAN ACTIVE', '#fde68a', 28, 'Observe 3D Dispersal Mechanism', '#cbd5e1', 21);
+        return;
+      }
+      if (state.m2Sub === 'hooks') {
+        drawClampedPlaque(m2PlaqueCtx, m2PlaqueTex, '#f59e0b', 'ANIMAL FUR DISPERSAL', '#fde68a', 29, 'Curved Burdock Hooks Latch Onto Fur', '#e2e8f0', 20);
+      } else if (state.m2Sub === 'fruit') {
+        drawClampedPlaque(m2PlaqueCtx, m2PlaqueTex, '#f43f5e', 'ANIMAL FRUIT DISPERSAL', '#fda4af', 29, 'Sweet Bright Fruit Eaten & Carried Away', '#e2e8f0', 20);
+      } else {
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#ea580c',
+          state.m2Exploded ? 'POD EXPLODED! SEEDS FLUNG!' : 'DRYING PEA POD • ' + state.m2Tension + '%', '#fdba74', 27,
+          'Tension Splits & Twists Pod Open', '#e2e8f0', 20
+        );
+      }
+    }
+
+    function syncM2Visuals() {
+      if (!groupM2) return;
+      if (m2HooksGroup) m2HooksGroup.visible = (state.m2Sub === 'hooks');
+      if (m2FruitGroup) m2FruitGroup.visible = (state.m2Sub === 'fruit');
+      if (m2ExplodeGroup) m2ExplodeGroup.visible = (state.m2Sub === 'explosion');
+
+      // Sync Hooks positions
+      if (m2FoxGroup) {
+        var hp = state.m2HooksProg;
+        m2FoxGroup.position.x = -2.55 + hp * 5.1;
+        var latched = hp >= 0.46;
+        for (var i = 0; i < m2PlantBurrs.length; i++) m2PlantBurrs[i].visible = !latched;
+        for (var j = 0; j < m2FoxBurrs.length; j++) m2FoxBurrs[j].visible = latched;
+      }
+
+      // Sync Fruit Bird positions
+      if (m2BirdGroup) {
+        var fp = state.m2FruitProg;
+        if (fp < 0.42) {
+          var t1 = fp / 0.42;
+          m2BirdGroup.position.set(-2.9 + t1 * 1.75, 3.05 - Math.sin(t1 * Math.PI) * 0.65, 0.45);
+          m2CarriedBerry.visible = false;
+          m2DroppedSeed.visible = false;
+          if (m2BushBerries[0]) m2BushBerries[0].visible = true;
+        } else if (fp < 0.85) {
+          var t2 = (fp - 0.42) / 0.43;
+          m2BirdGroup.position.set(-1.15 + t2 * 3.3, 2.45 + Math.sin(t2 * Math.PI) * 1.05, 0.45 - t2 * 0.3);
+          m2CarriedBerry.visible = true;
+          m2DroppedSeed.visible = false;
+          if (m2BushBerries[0]) m2BushBerries[0].visible = false;
+        } else {
+          var t3 = (fp - 0.85) / 0.15;
+          m2BirdGroup.position.set(2.15 + t3 * 1.1, 2.45 + t3 * 0.85, 0.15);
+          m2CarriedBerry.visible = false;
+          m2DroppedSeed.visible = true;
+          m2DroppedSeed.position.y = Math.max(0.36, 2.35 - t3 * 2.0);
+          if (m2BushBerries[0]) m2BushBerries[0].visible = false;
+        }
+      }
+
+      // Sync Explosion Pod colour (fresh green -> dry golden-brown) & valves
+      if (m2PodMatL && m2PodMatR) {
+        var dryF = state.m2Exploded ? 1 : (state.m2Tension / 100);
+        var greenCol = new THREE.Color(0x4ade80);
+        var dryCol = new THREE.Color(0xb45309);
+        var curCol = greenCol.clone().lerp(dryCol, dryF);
+        m2PodMatL.color.copy(curCol);
+        m2PodMatR.color.copy(curCol);
+
+        var openAmt = state.m2Exploded ? Math.min(1, state.m2ExplodeTime * 4.2) : (dryF * 0.14);
+        m2PodLeftValve.rotation.z = -openAmt * 1.35;
+        m2PodLeftValve.rotation.y = openAmt * 1.15;
+        m2PodRightValve.rotation.z = openAmt * 1.35;
+        m2PodRightValve.rotation.y = -openAmt * 1.15;
+      }
+
+      // Sync Exploding Seed Parabolic Arcs
+      for (var s = 0; s < m2ExplodeSeeds.length; s++) {
+        var sd = m2ExplodeSeeds[s];
+        var rg = m2LandingRings[s];
+        if (!state.m2Exploded) {
+          sd.position.set(sd.userData.restX, sd.userData.restY, sd.userData.restZ);
+          if (rg) rg.visible = false;
+        } else {
+          var t = Math.min(1.05, state.m2ExplodeTime);
+          var gAcc = 6.4;
+          var nx = sd.userData.restX + sd.userData.vx * t;
+          var ny = sd.userData.restY + sd.userData.vy * t - 0.5 * gAcc * t * t;
+          var nz = sd.userData.restZ + sd.userData.vz * t;
+          if (ny <= 0.34) {
+            // Compute exact landing time
+            var disc = sd.userData.vy * sd.userData.vy + 2 * gAcc * (sd.userData.restY - 0.34);
+            var tLand = (sd.userData.vy + Math.sqrt(Math.max(0, disc))) / gAcc;
+            nx = sd.userData.restX + sd.userData.vx * tLand;
+            nz = sd.userData.restZ + sd.userData.vz * tLand;
+            ny = 0.34;
+            if (rg) {
+              rg.visible = true;
+              rg.position.set(nx, 0.24, nz);
+            }
+          } else if (rg) {
+            rg.visible = false;
+          }
+          sd.position.set(nx, ny, nz);
+        }
+      }
+
+      updateM2Plaque();
+    }
+
+    /* =========================================================================
+       8. BUILD CHAMBER 3: 3D OVERCROWDED VS DISPERSED SEEDLINGS GARDEN (5Bp.03)
+       ========================================================================= */
+    function buildGardenSeedling(isHealthy) {
+      var g = new THREE.Group();
+      var stemColor = isHealthy ? 0x16a34a : 0xcbd5a1;
+      var leafColor = isHealthy ? 0x22c55e : 0xd9f99d;
+      var stemMat = new THREE.MeshStandardMaterial({ color: stemColor, roughness: 0.62 });
+      var leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.48 });
+
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(isHealthy ? 0.045 : 0.028, isHealthy ? 0.06 : 0.035, 1.0, 8), stemMat);
+      stem.position.y = 0.5;
+      stem.castShadow = true;
+      g.add(stem);
+
+      var leafCount = isHealthy ? 4 : 2;
+      for (var i = 0; i < leafCount; i++) {
+        var lf = new THREE.Mesh(new THREE.SphereGeometry(isHealthy ? 0.22 : 0.11, 10, 8), leafMat);
+        lf.scale.set(1.5, 0.24, 0.85);
+        var ang = (i / leafCount) * Math.PI * 2 + 0.4;
+        var yH = (i < 2) ? 0.96 : 0.68;
+        lf.position.set(Math.cos(ang) * (isHealthy ? 0.22 : 0.10), yH, Math.sin(ang) * (isHealthy ? 0.22 : 0.10));
+        lf.rotation.y = -ang;
+        lf.rotation.z = 0.28;
+        lf.castShadow = true;
+        g.add(lf);
+      }
+      return g;
+    }
+
+    function buildChamber3() {
+      groupM3 = new THREE.Group();
+      scene.add(groupM3);
+
+      // Left Soil Bed (Crowded) & Right Soil Bed (Dispersed)
+      var darkSoilMat = new THREE.MeshStandardMaterial({ color: 0x573b22, roughness: 0.94 });
+      var richSoilMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.90 });
+      var borderMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72 });
+
+      var leftBed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.42, 3.2), darkSoilMat);
+      leftBed.position.set(-2.05, 0.21, 0);
+      leftBed.receiveShadow = true;
+      groupM3.add(leftBed);
+
+      var rightBed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.42, 3.2), richSoilMat);
+      rightBed.position.set(2.05, 0.21, 0);
+      rightBed.receiveShadow = true;
+      groupM3.add(rightBed);
+
+      // Wooden Plot Divider Fence
+      var divider = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 3.35), borderMat);
+      divider.position.set(0, 0.28, 0);
+      groupM3.add(divider);
+
+      // --- LEFT PLOT: TALL SHADY PARENT TREE + 8 TINY CROWDED SEEDLINGS ---
+      var parentTrunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.34, 2.35, 14),
+        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.88 })
+      );
+      parentTrunk.position.set(-2.05, 1.48, -0.35);
+      parentTrunk.castShadow = true;
+      groupM3.add(parentTrunk);
+
+      var parentCanopy = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.65, 1),
+        new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.82 })
+      );
+      parentCanopy.scale.set(1.15, 0.78, 1.08);
+      parentCanopy.position.set(-2.05, 3.05, -0.25);
+      parentCanopy.castShadow = true;
+      groupM3.add(parentCanopy);
+
+      // Dark Shadow Zone Disc directly beneath the parent canopy
+      var shadeDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(1.42, 28),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.42 })
+      );
+      shadeDisc.rotation.x = -Math.PI / 2;
+      shadeDisc.position.set(-2.05, 0.43, -0.15);
+      groupM3.add(shadeDisc);
+
+      // 8 tightly squashed stunted pale seedlings around the parent trunk
+      m3CrowdedSeedlings = [];
+      for (var c = 0; c < 8; c++) {
+        var ang = (c / 8) * Math.PI * 2 + 0.3;
+        var rad = 0.52 + (c % 2) * 0.22;
+        var cs = buildGardenSeedling(false);
+        cs.position.set(-2.05 + Math.cos(ang) * rad, 0.42, -0.25 + Math.sin(ang) * rad);
+        cs.userData = { maxH: 0.32 + (c % 3) * 0.08, swayOffset: c * 0.8 };
+        groupM3.add(cs);
+        m3CrowdedSeedlings.push(cs);
+      }
+
+      // --- RIGHT PLOT: BRIGHT SUNBEAMS + 5 SPACED-OUT TALL VIBRANT SEEDLINGS ---
+      var sunOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 16, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      sunOrb.position.set(2.55, 3.85, -0.55);
+      groupM3.add(sunOrb);
+
+      m3SunShafts = [];
+      var shaftMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+      for (var sh = 0; sh < 3; sh++) {
+        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.95, 3.4, 14, 1, true), shaftMat);
+        shaft.position.set(1.55 + sh * 0.55, 2.05, -0.1 + (sh - 1) * 0.25);
+        shaft.rotation.z = 0.14;
+        groupM3.add(shaft);
+        m3SunShafts.push(shaft);
+      }
+
+      var dispCoords = [[1.15, -0.85], [2.95, -0.82], [2.05, 0.05], [1.18, 0.95], [2.92, 0.92]];
+      m3DispersedSeedlings = [];
+      for (var d = 0; d < dispCoords.length; d++) {
+        var ds = buildGardenSeedling(true);
+        ds.position.set(dispCoords[d][0], 0.42, dispCoords[d][1]);
+        ds.userData = { maxH: 1.48 + (d % 3) * 0.18, swayOffset: d * 1.1 };
+        groupM3.add(ds);
+        m3DispersedSeedlings.push(ds);
+      }
+
+      // Mini Plot Labels (masked during Mastery Challenge!)
+      m3CrowdLabelMesh = makeMiniLabelMesh('CROWDED PLOT', 'Shade & Competition', '#1e293b', '#f43f5e', 1.95, 0.72);
+      m3CrowdLabelMesh.position.set(-2.05, 0.55, 1.98);
+      m3CrowdLabelMesh.rotation.x = -0.35;
+      groupM3.add(m3CrowdLabelMesh);
+
+      m3DispLabelMesh = makeMiniLabelMesh('DISPERSED PLOT', 'Open Sun & Space', '#1e293b', '#10b981', 1.95, 0.72);
+      m3DispLabelMesh.position.set(2.05, 0.55, 1.98);
+      m3DispLabelMesh.rotation.x = -0.35;
+      groupM3.add(m3DispLabelMesh);
+
+      // Front Bench Plaque
+      var pl3 = makePlaqueAssembly(groupM3, 0, 0.42, 3.15, 3.4);
+      m3PlaqueCtx = pl3.ctx;
+      m3PlaqueTex = pl3.tex;
+    }
+
+    function updateM3Plaque() {
+      if (!m3PlaqueCtx || !m3PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m3PlaqueCtx, m3PlaqueTex, '#f59e0b', 'GARDEN SCAN ACTIVE', '#fde68a', 28, 'Compare Both 3D Seedling Plots', '#cbd5e1', 21);
+        if (m3CrowdLabelMesh) { m3CrowdLabelMesh.userData.redraw('PLOT A', 'Inspect Seedlings', '#f59e0b'); m3CrowdLabelMesh.userData.tex.needsUpdate = true; }
+        if (m3DispLabelMesh)  { m3DispLabelMesh.userData.redraw('PLOT B', 'Inspect Seedlings', '#f59e0b');  m3DispLabelMesh.userData.tex.needsUpdate = true; }
+        return;
+      }
+      drawClampedPlaque(
+        m3PlaqueCtx, m3PlaqueTex, '#10b981',
+        'WEEK ' + state.m3Week.toFixed(1) + ' • SEEDLING GROWTH', '#6ee7b7', 29,
+        'Crowded Shade vs Dispersed Sunshine', '#e2e8f0', 20
+      );
+      if (m3CrowdLabelMesh) { m3CrowdLabelMesh.userData.redraw('CROWDED PLOT', '8 Stunted Seedlings', '#f43f5e'); m3CrowdLabelMesh.userData.tex.needsUpdate = true; }
+      if (m3DispLabelMesh)  { m3DispLabelMesh.userData.redraw('DISPERSED PLOT', '5 Tall Seedlings', '#10b981');    m3DispLabelMesh.userData.tex.needsUpdate = true; }
+    }
+
+    function syncM3Visuals() {
+      if (!groupM3) return;
+      var frac = Math.max(0.08, (state.m3Week - 1) / 5);
+      for (var c = 0; c < m3CrowdedSeedlings.length; c++) {
+        var cs = m3CrowdedSeedlings[c];
+        // Crowded seedlings grow a bit then stall out early!
+        var cProg = Math.min(1, frac * 1.4);
+        var cScaleY = 0.14 + cProg * cs.userData.maxH;
+        cs.scale.set(0.72, cScaleY, 0.72);
+      }
+      for (var d = 0; d < m3DispersedSeedlings.length; d++) {
+        var ds = m3DispersedSeedlings[d];
+        var dScaleY = 0.20 + frac * ds.userData.maxH;
+        var dScaleXZ = 0.65 + frac * 0.45;
+        ds.scale.set(dScaleXZ, dScaleY, dScaleXZ);
+      }
+      updateM3Plaque();
+    }
+
+    /* =========================================================================
+       9. BUILD CHAMBER 4: 3D INTERACTIVE DICHOTOMOUS KEY TURNTABLE (5TWSc.02)
+       ========================================================================= */
+    function buildChamber4() {
+      groupM4 = new THREE.Group();
+      scene.add(groupM4);
+
+      // Glowing Botanical Classification Pedestal
+      var pedBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 2.05, 0.36, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.25 })
+      );
+      pedBase.position.y = 0.18;
+      pedBase.receiveShadow = true;
+      groupM4.add(pedBase);
+
+      m4RingMat = new THREE.MeshStandardMaterial({
+        color: 0x6366f1, emissive: 0x4f46e5, emissiveIntensity: 0.55, roughness: 0.25
+      });
+      var glowRing = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.075, 12, 48), m4RingMat);
+      glowRing.rotation.x = Math.PI / 2;
+      glowRing.position.y = 0.38;
+      groupM4.add(glowRing);
+
+      m4Turntable = new THREE.Group();
+      m4Turntable.position.set(0, 1.55, 0);
+      groupM4.add(m4Turntable);
+
+      // Build all 4 Mystery 3D Specimens cleanly with separate materials!
+      // Specimen 0: Maple Samara
+      var sMaple = buildMapleSamaraMesh(1.18);
+      sMaple.position.y = 0.05;
+      m4Turntable.add(sMaple);
+
+      // Specimen 1: Coconut (with partial cutaway visible so spongy fibrous layer is observable!)
+      var sCocoBuilt = buildCoconutCutawayAssembly(1.05);
+      sCocoBuilt.frontHalf.position.set(0.55, 0, 0.52);
+      sCocoBuilt.frontHalf.rotation.y = 0.95;
+      m4Turntable.add(sCocoBuilt.root);
+
+      // Specimen 2: Burdock Burr
+      var sBurr = buildBurdockBurrMesh(1.42);
+      m4Turntable.add(sBurr);
+
+      // Specimen 3: Drying Pea Pod with visible seam & peeking peas
+      var sPea = new THREE.Group();
+      var peaPodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.58 });
+      var vL = buildPeaPodValveMesh(-1, peaPodMat);
+      var vR = buildPeaPodValveMesh(1, peaPodMat);
+      vL.position.y = 0.85;
+      vR.position.y = 0.85;
+      vL.rotation.z = -0.22;
+      vR.rotation.z = 0.22;
+      sPea.add(vL);
+      sPea.add(vR);
+      var pSeedMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.30 });
+      for (var k = 0; k < 4; k++) {
+        var ps = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), pSeedMat);
+        ps.position.set(0, 0.45 - k * 0.34, 0.08);
+        sPea.add(ps);
+      }
+      sPea.scale.set(1.15, 1.15, 1.15);
+      m4Turntable.add(sPea);
+
+      m4SpecimenGroups = [sMaple, sCocoBuilt.root, sBurr, sPea];
+
+      // Front Bench Plaque
+      var pl4 = makePlaqueAssembly(groupM4, 0, 0.42, 2.55, 3.0);
+      m4PlaqueCtx = pl4.ctx;
+      m4PlaqueTex = pl4.tex;
+    }
+
+    function updateM4Plaque() {
+      if (!m4PlaqueCtx || !m4PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m4PlaqueCtx, m4PlaqueTex, '#f59e0b', 'MYSTERY SPECIMEN SCAN', '#fde68a', 28, 'Observe Visible 3D Features', '#cbd5e1', 21);
+        return;
+      }
+      var spec = KEY_SPECIMENS[state.m4MysteryIdx];
+      if (state.m4Solved) {
+        drawClampedPlaque(
+          m4PlaqueCtx, m4PlaqueTex, '#10b981',
+          'IDENTIFIED: ' + spec.title.toUpperCase(), '#6ee7b7', 27,
+          spec.method + ' Unlocked!', '#e2e8f0', 21
+        );
+      } else {
+        drawClampedPlaque(
+          m4PlaqueCtx, m4PlaqueTex, '#6366f1',
+          'MYSTERY SEED #' + (state.m4MysteryIdx + 1), '#a5b4fc', 30,
+          'Use the Yes / No Key to Classify!', '#e2e8f0', 21
+        );
+      }
+    }
+
+    function syncM4Visuals() {
+      if (!groupM4) return;
+      for (var i = 0; i < m4SpecimenGroups.length; i++) {
+        m4SpecimenGroups[i].visible = (i === state.m4MysteryIdx);
+      }
+      if (m4RingMat) {
+        var col = state.challengeActive ? 0xf59e0b : (state.m4Solved ? 0x10b981 : 0x6366f1);
+        m4RingMat.color.setHex(col);
+        m4RingMat.emissive.setHex(col);
+      }
+      updateM4Plaque();
+    }
+
+    /* =========================================================================
+       10. THREE.JS INIT, RESIZE & ANIMATION LOOP
+       ========================================================================= */
+    function setChamberVisibility() {
+      if (groupM1) groupM1.visible = (state.chamber === 1);
+      if (groupM2) groupM2.visible = (state.chamber === 2);
+      if (groupM3) groupM3.visible = (state.chamber === 3);
+      if (groupM4) groupM4.visible = (state.chamber === 4);
+      updateStageSky();
+    }
+
+    function updateStageSky() {
+      if (!stageEl) return;
+      stageEl.classList.remove('wind-sky', 'water-sky', 'meadow-sky', 'garden-sky', 'key-sky');
+      if (state.chamber === 1) stageEl.classList.add(state.m1Sub === 'wind' ? 'wind-sky' : 'water-sky');
+      else if (state.chamber === 2) stageEl.classList.add('meadow-sky');
+      else if (state.chamber === 3) stageEl.classList.add('garden-sky');
+      else stageEl.classList.add('key-sky');
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') throw new Error('THREE not loaded');
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth || 640, stageEl.clientHeight || 520);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        clock = new THREE.Clock();
+
+        camera = new THREE.PerspectiveCamera(42, (stageEl.clientWidth || 640) / (stageEl.clientHeight || 520), 0.1, 100);
+        camera.position.set(2.5, 3.1, 6.4);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.6;
+          controls.maxDistance = 15.0;
+          controls.maxPolarAngle = Math.PI * 0.48;
+          controls.target.set(0, 1.4, 0);
+          controls.addEventListener('start', function () {
+            camAnim.active = false;
+          });
+          renderer.domElement.addEventListener('pointercancel', function () {
+            if (controls) controls.update();
+          });
+          renderer.domElement.addEventListener('lostpointercapture', function () {
+            if (controls) controls.update();
+          });
+        } else {
+          fallbackOrbit.target.set(0, 1.4, 0);
+          attachPointerCaptureFallback(renderer.domElement);
+        }
+
+        // Warm Botanical Studio Lighting
+        var hemi = new THREE.HemisphereLight(0xfefce8, 0xa7f3d0, 0.96);
+        hemi.position.set(0, 12, 0);
+        scene.add(hemi);
+
+        var sun = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        sun.position.set(6, 11, 7);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 28;
+        sun.shadow.camera.left = -8;
+        sun.shadow.camera.right = 8;
+        sun.shadow.camera.top = 8;
+        sun.shadow.camera.bottom = -8;
+        scene.add(sun);
+
+        var rim = new THREE.DirectionalLight(0xbae6fd, 0.50);
+        rim.position.set(-6, 5, -5);
+        scene.add(rim);
+
+        // Shared Circular Lab Plinth
+        plinthGroup = new THREE.Group();
+        scene.add(plinthGroup);
+
+        var benchTop = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.8, 6.05, 0.34, 48),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.06 })
+        );
+        benchTop.position.y = -0.18;
+        benchTop.receiveShadow = true;
+        plinthGroup.add(benchTop);
+
+        var benchTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(5.86, 0.06, 12, 64),
+          new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35, metalness: 0.25 })
+        );
+        benchTrim.rotation.x = Math.PI / 2;
+        benchTrim.position.y = -0.01;
+        plinthGroup.add(benchTrim);
+
+        // Build all 4 Interactive 3D Chambers
+        buildChamber1();
+        buildChamber2();
+        buildChamber3();
+        buildChamber4();
+
+        setChamberVisibility();
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+        syncM4Visuals();
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('beforeunload', disposeScene);
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(function () { handleResize(); });
+          resizeObserver.observe(stageEl);
+        }
+
+        animate();
+      } catch (err) {
+        console.warn('WebGL fallback triggered:', err);
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var elapsed = clock.elapsedTime;
+
+      // Smooth Camera Preset Lerp
+      if (camAnim.active) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.8);
+        var ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (controls) {
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        } else {
+          fallbackOrbit.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camAnim.t >= 1) {
+          camAnim.active = false;
+          if (!controls) syncFallbackOrbitFromCamera();
+        }
+      }
+
+      // --- ANIMATE CHAMBER 1: WIND TUNNEL & WATER RIVER ---
+      if (state.chamber === 1) {
+        if (state.m1Sub === 'wind') {
+          var spd = state.m1WindSpeed;
+          for (var r = 0; r < m1WindRibbons.length; r++) {
+            var rb = m1WindRibbons[r];
+            var xCyc = ((elapsed * (0.9 + spd * 0.55) + rb.userData.phase) % 5.6) - 2.8;
+            rb.position.set(xCyc, rb.userData.baseY + Math.sin(elapsed * 3 + r) * 0.08, rb.userData.baseZ);
+          }
+          for (var m = 0; m < m1AirMotes.length; m++) {
+            var mt = m1AirMotes[m];
+            var mX = ((elapsed * (1.2 + spd * 0.72) + mt.userData.phase) % 6.4) - 3.2;
+            mt.position.set(mX, mt.userData.y + Math.sin(elapsed * 4 + m) * 0.06, mt.userData.z);
+          }
+          if (m1MapleGroup) {
+            m1MapleGroup.rotation.y += dt * (2.6 + spd * 1.9);
+            m1MapleGroup.position.x = -0.85 + Math.sin(elapsed * (0.9 + spd * 0.2)) * (0.35 + spd * 0.08);
+            m1MapleGroup.position.y = 1.95 + Math.sin(elapsed * 2.4) * 0.22;
+            m1MapleGroup.rotation.z = -0.10 - spd * 0.03;
+          }
+          if (m1DandelionGroup) {
+            m1DandelionGroup.position.x = 1.15 + Math.cos(elapsed * (0.8 + spd * 0.18)) * (0.42 + spd * 0.09);
+            m1DandelionGroup.position.y = 1.90 + Math.cos(elapsed * 2.1) * 0.24;
+            m1DandelionGroup.rotation.z = -0.18 - spd * 0.05;
+            m1DandelionGroup.rotation.y = Math.sin(elapsed * 1.3) * 0.35;
+          }
+        } else {
+          // Water Channel Bobbing + Cutaway Smooth Slide
+          var targetCut = state.m1Cutaway ? 1 : 0;
+          state.m1CutawayLerp += (targetCut - state.m1CutawayLerp) * Math.min(1, dt * 6.0);
+          var cl = state.m1CutawayLerp;
+
+          if (m1CocoFrontHalf) {
+            m1CocoFrontHalf.position.set(cl * 0.95, cl * 0.16, cl * 0.85);
+            m1CocoFrontHalf.rotation.y = cl * 1.28;
+          }
+          if (m1CoconutGroup) {
+            m1CoconutGroup.position.y = 1.12 + Math.sin(elapsed * 2.2) * 0.08;
+            m1CoconutGroup.rotation.z = Math.sin(elapsed * 1.7) * 0.07;
+          }
+          if (m1LotusGroup) {
+            m1LotusGroup.position.y = 0.82 + Math.cos(elapsed * 2.5) * 0.07;
+            m1LotusGroup.rotation.z = Math.cos(elapsed * 1.9) * 0.08;
+            m1LotusGroup.rotation.y += dt * 0.25;
+          }
+          for (var w = 0; w < m1WaterWaves.length; w++) {
+            var wv = m1WaterWaves[w];
+            wv.position.x = ((elapsed * 1.55 + wv.userData.phase) % 6.2) - 3.1;
+          }
+          for (var b = 0; b < m1CocoAirBubbles.length; b++) {
+            var pulse = 0.9 + Math.sin(elapsed * 4.5 + b) * 0.15;
+            m1CocoAirBubbles[b].scale.set(pulse, pulse, pulse);
+          }
+        }
+      }
+
+      // --- ANIMATE CHAMBER 2: ANIMAL HOOKS, ANIMAL FRUIT & EXPLOSION POD ---
+      if (state.chamber === 2) {
+        if (state.m2Sub === 'hooks' && state.m2HooksRunning) {
+          state.m2HooksProg = Math.min(1, state.m2HooksProg + dt * 0.32);
+          if (m2FoxGroup) m2FoxGroup.position.y = 0.24 + Math.abs(Math.sin(elapsed * 12)) * 0.08;
+          syncM2Visuals();
+          if (state.m2HooksProg >= 1) {
+            state.m2HooksRunning = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+        if (state.m2Sub === 'fruit' && state.m2FruitRunning) {
+          state.m2FruitProg = Math.min(1, state.m2FruitProg + dt * 0.28);
+          if (m2BirdGroup && m2BirdGroup.userData.wingL) {
+            var flap = Math.sin(elapsed * 20) * 0.65;
+            m2BirdGroup.userData.wingL.rotation.x = flap;
+            m2BirdGroup.userData.wingR.rotation.x = -flap;
+          }
+          syncM2Visuals();
+          if (state.m2FruitProg >= 1) {
+            state.m2FruitRunning = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+        if (state.m2Sub === 'explosion' && state.m2Exploded && state.m2ExplodeTime < 1.2) {
+          state.m2ExplodeTime += dt * 1.15;
+          syncM2Visuals();
+        }
+      }
+
+      // --- ANIMATE CHAMBER 3: OVERCROWDED VS DISPERSED GARDEN ---
+      if (state.chamber === 3) {
+        if (state.m3AutoGrow) {
+          state.m3Week = Math.min(6, state.m3Week + dt * 1.1);
+          syncM3Visuals();
+          updateMode3Readouts();
+          if (state.m3Week >= 6) {
+            state.m3AutoGrow = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+        for (var d = 0; d < m3DispersedSeedlings.length; d++) {
+          m3DispersedSeedlings[d].rotation.z = Math.sin(elapsed * 1.8 + m3DispersedSeedlings[d].userData.swayOffset) * 0.04;
+        }
+        for (var sh = 0; sh < m3SunShafts.length; sh++) {
+          m3SunShafts[sh].material.opacity = 0.13 + Math.sin(elapsed * 1.6 + sh) * 0.04;
+        }
+      }
+
+      // --- ANIMATE CHAMBER 4: DICHOTOMOUS KEY TURNTABLE ---
+      if (state.chamber === 4 && m4Turntable) {
+        var spinSpd = state.m4CelebrateTime > 0 ? 2.6 : 0.65;
+        m4Turntable.rotation.y += dt * spinSpd;
+        if (state.m4CelebrateTime > 0) {
+          state.m4CelebrateTime = Math.max(0, state.m4CelebrateTime - dt);
+          m4Turntable.position.y = 1.55 + Math.sin(elapsed * 9) * 0.14;
+        } else {
+          m4Turntable.position.y = 1.55 + Math.sin(elapsed * 2.0) * 0.05;
+        }
+      }
+
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       11. UI SYNCHRONISATION & ANTI-SPOILER ENGINE
+       ========================================================================= */
+    function setText(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function updateMode3Readouts() {
+      var w = state.m3Week;
+      var sl = document.getElementById('m3-week-slider');
+      if (sl) sl.value = w.toFixed(1);
+      setText('m3-week-badge', 'Week ' + w.toFixed(1) + ' / 6');
+
+      var frac = (w - 1) / 5;
+      var crowdH = 1.8 + Math.min(1, frac * 1.35) * 2.7;
+      var dispH = 2.0 + frac * 16.0;
+      setText('m3-crowd-height', 'Avg Height: ' + crowdH.toFixed(1) + ' cm');
+      setText('m3-disp-height', 'Avg Height: ' + dispH.toFixed(1) + ' cm');
+
+      var focusText = state.m3FocusMode === 'both' ? '🔎 Both Plots'
+        : (state.m3FocusMode === 'crowded' ? '🌑 Crowded' : '☀️ Dispersed');
+      setText('btn-m3-focus', focusText);
+      setText('m3-growth-tag', w < 2.5 ? 'Early Sprouting' : (w < 4.5 ? 'Competition Begins' : 'Full Comparison'));
+    }
+
+    function updateMode4Panel() {
+      var solvedCount = 0;
+      for (var i = 0; i < state.m4SolvedMask.length; i++) if (state.m4SolvedMask[i]) solvedCount++;
+      setText('m4-solved-badge', 'Sorted: ' + solvedCount + ' / 4');
+
+      var sBtns = document.querySelectorAll('.m4-spec-btn');
+      for (var s = 0; s < sBtns.length; s++) {
+        var idx = parseInt(sBtns[s].getAttribute('data-mystery'), 10);
+        var isCur = idx === state.m4MysteryIdx;
+        var isDone = state.m4SolvedMask[idx];
+        sBtns[s].className = 'm4-spec-btn btn-chunky py-2 px-1.5 rounded-xl border-2 font-bold text-xs text-center ' + (
+          isCur ? 'bg-indigo-600 text-white border-indigo-600'
+          : (isDone ? 'bg-emerald-50 text-emerald-900 border-emerald-400' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-indigo-50')
+        );
+        sBtns[s].textContent = (isDone ? '✓ ' : '') + 'Seed #' + (idx + 1);
+      }
+
+      // Highlight key tree nodes
+      for (var n = 1; n <= 3; n++) {
+        var nEl = document.getElementById('m4-node-' + n);
+        if (!nEl) continue;
+        var stepIdx = n - 1;
+        if (state.m4Solved) {
+          nEl.className = 'rounded-lg py-1 px-1.5 bg-emerald-600 text-white border border-emerald-400';
+        } else if (stepIdx < state.m4KeyStep) {
+          nEl.className = 'rounded-lg py-1 px-1.5 bg-slate-700 text-emerald-300 border border-emerald-500';
+        } else if (stepIdx === state.m4KeyStep) {
+          nEl.className = 'rounded-lg py-1 px-1.5 bg-indigo-500 text-white border border-indigo-300';
+        } else {
+          nEl.className = 'rounded-lg py-1 px-1.5 bg-slate-800 text-slate-400 border border-slate-700';
+        }
+      }
+
+      var spec = KEY_SPECIMENS[state.m4MysteryIdx];
+      var fb = document.getElementById('m4-feedback');
+      var ynRow = document.getElementById('m4-yn-row');
+
+      if (state.m4Solved) {
+        setText('m4-step-label', 'Classification Complete!');
+        setText('m4-question-text', spec.badge + ' — ' + spec.title + ' (' + spec.method + ')');
+        if (ynRow) ynRow.classList.add('hidden');
+        if (fb) {
+          fb.classList.remove('hidden');
+          fb.className = 'rounded-xl p-2.5 text-xs font-semibold bg-emerald-500/20 border border-emerald-400 text-emerald-100';
+          fb.textContent = '✅ Unlocked! ' + spec.fact;
+        }
+      } else {
+        setText('m4-step-label', 'Key Step ' + (state.m4KeyStep + 1) + ' of 3 • Observable Yes/No');
+        setText('m4-question-text', KEY_QUESTIONS[state.m4KeyStep]);
+        if (ynRow) ynRow.classList.remove('hidden');
+        if (fb) {
+          if (state.m4WrongHint) {
+            fb.classList.remove('hidden');
+            fb.className = 'rounded-xl p-2.5 text-xs font-semibold bg-amber-500/20 border border-amber-400 text-amber-100';
+            fb.textContent = '🔎 ' + state.m4WrongHint;
+          } else {
+            fb.classList.add('hidden');
+          }
+        }
+      }
+    }
+
+    function updateSandboxHUD() {
+      var legendEl = document.getElementById('legend-items');
+
+      if (state.chamber === 1) {
+        var isWind = state.m1Sub === 'wind';
+        document.getElementById('m1-wind-controls').classList.toggle('hidden', !isWind);
+        document.getElementById('m1-water-controls').classList.toggle('hidden', isWind);
+        setText('m1-sub-badge', isWind ? 'Wind Mode' : 'Water Mode');
+
+        var bW = document.getElementById('btn-m1-wind');
+        var bWa = document.getElementById('btn-m1-water');
+        bW.className = 'btn-chunky py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-sm flex items-center justify-center gap-1.5 ' +
+          (isWind ? 'bg-sky-600 text-white border-sky-600' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-sky-50');
+        bWa.className = 'btn-chunky py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-sm flex items-center justify-center gap-1.5 ' +
+          (!isWind ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-cyan-50');
+
+        var fBtns = document.querySelectorAll('.m1-focus-btn');
+        for (var fi = 0; fi < fBtns.length; fi++) {
+          var isF = fBtns[fi].getAttribute('data-m1focus') === state.m1Focus;
+          fBtns[fi].className = 'm1-focus-btn btn-chunky p-2.5 rounded-xl border-2 text-left text-xs font-bold ' +
+            (isF ? (isWind ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-cyan-600 text-white border-cyan-600')
+                 : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100');
+        }
+
+        if (isWind) {
+          var distM = Math.round(state.m1WindSpeed * 8);
+          setText('hud-primary-icon', '🌬️');
+          setText('hud-primary-text', 'Wind Dispersal Tunnel • ' + state.m1WindSpeed.toFixed(1) + ' m/s');
+          setText('hud-secondary-text', 'Estimated Travel: ' + distM + ' metres');
+          setText('m1-wind-val', state.m1WindSpeed.toFixed(1) + ' m/s');
+          setText('m1-wind-range', distM + ' metres');
+          var slW = document.getElementById('m1-wind-slider');
+          if (slW) slW.value = state.m1WindSpeed.toFixed(1);
+
+          if (state.m1Focus === 'dandelion') {
+            setText('secret-title', 'Dandelion Parachute Rides the Breeze!');
+            setText('secret-body', 'A crown of silky feathery hairs acts like a tiny parachute, slowing the dandelion seed\'s fall so even a gentle breeze carries it many metres away!');
+          } else {
+            setText('secret-title', 'Maple Wings Spin Like a Helicopter!');
+            setText('secret-body', 'The paper-thin wing on a maple samara catches moving air and spins rapidly as it falls — giving wind gusts extra time to carry the seed far from its parent tree!');
+          }
+          if (legendEl) {
+            legendEl.innerHTML =
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Maple Wing (Helicopter)</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-300 border border-sky-500"></span>Dandelion Parachute</span>';
+          }
+        } else {
+          setText('hud-primary-icon', '🌊');
+          setText('hud-primary-text', 'Water Dispersal River Channel');
+          setText('hud-secondary-text', state.m1Cutaway ? 'Cutaway Open • Spongy Air Pockets Visible!' : 'Waterproof & Buoyant Floating Fruits');
+          setText('m1-cutaway-lbl', state.m1Cutaway ? 'Close Coconut Husk' : 'Open Spongy Cutaway');
+          setText('m1-cutaway-sub', state.m1Cutaway ? 'Look at the glowing blue air bubbles inside the fibrous spongy husk!' : 'Slice open the coconut husk to inspect its spongy air layer!');
+          setText('m1-water-status', state.m1Cutaway ? 'Spongy Air Pockets Exposed!' : 'Floating High • Air Pockets Sealed!');
+
+          if (state.m1Focus === 'lotus') {
+            setText('secret-title', 'Buoyant Lotus Pod Floats Like a Boat!');
+            setText('secret-body', 'The lightweight spongy lotus seed pod floats upright along ponds and rivers, gently tipping seeds into fresh muddy banks far from the parent plant!');
+          } else {
+            setText('secret-title', 'Why Does a Heavy Coconut Float?');
+            setText('secret-body', 'Open the cutaway to see the secret! Beneath its smooth waterproof skin lies a thick, fibrous, spongy husk packed with trapped air pockets — keeping the coconut buoyant across rivers and seas!');
+          }
+          if (legendEl) {
+            legendEl.innerHTML =
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>Fibrous Spongy Husk</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Trapped Air Pockets</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-lime-600"></span>Waterproof Coat &amp; Lotus Pod</span>';
+          }
+        }
+      } else if (state.chamber === 2) {
+        document.getElementById('m2-hooks-panel').classList.toggle('hidden', state.m2Sub !== 'hooks');
+        document.getElementById('m2-fruit-panel').classList.toggle('hidden', state.m2Sub !== 'fruit');
+        document.getElementById('m2-explosion-panel').classList.toggle('hidden', state.m2Sub !== 'explosion');
+
+        var m2Btns = document.querySelectorAll('.m2-sub-btn');
+        for (var i = 0; i < m2Btns.length; i++) {
+          var subKey = m2Btns[i].getAttribute('data-m2sub');
+          var isA = subKey === state.m2Sub;
+          var activeCol = subKey === 'hooks' ? 'bg-amber-600 border-amber-600'
+            : (subKey === 'fruit' ? 'bg-rose-600 border-rose-600' : 'bg-orange-600 border-orange-600');
+          m2Btns[i].className = 'm2-sub-btn btn-chunky py-2.5 px-2 rounded-2xl border-2 font-display font-bold text-xs text-center ' +
+            (isA ? (activeCol + ' text-white') : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100');
+        }
+
+        if (state.m2Sub === 'hooks') {
+          setText('hud-primary-icon', '🦊');
+          setText('hud-primary-text', 'Animal Fur Dispersal • Burdock Burr');
+          setText('hud-secondary-text', state.m2HooksProg >= 0.46 ? 'Hooks Latched Onto Fur!' : 'Tiny Curved Hooks Ready');
+          setText('m2-sub-badge', 'Animal Hooks');
+          setText('m2-hooks-status', state.m2HooksProg >= 0.99 ? 'Carried Far Away on Fur!' : (state.m2HooksProg >= 0.46 ? 'Latched Onto Passing Fox!' : 'Waiting on Parent Plant'));
+          setText('secret-title', 'Nature\'s Hook-and-Loop Hitchhikers!');
+          setText('secret-body', 'Burdock burrs are covered in tiny curved hooks that snag onto soft animal fur (and even socks!). The animal carries the seeds away until they brush off onto new soil!');
+          if (legendEl) {
+            legendEl.innerHTML =
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>Curved Burdock Hooks</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Furry Woodland Animal</span>';
+          }
+        } else if (state.m2Sub === 'fruit') {
+          setText('hud-primary-icon', '🥭');
+          setText('hud-primary-text', 'Animal Fruit Dispersal • Mango & Berries');
+          setText('hud-secondary-text', state.m2FruitProg >= 0.85 ? 'Tough Seed Dropped on Fresh Soil!' : 'Sweet Bright Fruit Attracts Birds');
+          setText('m2-sub-badge', 'Animal Fruit');
+          setText('m2-fruit-status', state.m2FruitProg >= 0.99 ? 'Dispersed to Distant Soil Patch!' : (state.m2FruitProg >= 0.42 ? 'Bird Carrying Fruit Away...' : 'Ripe Sweet Fruit Ready'));
+          setText('secret-title', 'Bright Colour & Sweet Taste Invite Animals!');
+          setText('secret-body', 'Birds and mammals spot brightly coloured sweet fruits like berries and mangoes. After eating the juicy flesh, the tough seed coat protects the seed until it is dropped far from the parent plant!');
+          if (legendEl) {
+            legendEl.innerHTML =
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Bright Sweet Berries</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Juicy Golden Mango</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Woodland Bird</span>';
+          }
+        } else {
+          setText('hud-primary-icon', '💥');
+          setText('hud-primary-text', 'Explosion Dispersal • Drying Pea Pod');
+          setText('hud-secondary-text', state.m2Exploded ? 'Pod Split & Twisted — Seeds Flung!' : 'Pod Tension: ' + state.m2Tension + '%');
+          setText('m2-sub-badge', 'Explosion Pod');
+          setText('m2-tension-val', state.m2Tension + '%');
+          var slT = document.getElementById('m2-tension-slider');
+          if (slT) slT.value = state.m2Tension;
+          setText('m2-explode-dist', state.m2Exploded ? 'Up to 185 cm Outwards!' : '0 cm (Pod Closed)');
+          setText('secret-title', 'No Wind or Animals Needed — Pod Explodes!');
+          setText('secret-body', 'As a pea or balsam pod dries in warm sunshine, the two halves pull tightly in opposite directions. Suddenly the seam splits and twists, flinging seeds outwards in curved arcs!');
+          if (legendEl) {
+            legendEl.innerHTML =
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-700"></span>Drying Twisting Pod</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-lime-500"></span>Flung 3D Seeds</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Landing Markers</span>';
+          }
+        }
+      } else if (state.chamber === 3) {
+        setText('hud-primary-icon', '🌳');
+        setText('hud-primary-text', 'Overcrowded vs Dispersed Garden • Week ' + state.m3Week.toFixed(1));
+        setText('hud-secondary-text', 'Compare Light, Water & Space for Seedlings');
+        setText('m3-autogrow-lbl', state.m3AutoGrow ? 'Pause Growth' : 'Replay Week 1 ➔ 6');
+        updateMode3Readouts();
+
+        setText('secret-title', 'Why Must Seeds Move Away from the Parent Plant?');
+        setText('secret-body', 'Under the parent tree on the left, 8 crowded seedlings share too little light, water, and root space — so they stay tiny and pale. On the right, dispersed seedlings soak up open sunshine and grow tall and strong!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Crowded Shade (Stunted)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Dispersed Sunshine (Healthy)</span>';
+        }
+      } else {
+        setText('hud-primary-icon', '🔑');
+        setText('hud-primary-text', 'Dichotomous Key • Mystery Seed #' + (state.m4MysteryIdx + 1));
+        setText('hud-secondary-text', state.m4Solved ? ('Classified: ' + KEY_SPECIMENS[state.m4MysteryIdx].title) : 'Observe Features & Answer Yes / No');
+        updateMode4Panel();
+
+        setText('secret-title', 'How a Dichotomous Identification Key Works!');
+        setText('secret-body', 'A dichotomous key divides specimens into two clear branches at every step using observable Yes/No questions — like wings, a spongy waterproof husk, or curved hooks — so any scientist gets the exact same answer!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Mystery Turntable</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Classified Specimen</span>';
+        }
+      }
+    }
+
+    function updateAntiSpoilerVisibility() {
+      var locked = state.challengeActive;
+
+      document.getElementById('chamber-switcher').classList.toggle('hidden', locked);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', locked);
+      document.getElementById('hud-challenge-lock').classList.toggle('hidden', !locked);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', locked);
+      document.getElementById('sandbox-panel').classList.toggle('hidden', locked);
+      document.getElementById('challenge-panel').classList.toggle('hidden', !locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+
+      setText('challenge-toggle-text', locked ? 'Exit Challenge' : 'Mastery Challenge');
+
+      // Mask or restore all 3D bench plaques & mini labels cleanly!
+      updateM1Plaque();
+      updateM2Plaque();
+      updateM3Plaque();
+      updateM4Plaque();
+    }
+
+    function updateUI() {
+      setText('mute-icon', state.isMuted ? '🔇' : '🔊');
+      setText('mute-label', state.isMuted ? 'Muted' : 'Sound On');
+
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        var cNum = parseInt(chBtns[i].getAttribute('data-chamber'), 10);
+        var active = cNum === state.chamber;
+        chBtns[i].classList.toggle('mode-pill-active', active);
+        chBtns[i].classList.toggle('mode-pill-idle', !active);
+      }
+
+      document.getElementById('controls-mode-1').classList.toggle('hidden', state.chamber !== 1);
+      document.getElementById('controls-mode-2').classList.toggle('hidden', state.chamber !== 2);
+      document.getElementById('controls-mode-3').classList.toggle('hidden', state.chamber !== 3);
+      document.getElementById('controls-mode-4').classList.toggle('hidden', state.chamber !== 4);
+
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      updateSandboxHUD();
+      updateAntiSpoilerVisibility();
+    }
+
+    /* =========================================================================
+       12. MODE 4 DICHOTOMOUS KEY LOGIC
+       ========================================================================= */
+    function loadMysterySeed(idx) {
+      state.m4MysteryIdx = idx;
+      state.m4KeyStep = 0;
+      state.m4Solved = false;
+      state.m4WrongHint = '';
+      state.m4CelebrateTime = 0;
+      syncM4Visuals();
+      updateUI();
+    }
+
+    function answerKeyStep(isYes) {
+      if (state.m4Solved || state.challengeActive) return;
+      var spec = KEY_SPECIMENS[state.m4MysteryIdx];
+      var expected = spec.answers[state.m4KeyStep];
+
+      if (isYes !== expected) {
+        playSfx('wrong');
+        var hints = [
+          'Spin the 3D specimen closely: can you see paper-thin spinning wings?',
+          'Look closely at the cutaway texture: is there a thick fibrous spongy husk with air pockets?',
+          'Zoom in on the outer coat: can you spot dozens of tiny curved hooks for clinging to fur?'
+        ];
+        state.m4WrongHint = hints[state.m4KeyStep];
+        updateUI();
+        return;
+      }
+
+      state.m4WrongHint = '';
+      if (state.m4KeyStep === spec.answers.length - 1) {
+        // Reached leaf node of dichotomous key — specimen classified!
+        state.m4Solved = true;
+        state.m4SolvedMask[state.m4MysteryIdx] = true;
+        state.m4CelebrateTime = 2.4;
+        playSfx('correct');
+        syncM4Visuals();
+      } else {
+        state.m4KeyStep += 1;
+        playSfx('click');
+      }
+      updateUI();
+    }
+
+    /* =========================================================================
+       13. GUIDED 6-QUESTION MASTERY CHALLENGE ENGINE (ZERO SOFT-LOCK RESUMPTION!)
+       ========================================================================= */
+    function startChallenge(reset) {
+      stopSpeech();
+      playSfx('click');
+      state.m2HooksRunning = false;
+      state.m2FruitRunning = false;
+      state.m3AutoGrow = false;
+
+      var shouldReset = reset === true || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length;
+      if (shouldReset) {
+        state.challengeCompleted = false;
+        state.challengeRound = 0;
+        state.challengeScore = 0;
+        state.challengeAnswered = false;
+        state.challengeSelectedOpt = -1;
+        state.challengeResults = [];
+      }
+
+      state.challengeActive = true;
+      setText('hud-challenge-lock-text', 'Lab Scan Active • Inspect 3D Specimen');
+      document.getElementById('challenge-question-box').classList.remove('hidden');
+      document.getElementById('challenge-summary').classList.add('hidden');
+
+      if (!shouldReset && state.challengeAnswered) {
+        // Clean resumption on an already-answered round (ZERO soft-lock!)
+        var qRes = CHALLENGE_QUESTIONS[state.challengeRound];
+        state.chamber = qRes.chamber;
+        setChamberVisibility();
+        qRes.setup();
+        if (qRes.proof) qRes.proof();
+        moveCameraTo('3d');
+        renderChallengeRound(false);
+      } else {
+        loadChallengeRound(state.challengeRound);
+      }
+      updateUI();
+    }
+
+    function exitChallenge() {
+      stopSpeech();
+      playSfx('click');
+      state.challengeActive = false;
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      syncM4Visuals();
+      updateUI();
+      moveCameraTo('3d');
+    }
+
+    function loadChallengeRound(idx) {
+      if (state.challengeCompleted) return;
+      state.challengeRound = idx;
+      state.challengeAnswered = false;
+      state.challengeSelectedOpt = -1;
+
+      var qObj = CHALLENGE_QUESTIONS[idx];
+      state.chamber = qObj.chamber;
+      setChamberVisibility();
+      qObj.setup();
+      moveCameraTo('3d');
+      renderChallengeRound(true);
+    }
+
+    function renderChallengeRound(resetFeedback) {
+      var idx = state.challengeRound;
+      if (state.challengeCompleted || idx >= CHALLENGE_QUESTIONS.length) {
+        showChallengeSummary();
+        return;
+      }
+      var qObj = CHALLENGE_QUESTIONS[idx];
+
+      setText('challenge-round-badge', 'Question ' + (idx + 1) + ' of 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-clue-text', qObj.clue);
+
+      var dotsEl = document.getElementById('challenge-dots');
+      var dotsHtml = '';
+      for (var d = 0; d < 6; d++) {
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (d < state.challengeResults.length) {
+          cls += state.challengeResults[d] ? 'bg-emerald-500' : 'bg-rose-400';
+        } else if (d === idx) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dotsHtml += '<div class="' + cls + '"></div>';
+      }
+      dotsEl.innerHTML = dotsHtml;
+
+      var optWrap = document.getElementById('challenge-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < qObj.options.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.challengeAnswered || state.challengeCompleted;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.challengeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === qObj.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else if (optIdx === state.challengeSelectedOpt) {
+            baseCls += 'bg-rose-50 text-rose-900 border-rose-400';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + qObj.options[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitChallengeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('challenge-feedback');
+      var nextBtn = document.getElementById('btn-challenge-next');
+      if (resetFeedback || !state.challengeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.challengeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('challenge-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? qObj.okTitle : qObj.badTitle));
+        setText('challenge-feedback-body', wasRight ? qObj.okBody : qObj.badBody);
+        nextBtn.classList.remove('hidden');
+        setText('btn-challenge-next', idx === 5 ? 'View Final Score 🏆' : 'Next Question ➔');
+      }
+    }
+
+    function submitChallengeAnswer(optIdx) {
+      if (state.challengeAnswered || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length) return;
+      state.challengeAnswered = true;
+      state.challengeSelectedOpt = optIdx;
+
+      var qObj = CHALLENGE_QUESTIONS[state.challengeRound];
+      var isRight = optIdx === qObj.correct;
+      if (isRight) {
+        state.challengeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.challengeResults[state.challengeRound] = isRight;
+      if (state.challengeScore > state.challengeBest) {
+        state.challengeBest = state.challengeScore;
+      }
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      if (qObj.proof) qObj.proof();
+      renderChallengeRound(false);
+    }
+
+    function showChallengeSummary() {
+      if (!state.challengeCompleted) {
+        state.challengeCompleted = true;
+        playSfx('victory');
+      }
+      document.getElementById('challenge-question-box').classList.add('hidden');
+      document.getElementById('challenge-summary').classList.remove('hidden');
+
+      setText('summary-score', state.challengeScore + ' / 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-round-badge', 'Complete • 6 of 6');
+      setText('hud-challenge-lock-text', 'Challenge Complete • Review Score');
+
+      var trophy = '🏆', rank = '', msg = '';
+      if (state.challengeScore === 6) {
+        trophy = '🏆';
+        rank = 'Grand Seed Dispersal Champion!';
+        msg = 'A spotless 6/6! You mastered wind wings, spongy water floaters, animal hooks & fruits, exploding pods, avoiding overcrowding, and dichotomous keys!';
+      } else if (state.challengeScore >= 4) {
+        trophy = '🥇';
+        rank = 'Senior Botanical Explorer!';
+        msg = 'Superb observation and classification! Replay once more to aim for a clean 6/6 score.';
+      } else {
+        trophy = '🍁';
+        rank = 'Junior Dispersal Detective!';
+        msg = 'Great start! Jump back into the 3D Lab to test the wind tunnel, slice open the coconut husk, explode the pea pod, and classify all 4 seeds, then try again!';
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    /* =========================================================================
+       14. EVENT BINDINGS
+       ========================================================================= */
+    function bindEvents() {
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.isMuted = !state.isMuted;
+        stopSpeech();
+        if (!state.isMuted) playSfx('click');
+        updateUI();
+      });
+
+      // Header Mastery Challenge Toggle
+      document.getElementById('btn-challenge-toggle').addEventListener('click', function () {
+        if (state.challengeActive) exitChallenge();
+        else startChallenge(false);
+      });
+
+      // 4-Mode Chamber Switcher
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        chBtns[i].addEventListener('click', function () {
+          if (state.challengeActive) return;
+          stopSpeech();
+          playSfx('click');
+          state.chamber = parseInt(this.getAttribute('data-chamber'), 10);
+          state.m2HooksRunning = false;
+          state.m2FruitRunning = false;
+          state.m3AutoGrow = false;
+          setChamberVisibility();
+          moveCameraTo('3d');
+          var resetCamBtns = document.querySelectorAll('.cam-btn');
+          for (var rc = 0; rc < resetCamBtns.length; rc++) {
+            var is3d = resetCamBtns[rc].getAttribute('data-cam') === '3d';
+            resetCamBtns[rc].className = is3d
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          updateUI();
+        });
+      }
+
+      // Camera View Buttons (3D / Side / Top / Reset)
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var c = 0; c < camBtns.length; c++) {
+        camBtns[c].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          var resolved = view === 'reset' ? '3d' : view;
+          if (resolved === '3d') state.m3FocusMode = 'both';
+          for (var c2 = 0; c2 < camBtns.length; c2++) {
+            var active = camBtns[c2].getAttribute('data-cam') === resolved;
+            camBtns[c2].className = active
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          moveCameraTo(resolved);
+        });
+      }
+
+      // Read Science Secret Aloud
+      document.getElementById('btn-read-secret').addEventListener('click', function () {
+        if (state.isMuted) return;
+        var ttl = document.getElementById('secret-title').textContent;
+        var bdy = document.getElementById('secret-body').textContent;
+        speakText(ttl + '. ' + bdy);
+      });
+
+      // --- MODE 1 EVENTS ---
+      document.getElementById('btn-m1-wind').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m1Sub = 'wind';
+        state.m1Focus = 'maple';
+        syncM1Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m1-water').addEventListener('click', function () {
+        playSfx('splash');
+        state.m1Sub = 'water';
+        state.m1Focus = 'coconut';
+        syncM1Visuals();
+        updateUI();
+      });
+
+      document.getElementById('m1-wind-slider').addEventListener('input', function () {
+        state.m1WindSpeed = parseFloat(this.value) || 1.0;
+        syncM1Visuals();
+        updateUI();
+      });
+
+      var wPresets = document.querySelectorAll('.m1-wind-preset');
+      for (var wp = 0; wp < wPresets.length; wp++) {
+        wPresets[wp].addEventListener('click', function () {
+          playSfx('whoosh');
+          state.m1WindSpeed = parseFloat(this.getAttribute('data-wind')) || 3.5;
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      var fBtns = document.querySelectorAll('.m1-focus-btn');
+      for (var fb = 0; fb < fBtns.length; fb++) {
+        fBtns[fb].addEventListener('click', function () {
+          playSfx('click');
+          state.m1Focus = this.getAttribute('data-m1focus');
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m1-cutaway').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m1Cutaway = !state.m1Cutaway;
+        state.m1Focus = 'coconut';
+        syncM1Visuals();
+        updateUI();
+      });
+
+      // --- MODE 2 EVENTS ---
+      var m2Subs = document.querySelectorAll('.m2-sub-btn');
+      for (var ms = 0; ms < m2Subs.length; ms++) {
+        m2Subs[ms].addEventListener('click', function () {
+          playSfx('click');
+          state.m2Sub = this.getAttribute('data-m2sub');
+          state.m2HooksRunning = false;
+          state.m2FruitRunning = false;
+          syncM2Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m2-run-hooks').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m2HooksProg = 0;
+        state.m2HooksRunning = true;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m2-run-fruit').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m2FruitProg = 0;
+        state.m2FruitRunning = true;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      document.getElementById('m2-tension-slider').addEventListener('input', function () {
+        var val = parseInt(this.value, 10) || 0;
+        state.m2Tension = val;
+        if (val >= 100 && !state.m2Exploded) {
+          state.m2Exploded = true;
+          state.m2ExplodeTime = 0;
+          playSfx('pop');
+        } else if (val < 100) {
+          state.m2Exploded = false;
+          state.m2ExplodeTime = 0;
+        }
+        syncM2Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m2-explode').addEventListener('click', function () {
+        state.m2Tension = 100;
+        state.m2Exploded = true;
+        state.m2ExplodeTime = 0;
+        playSfx('pop');
+        syncM2Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m2-reset-pod').addEventListener('click', function () {
+        playSfx('click');
+        state.m2Tension = 15;
+        state.m2Exploded = false;
+        state.m2ExplodeTime = 0;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      // --- MODE 3 EVENTS ---
+      document.getElementById('m3-week-slider').addEventListener('input', function () {
+        state.m3AutoGrow = false;
+        state.m3Week = parseFloat(this.value) || 1;
+        syncM3Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-autogrow').addEventListener('click', function () {
+        playSfx('click');
+        if (state.m3AutoGrow) {
+          state.m3AutoGrow = false;
+        } else {
+          if (state.m3Week >= 5.9) state.m3Week = 1.0;
+          state.m3AutoGrow = true;
+        }
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-focus').addEventListener('click', function () {
+        playSfx('click');
+        state.m3FocusMode = state.m3FocusMode === 'both' ? 'crowded'
+          : (state.m3FocusMode === 'crowded' ? 'dispersed' : 'both');
+        moveCameraTo('3d');
+        updateUI();
+      });
+
+      // --- MODE 4 EVENTS ---
+      var m4Btns = document.querySelectorAll('.m4-spec-btn');
+      for (var k = 0; k < m4Btns.length; k++) {
+        m4Btns[k].addEventListener('click', function () {
+          playSfx('click');
+          loadMysterySeed(parseInt(this.getAttribute('data-mystery'), 10));
+        });
+      }
+
+      document.getElementById('btn-m4-yes').addEventListener('click', function () {
+        answerKeyStep(true);
+      });
+
+      document.getElementById('btn-m4-no').addEventListener('click', function () {
+        answerKeyStep(false);
+      });
+
+      document.getElementById('btn-m4-restart-key').addEventListener('click', function () {
+        playSfx('click');
+        loadMysterySeed(state.m4MysteryIdx);
+      });
+
+      // --- LOWER EXPLORER TABS ---
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          playSfx('click');
+          var tName = this.getAttribute('data-tab');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // --- MASTERY CHALLENGE LAUNCH & NAVIGATION ---
+      document.getElementById('btn-launch-challenge-lower').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-exit').addEventListener('click', exitChallenge);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitChallenge);
+      document.getElementById('btn-challenge-replay').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.challengeRound + 1 < CHALLENGE_QUESTIONS.length) {
+          loadChallengeRound(state.challengeRound + 1);
+          updateUI();
+        } else {
+          state.challengeRound = CHALLENGE_QUESTIONS.length;
+          showChallengeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       15. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
