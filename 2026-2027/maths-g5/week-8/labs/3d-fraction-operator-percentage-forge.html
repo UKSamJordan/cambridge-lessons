@@ -1,0 +1,3480 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Fraction Operator &amp; Percentage Forge — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 48%, #ecfeff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 24%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].forge-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].forge-slider.amber-slider {
+      background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+    }
+    input[type="range"].forge-slider.cyan-slider {
+      background: linear-gradient(90deg, #06b6d4 0%, #6366f1 100%);
+    }
+    input[type="range"].forge-slider.fuchsia-slider {
+      background: linear-gradient(90deg, #10b981 0%, #d946ef 100%);
+    }
+    input[type="range"].forge-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #0891b2;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].forge-slider.amber-slider::-webkit-slider-thumb {
+      border-color: #d97706;
+    }
+    input[type="range"].forge-slider.fuchsia-slider::-webkit-slider-thumb {
+      border-color: #c026d3;
+    }
+    input[type="range"].forge-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #0891b2;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].forge-slider.amber-slider::-moz-range-thumb {
+      border-color: #d97706;
+    }
+    input[type="range"].forge-slider.fuchsia-slider::-moz-range-thumb {
+      border-color: #c026d3;
+    }
+    @keyframes forgePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-forge {
+      animation: forgePulse 1.9s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-cyan-500/50 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-cyan-500/20 border border-cyan-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-indigo-700 text-sm">6.1</span>
+        </div>
+        <div>
+          <h1 id="headerTitle" class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Fraction Operator &amp; Percentage Forge
+          </h1>
+          <p id="headerSubtitle" class="text-xs text-cyan-300 font-medium">
+            Cambridge Stage 6 Maths (Units 6.1 &amp; 6.2) · Week 8: Fractions &amp; Percentages
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Bilingual SVG Flags & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnDivision" type="button" onclick="setMode('division')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow">
+            1. Division Slicer
+          </button>
+          <button id="modeBtnOperator" type="button" onclick="setMode('operator')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            2. Bar Operator
+          </button>
+          <button id="modeBtnPercentage" type="button" onclick="setMode('percentage')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            3. % Bubble Forge
+          </button>
+          <button id="modeBtnArcade" type="button" onclick="setMode('arcade')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            4. Arcade (8)
+          </button>
+        </div>
+
+        <!-- Inline SVG UK / VN Flag Language Toggle -->
+        <button id="langBtn" type="button" onclick="toggleLang()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-500/60 text-indigo-100 flex items-center gap-1.5" aria-label="Switch language between British English and Vietnamese">
+          <span id="flagUkWrap" class="inline-flex items-center rounded overflow-hidden ring-2 ring-cyan-300 transition-opacity">
+            <svg width="20" height="14" viewBox="0 0 60 40" aria-hidden="true">
+              <rect width="60" height="40" fill="#012169"/>
+              <path d="M0,0 L60,40 M60,0 L0,40" stroke="#ffffff" stroke-width="8"/>
+              <path d="M0,0 L60,40 M60,0 L0,40" stroke="#C8102E" stroke-width="4"/>
+              <path d="M30,0 V40 M0,20 H60" stroke="#ffffff" stroke-width="12"/>
+              <path d="M30,0 V40 M0,20 H60" stroke="#C8102E" stroke-width="7"/>
+            </svg>
+          </span>
+          <span id="langLabel" class="px-0.5">EN</span>
+          <span id="flagVnWrap" class="inline-flex items-center rounded overflow-hidden opacity-45 transition-opacity">
+            <svg width="20" height="14" viewBox="0 0 60 40" aria-hidden="true">
+              <rect width="60" height="40" fill="#DA251D"/>
+              <polygon points="30,7 33.5,17.2 44.2,17.2 35.5,23.5 38.8,33.7 30,27.4 21.2,33.7 24.5,23.5 15.8,17.2 26.5,17.2" fill="#FFCD00"/>
+            </svg>
+          </span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL FORGE STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[480px] sm:min-h-[550px]">
+          <canvas id="forgeCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-20">
+            <div class="text-4xl mb-3">🧊</div>
+            <h2 id="fallbackHeading" class="text-xl font-bold mb-2 text-cyan-300">3D Forge Canvas Unavailable</h2>
+            <p id="fallbackDesc" class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still use the interactive Division Slicer, Bar-Model Operator, Percentage Bubble Forge, Explorer, and 8-Round Arcade using the control panel!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN WHENEVER state.arcadeActive || state.mode === 'arcade') -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-cyan-500/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  3D Division Slicer
+                </span>
+                <span id="hudSecondaryPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 mono-num">
+                  6Nf.01
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                11 ÷ 4 = 11/4 = 2 3/4
+              </div>
+            </div>
+
+            <!-- Live Animation Banner (hidden during arcade) -->
+            <div id="hudBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/50 text-xs font-semibold text-amber-200 shadow-lg">
+              Ready!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT ARCADE SPOILER-FREE STATUS BAR (SHOWN ONLY DURING ARCADE) -->
+          <div id="hudArcadeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudArcadeRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Round 1 / 8
+              </span>
+              <span id="hudArcadeScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudArcadeTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudArcadeShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 border border-cyan-500/60">
+              3D
+            </button>
+            <button id="camBtnFront" type="button" onclick="setCameraView('front')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Front
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 hover:text-amber-200 border border-amber-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: STAGE METRICS (STRICTLY HIDDEN WHENEVER state.arcadeActive || state.mode === 'arcade') -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Watch bakery loaves slice into whole trays and fractions!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-emerald-500/40 text-xs font-bold text-emerald-300 mono-num">
+                2 wholes + 3/4
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Card Stage Readout -->
+            <div id="hudTripleStrip" class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-2 py-1">
+                <div id="subLbl1" class="text-[10px] font-bold uppercase text-amber-300">Division</div>
+                <div id="subVal1" class="text-sm sm:text-base font-extrabold text-white">11 ÷ 4</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLbl2" class="text-[10px] font-bold uppercase text-cyan-300">Improper Fraction</div>
+                <div id="subVal2" class="text-sm sm:text-base font-extrabold text-white">11/4</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLbl3" class="text-[10px] font-bold uppercase text-emerald-300">Mixed Number</div>
+                <div id="subVal3" class="text-sm sm:text-base font-extrabold text-white">2 3/4</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (STRICTLY HIDDEN WHENEVER state.arcadeActive || state.mode === 'arcade') -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span id="legDot1" class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legTxt1">Whole Loaf Trays</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot2" class="w-3.5 h-3.5 rounded bg-cyan-500 inline-block shadow-sm"></span> <span id="legTxt2">Fractional Remainder Slices</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot3" class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legTxt3">100% Reference / Grid Cubes</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot4" class="w-3.5 h-3.5 rounded bg-fuchsia-500 inline-block shadow-sm"></span> <span id="legTxt4">Improper Overflow / % Bubbles</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANELS -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: 3D DIVISION SLICER (6Nf.01) ================= -->
+        <section id="panelDivision" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="divTitle" class="text-lg font-display font-bold text-slate-900">3D Division Slicer (6Nf.01)</h2>
+              <p id="divSub" class="text-xs text-slate-500">Share glowing bakery loaves equally and stack Whole Trays + Remainder!</p>
+            </div>
+            <span id="divLiveBadge" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-base mono-num">
+              2 3/4
+            </span>
+          </div>
+
+          <!-- Whole Items Slider (3..19) -->
+          <div class="rounded-2xl bg-amber-50/70 border border-amber-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label id="divItemsLbl" for="divItemsSlider" class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                1. Whole Loaves to Share (3 – 19)
+              </label>
+              <span id="divItemsVal" class="text-xl font-display font-bold text-slate-900 mono-num">11</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="stepDivItems(-1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-lg text-slate-800" aria-label="Decrease loaves">−</button>
+              <input id="divItemsSlider" type="range" min="3" max="19" value="11" oninput="onDivItemsSlide(this.value)" class="w-full forge-slider amber-slider" />
+              <button type="button" onclick="stepDivItems(1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-lg text-slate-800" aria-label="Increase loaves">+</button>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold text-amber-700/70 px-11 mono-num">
+              <span>3</span><span>11</span><span>19</span>
+            </div>
+          </div>
+
+          <!-- Sharers / Tables Selector (2..8) -->
+          <div class="space-y-1.5">
+            <div id="divSharersLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              2. Tables / Sharers (Denominator 2 – 8)
+            </div>
+            <div id="divSharersWrap" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
+
+          <!-- Quick Bakery Presets -->
+          <div class="space-y-1.5">
+            <div id="divPresetLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Quick Sharing Presets
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadDivPreset(11, 4)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 mono-num">11 ÷ 4</button>
+              <button type="button" onclick="loadDivPreset(7, 3)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 mono-num">7 ÷ 3</button>
+              <button type="button" onclick="loadDivPreset(13, 5)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 mono-num">13 ÷ 5</button>
+              <button type="button" onclick="loadDivPreset(15, 6)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 mono-num">15 ÷ 6</button>
+              <button type="button" onclick="loadDivPreset(3, 4)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 mono-num">3 ÷ 4</button>
+              <button type="button" onclick="loadDivPreset(12, 4)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 mono-num">12 ÷ 4</button>
+              <button type="button" onclick="loadDivPreset(19, 8)" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 mono-num">19 ÷ 8</button>
+            </div>
+          </div>
+
+          <!-- Trigger 3D Slice Animation -->
+          <button id="btnSliceAnim" type="button" onclick="triggerDivisionSliceAnim()" class="tactile-btn pulse-forge w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-500 text-white font-display font-bold text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2">
+            <span>🔪</span>
+            <span id="btnSliceAnimLbl">Laser-Slice &amp; Stack Loaves in 3D!</span>
+          </button>
+
+          <!-- Division Readout Card -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="divCardTitle" class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Each Table Receives</span>
+              <span id="divSimpTag" class="text-[11px] font-bold text-emerald-300 mono-num">Exact Share</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/40 p-2">
+                <div id="divBox1Lbl" class="text-[10px] font-bold uppercase text-amber-300">Division</div>
+                <div id="divBox1Val" class="text-lg font-display font-bold text-white">11 ÷ 4</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/40 p-2">
+                <div id="divBox2Lbl" class="text-[10px] font-bold uppercase text-cyan-300">Fraction</div>
+                <div id="divBox2Val" class="text-lg font-display font-bold text-white">11/4</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-2">
+                <div id="divBox3Lbl" class="text-[10px] font-bold uppercase text-emerald-300">Mixed No.</div>
+                <div id="divBox3Val" class="text-lg font-display font-bold text-white">2 3/4</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+              <span>💡</span>
+              <span id="secretDivHeading">Maths Secret</span>
+            </div>
+            <p id="secretDivText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: 3D PROPER & IMPROPER BAR-MODEL OPERATOR (6Nf.02) ================= -->
+        <section id="panelOperator" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="opTitle" class="text-lg font-display font-bold text-slate-900">3D Bar-Model Operator (6Nf.02)</h2>
+              <p id="opSub" class="text-xs text-slate-500">Divide by the bottom, multiply by the top — test BOTH proper &amp; improper!</p>
+            </div>
+            <span id="opTypeBadge" class="px-3 py-1 rounded-xl bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 font-display font-bold text-xs uppercase tracking-wide">
+              Improper (&gt; 100%)
+            </span>
+          </div>
+
+          <!-- Starting Quantity Selector -->
+          <div class="space-y-1.5">
+            <div id="opQtyLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Starting 100% Quantity
+            </div>
+            <div id="opQtyWrap" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5"></div>
+          </div>
+
+          <!-- Denominator Selector -->
+          <div class="space-y-1.5">
+            <div id="opDenLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              2. Denominator (Equal Parts ÷ Bottom)
+            </div>
+            <div id="opDenWrap" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+
+          <!-- Numerator Slider (1 .. 2*den) -->
+          <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label id="opNumLbl" for="opNumSlider" class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                3. Numerator (Clone Blocks × Top)
+              </label>
+              <span id="opFracReadout" class="text-xl font-display font-bold text-slate-900 mono-num">5 / 4 of 24</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="stepOpNum(-1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-indigo-100 border-2 border-indigo-300 font-display font-bold text-lg text-slate-800" aria-label="Decrease numerator">−</button>
+              <input id="opNumSlider" type="range" min="1" max="8" value="5" oninput="onOpNumSlide(this.value)" class="w-full forge-slider cyan-slider" />
+              <button type="button" onclick="stepOpNum(1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-indigo-100 border-2 border-indigo-300 font-display font-bold text-lg text-slate-800" aria-label="Increase numerator">+</button>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold text-indigo-700/70 px-11 mono-num">
+              <span>1</span>
+              <span id="opMidTick">4 (100%)</span>
+              <span id="opMaxTick">8 (200%)</span>
+            </div>
+          </div>
+
+          <!-- Quick Operator Presets -->
+          <div class="space-y-1.5">
+            <div id="opPresetLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Proper vs Improper Presets
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadOpPreset(24, 3, 4)" data-preset-en="3/4 of 24" data-preset-vi="3/4 của 24" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 mono-num">3/4 of 24</button>
+              <button type="button" onclick="loadOpPreset(24, 5, 4)" data-preset-en="5/4 of 24" data-preset-vi="5/4 của 24" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 mono-num">5/4 of 24</button>
+              <button type="button" onclick="loadOpPreset(30, 2, 5)" data-preset-en="2/5 of 30" data-preset-vi="2/5 của 30" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 mono-num">2/5 of 30</button>
+              <button type="button" onclick="loadOpPreset(30, 7, 5)" data-preset-en="7/5 of 30" data-preset-vi="7/5 của 30" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mono-num">7/5 of 30</button>
+              <button type="button" onclick="loadOpPreset(36, 7, 6)" data-preset-en="7/6 of 36" data-preset-vi="7/6 của 36" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 mono-num">7/6 of 36</button>
+              <button type="button" onclick="loadOpPreset(40, 11, 8)" data-preset-en="11/8 of 40" data-preset-vi="11/8 của 40" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 mono-num">11/8 of 40</button>
+            </div>
+          </div>
+
+          <!-- Ignite Operator Action -->
+          <button id="btnOpIgnite" type="button" onclick="triggerOperatorIgniteAnim()" class="tactile-btn w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 text-white font-display font-bold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2">
+            <span>⚡</span>
+            <span id="btnOpIgniteLbl">Ignite Crystal Operator (÷ Bottom, × Top)</span>
+          </button>
+
+          <!-- 2-Step Calculation Card -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="opStepTitle" class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">2-Step Unit-Block Rule</span>
+              <span id="opCompareTag" class="text-[11px] font-bold text-amber-300 mono-num">30 &gt; 24</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mono-num">
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/40 p-2">
+                <div id="opStep1Lbl" class="text-[10px] font-bold uppercase text-cyan-300">Step 1: ÷ Bottom</div>
+                <div id="opStep1Val" class="text-sm sm:text-base font-display font-bold text-white">24 ÷ 4 = 6</div>
+              </div>
+              <div class="rounded-xl bg-indigo-500/15 border border-indigo-400/40 p-2">
+                <div id="opStep2Lbl" class="text-[10px] font-bold uppercase text-indigo-300">Step 2: × Top</div>
+                <div id="opStep2Val" class="text-sm sm:text-base font-display font-bold text-white">6 × 5 = 30</div>
+              </div>
+              <div class="rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 p-2">
+                <div id="opStep3Lbl" class="text-[10px] font-bold uppercase text-fuchsia-300">Final Output</div>
+                <div id="opStep3Val" class="text-lg font-display font-bold text-amber-300">30</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-fuchsia-50 border border-indigo-200 p-3.5 space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+              <span>💡</span>
+              <span id="secretOpHeading">Maths Secret</span>
+            </div>
+            <p id="secretOpText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 3D PERCENTAGE BUBBLE FORGE (6Nf.07) ================= -->
+        <section id="panelPercentage" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="pctTitle" class="text-lg font-display font-bold text-slate-900">3D Percentage Bubble Forge (6Nf.07)</h2>
+              <p id="pctSub" class="text-xs text-slate-500">Light the 10×10 grid and snap glowing Bubble Cylinders to build any %!</p>
+            </div>
+            <span id="pctLiveAnsBadge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-base mono-num">
+              = 78
+            </span>
+          </div>
+
+          <!-- Whole Number Selector -->
+          <div class="space-y-1.5">
+            <div id="pctWholeLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Choose Whole Number (100%)
+            </div>
+            <div id="pctWholeWrap" class="grid grid-cols-3 sm:grid-cols-9 gap-1.5"></div>
+          </div>
+
+          <!-- Percentage Slider (1% or multiples of 5% up to 100%) -->
+          <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label id="pctValLbl" for="pctSlider" class="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                2. Dial Percentage (1% or Multiples of 5%)
+              </label>
+              <span id="pctReadout" class="text-xl font-display font-bold text-slate-900 mono-num">65% of 120</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="stepPctIndex(-1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 font-display font-bold text-lg text-slate-800" aria-label="Decrease percentage">−</button>
+              <input id="pctSlider" type="range" min="0" max="20" value="13" oninput="onPctSlide(this.value)" class="w-full forge-slider fuchsia-slider" />
+              <button type="button" onclick="stepPctIndex(1)" class="tactile-btn w-9 h-9 shrink-0 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 font-display font-bold text-lg text-slate-800" aria-label="Increase percentage">+</button>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold text-emerald-700/75 px-11 mono-num">
+              <span>1%</span><span>50%</span><span>100%</span>
+            </div>
+          </div>
+
+          <!-- Quick Benchmark % Pills -->
+          <div class="space-y-1.5">
+            <div id="pctPresetLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Key Benchmark &amp; Bubble Presets
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadPctPreset(300, 1)" data-preset-en="1% of 300" data-preset-vi="1% của 300" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 mono-num">1% of 300</button>
+              <button type="button" onclick="loadPctPreset(80, 5)" data-preset-en="5% of 80" data-preset-vi="5% của 80" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 mono-num">5% of 80</button>
+              <button type="button" onclick="loadPctPreset(80, 15)" data-preset-en="15% of 80" data-preset-vi="15% của 80" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 mono-num">15% of 80</button>
+              <button type="button" onclick="loadPctPreset(160, 25)" data-preset-en="25% of 160" data-preset-vi="25% của 160" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mono-num">25% of 160</button>
+              <button type="button" onclick="loadPctPreset(200, 35)" data-preset-en="35% of 200" data-preset-vi="35% của 200" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 mono-num">35% of 200</button>
+              <button type="button" onclick="loadPctPreset(120, 65)" data-preset-en="65% of 120" data-preset-vi="65% của 120" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 mono-num">65% of 120</button>
+              <button type="button" onclick="loadPctPreset(500, 85)" data-preset-en="85% of 500" data-preset-vi="85% của 500" class="tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 mono-num">85% of 500</button>
+            </div>
+          </div>
+
+          <!-- Forge Snap Animation Button -->
+          <button id="btnPctForge" type="button" onclick="triggerPctForgeAnim()" class="tactile-btn w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-fuchsia-600 hover:from-emerald-400 hover:to-fuchsia-500 text-white font-display font-bold text-sm shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2">
+            <span>🫧</span>
+            <span id="btnPctForgeLbl">Snap Bubble Cylinders in 3D Forge!</span>
+          </button>
+
+          <!-- Bubble Breakdown Card -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="pctBubbleTitle" class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Bubble Cylinder Assembly</span>
+              <span id="pctAnchorBadge" class="text-[11px] font-bold text-cyan-300 mono-num">10% = 12 · 1% = 1.2</span>
+            </div>
+            <div id="pctBubbleChips" class="flex flex-wrap items-center gap-1.5 mono-num text-xs font-bold"></div>
+            <div id="pctSumLine" class="text-sm sm:text-base font-display font-bold text-amber-300 mono-num border-t border-slate-700/80 pt-2">
+              60 + 12 + 6 = 78
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-cyan-50 border border-emerald-200 p-3.5 space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+              <span>💡</span>
+              <span id="secretPctHeading">Maths Secret</span>
+            </div>
+            <p id="secretPctText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 4: 8-ROUND OPERATOR & PERCENTAGE VAULT ARCADE ================= -->
+        <section id="panelArcade" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="arcTitle" class="text-lg font-display font-bold text-slate-900">8-Round Forge Vault Arcade</h2>
+              <p id="arcSub" class="text-xs text-slate-500">Master division slices, proper &amp; improper operators, and 3D percentages!</p>
+            </div>
+            <div class="flex items-center gap-1.5 mono-num">
+              <span id="arcScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">0 / 8</span>
+              <span id="arcStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">🔥 0</span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Round Card -->
+          <div id="arcadeQuestionBox" class="space-y-3.5">
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="arcadeRoundLabel" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 text-[11px] font-extrabold uppercase">
+                  Round 1 of 8
+                </span>
+                <span id="arcadeSkillTag" class="text-[11px] font-bold text-cyan-300">
+                  Division to Mixed Number
+                </span>
+              </div>
+              <h3 id="arcadePrompt" class="text-base sm:text-lg font-display font-bold leading-snug text-white">
+                Loading challenge...
+              </h3>
+              <p id="arcadeSubPrompt" class="text-xs text-slate-300"></p>
+            </div>
+
+            <!-- Multiple Choice Buttons Container -->
+            <div id="arcadeChoices" class="grid grid-cols-2 gap-2.5"></div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="arcadeHintBtn" type="button" onclick="toggleArcadeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint
+              </button>
+              <span id="arcadeLockStatus" class="text-[11px] font-bold text-slate-500">
+                🔒 Readouts &amp; Explorer masked for fair play
+              </span>
+            </div>
+
+            <div id="arcadeHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Round -->
+            <div id="arcadeFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="arcadeFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="arcadeFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="arcadeNextBtn" type="button" onclick="nextArcadeRound()" class="tactile-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Round ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arcade Final Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-cyan-500/40 text-center space-y-3">
+            <div id="arcadeTrophyIcon" class="text-5xl">🏆</div>
+            <h3 id="arcadeSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Forge Vault Champion!</h3>
+            <p id="arcadeSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="arcadeSkillBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2 flex-wrap">
+              <button id="btnPlayAgain" type="button" onclick="startArcade()" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button id="btnBackSandbox" type="button" onclick="setMode('division')" class="tactile-btn px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-display font-bold text-sm border border-slate-600">
+                Back to 3D Forge
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN WHENEVER state.arcadeActive || state.mode === 'arcade') ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 id="expMainTitle" class="text-base sm:text-lg font-display font-bold text-white">Fractions &amp; Percentages Forge Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950">
+            Explore Models
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Methods
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Misconception Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE MODELS -->
+      <div id="expTabPanel1" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="ex1Title" class="font-display font-bold text-amber-950">Division as a Fraction</span>
+                <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-bold mono-num">6Nf.01</span>
+              </div>
+              <p id="ex1Text" class="text-xs text-slate-700 leading-relaxed">
+                Sharing <strong>11 loaves</strong> across <strong>4 tables</strong> gives <strong>11 ÷ 4 = 11/4 = 2 3/4</strong> loaves per table: 2 whole trays plus 3 out of 4 slices!
+              </p>
+            </div>
+            <button id="ex1Btn" type="button" onclick="launchDivisionFromExplorer(11, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Slice 11 ÷ 4 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-cyan-50 border border-cyan-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="ex2Title" class="font-display font-bold text-cyan-950">Proper Operator (&lt; 100%)</span>
+                <span class="px-2 py-0.5 rounded-md bg-cyan-600 text-white text-[11px] font-bold mono-num">6Nf.02</span>
+              </div>
+              <p id="ex2Text" class="text-xs text-slate-700 leading-relaxed">
+                Find <strong>3/4 of 24</strong> by splitting 24 into 4 equal blocks (<strong>24 ÷ 4 = 6</strong>), then taking 3 blocks (<strong>6 × 3 = 18</strong>) — shorter than the 100% bar!
+              </p>
+            </div>
+            <button id="ex2Btn" type="button" onclick="launchOperatorFromExplorer(24, 3, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Ignite 3/4 of 24 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="ex3Title" class="font-display font-bold text-fuchsia-950">Improper Operator (&gt; 100%)</span>
+                <span class="px-2 py-0.5 rounded-md bg-fuchsia-600 text-white text-[11px] font-bold mono-num">6Nf.02</span>
+              </div>
+              <p id="ex3Text" class="text-xs text-slate-700 leading-relaxed">
+                An improper operator like <strong>5/4 of 24</strong> keeps the exact same rule: <strong>24 ÷ 4 = 6</strong>, then <strong>6 × 5 = 30</strong> — towering above the 100% laser!
+              </p>
+            </div>
+            <button id="ex3Btn" type="button" onclick="launchOperatorFromExplorer(24, 5, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+              Tower 5/4 of 24 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="ex4Title" class="font-display font-bold text-emerald-950">Percentage Bubble Forge</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold mono-num">6Nf.07</span>
+              </div>
+              <p id="ex4Text" class="text-xs text-slate-700 leading-relaxed">
+                Build <strong>65% of 120</strong> by snapping anchor bubbles: <strong>50% (60) + 10% (12) + 5% (6) = 78</strong> — matching 65 lit cubes on the 10×10 grid!
+              </p>
+            </div>
+            <button id="ex4Btn" type="button" onclick="launchPctFromExplorer(120, 65)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Forge 65% of 120 ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE METHODS -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm1Title" class="font-display font-bold text-indigo-900">1. Always Find 1 Unit Block First</h3>
+              <p id="cm1Text" class="text-xs text-slate-700 leading-relaxed">
+                Whether the fraction is proper (<strong>2/5</strong>) or improper (<strong>7/5</strong>), always divide by the denominator first (<strong>30 ÷ 5 = 6</strong>) before multiplying by the numerator!
+              </p>
+            </div>
+            <button id="cm1Btn" type="button" onclick="launchOperatorFromExplorer(30, 7, 5)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              Try 7/5 of 30 in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm2Title" class="font-display font-bold text-emerald-900">2. Anchor Bubbles: 50%, 25%, 10%, 5%, 1%</h3>
+              <p id="cm2Text" class="text-xs text-slate-700 leading-relaxed">
+                Halve for <strong>50%</strong>, halve again for <strong>25%</strong>, divide by 10 for <strong>10%</strong>, halve 10% for <strong>5%</strong>, and divide by 100 for <strong>1%</strong>. Organise any multiple of 5% in seconds!
+              </p>
+            </div>
+            <button id="cm2Btn" type="button" onclick="launchPctFromExplorer(200, 35)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Build 35% of 200 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <h3 id="cm3Title" class="font-display font-bold text-amber-900">3. Reverse-Check Mixed Numbers</h3>
+              <p id="cm3Text" class="text-xs text-slate-700 leading-relaxed">
+                Sharing <strong>13 ÷ 5</strong> gives <strong>2 3/5</strong>. Always check your mixed number using <strong>Whole × Denominator + Remainder = Numerator</strong>: <strong>2 × 5 + 3 = 13</strong>!
+              </p>
+            </div>
+            <button id="cm3Btn" type="button" onclick="launchDivisionFromExplorer(13, 5)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Inspect 13 ÷ 5 in 3D ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MISCONCEPTION BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr1Tag" class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: Flipping Division Order</span>
+              <p id="tr1Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>3 ÷ 4 is 3/4, NOT 4/3!</strong> The number being shared (3 loaves) is ALWAYS the numerator; the number of sharers (4 tables) is ALWAYS the denominator.
+              </p>
+            </div>
+            <button id="tr1Btn" type="button" onclick="launchDivisionFromExplorer(3, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Prove 3 ÷ 4 = 3/4 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr2Tag" class="px-2 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 text-[10px] font-extrabold uppercase">Trap 2: Fractions Always Make Numbers Smaller</span>
+              <p id="tr2Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Only <strong>proper</strong> fractions (&lt; 1) shrink a quantity! An <strong>improper</strong> operator like <strong>5/4 of 20 = 25</strong> towers higher than the original 20!
+              </p>
+            </div>
+            <button id="tr2Btn" type="button" onclick="launchOperatorFromExplorer(20, 5, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold">
+              Prove 5/4 of 20 = 25
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr3Tag" class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase">Trap 3: Mixing Up 1% and 10%</span>
+              <p id="tr3Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>Per cent</strong> means out of 100! So <strong>1% of 300 = 300 ÷ 100 = 3</strong> (just 1 single cube on the 10×10 grid), whereas <strong>10% of 300 = 30</strong>!
+              </p>
+            </div>
+            <button id="tr3Btn" type="button" onclick="launchPctFromExplorer(300, 1)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Prove 1% of 300 = 3
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span id="tr4Tag" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Trap 4: Thinking 15% of 80 Equals 15</span>
+              <p id="tr4Text" class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                15% only equals 15 when the whole is <strong>100</strong>! For <strong>80</strong>, build <strong>10% (8) + 5% (4) = 12</strong> using the glowing Bubble Cylinders!
+              </p>
+            </div>
+            <button id="tr4Btn" type="button" onclick="launchPctFromExplorer(80, 15)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Prove 15% of 80 = 12
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, STATE & BILINGUAL DICTIONARY (EN-GB / VI)
+    // =========================================================================
+    var DIV_SHARERS = [2, 3, 4, 5, 6, 7, 8];
+    var OP_QUANTITIES = [12, 16, 20, 24, 30, 36, 40, 48];
+    var OP_DENOMINATORS = [2, 3, 4, 5, 6, 8];
+    var PCT_WHOLES = [40, 60, 80, 100, 120, 160, 200, 300, 500];
+    var PCT_STEPS = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+
+    var BUBBLE_PALETTE = {
+      50: { hex: 0xd946ef, emissive: 0xa21caf, chipCls: 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-200', border: '#e879f9' },
+      25: { hex: 0xf59e0b, emissive: 0xb45309, chipCls: 'bg-amber-500/25 border-amber-400/60 text-amber-200', border: '#fbbf24' },
+      10: { hex: 0x06b6d4, emissive: 0x0e7490, chipCls: 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200', border: '#22d3ee' },
+      5:  { hex: 0x10b981, emissive: 0x047857, chipCls: 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200', border: '#34d399' },
+      1:  { hex: 0x8b5cf6, emissive: 0x5b21b6, chipCls: 'bg-violet-500/25 border-violet-400/60 text-violet-200', border: '#a78bfa' }
+    };
+
+    var state = {
+      lang: 'en',
+      mode: 'division', // 'division' | 'operator' | 'percentage' | 'arcade'
+      arcadeActive: false,
+      isMuted: false,
+      explorerTab: 1,
+
+      // Mode 1: Division Slicer
+      divItems: 11,
+      divSharers: 4,
+      divAnimActive: false,
+      divAnimTimer: 1.0,
+
+      // Mode 2: Bar-Model Operator
+      opQty: 24,
+      opDen: 4,
+      opNum: 5,
+      opAnimActive: false,
+      opAnimTimer: 1.0,
+
+      // Mode 3: Percentage Bubble Forge
+      pctWhole: 120,
+      pctIndex: 13, // PCT_STEPS[13] = 65%
+      pctAnimActive: false,
+      pctAnimTimer: 1.0,
+
+      // Mode 4: 8-Round Vault Arcade
+      arcadeRoundIdx: 0,
+      arcadeScore: 0,
+      arcadeStreak: 0,
+      arcadeAnswered: false,
+      arcadeHintOpen: false,
+      arcadeStartTime: 0,
+      arcadeElapsedSec: 0,
+      arcadeResults: [],
+      arcadeTimerInterval: null
+    };
+
+    var I18N = {
+      en: {
+        htmlLang: 'en-GB',
+        pageTitle: '3D Fraction Operator & Percentage Forge — Cambridge Stage 6 Maths',
+        headerTitle: '3D Fraction Operator & Percentage Forge',
+        headerSubtitle: 'Cambridge Stage 6 Maths (Units 6.1 & 6.2) · Week 8: Fractions & Percentages',
+        modeDivision: '1. Division Slicer',
+        modeOperator: '2. Bar Operator',
+        modePercentage: '3. % Bubble Forge',
+        modeArcade: '4. Arcade (8)',
+        langLabel: 'EN',
+        sfxOn: 'SFX On',
+        sfxOff: 'Muted',
+        cam3D: '3D',
+        camFront: 'Front',
+        camTop: 'Top',
+        camReset: 'Reset',
+        fallbackHeading: '3D Forge Canvas Unavailable',
+        fallbackDesc: 'Your browser could not start WebGL. You can still use the interactive Division Slicer, Bar-Model Operator, Percentage Bubble Forge, Explorer, and 8-Round Arcade using the control panel!',
+        legTxt1: 'Whole Loaf Trays',
+        legTxt2: 'Fractional Remainder Slices',
+        legTxt3: '100% Reference / Grid Cubes',
+        legTxt4: 'Improper Overflow / % Bubbles',
+
+        // Mode 1
+        divTitle: '3D Division Slicer (6Nf.01)',
+        divSub: 'Share glowing bakery loaves equally and stack Whole Trays + Remainder!',
+        divItemsLbl: '1. Whole Loaves to Share (3 – 19)',
+        divSharersLbl: '2. Tables / Sharers (Denominator 2 – 8)',
+        divPresetLbl: 'Quick Sharing Presets',
+        btnSliceAnimLbl: 'Laser-Slice & Stack Loaves in 3D!',
+        divCardTitle: 'Each Table Receives',
+        divBox1Lbl: 'Division',
+        divBox2Lbl: 'Fraction',
+        divBox3Lbl: 'Mixed No.',
+        secretDivHeading: 'Maths Secret',
+        hudModeDiv: '3D Division Slicer',
+        hudTipDiv: 'Drag to orbit · Scroll to zoom · Watch bakery loaves slice into whole trays and fractions!',
+        divExactWhole: 'Exact Whole!',
+        divProperOnly: 'Proper Fraction (< 1)',
+        divSimplifiedTag: 'Simplifies to',
+        divExactShare: 'Exact Share',
+
+        // Mode 2
+        opTitle: '3D Bar-Model Operator (6Nf.02)',
+        opSub: 'Divide by the bottom, multiply by the top — test BOTH proper & improper!',
+        opQtyLbl: '1. Starting 100% Quantity',
+        opDenLbl: '2. Denominator (Equal Parts ÷ Bottom)',
+        opNumLbl: '3. Numerator (Clone Blocks × Top)',
+        opPresetLbl: 'Proper vs Improper Presets',
+        btnOpIgniteLbl: 'Ignite Crystal Operator (÷ Bottom, × Top)',
+        opStepTitle: '2-Step Unit-Block Rule',
+        opStep1Lbl: 'Step 1: ÷ Bottom',
+        opStep2Lbl: 'Step 2: × Top',
+        opStep3Lbl: 'Final Output',
+        secretOpHeading: 'Maths Secret',
+        hudModeOp: '3D Bar-Model Operator',
+        hudTipOp: 'Drag to orbit · Watch improper operators tower ABOVE the glowing 100% laser plane!',
+        opProperBadge: 'Proper (< 100%)',
+        opWholeBadge: 'Whole (= 100%)',
+        opImproperBadge: 'Improper (> 100%)',
+        ofWord: 'of',
+
+        // Mode 3
+        pctTitle: '3D Percentage Bubble Forge (6Nf.07)',
+        pctSub: 'Light the 10×10 grid and snap glowing Bubble Cylinders to build any %!',
+        pctWholeLbl: '1. Choose Whole Number (100%)',
+        pctValLbl: '2. Dial Percentage (1% or Multiples of 5%)',
+        pctPresetLbl: 'Key Benchmark & Bubble Presets',
+        btnPctForgeLbl: 'Snap Bubble Cylinders in 3D Forge!',
+        pctBubbleTitle: 'Bubble Cylinder Assembly',
+        secretPctHeading: 'Maths Secret',
+        hudModePct: '3D Percentage Bubble Forge',
+        hudTipPct: 'Drag to orbit · Compare the 10×10 grid cubes with the glowing Bubble Cylinder stack!',
+        cubesLit: 'cubes lit out of 100',
+
+        // Mode 4 Arcade
+        arcTitle: '8-Round Forge Vault Arcade',
+        arcSub: 'Master division slices, proper & improper operators, and 3D percentages!',
+        arcHintBtn: '💡 Strategy Hint',
+        arcLockStatus: '🔒 Readouts & Explorer masked for fair play',
+        arcShieldHud: '🔒 Spoiler-Shield ON',
+        arcNextBtn: 'Next Round ➔',
+        arcFinishBtn: 'View Forge Results 🏆',
+        arcPlayAgain: 'Play Again',
+        arcBackSandbox: 'Back to 3D Forge',
+        arcRoundOf: 'Round',
+        arcOf: 'of',
+        arcScoreLbl: 'Score:',
+        arcCorrectTitle: 'Brilliant! Forge Lock Cracked!',
+        arcWrongTitle: 'Not quite — check the maths proof!',
+        arcSummaryChamp: 'Forge Vault Master!',
+        arcSummaryGreat: 'Brilliant Fractions & Percentages Explorer!',
+        arcSummaryGood: 'Solid Progress — Try Again!',
+        skillDiv: 'Division to Mixed No.',
+        skillOp: 'Fraction Operators',
+        skillPct: '3D Percentages',
+
+        // Explorer
+        expMainTitle: 'Fractions & Percentages Forge Explorer',
+        expTab1: 'Explore Models',
+        expTab2: 'Compare Methods',
+        expTab3: 'Misconception Buster',
+        ex1Title: 'Division as a Fraction',
+        ex1Text: 'Sharing <strong>11 loaves</strong> across <strong>4 tables</strong> gives <strong>11 ÷ 4 = 11/4 = 2 3/4</strong> loaves per table: 2 whole trays plus 3 out of 4 slices!',
+        ex1Btn: 'Slice 11 ÷ 4 in 3D ➔',
+        ex2Title: 'Proper Operator (< 100%)',
+        ex2Text: 'Find <strong>3/4 of 24</strong> by splitting 24 into 4 equal blocks (<strong>24 ÷ 4 = 6</strong>), then taking 3 blocks (<strong>6 × 3 = 18</strong>) — shorter than the 100% bar!',
+        ex2Btn: 'Ignite 3/4 of 24 ➔',
+        ex3Title: 'Improper Operator (> 100%)',
+        ex3Text: 'An improper operator like <strong>5/4 of 24</strong> keeps the exact same rule: <strong>24 ÷ 4 = 6</strong>, then <strong>6 × 5 = 30</strong> — towering above the 100% laser!',
+        ex3Btn: 'Tower 5/4 of 24 ➔',
+        ex4Title: 'Percentage Bubble Forge',
+        ex4Text: 'Build <strong>65% of 120</strong> by snapping anchor bubbles: <strong>50% (60) + 10% (12) + 5% (6) = 78</strong> — matching 65 lit cubes on the 10×10 grid!',
+        ex4Btn: 'Forge 65% of 120 ➔',
+        cm1Title: '1. Always Find 1 Unit Block First',
+        cm1Text: 'Whether the fraction is proper (<strong>2/5</strong>) or improper (<strong>7/5</strong>), always divide by the denominator first (<strong>30 ÷ 5 = 6</strong>) before multiplying by the numerator!',
+        cm1Btn: 'Try 7/5 of 30 in 3D ➔',
+        cm2Title: '2. Anchor Bubbles: 50%, 25%, 10%, 5%, 1%',
+        cm2Text: 'Halve for <strong>50%</strong>, halve again for <strong>25%</strong>, divide by 10 for <strong>10%</strong>, halve 10% for <strong>5%</strong>, and divide by 100 for <strong>1%</strong>. Organise any multiple of 5% in seconds!',
+        cm2Btn: 'Build 35% of 200 ➔',
+        cm3Title: '3. Reverse-Check Mixed Numbers',
+        cm3Text: 'Sharing <strong>13 ÷ 5</strong> gives <strong>2 3/5</strong>. Always check your mixed number using <strong>Whole × Denominator + Remainder = Numerator</strong>: <strong>2 × 5 + 3 = 13</strong>!',
+        cm3Btn: 'Inspect 13 ÷ 5 in 3D ➔',
+        tr1Tag: 'Trap 1: Flipping Division Order',
+        tr1Text: '<strong>3 ÷ 4 is 3/4, NOT 4/3!</strong> The number being shared (3 loaves) is ALWAYS the numerator; the number of sharers (4 tables) is ALWAYS the denominator.',
+        tr1Btn: 'Prove 3 ÷ 4 = 3/4 in 3D',
+        tr2Tag: 'Trap 2: Fractions Always Make Numbers Smaller',
+        tr2Text: 'Only <strong>proper</strong> fractions (< 1) shrink a quantity! An <strong>improper</strong> operator like <strong>5/4 of 20 = 25</strong> towers higher than the original 20!',
+        tr2Btn: 'Prove 5/4 of 20 = 25',
+        tr3Tag: 'Trap 3: Mixing Up 1% and 10%',
+        tr3Text: '<strong>Per cent</strong> means out of 100! So <strong>1% of 300 = 300 ÷ 100 = 3</strong> (just 1 single cube on the 10×10 grid), whereas <strong>10% of 300 = 30</strong>!',
+        tr3Btn: 'Prove 1% of 300 = 3',
+        tr4Tag: 'Trap 4: Thinking 15% of 80 Equals 15',
+        tr4Text: '15% only equals 15 when the whole is <strong>100</strong>! For <strong>80</strong>, build <strong>10% (8) + 5% (4) = 12</strong> using the glowing Bubble Cylinders!',
+        tr4Btn: 'Prove 15% of 80 = 12'
+      },
+      vi: {
+        htmlLang: 'vi',
+        pageTitle: 'Lò Rèn 3D Toán Tử Phân Số & Phần Trăm — Toán Cambridge Stage 6',
+        headerTitle: 'Lò Rèn 3D Toán Tử Phân Số & Phần Trăm',
+        headerSubtitle: 'Toán Cambridge Stage 6 (Bài 6.1 & 6.2) · Tuần 8: Phân Số & Phần Trăm',
+        modeDivision: '1. Máy Cắt Chia',
+        modeOperator: '2. Thanh Toán Tử',
+        modePercentage: '3. Lò Bong Bóng %',
+        modeArcade: '4. Đấu Trường (8)',
+        langLabel: 'VI',
+        sfxOn: 'Bật Âm',
+        sfxOff: 'Tắt Âm',
+        cam3D: '3D',
+        camFront: 'Chính Diện',
+        camTop: 'Từ Trên',
+        camReset: 'Đặt Lại',
+        fallbackHeading: 'Không Khởi Tạo Được Khung 3D WebGL',
+        fallbackDesc: 'Trình duyệt không bật được WebGL. Bạn vẫn có thể dùng Máy Cắt Chia, Thanh Toán Tử, Lò Bong Bóng %, Bảng Khám Phá và Đấu Trường 8 Vòng ở bảng điều khiển!',
+        legTxt1: 'Khay Ổ Bánh Nguyên',
+        legTxt2: 'Lát Bánh Dư Phân Số',
+        legTxt3: 'Mức Chuẩn 100% / Lưới 10×10',
+        legTxt4: 'Phần Vượt 100% / Trụ Bong Bóng %',
+
+        // Mode 1
+        divTitle: 'Máy Cắt Chia 3D (6Nf.01)',
+        divSub: 'Chia đều các ổ bánh mì phát sáng thành Khay Nguyên + Phần Dư phân số!',
+        divItemsLbl: '1. Tổng Số Ổ Bánh Cần Chia (3 – 19)',
+        divSharersLbl: '2. Số Bàn / Người Chia (Mẫu Số 2 – 8)',
+        divPresetLbl: 'Bài Chia Mẫu Nhanh',
+        btnSliceAnimLbl: 'Cắt Laser & Xếp Khay Bánh 3D!',
+        divCardTitle: 'Mỗi Bàn Nhận Được',
+        divBox1Lbl: 'Phép Chia',
+        divBox2Lbl: 'Phân Số',
+        divBox3Lbl: 'Hỗn Số',
+        secretDivHeading: 'Bí Mật Toán Học',
+        hudModeDiv: 'Máy Cắt Chia 3D',
+        hudTipDiv: 'Kéo để xoay 3D · Cuộn để phóng to · Quan sát bánh mì cắt thành phần nguyên và phân số!',
+        divExactWhole: 'Chia Hết Không Dư!',
+        divProperOnly: 'Phân Số Bé Hơn 1',
+        divSimplifiedTag: 'Rút gọn thành',
+        divExactShare: 'Phần Chia Đều',
+
+        // Mode 2
+        opTitle: 'Thanh Toán Tử Phân Số 3D (6Nf.02)',
+        opSub: 'Chia mẫu số, nhân tử số — thử cả phân số bé hơn 1 và lớn hơn 1!',
+        opQtyLbl: '1. Giá Trị Ban Đầu (100%)',
+        opDenLbl: '2. Mẫu Số (Chia Phần Bằng Nhau)',
+        opNumLbl: '3. Tử Số (Nhân Khối Phát Sáng)',
+        opPresetLbl: 'Mẫu Phân Số Thực & Lớn Hơn 1',
+        btnOpIgniteLbl: 'Kích Hoạt Toán Tử Pha Lê (÷ Mẫu, × Tử)',
+        opStepTitle: 'Quy Tắc 2 Bước Khối Đơn Vị',
+        opStep1Lbl: 'Bước 1: ÷ Mẫu',
+        opStep2Lbl: 'Bước 2: × Tử',
+        opStep3Lbl: 'Kết Quả',
+        secretOpHeading: 'Bí Mật Toán Học',
+        hudModeOp: 'Thanh Toán Tử 3D',
+        hudTipOp: 'Kéo để xoay 3D · Xem toán tử lớn hơn 1 vươn CAO HƠN mặt phẳng tia laser 100%!',
+        opProperBadge: 'Phân Số Thực (< 100%)',
+        opWholeBadge: 'Trọn Vẹn (= 100%)',
+        opImproperBadge: 'Lớn Hơn 1 (> 100%)',
+        ofWord: 'của',
+
+        // Mode 3
+        pctTitle: 'Lò Bong Bóng Phần Trăm 3D (6Nf.07)',
+        pctSub: 'Thắp sáng lưới 10×10 và ghép các Trụ Bong Bóng để tính mọi số phần trăm!',
+        pctWholeLbl: '1. Chọn Số Nguyên Ban Đầu (100%)',
+        pctValLbl: '2. Chọn Phần Trăm (1% hoặc Bội Của 5%)',
+        pctPresetLbl: 'Mốc Chuẩn & Ghép Bong Bóng',
+        btnPctForgeLbl: 'Ghép Trụ Bong Bóng Trong Lò 3D!',
+        pctBubbleTitle: 'Tổ Hợp Trụ Bong Bóng %',
+        secretPctHeading: 'Bí Mật Toán Học',
+        hudModePct: 'Lò Bong Bóng Phần Trăm 3D',
+        hudTipPct: 'Kéo để xoay 3D · Đối chiếu lưới 10×10 khối sáng với cột Trụ Bong Bóng %!',
+        cubesLit: 'khối sáng trên 100',
+
+        // Mode 4 Arcade
+        arcTitle: 'Đấu Trường Hầm Lò Rèn (8 Vòng)',
+        arcSub: 'Chinh phục phép chia hỗn số, toán tử phân số và tính phần trăm 3D!',
+        arcHintBtn: '💡 Gợi Ý Chiến Thuật',
+        arcLockStatus: '🔒 Đã ẩn số liệu & bảng khám phá để thi công bằng',
+        arcShieldHud: '🔒 Khiên Chống Lộ Đáp Án: BẬT',
+        arcNextBtn: 'Vòng Tiếp Theo ➔',
+        arcFinishBtn: 'Xem Kết Quả Đấu Trường 🏆',
+        arcPlayAgain: 'Chơi Lại',
+        arcBackSandbox: 'Về Lò Rèn 3D',
+        arcRoundOf: 'Vòng',
+        arcOf: '/',
+        arcScoreLbl: 'Điểm:',
+        arcCorrectTitle: 'Xuất Sắc! Bạn Đã Mở Khóa Lò Rèn!',
+        arcWrongTitle: 'Chưa đúng rồi — xem lời giải chứng minh nhé!',
+        arcSummaryChamp: 'Bậc Thầy Lò Rèn 3D!',
+        arcSummaryGreat: 'Nhà Thám Hiểm Phân Số & Phần Trăm Tài Ba!',
+        arcSummaryGood: 'Tiến Bộ Rất Tốt — Thử Lại Nhé!',
+        skillDiv: 'Phép Chia & Hỗn Số',
+        skillOp: 'Toán Tử Phân Số',
+        skillPct: 'Phần Trăm 3D',
+
+        // Explorer
+        expMainTitle: 'Bảng Khám Phá Phân Số & Phần Trăm',
+        expTab1: 'Khám Phá Mô Hình',
+        expTab2: 'So Sánh Phương Pháp',
+        expTab3: 'Phá Giải Bẫy Sai Lầm',
+        ex1Title: 'Phép Chia Là Phân Số',
+        ex1Text: 'Chia <strong>11 ổ bánh</strong> cho <strong>4 bàn</strong> ta được <strong>11 ÷ 4 = 11/4 = 2 3/4</strong> ổ mỗi bàn: 2 khay nguyên cộng 3 trên 4 lát bánh!',
+        ex1Btn: 'Cắt 11 ÷ 4 Trên 3D ➔',
+        ex2Title: 'Toán Tử Thực (< 100%)',
+        ex2Text: 'Tìm <strong>3/4 của 24</strong> bằng cách chia 24 thành 4 khối (<strong>24 ÷ 4 = 6</strong>), rồi lấy 3 khối (<strong>6 × 3 = 18</strong>) — thấp hơn mốc 100%!',
+        ex2Btn: 'Thử 3/4 của 24 ➔',
+        ex3Title: 'Toán Tử Lớn Hơn 1 (> 100%)',
+        ex3Text: 'Toán tử lớn hơn 1 như <strong>5/4 của 24</strong> vẫn giữ nguyên quy tắc: <strong>24 ÷ 4 = 6</strong>, rồi <strong>6 × 5 = 30</strong> — vươn cao vượt mức 100%!',
+        ex3Btn: 'Thử 5/4 của 24 ➔',
+        ex4Title: 'Lò Bong Bóng Phần Trăm',
+        ex4Text: 'Tính <strong>65% của 120</strong> bằng cách ghép các mốc chuẩn: <strong>50% (60) + 10% (12) + 5% (6) = 78</strong> — khớp 65 khối sáng trên lưới 10×10!',
+        ex4Btn: 'Rèn 65% của 120 ➔',
+        cm1Title: '1. Luôn Tìm 1 Khối Đơn Vị Trước',
+        cm1Text: 'Dù phân số bé hơn 1 (<strong>2/5</strong>) hay lớn hơn 1 (<strong>7/5</strong>), hãy luôn chia cho mẫu số trước (<strong>30 ÷ 5 = 6</strong>) rồi mới nhân tử số!',
+        cm1Btn: 'Thử 7/5 của 30 Trên 3D ➔',
+        cm2Title: '2. Các Mốc Bong Bóng: 50%, 25%, 10%, 5%, 1%',
+        cm2Text: 'Chia đôi được <strong>50%</strong>, chia đôi nữa được <strong>25%</strong>, chia 10 được <strong>10%</strong>, chia đôi 10% được <strong>5%</strong>, chia 100 được <strong>1%</strong>!',
+        cm2Btn: 'Ghép 35% của 200 ➔',
+        cm3Title: '3. Kiểm Tra Ngược Hỗn Số',
+        cm3Text: 'Chia <strong>13 ÷ 5</strong> ra <strong>2 3/5</strong>. Luôn kiểm tra lại hỗn số bằng công thức <strong>Phần Nguyên × Mẫu Số + Số Dư = Tử Số</strong>: <strong>2 × 5 + 3 = 13</strong>!',
+        cm3Btn: 'Xem 13 ÷ 5 Trên 3D ➔',
+        tr1Tag: 'Bẫy 1: Đảo Ngược Thứ Tự Phép Chia',
+        tr1Text: '<strong>3 ÷ 4 là 3/4, KHÔNG phải 4/3!</strong> Số vật đem chia (3 ổ bánh) luôn là tử số; số bàn/người chia (4 bàn) luôn là mẫu số.',
+        tr1Btn: 'Chứng Minh 3 ÷ 4 = 3/4',
+        tr2Tag: 'Bẫy 2: Tưởng Phân Số Luôn Làm Số Nhỏ Đi',
+        tr2Text: 'Chỉ phân số <strong>thực</strong> (< 1) mới làm giảm số! Toán tử <strong>lớn hơn 1</strong> như <strong>5/4 của 20 = 25</strong> sẽ lớn hơn 20 ban đầu!',
+        tr2Btn: 'Chứng Minh 5/4 của 20 = 25',
+        tr3Tag: 'Bẫy 3: Nhầm Lẫn Giữa 1% và 10%',
+        tr3Text: '<strong>Phần trăm</strong> nghĩa là trên 100! Nên <strong>1% của 300 = 300 ÷ 100 = 3</strong> (đúng 1 khối trên lưới 10×10), còn <strong>10% của 300 = 30</strong>!',
+        tr3Btn: 'Chứng Minh 1% của 300 = 3',
+        tr4Tag: 'Bẫy 4: Nghĩ 15% Của 80 Bằng 15',
+        tr4Text: '15% chỉ bằng 15 khi số gốc là <strong>100</strong>! Với <strong>80</strong>, hãy ghép <strong>10% (8) + 5% (4) = 12</strong> trên Lò Bong Bóng!',
+        tr4Btn: 'Chứng Minh 15% của 80 = 12'
+      }
+    };
+
+    function t(key) {
+      var pack = I18N[state.lang] || I18N.en;
+      return pack[key] !== undefined ? pack[key] : (I18N.en[key] || key);
+    }
+
+    // =========================================================================
+    // 2. MATHS HELPERS
+    // =========================================================================
+    function gcd(a, b) {
+      a = Math.abs(Math.round(a));
+      b = Math.abs(Math.round(b));
+      while (b !== 0) {
+        var tmp = b;
+        b = a % b;
+        a = tmp;
+      }
+      return a || 1;
+    }
+
+    function formatCleanNum(val) {
+      if (Math.abs(val - Math.round(val)) < 1e-9) {
+        return String(Math.round(val));
+      }
+      return String(Number(val.toFixed(2)));
+    }
+
+    function decomposePercentage(pct) {
+      var bubbles = [];
+      var rem = pct;
+      var chunks = [50, 25, 10, 5, 1];
+      for (var i = 0; i < chunks.length; i++) {
+        while (rem >= chunks[i]) {
+          bubbles.push(chunks[i]);
+          rem -= chunks[i];
+        }
+      }
+      return bubbles;
+    }
+
+    function formatMixedResult(items, sharers) {
+      var wholes = Math.floor(items / sharers);
+      var rem = items % sharers;
+      if (rem === 0) return String(wholes);
+      if (wholes === 0) return rem + '/' + sharers;
+      return wholes + ' ' + rem + '/' + sharers;
+    }
+
+    function formatSimplifiedMixed(items, sharers) {
+      var wholes = Math.floor(items / sharers);
+      var rem = items % sharers;
+      if (rem === 0) return String(wholes);
+      var h = gcd(rem, sharers);
+      var sR = rem / h;
+      var sD = sharers / h;
+      if (wholes === 0) return sR + '/' + sD;
+      return wholes + ' ' + sR + '/' + sD;
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API SFX ENGINE (OFFLINE SYNTHESISED)
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.11, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Ignore audio errors
+      }
+    }
+
+    function playClick() {
+      playTone(540, 0.06, 'triangle', 0.08, 0);
+    }
+
+    function playSliceSfx() {
+      playTone(720, 0.12, 'sawtooth', 0.07, 0);
+      playTone(460, 0.18, 'triangle', 0.09, 0.06);
+      playTone(660, 0.24, 'sine', 0.11, 0.14);
+    }
+
+    function playIgniteSfx() {
+      playTone(330, 0.16, 'triangle', 0.1, 0);
+      playTone(440, 0.18, 'triangle', 0.1, 0.07);
+      playTone(554.37, 0.22, 'sine', 0.11, 0.14);
+      playTone(659.25, 0.3, 'sine', 0.12, 0.21);
+    }
+
+    function playBubbleSnapSfx() {
+      playTone(392, 0.12, 'sine', 0.1, 0);
+      playTone(523.25, 0.14, 'sine', 0.11, 0.08);
+      playTone(783.99, 0.26, 'triangle', 0.12, 0.16);
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.16, 'triangle', 0.13, 0);
+      playTone(659.25, 0.16, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.16, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D SCENE ENGINE
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+
+    // Top-level Mode Groups
+    var divisionGroup = null;
+    var operatorGroup = null;
+    var percentageGroup = null;
+
+    // Mode 1 Dynamic Containers
+    var divDynamicGroup = null;
+    var divLaserBlade = null;
+    var divWholeSprite = null;
+    var divRemSprite = null;
+    var divSliceMeshes = [];
+    var divWholeMeshes = [];
+
+    // Mode 2 Dynamic Containers
+    var opDynamicGroup = null;
+    var opRefSprite = null;
+    var opOutSprite = null;
+    var opOutBlockMeshes = [];
+    var opLaserPlane = null;
+    var opOverflowRing = null;
+
+    // Mode 3 Dynamic Containers
+    var pctGridGroup = null;
+    var pctGridCubes = [];
+    var pctCylinderGroup = null;
+    var pctBubbleDynamicGroup = null;
+    var pctBubbleEntries = [];
+    var pctTotalSprite = null;
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual orbit state (with pointercancel & lostpointercapture!)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.32,
+      phi: 1.04,
+      radius: 11.8,
+      target: null
+    };
+
+    function disposeGroupChildren(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        var child = grp.children[0];
+        grp.remove(child);
+        if (child.children && child.children.length > 0) {
+          disposeGroupChildren(child);
+        }
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (child.material.map) child.material.map.dispose();
+          child.material.dispose();
+        }
+      }
+    }
+
+    function createTextSprite(text, bgColor, borderColor, textColor, scaleW, scaleH) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 96;
+      var ctx = canvas.getContext('2d');
+      drawSpriteCanvas(ctx, 320, 96, text, bgColor, borderColor, textColor);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 2.1, scaleH || 0.62, 1);
+      return sprite;
+    }
+
+    function drawSpriteCanvas(ctx, w, h, text, bgColor, borderColor, textColor) {
+      ctx.clearRect(0, 0, w, h);
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(10 + r, 10);
+      ctx.lineTo(w - 10 - r, 10);
+      ctx.quadraticCurveTo(w - 10, 10, w - 10, 10 + r);
+      ctx.lineTo(w - 10, h - 10 - r);
+      ctx.quadraticCurveTo(w - 10, h - 10, w - 10 - r, h - 10);
+      ctx.lineTo(10 + r, h - 10);
+      ctx.quadraticCurveTo(10, h - 10, 10, h - 10 - r);
+      ctx.lineTo(10, 10 + r);
+      ctx.quadraticCurveTo(10, 10, 10 + r, 10);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#22d3ee';
+      ctx.stroke();
+
+      ctx.font = 'bold 38px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.fillText(text, w / 2, h / 2 + 2);
+    }
+
+    function updateSpriteTexture(sprite, text, bgColor, borderColor, textColor) {
+      if (!sprite || !sprite.material || !sprite.material.map) return;
+      var canvas = sprite.material.map.image;
+      var ctx = canvas.getContext('2d');
+      drawSpriteCanvas(ctx, canvas.width, canvas.height, text, bgColor, borderColor, textColor);
+      sprite.material.map.needsUpdate = true;
+    }
+
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('forgeCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 140);
+        camera.position.set(2.2, 5.2, 10.8);
+        renderer.setSize(w, h, false);
+
+        // Lighting
+        var hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.98);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.08);
+        dirLight.position.set(7, 13, 9);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var amberRim = new THREE.PointLight(0xf59e0b, 1.1, 24);
+        amberRim.position.set(-7, 5, 5);
+        scene.add(amberRim);
+
+        var cyanRim = new THREE.PointLight(0x22d3ee, 1.15, 24);
+        cyanRim.position.set(7, 6, 4);
+        scene.add(cyanRim);
+
+        var magentaRim = new THREE.PointLight(0xd946ef, 0.9, 24);
+        magentaRim.position.set(0, 7, -6);
+        scene.add(magentaRim);
+
+        // Forge Floor Plinth & Subtle Neon Ring
+        var floorMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(7.4, 7.8, 0.35, 64),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.48, roughness: 0.34 })
+        );
+        floorMesh.position.set(0, -0.22, 0);
+        floorMesh.receiveShadow = true;
+        scene.add(floorMesh);
+
+        var floorRing = new THREE.Mesh(
+          new THREE.TorusGeometry(7.45, 0.045, 12, 96),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52 })
+        );
+        floorRing.rotation.x = Math.PI / 2;
+        floorRing.position.y = -0.04;
+        scene.add(floorRing);
+
+        var gridHelper = new THREE.GridHelper(12, 24, 0x1e3a8a, 0x1e293b);
+        gridHelper.position.y = -0.035;
+        scene.add(gridHelper);
+
+        // Build all 3 3D Mode Chambers
+        buildDivisionScene();
+        buildOperatorScene();
+        buildPercentageScene();
+
+        camTargetPos = new THREE.Vector3(2.2, 5.2, 10.8);
+        camTargetLook = new THREE.Vector3(0, 1.5, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 5.5;
+          orbitControls.maxDistance = 21;
+          orbitControls.maxPolarAngle = Math.PI * 0.485;
+          orbitControls.target.set(0, 1.5, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        // Responsive ResizeObserver + window resize
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function releaseFallbackPointer(el) {
+      fallbackOrbit.active = false;
+      if (el && el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+        try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+      }
+      fallbackOrbit.pointerId = null;
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(0, 1.5, 0);
+      el.addEventListener('pointerdown', function (e) {
+        camLerpActive = false;
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.2, Math.min(1.48, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function () {
+        releaseFallbackPointer(el);
+      });
+      el.addEventListener('pointercancel', function () {
+        releaseFallbackPointer(el);
+      });
+      el.addEventListener('lostpointercapture', function () {
+        fallbackOrbit.active = false;
+        fallbackOrbit.pointerId = null;
+      });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camLerpActive = false;
+        fallbackOrbit.radius = Math.max(6, Math.min(19, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      updateFallbackCamera();
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // =========================================================================
+    // 5. BUILD MODE 1: 3D DIVISION SLICER (BAKERY LOAVES -> WHOLE + REMAINDER)
+    // =========================================================================
+    function buildDivisionScene() {
+      divisionGroup = new THREE.Group();
+      scene.add(divisionGroup);
+
+      // Left Pedestal: Whole Loaf Trays
+      var wholeBase = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.24, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 })
+      );
+      wholeBase.position.set(-2.25, 0.12, 0.35);
+      wholeBase.receiveShadow = true;
+      divisionGroup.add(wholeBase);
+
+      var wholeTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(4.5, 0.06, 3.3),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.5 })
+      );
+      wholeTrim.position.set(-2.25, 0.03, 0.35);
+      divisionGroup.add(wholeTrim);
+
+      // Right Pedestal: Fractional Slicer Deck
+      var remBase = new THREE.Mesh(
+        new THREE.BoxGeometry(3.6, 0.24, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 })
+      );
+      remBase.position.set(2.45, 0.12, 0.35);
+      remBase.receiveShadow = true;
+      divisionGroup.add(remBase);
+
+      var remTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(3.7, 0.06, 3.3),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 })
+      );
+      remTrim.position.set(2.45, 0.03, 0.35);
+      divisionGroup.add(remTrim);
+
+      // Back Input Shelf (shows all raw loaves being shared!)
+      var shelf = new THREE.Mesh(
+        new THREE.BoxGeometry(8.6, 0.16, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0x172554, metalness: 0.5, roughness: 0.38 })
+      );
+      shelf.position.set(0.1, 2.7, -2.55);
+      divisionGroup.add(shelf);
+
+      // Support posts for back shelf
+      var pMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+      var p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.7, 16), pMat);
+      p1.position.set(-3.9, 1.35, -2.55);
+      divisionGroup.add(p1);
+      var p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.7, 16), pMat);
+      p2.position.set(4.1, 1.35, -2.55);
+      divisionGroup.add(p2);
+
+      // Glowing Laser Slicer Blade above Right Pedestal
+      divLaserBlade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 1.65, 2.25),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.0 })
+      );
+      divLaserBlade.position.set(2.45, 1.35, 0.35);
+      divisionGroup.add(divLaserBlade);
+
+      divDynamicGroup = new THREE.Group();
+      divisionGroup.add(divDynamicGroup);
+
+      // Floating sprites (hidden during arcade!)
+      divWholeSprite = createTextSprite('Wholes: 2', 'rgba(69, 26, 3, 0.92)', '#f59e0b', '#fef3c7', 2.2, 0.62);
+      divWholeSprite.position.set(-2.25, 2.55, 0.35);
+      divisionGroup.add(divWholeSprite);
+
+      divRemSprite = createTextSprite('Remainder: 3/4', 'rgba(8, 51, 68, 0.92)', '#22d3ee', '#cffafe', 2.4, 0.62);
+      divRemSprite.position.set(2.45, 2.55, 0.35);
+      divisionGroup.add(divRemSprite);
+    }
+
+    function createBakeryLoafMesh(width, height, depth, isLit, isWhole) {
+      var grp = new THREE.Group();
+      var baseColor = isLit ? (isWhole ? 0xf59e0b : 0x06b6d4) : 0x1e293b;
+      var emColor = isLit ? (isWhole ? 0xb45309 : 0x0e7490) : 0x000000;
+
+      var body = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height * 0.72, depth),
+        new THREE.MeshStandardMaterial({
+          color: baseColor,
+          emissive: emColor,
+          emissiveIntensity: isLit ? 0.38 : 0.0,
+          metalness: 0.2,
+          roughness: 0.35,
+          transparent: !isLit,
+          opacity: isLit ? 1.0 : 0.22
+        })
+      );
+      body.position.y = height * 0.36;
+      body.castShadow = isLit;
+      grp.add(body);
+
+      // Rounded golden/cyan top crust
+      var crust = new THREE.Mesh(
+        new THREE.CylinderGeometry(depth * 0.46, depth * 0.48, width * 0.96, 16),
+        new THREE.MeshStandardMaterial({
+          color: isLit ? (isWhole ? 0xfbbf24 : 0x38bdf8) : 0x334155,
+          emissive: isLit ? (isWhole ? 0xd97706 : 0x0284c7) : 0x000000,
+          emissiveIntensity: isLit ? 0.42 : 0.0,
+          metalness: 0.15,
+          roughness: 0.32,
+          transparent: !isLit,
+          opacity: isLit ? 1.0 : 0.18
+        })
+      );
+      crust.rotation.z = Math.PI / 2;
+      crust.scale.set(0.55, 1.0, 1.0);
+      crust.position.y = height * 0.72;
+      crust.castShadow = isLit;
+      grp.add(crust);
+
+      return grp;
+    }
+
+    function rebuildDivision3D(items, sharers, showSprites) {
+      if (!divDynamicGroup) return;
+      disposeGroupChildren(divDynamicGroup);
+      divWholeMeshes = [];
+      divSliceMeshes = [];
+
+      var wholes = Math.floor(items / sharers);
+      var rem = items % sharers;
+
+      // 1. Back Shelf: Raw loaves (items mini golden loaves grouped by sharers)
+      var rawSpacing = Math.min(0.44, 7.8 / Math.max(items, 1));
+      var rawStartX = 0.1 - ((items - 1) * rawSpacing) / 2;
+      for (var r = 0; r < items; r++) {
+        var inWholeGroup = r < wholes * sharers;
+        var miniLoaf = createBakeryLoafMesh(rawSpacing * 0.76, 0.42, 0.65, true, inWholeGroup);
+        miniLoaf.position.set(rawStartX + r * rawSpacing, 2.78, -2.55);
+        divDynamicGroup.add(miniLoaf);
+      }
+
+      // 2. Left Pedestal: Whole Trays (q whole loaves stacked neatly in rows of up to 3)
+      if (wholes === 0) {
+        var emptyPlate = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.08, 1.5),
+          new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.35 })
+        );
+        emptyPlate.position.set(-2.25, 0.28, 0.35);
+        divDynamicGroup.add(emptyPlate);
+      } else {
+        var cols = wholes <= 2 ? wholes : 3;
+        var colStep = 1.32;
+        var layerH = 0.84;
+        for (var w = 0; w < wholes; w++) {
+          var layer = Math.floor(w / 3);
+          var idxInLayer = w % 3;
+          var countInLayer = Math.min(3, wholes - layer * 3);
+          var xPos = -2.25 + (idxInLayer - (countInLayer - 1) / 2) * colStep;
+          var yPos = 0.26 + layer * layerH;
+
+          // Tray base under each loaf
+          var tray = new THREE.Mesh(
+            new THREE.BoxGeometry(1.18, 0.07, 1.65),
+            new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x065f46, emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.3 })
+          );
+          tray.position.set(xPos, yPos + 0.035, 0.35);
+          divDynamicGroup.add(tray);
+
+          var loaf = createBakeryLoafMesh(1.04, 0.68, 1.45, true, true);
+          loaf.position.set(xPos, yPos + 0.07, 0.35);
+          loaf.userData = { targetY: yPos + 0.07, idx: w };
+          divDynamicGroup.add(loaf);
+          divWholeMeshes.push(loaf);
+        }
+      }
+
+      // 3. Right Pedestal: 1 Whole Loaf Frame sliced into sharers equal parts, rem lit!
+      var totalLoafW = 2.85;
+      var gap = 0.065;
+      var sliceW = (totalLoafW - gap * (sharers - 1)) / sharers;
+      var sliceStartX = 2.45 - totalLoafW / 2 + sliceW / 2;
+
+      // Glowing frame rim around the sliced loaf
+      var frameTray = new THREE.Mesh(
+        new THREE.BoxGeometry(totalLoafW + 0.26, 0.08, 1.72),
+        new THREE.MeshStandardMaterial({ color: rem === 0 ? 0x10b981 : 0x06b6d4, emissive: rem === 0 ? 0x047857 : 0x0e7490, emissiveIntensity: 0.4 })
+      );
+      frameTray.position.set(2.45, 0.28, 0.35);
+      divDynamicGroup.add(frameTray);
+
+      for (var s = 0; s < sharers; s++) {
+        var isLit = s < rem;
+        var slice = createBakeryLoafMesh(Math.max(sliceW, 0.14), 0.78, 1.48, isLit, false);
+        var sx = sliceStartX + s * (sliceW + gap);
+        var targetY = isLit ? 0.38 : 0.32;
+        slice.position.set(sx, targetY, 0.35);
+        slice.userData = { baseX: sx, targetY: targetY, isLit: isLit, idx: s };
+        divDynamicGroup.add(slice);
+        divSliceMeshes.push(slice);
+      }
+
+      // Update floating sprites (strictly masked when showSprites === false!)
+      if (divWholeSprite && divRemSprite) {
+        divWholeSprite.visible = !!showSprites;
+        divRemSprite.visible = !!showSprites;
+        if (showSprites) {
+          var wTxt = state.lang === 'vi' ? ('Nguyên: ' + wholes) : ('Wholes: ' + wholes);
+          var rTxt = rem === 0
+            ? (state.lang === 'vi' ? 'Dư: 0 (Chia hết)' : 'Remainder: 0')
+            : (state.lang === 'vi' ? ('Dư: ' + rem + '/' + sharers) : ('Remainder: ' + rem + '/' + sharers));
+          updateSpriteTexture(divWholeSprite, wTxt, 'rgba(69, 26, 3, 0.94)', '#f59e0b', '#fef3c7');
+          updateSpriteTexture(divRemSprite, rTxt, 'rgba(8, 51, 68, 0.94)', '#22d3ee', '#cffafe');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. BUILD MODE 2: 3D PROPER & IMPROPER BAR-MODEL OPERATOR (6Nf.02)
+    // =========================================================================
+    function buildOperatorScene() {
+      operatorGroup = new THREE.Group();
+      operatorGroup.visible = false;
+      scene.add(operatorGroup);
+
+      // Left Pedestal: 100% Starting Reference Bar
+      var leftPed = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.6, 0.28, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 })
+      );
+      leftPed.position.set(-2.35, 0.14, 0);
+      operatorGroup.add(leftPed);
+
+      // Right Pedestal: Operator Output Tower
+      var rightPed = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.6, 0.28, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 })
+      );
+      rightPed.position.set(2.35, 0.14, 0);
+      operatorGroup.add(rightPed);
+
+      // 100% Reference Laser Plane spanning across both towers at y = 0.32 + 3.2 = 3.52
+      opLaserPlane = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.055, 2.2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32 })
+      );
+      opLaserPlane.position.set(0, 3.52, 0);
+      operatorGroup.add(opLaserPlane);
+
+      // Laser emitter pylons on far left & far right
+      var pyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.25 });
+      var pyL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.7, 16), pyMat);
+      pyL.position.set(-3.7, 1.85, 0);
+      operatorGroup.add(pyL);
+      var pyR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.7, 16), pyMat);
+      pyR.position.set(3.7, 1.85, 0);
+      operatorGroup.add(pyR);
+
+      // Glowing Halo Ring for Improper Overflow (> 100%)
+      opOverflowRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.055, 14, 56),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.85 })
+      );
+      opOverflowRing.rotation.x = Math.PI / 2;
+      opOverflowRing.position.set(2.35, 3.56, 0);
+      opOverflowRing.visible = false;
+      operatorGroup.add(opOverflowRing);
+
+      opDynamicGroup = new THREE.Group();
+      operatorGroup.add(opDynamicGroup);
+
+      // Floating sprites (hidden during arcade!)
+      opRefSprite = createTextSprite('100% Bar = 24', 'rgba(8, 51, 68, 0.94)', '#22d3ee', '#e0f2fe', 2.45, 0.64);
+      opRefSprite.position.set(-2.35, 4.15, 0);
+      operatorGroup.add(opRefSprite);
+
+      opOutSprite = createTextSprite('5/4 of 24 = 30', 'rgba(74, 4, 78, 0.94)', '#e879f9', '#fef08a', 2.65, 0.64);
+      opOutSprite.position.set(2.35, 5.2, 0);
+      operatorGroup.add(opOutSprite);
+    }
+
+    function rebuildOperator3D(qty, num, den, showSprites) {
+      if (!opDynamicGroup) return;
+      disposeGroupChildren(opDynamicGroup);
+      opOutBlockMeshes = [];
+
+      var refTotalH = 3.2;
+      var gap = 0.06;
+      var blockH = (refTotalH - gap * (den - 1)) / den;
+      var baseY = 0.30;
+      var unitVal = qty / den;
+      var outVal = (qty * num) / den;
+
+      // 1. Left 100% Reference Bar (divided into den glowing cyan crystal blocks)
+      for (var i = 0; i < den; i++) {
+        var yCenter = baseY + i * (blockH + gap) + blockH / 2;
+        var refMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.65, Math.max(blockH, 0.14), 1.45),
+          new THREE.MeshStandardMaterial({
+            color: 0x0284c7,
+            emissive: 0x0369a1,
+            emissiveIntensity: 0.35,
+            metalness: 0.25,
+            roughness: 0.22,
+            transparent: true,
+            opacity: 0.78
+          })
+        );
+        refMesh.position.set(-2.35, yCenter, 0);
+        refMesh.castShadow = true;
+        opDynamicGroup.add(refMesh);
+      }
+
+      // 2. Right Output Tower: translucent 100% ghost guide + num ignited blocks!
+      var ghostH = refTotalH;
+      var ghostWire = new THREE.Mesh(
+        new THREE.BoxGeometry(1.74, ghostH, 1.54),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.22 })
+      );
+      ghostWire.position.set(2.35, baseY + ghostH / 2, 0);
+      opDynamicGroup.add(ghostWire);
+
+      for (var j = 0; j < num; j++) {
+        var isOverflow = j >= den;
+        var oy = baseY + j * (blockH + gap) + blockH / 2;
+        var col = isOverflow ? 0xf59e0b : (num === den ? 0x10b981 : 0x06b6d4);
+        var em = isOverflow ? 0xd946ef : (num === den ? 0x059669 : 0x2563eb);
+
+        var outMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.65, Math.max(blockH, 0.14), 1.45),
+          new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: em,
+            emissiveIntensity: isOverflow ? 0.62 : 0.42,
+            metalness: 0.28,
+            roughness: 0.2
+          })
+        );
+        outMesh.position.set(2.35, oy, 0);
+        outMesh.castShadow = true;
+        outMesh.userData = { targetY: oy, idx: j, isOverflow: isOverflow };
+        opDynamicGroup.add(outMesh);
+        opOutBlockMeshes.push(outMesh);
+      }
+
+      if (opOverflowRing) {
+        opOverflowRing.visible = num > den;
+      }
+
+      var topOutputY = baseY + num * (blockH + gap) + 0.55;
+      if (opRefSprite && opOutSprite) {
+        opRefSprite.visible = !!showSprites;
+        opOutSprite.visible = !!showSprites;
+        if (showSprites) {
+          var unitTxt = '100% = ' + qty + ' (1/' + den + ' = ' + formatCleanNum(unitVal) + ')';
+          var outTxt = num + '/' + den + ' ' + t('ofWord') + ' ' + qty + ' = ' + formatCleanNum(outVal);
+          updateSpriteTexture(opRefSprite, unitTxt, 'rgba(8, 51, 68, 0.94)', '#38bdf8', '#e0f2fe');
+          updateSpriteTexture(
+            opOutSprite,
+            outTxt,
+            num > den ? 'rgba(74, 4, 78, 0.94)' : 'rgba(6, 78, 59, 0.94)',
+            num > den ? '#f472b6' : '#34d399',
+            '#fef08a'
+          );
+          opOutSprite.position.set(2.35, Math.max(4.15, topOutputY), 0);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. BUILD MODE 3: 3D PERCENTAGE BUBBLE FORGE (6Nf.07)
+    // =========================================================================
+    function buildPercentageScene() {
+      percentageGroup = new THREE.Group();
+      percentageGroup.visible = false;
+      scene.add(percentageGroup);
+
+      // Left Deck: 10x10 Hundredths Cube-Grid
+      pctGridGroup = new THREE.Group();
+      pctGridGroup.position.set(-1.65, 0.10, 0.35);
+      percentageGroup.add(pctGridGroup);
+
+      var gridBase = new THREE.Mesh(
+        new THREE.BoxGeometry(5.0, 0.18, 4.65),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.38 })
+      );
+      gridBase.position.set(0, 0, 0);
+      gridBase.receiveShadow = true;
+      pctGridGroup.add(gridBase);
+
+      var gridTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(5.1, 0.06, 4.75),
+        new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.42 })
+      );
+      gridTrim.position.set(0, -0.06, 0);
+      pctGridGroup.add(gridTrim);
+
+      pctGridCubes = [];
+      var cubeGeo = new THREE.BoxGeometry(0.37, 0.25, 0.35);
+      var colStep = 0.45;
+      var rowStep = 0.42;
+      var startX = -(9 * colStep) / 2;
+      var startZ = -(9 * rowStep) / 2;
+
+      for (var c = 0; c < 10; c++) {
+        for (var r = 0; r < 10; r++) {
+          var mat = new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            emissive: 0x000000,
+            emissiveIntensity: 0.0,
+            metalness: 0.25,
+            roughness: 0.3
+          });
+          var cube = new THREE.Mesh(cubeGeo, mat);
+          cube.position.set(startX + c * colStep, 0.20, startZ + r * rowStep);
+          cube.castShadow = true;
+          cube.userData = { idx: c * 10 + r, lit: false, targetY: 0.20 };
+          pctGridGroup.add(cube);
+          pctGridCubes.push(cube);
+        }
+      }
+
+      // Right Forge Pedestal: Glowing Bubble Cylinders Tube
+      pctCylinderGroup = new THREE.Group();
+      pctCylinderGroup.position.set(3.25, 0.02, 0.15);
+      percentageGroup.add(pctCylinderGroup);
+
+      var cylBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.32, 0.30, 40),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.28 })
+      );
+      cylBase.position.y = 0.15;
+      pctCylinderGroup.add(cylBase);
+
+      var cylTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.12, 1.12, 0.16, 40),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.28 })
+      );
+      cylTop.position.y = 4.38;
+      pctCylinderGroup.add(cylTop);
+
+      // Translucent Glass Containment Tube (y = 0.32 to y = 4.22, height = 3.9)
+      var glassWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.98, 0.98, 3.96, 40, 1, true),
+        new THREE.MeshPhongMaterial({
+          color: 0x93c5fd,
+          transparent: true,
+          opacity: 0.15,
+          shininess: 90,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      glassWall.position.y = 2.30;
+      pctCylinderGroup.add(glassWall);
+
+      // Calibrated Neon Rings at 0%, 25%, 50%, 75%, 100%
+      var levels = [0, 0.25, 0.5, 0.75, 1.0];
+      for (var lv = 0; lv < levels.length; lv++) {
+        var fy = 0.34 + levels[lv] * 3.85;
+        var major = (lv === 0 || lv === 2 || lv === 4);
+        var ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.02, major ? 0.032 : 0.018, 10, 48),
+          new THREE.MeshBasicMaterial({ color: major ? 0xf472b6 : 0x38bdf8, transparent: true, opacity: major ? 0.85 : 0.5 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = fy;
+        pctCylinderGroup.add(ring);
+      }
+
+      pctBubbleDynamicGroup = new THREE.Group();
+      pctCylinderGroup.add(pctBubbleDynamicGroup);
+
+      pctTotalSprite = createTextSprite('65% = 78', 'rgba(6, 78, 59, 0.94)', '#34d399', '#fef08a', 2.3, 0.62);
+      pctTotalSprite.position.set(0, 4.95, 0);
+      pctCylinderGroup.add(pctTotalSprite);
+    }
+
+    function rebuildPercentage3D(whole, pct, showBubbles, showSprites) {
+      // 1. Update 100 Hundredths Grid Cubes
+      for (var i = 0; i < pctGridCubes.length; i++) {
+        var cube = pctGridCubes[i];
+        var lit = i < pct;
+        cube.userData.lit = lit;
+        cube.userData.targetY = lit ? 0.34 : 0.20;
+        if (lit) {
+          // Subtle column banding so pupils can count full columns of 10 effortlessly!
+          var colIdx = Math.floor(i / 10);
+          var isAlt = (colIdx % 2 === 1);
+          cube.material.color.setHex(isAlt ? 0x06b6d4 : 0x10b981);
+          cube.material.emissive.setHex(isAlt ? 0x0e7490 : 0x047857);
+          cube.material.emissiveIntensity = 0.58;
+        } else {
+          cube.material.color.setHex(0x1e293b);
+          cube.material.emissive.setHex(0x000000);
+          cube.material.emissiveIntensity = 0.0;
+        }
+      }
+
+      // 2. Rebuild Glowing Bubble Cylinders inside the right tube
+      if (!pctBubbleDynamicGroup || !pctCylinderGroup) return;
+      pctCylinderGroup.visible = !!showBubbles;
+      disposeGroupChildren(pctBubbleDynamicGroup);
+      pctBubbleEntries = [];
+
+      var bubbles = decomposePercentage(pct);
+      var maxTubeH = 3.85;
+      var cursorY = 0.34;
+
+      for (var b = 0; b < bubbles.length; b++) {
+        var bp = bubbles[b];
+        var pal = BUBBLE_PALETTE[bp] || BUBBLE_PALETTE[10];
+        var segH = Math.max(0.16, (bp / 100) * maxTubeH - 0.04);
+        var centerY = cursorY + segH / 2;
+
+        var cyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.84, 0.84, segH, 36),
+          new THREE.MeshStandardMaterial({
+            color: pal.hex,
+            emissive: pal.emissive,
+            emissiveIntensity: 0.58,
+            metalness: 0.2,
+            roughness: 0.22,
+            transparent: true,
+            opacity: 0.90
+          })
+        );
+        cyl.position.set(0, centerY, 0);
+        cyl.castShadow = true;
+        pctBubbleDynamicGroup.add(cyl);
+
+        // Glowing rim ring on top of each bubble
+        var rim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.84, 0.032, 10, 40),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(0, centerY + segH / 2, 0);
+        pctBubbleDynamicGroup.add(rim);
+
+        var labelSprite = null;
+        if (showSprites) {
+          var bVal = formatCleanNum((whole * bp) / 100);
+          labelSprite = createTextSprite(bp + '% = ' + bVal, 'rgba(15, 23, 42, 0.92)', pal.border, '#ffffff', 1.75, 0.48);
+          labelSprite.position.set(1.62, centerY, 0.15);
+          pctBubbleDynamicGroup.add(labelSprite);
+        }
+
+        pctBubbleEntries.push({ mesh: cyl, rim: rim, sprite: labelSprite, targetY: centerY, segH: segH, idx: b });
+        cursorY += segH + 0.04;
+      }
+
+      if (pctTotalSprite) {
+        pctTotalSprite.visible = !!(showBubbles && showSprites);
+        if (showBubbles && showSprites) {
+          var totalAns = formatCleanNum((whole * pct) / 100);
+          updateSpriteTexture(pctTotalSprite, pct + '% = ' + totalAns, 'rgba(6, 78, 59, 0.94)', '#34d399', '#fef08a');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. MAIN 3D ANIMATION LOOP
+    // =========================================================================
+    var clock = typeof THREE !== 'undefined' ? new THREE.Clock() : null;
+
+    function animateLoop() {
+      if (!webglReady) return;
+      requestAnimationFrame(animateLoop);
+
+      var dt = clock ? Math.min(clock.getDelta(), 0.05) : 0.016;
+      var elapsed = clock ? clock.elapsedTime : 0;
+
+      // Smooth camera presets
+      if (camLerpActive && camTargetPos && camTargetLook && camera) {
+        camera.position.lerp(camTargetPos, 0.11);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, 0.11);
+          orbitControls.update();
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.11);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+        }
+      } else if (orbitControls) {
+        orbitControls.update();
+      }
+
+      // Mode 1 Division Slicer Animation
+      if (divisionGroup && divisionGroup.visible) {
+        if (state.divAnimActive) {
+          state.divAnimTimer = Math.min(1.0, state.divAnimTimer + dt * 1.45);
+          var p1 = state.divAnimTimer;
+          if (divLaserBlade) {
+            divLaserBlade.material.opacity = p1 < 0.65 ? Math.sin((p1 / 0.65) * Math.PI) * 0.85 : 0.0;
+            divLaserBlade.position.x = 1.15 + (p1 / 0.65) * 2.6;
+          }
+          for (var wi = 0; wi < divWholeMeshes.length; wi++) {
+            var wm = divWholeMeshes[wi];
+            var drop = Math.max(0, 1 - p1 * 1.4);
+            wm.position.y = wm.userData.targetY + drop * 1.4;
+          }
+          for (var si = 0; si < divSliceMeshes.length; si++) {
+            var sm = divSliceMeshes[si];
+            var spread = Math.sin(p1 * Math.PI) * 0.22;
+            sm.position.y = sm.userData.targetY + (sm.userData.isLit ? spread : 0);
+          }
+          if (state.divAnimTimer >= 1.0) {
+            state.divAnimActive = false;
+            if (divLaserBlade) divLaserBlade.material.opacity = 0;
+          }
+        } else {
+          for (var sj = 0; sj < divSliceMeshes.length; sj++) {
+            var sm2 = divSliceMeshes[sj];
+            if (sm2.userData.isLit) {
+              sm2.position.y = sm2.userData.targetY + Math.sin(elapsed * 2.6 + sj * 0.5) * 0.025;
+            }
+          }
+        }
+      }
+
+      // Mode 2 Bar-Model Operator Animation
+      if (operatorGroup && operatorGroup.visible) {
+        if (state.opAnimActive) {
+          state.opAnimTimer = Math.min(1.0, state.opAnimTimer + dt * 1.25);
+          var p2 = state.opAnimTimer;
+          for (var bi = 0; bi < opOutBlockMeshes.length; bi++) {
+            var bm = opOutBlockMeshes[bi];
+            var delay = (bi / Math.max(opOutBlockMeshes.length, 1)) * 0.45;
+            var localP = Math.max(0, Math.min(1, (p2 - delay) / 0.55));
+            var ease = 1 - Math.pow(1 - localP, 3);
+            bm.scale.set(0.2 + 0.8 * ease, 0.2 + 0.8 * ease, 0.2 + 0.8 * ease);
+            bm.position.y = bm.userData.targetY - (1 - ease) * 0.7;
+          }
+          if (state.opAnimTimer >= 1.0) {
+            state.opAnimActive = false;
+          }
+        }
+        if (opOverflowRing && opOverflowRing.visible) {
+          opOverflowRing.rotation.z = elapsed * 1.3;
+          opOverflowRing.position.y = 3.58 + Math.sin(elapsed * 3.0) * 0.04;
+        }
+      }
+
+      // Mode 3 Percentage Bubble Forge Animation
+      if (percentageGroup && percentageGroup.visible) {
+        for (var ci = 0; ci < pctGridCubes.length; ci++) {
+          var cMesh = pctGridCubes[ci];
+          var wave = cMesh.userData.lit ? Math.sin(elapsed * 2.4 + ci * 0.08) * 0.015 : 0;
+          cMesh.position.y += ((cMesh.userData.targetY + wave) - cMesh.position.y) * 0.16;
+        }
+        if (state.pctAnimActive) {
+          state.pctAnimTimer = Math.min(1.0, state.pctAnimTimer + dt * 1.35);
+          var p3 = state.pctAnimTimer;
+          for (var k = 0; k < pctBubbleEntries.length; k++) {
+            var ent = pctBubbleEntries[k];
+            var dly = k * 0.15;
+            var lp = Math.max(0, Math.min(1, (p3 - dly) / 0.55));
+            var es = 1 - Math.pow(1 - lp, 3);
+            var curY = ent.targetY + (1 - es) * 2.1;
+            ent.mesh.position.y = curY;
+            ent.rim.position.y = curY + ent.segH / 2;
+            if (ent.sprite) ent.sprite.position.y = curY;
+          }
+          if (state.pctAnimTimer >= 1.0) {
+            state.pctAnimActive = false;
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 9. CAMERA PRESETS
+    // =========================================================================
+    window.setCameraView = function (view) {
+      playClick();
+      if (!webglReady || !camera) return;
+
+      var btnIds = ['camBtn3D', 'camBtnFront', 'camBtnTop'];
+      for (var i = 0; i < btnIds.length; i++) {
+        var el = document.getElementById(btnIds[i]);
+        if (!el) continue;
+        var active = (view === 'iso' && i === 0) || (view === 'reset' && i === 0) || (view === 'front' && i === 1) || (view === 'top' && i === 2);
+        el.className = active
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 border border-cyan-500/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-cyan-300 border border-slate-600/70';
+      }
+
+      var activeChamber = getActive3DChamber();
+
+      if (view === 'front') {
+        if (activeChamber === 'operator') {
+          camTargetPos = new THREE.Vector3(0, 3.0, 12.6);
+          camTargetLook = new THREE.Vector3(0, 2.35, 0);
+        } else {
+          camTargetPos = new THREE.Vector3(0.3, 2.7, 11.4);
+          camTargetLook = new THREE.Vector3(0.2, 1.55, 0);
+        }
+      } else if (view === 'top') {
+        camTargetPos = new THREE.Vector3(0.2, 12.6, 2.4);
+        camTargetLook = new THREE.Vector3(0.2, 0.5, 0);
+      } else {
+        if (activeChamber === 'operator') {
+          camTargetPos = new THREE.Vector3(1.8, 4.6, 12.4);
+          camTargetLook = new THREE.Vector3(0, 2.25, 0);
+        } else if (activeChamber === 'percentage') {
+          camTargetPos = new THREE.Vector3(2.4, 5.5, 10.9);
+          camTargetLook = new THREE.Vector3(0.35, 1.55, 0);
+        } else {
+          camTargetPos = new THREE.Vector3(1.6, 5.2, 10.8);
+          camTargetLook = new THREE.Vector3(0, 1.35, 0);
+        }
+      }
+      camLerpActive = true;
+    };
+
+    function getActive3DChamber() {
+      if (state.mode === 'arcade') {
+        var r = ARCADE_ROUNDS[state.arcadeRoundIdx];
+        if (!r) return 'percentage';
+        if (r.chamber) return r.chamber;
+      }
+      return state.mode;
+    }
+
+    // =========================================================================
+    // 10. STRICT ANTI-SPOILER LOCK & MODE SWITCHING
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      // CRITICAL ANTI-SPOILER & POST-SUMMARY RULE:
+      // Hide lowerExplorerSection, hudReadoutCard, hudBottomStrip, stageLegendStrip,
+      // and hudBanner whenever state.arcadeActive || state.mode === 'arcade'!
+      var masked = (state.arcadeActive === true) || (state.mode === 'arcade');
+
+      var lowerExp = document.getElementById('lowerExplorerSection');
+      var hudReadout = document.getElementById('hudReadoutCard');
+      var hudBottom = document.getElementById('hudBottomStrip');
+      var hudArcade = document.getElementById('hudArcadeBar');
+      var legendStrip = document.getElementById('stageLegendStrip');
+      var banner = document.getElementById('hudBanner');
+
+      if (lowerExp) lowerExp.classList.toggle('hidden', masked);
+      if (hudReadout) hudReadout.classList.toggle('hidden', masked);
+      if (hudBottom) hudBottom.classList.toggle('hidden', masked);
+      if (legendStrip) legendStrip.classList.toggle('hidden', masked);
+      if (banner && masked) banner.classList.add('hidden');
+      if (hudArcade) hudArcade.classList.toggle('hidden', !state.arcadeActive);
+    }
+
+    window.setMode = function (newMode) {
+      playClick();
+      state.mode = newMode;
+
+      var modeMap = {
+        division: { id: 'modeBtnDivision', activeCls: 'bg-amber-400 text-slate-950 shadow' },
+        operator: { id: 'modeBtnOperator', activeCls: 'bg-cyan-400 text-slate-950 shadow' },
+        percentage: { id: 'modeBtnPercentage', activeCls: 'bg-emerald-400 text-slate-950 shadow' },
+        arcade: { id: 'modeBtnArcade', activeCls: 'bg-fuchsia-500 text-white shadow' }
+      };
+      var keys = ['division', 'operator', 'percentage', 'arcade'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var btn = document.getElementById(modeMap[k].id);
+        if (!btn) continue;
+        btn.className = (k === newMode)
+          ? ('tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold ' + modeMap[k].activeCls)
+          : 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+      }
+
+      document.getElementById('panelDivision').classList.toggle('hidden', newMode !== 'division');
+      document.getElementById('panelOperator').classList.toggle('hidden', newMode !== 'operator');
+      document.getElementById('panelPercentage').classList.toggle('hidden', newMode !== 'percentage');
+      document.getElementById('panelArcade').classList.toggle('hidden', newMode !== 'arcade');
+
+      var bEl = document.getElementById('hudBanner');
+      if (bEl) bEl.classList.add('hidden');
+
+      if (newMode === 'arcade') {
+        startArcade();
+      } else {
+        stopArcadeTimer();
+        state.arcadeActive = false;
+        syncAntiSpoilerUI();
+        setChamberVisibility(newMode);
+        if (newMode === 'division') {
+          updateDivisionUI();
+        } else if (newMode === 'operator') {
+          updateOperatorUI();
+        } else if (newMode === 'percentage') {
+          updatePercentageUI();
+        }
+        window.setCameraView('iso');
+      }
+    };
+
+    function setChamberVisibility(chamber) {
+      if (divisionGroup) divisionGroup.visible = (chamber === 'division');
+      if (operatorGroup) operatorGroup.visible = (chamber === 'operator');
+      if (percentageGroup) percentageGroup.visible = (chamber === 'percentage');
+    }
+
+    // =========================================================================
+    // 11. MODE 1: 3D DIVISION SLICER LOGIC (6Nf.01)
+    // =========================================================================
+    function renderDivSharerButtons() {
+      var wrap = document.getElementById('divSharersWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < DIV_SHARERS.length; i++) {
+        var d = DIV_SHARERS[i];
+        var active = (d === state.divSharers);
+        var cls = active
+          ? 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-amber-500 text-white shadow-md border-2 border-amber-700 mono-num'
+          : 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 mono-num';
+        html += '<button type="button" onclick="selectDivSharer(' + d + ')" class="' + cls + '">' + d + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectDivSharer = function (d) {
+      playClick();
+      state.divSharers = d;
+      renderDivSharerButtons();
+      updateDivisionUI();
+    };
+
+    window.onDivItemsSlide = function (val) {
+      state.divItems = Math.max(3, Math.min(19, parseInt(val, 10) || 3));
+      updateDivisionUI();
+    };
+
+    window.stepDivItems = function (delta) {
+      playClick();
+      state.divItems = Math.max(3, Math.min(19, state.divItems + delta));
+      updateDivisionUI();
+    };
+
+    window.loadDivPreset = function (items, sharers) {
+      playClick();
+      state.divItems = items;
+      state.divSharers = sharers;
+      renderDivSharerButtons();
+      updateDivisionUI();
+      triggerDivisionSliceAnim();
+    };
+
+    window.triggerDivisionSliceAnim = function () {
+      playSliceSfx();
+      state.divAnimActive = true;
+      state.divAnimTimer = 0;
+      var banner = document.getElementById('hudBanner');
+      if (banner && !state.arcadeActive && state.mode === 'division') {
+        var items = state.divItems;
+        var sharers = state.divSharers;
+        var mixed = formatMixedResult(items, sharers);
+        var simp = formatSimplifiedMixed(items, sharers);
+        banner.textContent = (mixed !== simp)
+          ? ('🔪 ' + items + ' ÷ ' + sharers + ' = ' + mixed + ' = ' + simp)
+          : ('🔪 ' + items + ' ÷ ' + sharers + ' = ' + items + '/' + sharers + ' = ' + mixed);
+        banner.classList.remove('hidden');
+      }
+    };
+
+    function updateDivisionUI() {
+      var items = state.divItems;
+      var sharers = state.divSharers;
+      var wholes = Math.floor(items / sharers);
+      var rem = items % sharers;
+      var mixed = formatMixedResult(items, sharers);
+      var simp = formatSimplifiedMixed(items, sharers);
+      var canSimplify = (mixed !== simp);
+
+      var slider = document.getElementById('divItemsSlider');
+      if (slider) slider.value = String(items);
+      document.getElementById('divItemsVal').textContent = String(items);
+      document.getElementById('divLiveBadge').textContent = simp;
+
+      document.getElementById('divBox1Val').textContent = items + ' ÷ ' + sharers;
+      document.getElementById('divBox2Val').textContent = items + '/' + sharers;
+      document.getElementById('divBox3Val').textContent = canSimplify ? (mixed + ' = ' + simp) : mixed;
+
+      var tagEl = document.getElementById('divSimpTag');
+      if (rem === 0) {
+        tagEl.textContent = t('divExactWhole');
+      } else if (wholes === 0) {
+        tagEl.textContent = t('divProperOnly');
+      } else if (canSimplify) {
+        tagEl.textContent = t('divSimplifiedTag') + ' ' + simp;
+      } else {
+        tagEl.textContent = t('divExactShare');
+      }
+
+      // Dynamic Maths Secret
+      var secEl = document.getElementById('secretDivText');
+      if (state.lang === 'vi') {
+        if (rem === 0) {
+          secEl.textContent = items + ' ÷ ' + sharers + ' = ' + items + '/' + sharers + ' = đúng ' + wholes + ' ổ bánh nguyên cho mỗi bàn (không có lát dư)!';
+        } else if (wholes === 0) {
+          secEl.textContent = 'Vì ' + items + ' < ' + sharers + ', mỗi bàn nhận chưa tới 1 ổ nguyên: cắt từng ổ thành ' + sharers + ' phần bằng nhau và lấy ' + rem + ' lát → ' + simp + '!';
+        } else {
+          secEl.textContent = items + ' ÷ ' + sharers + ' = ' + items + '/' + sharers + '. Ta xếp được ' + wholes + ' khay nguyên (' + (wholes * sharers) + '/' + sharers + ') và dư ' + rem + '/' + sharers + ' → ' + mixed + (canSimplify ? (' (rút gọn thành ' + simp + ')!') : '!');
+        }
+      } else {
+        if (rem === 0) {
+          secEl.textContent = items + ' ÷ ' + sharers + ' = ' + items + '/' + sharers + ' = exactly ' + wholes + ' whole loaves per table with zero remainder slices!';
+        } else if (wholes === 0) {
+          secEl.textContent = 'Because ' + items + ' < ' + sharers + ', each table receives less than 1 whole loaf: slice into ' + sharers + ' equal parts and take ' + rem + ' slices → ' + simp + '!';
+        } else {
+          secEl.textContent = items + ' ÷ ' + sharers + ' means ' + items + '/' + sharers + '. ' + sharers + ' goes into ' + items + ' exactly ' + wholes + ' time(s) (' + (wholes * sharers) + ' slices) with ' + rem + '/' + sharers + ' left over → ' + mixed + (canSimplify ? (' (simplifies to ' + simp + ')!') : '!');
+        }
+      }
+
+      // Sync HUD & 3D ONLY when NOT in arcade!
+      if (!state.arcadeActive && state.mode === 'division') {
+        document.getElementById('hudModePill').textContent = t('hudModeDiv');
+        document.getElementById('hudSecondaryPill').textContent = '6Nf.01';
+        document.getElementById('hudMainEquation').textContent = items + ' ÷ ' + sharers + ' = ' + items + '/' + sharers + ' = ' + (canSimplify ? (mixed + ' = ' + simp) : mixed);
+        document.getElementById('hudStageTip').textContent = t('hudTipDiv');
+        document.getElementById('hudStatusBadge').textContent = rem === 0
+          ? (wholes + (state.lang === 'vi' ? ' ổ nguyên tròn' : ' exact wholes'))
+          : (wholes + (state.lang === 'vi' ? ' nguyên + ' : ' wholes + ') + rem + '/' + sharers);
+
+        document.getElementById('subLbl1').textContent = t('divBox1Lbl');
+        document.getElementById('subVal1').textContent = items + ' ÷ ' + sharers;
+        document.getElementById('subLbl2').textContent = t('divBox2Lbl');
+        document.getElementById('subVal2').textContent = items + '/' + sharers;
+        document.getElementById('subLbl3').textContent = t('divBox3Lbl');
+        document.getElementById('subVal3').textContent = simp;
+
+        rebuildDivision3D(items, sharers, true);
+      }
+    }
+
+    // =========================================================================
+    // 12. MODE 2: 3D BAR-MODEL OPERATOR LOGIC (6Nf.02)
+    // =========================================================================
+    function renderOpButtons() {
+      var qWrap = document.getElementById('opQtyWrap');
+      if (qWrap) {
+        var qHtml = '';
+        for (var i = 0; i < OP_QUANTITIES.length; i++) {
+          var q = OP_QUANTITIES[i];
+          var actQ = (q === state.opQty);
+          qHtml += '<button type="button" onclick="selectOpQty(' + q + ')" class="' + (actQ
+            ? 'tactile-btn py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow border-2 border-cyan-800 mono-num'
+            : 'tactile-btn py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm bg-slate-100 hover:bg-cyan-50 text-slate-700 border border-slate-200 mono-num') + '">' + q + '</button>';
+        }
+        qWrap.innerHTML = qHtml;
+      }
+
+      var dWrap = document.getElementById('opDenWrap');
+      if (dWrap) {
+        var dHtml = '';
+        for (var j = 0; j < OP_DENOMINATORS.length; j++) {
+          var d = OP_DENOMINATORS[j];
+          var actD = (d === state.opDen);
+          var cleanDiv = (state.opQty % d === 0);
+          dHtml += '<button type="button" onclick="selectOpDen(' + d + ')" class="' + (actD
+            ? 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-indigo-600 text-white shadow border-2 border-indigo-800 mono-num relative'
+            : 'tactile-btn py-2 rounded-xl font-display font-bold text-sm bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 mono-num relative') + '">' + d + (cleanDiv ? '<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : '') + '</button>';
+        }
+        dWrap.innerHTML = dHtml;
+      }
+    }
+
+    window.selectOpQty = function (q) {
+      playClick();
+      state.opQty = q;
+      renderOpButtons();
+      updateOperatorUI();
+    };
+
+    window.selectOpDen = function (d) {
+      playClick();
+      var ratio = state.opNum / state.opDen;
+      state.opDen = d;
+      state.opNum = Math.max(1, Math.min(2 * d, Math.round(ratio * d)));
+      renderOpButtons();
+      updateOperatorUI();
+    };
+
+    window.onOpNumSlide = function (val) {
+      state.opNum = Math.max(1, Math.min(2 * state.opDen, parseInt(val, 10) || 1));
+      updateOperatorUI();
+    };
+
+    window.stepOpNum = function (delta) {
+      playClick();
+      state.opNum = Math.max(1, Math.min(2 * state.opDen, state.opNum + delta));
+      updateOperatorUI();
+    };
+
+    window.loadOpPreset = function (qty, num, den) {
+      playClick();
+      state.opQty = qty;
+      state.opDen = den;
+      state.opNum = num;
+      renderOpButtons();
+      updateOperatorUI();
+      triggerOperatorIgniteAnim();
+    };
+
+    window.triggerOperatorIgniteAnim = function () {
+      playIgniteSfx();
+      state.opAnimActive = true;
+      state.opAnimTimer = 0;
+      var banner = document.getElementById('hudBanner');
+      if (banner && !state.arcadeActive && state.mode === 'operator') {
+        var u = formatCleanNum(state.opQty / state.opDen);
+        var ans = formatCleanNum((state.opQty * state.opNum) / state.opDen);
+        banner.textContent = '⚡ ' + state.opQty + ' ÷ ' + state.opDen + ' = ' + u + '  ➔  ' + u + ' × ' + state.opNum + ' = ' + ans;
+        banner.classList.remove('hidden');
+      }
+    };
+
+    function updateOperatorUI() {
+      var qty = state.opQty;
+      var den = state.opDen;
+      var num = state.opNum;
+      var unitVal = qty / den;
+      var outVal = (qty * num) / den;
+      var uStr = formatCleanNum(unitVal);
+      var outStr = formatCleanNum(outVal);
+
+      var slider = document.getElementById('opNumSlider');
+      if (slider) {
+        slider.max = String(2 * den);
+        slider.value = String(num);
+      }
+      document.getElementById('opMidTick').textContent = den + ' (100%)';
+      document.getElementById('opMaxTick').textContent = (2 * den) + ' (200%)';
+      document.getElementById('opFracReadout').textContent = num + ' / ' + den + ' ' + t('ofWord') + ' ' + qty;
+
+      var badge = document.getElementById('opTypeBadge');
+      var compSym = num < den ? '<' : (num === den ? '=' : '>');
+      if (num < den) {
+        badge.textContent = t('opProperBadge');
+        badge.className = 'px-3 py-1 rounded-xl bg-cyan-100 text-cyan-900 border border-cyan-300 font-display font-bold text-xs uppercase tracking-wide';
+      } else if (num === den) {
+        badge.textContent = t('opWholeBadge');
+        badge.className = 'px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs uppercase tracking-wide';
+      } else {
+        badge.textContent = t('opImproperBadge');
+        badge.className = 'px-3 py-1 rounded-xl bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 font-display font-bold text-xs uppercase tracking-wide';
+      }
+
+      document.getElementById('opCompareTag').textContent = outStr + ' ' + compSym + ' ' + qty;
+      document.getElementById('opStep1Val').textContent = qty + ' ÷ ' + den + ' = ' + uStr;
+      document.getElementById('opStep2Val').textContent = uStr + ' × ' + num + ' = ' + outStr;
+      document.getElementById('opStep3Val').textContent = outStr;
+
+      var secEl = document.getElementById('secretOpText');
+      if (state.lang === 'vi') {
+        if (num > den) {
+          secEl.textContent = 'Vì tử số (' + num + ') lớn hơn mẫu số (' + den + '), phân số ' + num + '/' + den + ' lớn hơn 1! Chia ' + qty + ' cho ' + den + ' được 1 khối = ' + uStr + ', rồi nhân ' + num + ' khối được ' + outStr + ' — cao vượt cột 100% ban đầu!';
+        } else if (num === den) {
+          secEl.textContent = num + '/' + den + ' bằng đúng 1 trọn vẹn (100%), nên kết quả bằng đúng số ban đầu ' + qty + '!';
+        } else {
+          secEl.textContent = 'Phân số thực ' + num + '/' + den + ' bé hơn 1: chia ' + qty + ' thành ' + den + ' khối bằng nhau (' + uStr + '/khối), rồi lấy ' + num + ' khối → ' + outStr + ' (thấp hơn mốc 100%)!';
+        }
+      } else {
+        if (num > den) {
+          secEl.textContent = 'Because the numerator (' + num + ') is greater than the denominator (' + den + '), ' + num + '/' + den + ' is an IMPROPER operator (> 1)! Split ' + qty + ' into ' + den + ' blocks (' + uStr + ' each), then stack ' + num + ' blocks = ' + outStr + ' — towering taller than the 100% bar!';
+        } else if (num === den) {
+          secEl.textContent = num + '/' + den + ' equals exactly 1 whole (100%), so the Output Tower aligns dead level with the starting quantity ' + qty + '!';
+        } else {
+          secEl.textContent = 'A PROPER operator (' + num + '/' + den + ' < 1) shrinks the quantity: divide ' + qty + ' by ' + den + ' (' + uStr + ' per block), then ignite ' + num + ' blocks = ' + outStr + ' — sitting below the 100% laser!';
+        }
+      }
+
+      if (!state.arcadeActive && state.mode === 'operator') {
+        document.getElementById('hudModePill').textContent = t('hudModeOp');
+        document.getElementById('hudSecondaryPill').textContent = num > den ? t('opImproperBadge') : (num === den ? t('opWholeBadge') : t('opProperBadge'));
+        document.getElementById('hudMainEquation').textContent = num + '/' + den + ' ' + t('ofWord') + ' ' + qty + ' = ' + outStr;
+        document.getElementById('hudStageTip').textContent = t('hudTipOp');
+        document.getElementById('hudStatusBadge').textContent = '1/' + den + ' = ' + uStr + ' · ' + outStr + ' ' + compSym + ' ' + qty;
+
+        document.getElementById('subLbl1').textContent = t('opStep1Lbl');
+        document.getElementById('subVal1').textContent = qty + ' ÷ ' + den + ' = ' + uStr;
+        document.getElementById('subLbl2').textContent = t('opStep2Lbl');
+        document.getElementById('subVal2').textContent = uStr + ' × ' + num;
+        document.getElementById('subLbl3').textContent = t('opStep3Lbl');
+        document.getElementById('subVal3').textContent = outStr;
+
+        rebuildOperator3D(qty, num, den, true);
+      }
+    }
+
+    // =========================================================================
+    // 13. MODE 3: 3D PERCENTAGE BUBBLE FORGE LOGIC (6Nf.07)
+    // =========================================================================
+    function renderPctWholeButtons() {
+      var wrap = document.getElementById('pctWholeWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < PCT_WHOLES.length; i++) {
+        var w = PCT_WHOLES[i];
+        var active = (w === state.pctWhole);
+        html += '<button type="button" onclick="selectPctWhole(' + w + ')" class="' + (active
+          ? 'tactile-btn py-1.5 rounded-xl font-display font-bold text-xs bg-emerald-600 text-white shadow border-2 border-emerald-800 mono-num'
+          : 'tactile-btn py-1.5 rounded-xl font-display font-bold text-xs bg-slate-100 hover:bg-emerald-50 text-slate-700 border border-slate-200 mono-num') + '">' + w + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectPctWhole = function (w) {
+      playClick();
+      state.pctWhole = w;
+      renderPctWholeButtons();
+      updatePercentageUI();
+    };
+
+    window.onPctSlide = function (idx) {
+      state.pctIndex = Math.max(0, Math.min(PCT_STEPS.length - 1, parseInt(idx, 10) || 0));
+      updatePercentageUI();
+    };
+
+    window.stepPctIndex = function (delta) {
+      playClick();
+      state.pctIndex = Math.max(0, Math.min(PCT_STEPS.length - 1, state.pctIndex + delta));
+      updatePercentageUI();
+    };
+
+    window.loadPctPreset = function (whole, pct) {
+      playClick();
+      state.pctWhole = whole;
+      var idx = PCT_STEPS.indexOf(pct);
+      state.pctIndex = idx >= 0 ? idx : 10;
+      renderPctWholeButtons();
+      updatePercentageUI();
+      triggerPctForgeAnim();
+    };
+
+    window.triggerPctForgeAnim = function () {
+      playBubbleSnapSfx();
+      state.pctAnimActive = true;
+      state.pctAnimTimer = 0;
+      var banner = document.getElementById('hudBanner');
+      if (banner && !state.arcadeActive && state.mode === 'percentage') {
+        var pct = PCT_STEPS[state.pctIndex];
+        var ans = formatCleanNum((state.pctWhole * pct) / 100);
+        banner.textContent = '🫧 ' + pct + '% ' + t('ofWord') + ' ' + state.pctWhole + ' = ' + ans;
+        banner.classList.remove('hidden');
+      }
+    };
+
+    function updatePercentageUI() {
+      var whole = state.pctWhole;
+      var pct = PCT_STEPS[state.pctIndex];
+      var ans = (whole * pct) / 100;
+      var ansStr = formatCleanNum(ans);
+      var bubbles = decomposePercentage(pct);
+
+      var slider = document.getElementById('pctSlider');
+      if (slider) slider.value = String(state.pctIndex);
+
+      document.getElementById('pctReadout').textContent = pct + '% ' + t('ofWord') + ' ' + whole;
+      document.getElementById('pctLiveAnsBadge').textContent = '= ' + ansStr;
+      document.getElementById('pctAnchorBadge').textContent = '10% = ' + formatCleanNum(whole / 10) + ' · 1% = ' + formatCleanNum(whole / 100);
+
+      // Render glowing Bubble Chips
+      var chipsHtml = '';
+      var sumParts = [];
+      for (var i = 0; i < bubbles.length; i++) {
+        var bp = bubbles[i];
+        var pal = BUBBLE_PALETTE[bp] || BUBBLE_PALETTE[10];
+        var bVal = formatCleanNum((whole * bp) / 100);
+        sumParts.push(bVal);
+        if (i > 0) chipsHtml += '<span class="text-slate-400">+</span>';
+        chipsHtml += '<span class="px-2 py-1 rounded-lg border ' + pal.chipCls + '">' + bp + '% (' + bVal + ')</span>';
+      }
+      document.getElementById('pctBubbleChips').innerHTML = chipsHtml;
+      document.getElementById('pctSumLine').textContent = bubbles.length > 1
+        ? (sumParts.join(' + ') + ' = ' + ansStr)
+        : (pct + '% ' + t('ofWord') + ' ' + whole + ' = ' + ansStr);
+
+      // Maths Secret
+      var secEl = document.getElementById('secretPctText');
+      if (state.lang === 'vi') {
+        if (pct === 1) {
+          secEl.textContent = '1% nghĩa là 1 phần 100! Lấy ' + whole + ' ÷ 100 = ' + ansStr + ' — tương ứng đúng 1 khối vuông sáng trên lưới 10×10!';
+        } else {
+          secEl.textContent = 'Tách ' + pct + '% thành các mốc Bong Bóng chuẩn (' + bubbles.join('% + ') + '%) rồi cộng các giá trị lại: ' + sumParts.join(' + ') + ' = ' + ansStr + '!';
+        }
+      } else {
+        if (pct === 1) {
+          secEl.textContent = '1 per cent means 1 out of 100! Divide ' + whole + ' by 100 to get ' + ansStr + ' — matching just 1 single glowing cube on the 10×10 grid!';
+        } else {
+          secEl.textContent = 'Split ' + pct + '% into friendly Bubble Cylinders (' + bubbles.join('% + ') + '%) and add their values together: ' + sumParts.join(' + ') + ' = ' + ansStr + '!';
+        }
+      }
+
+      if (!state.arcadeActive && state.mode === 'percentage') {
+        document.getElementById('hudModePill').textContent = t('hudModePct');
+        document.getElementById('hudSecondaryPill').textContent = '6Nf.07 · ' + pct + '/100';
+        document.getElementById('hudMainEquation').textContent = pct + '% ' + t('ofWord') + ' ' + whole + ' = ' + ansStr;
+        document.getElementById('hudStageTip').textContent = t('hudTipPct');
+        document.getElementById('hudStatusBadge').textContent = pct + ' ' + t('cubesLit');
+
+        document.getElementById('subLbl1').textContent = state.lang === 'vi' ? 'Lưới 10×10' : '10×10 Grid';
+        document.getElementById('subVal1').textContent = pct + '/100 (' + pct + '%)';
+        document.getElementById('subLbl2').textContent = state.lang === 'vi' ? 'Bong Bóng' : 'Bubbles';
+        document.getElementById('subVal2').textContent = bubbles.join('% + ') + '%';
+        document.getElementById('subLbl3').textContent = state.lang === 'vi' ? 'Tổng Kết Quả' : 'Exact Total';
+        document.getElementById('subVal3').textContent = ansStr;
+
+        rebuildPercentage3D(whole, pct, true, true);
+      }
+    }
+
+    // =========================================================================
+    // 14. MODE 4: 8-ROUND OPERATOR & PERCENTAGE VAULT ARCADE (STRICT ANTI-SPOILER)
+    //     Deterministic balanced correct answer slots: [1, 2, 0, 3, 1, 2, 0, 3]
+    // =========================================================================
+    var ARCADE_ROUNDS = [
+      {
+        id: 1,
+        chamber: 'division',
+        bucket: 'div',
+        skillKey: 'skillDiv',
+        items: 11,
+        sharers: 4,
+        correct: '2 3/4',
+        choices: ['2 1/4', '2 3/4', '3 1/4', '2 3/5'], // correct at index 1
+        promptEn: '11 bakery loaves are shared equally across 4 tables. How many loaves does each table get?',
+        promptVi: 'Chia đều 11 ổ bánh mì cho 4 bàn. Mỗi bàn nhận được bao nhiêu ổ bánh?',
+        subEn: 'Inspect the 3D Whole Trays and the glowing Remainder Slices carefully!',
+        subVi: 'Quan sát kỹ các Khay Bánh Nguyên và Lát Bánh Dư 3D!',
+        hintEn: 'Divide the total loaves by the number of tables to find the whole trays first, then place the leftover slices over the number of tables.',
+        hintVi: 'Lấy tổng số bánh chia cho số bàn để tìm số khay nguyên trước, rồi đặt số lát dư lên trên mẫu số là số bàn.',
+        explainEn: '11 ÷ 4 = 11/4. Four goes into 11 twice (8 quarters) with 3 quarters left over, giving 2 3/4!',
+        explainVi: '11 ÷ 4 = 11/4. 4 nhân 2 bằng 8, còn dư 3 phần tư, nên mỗi bàn nhận được 2 3/4 ổ bánh!'
+      },
+      {
+        id: 2,
+        chamber: 'operator',
+        bucket: 'op',
+        skillKey: 'skillOp',
+        qty: 24,
+        num: 3,
+        den: 4,
+        correct: '18',
+        choices: ['12', '16', '18', '20'], // correct at index 2
+        promptEn: 'Calculate the Proper Fraction Operator:  3/4 of 24',
+        promptVi: 'Tính Toán Tử Phân Số Thực:  3/4 của 24',
+        subEn: 'Look at the 3D crystal tower: split 24 into 4 equal unit blocks, then take 3 blocks.',
+        subVi: 'Quan sát tháp pha lê 3D: chia 24 thành 4 khối bằng nhau, rồi lấy 3 khối.',
+        hintEn: 'Divide the starting quantity by the bottom number to find one unit block, then multiply that block by the top number.',
+        hintVi: 'Chia giá trị ban đầu cho mẫu số để tìm 1 khối đơn vị, sau đó nhân với tử số.',
+        explainEn: 'Step 1: 24 ÷ 4 = 6 per unit block. Step 2: 6 × 3 = 18 (shorter than the 100% bar of 24)!',
+        explainVi: 'Bước 1: 24 ÷ 4 = 6 mỗi khối. Bước 2: 6 × 3 = 18 (thấp hơn cột 100% là 24)!'
+      },
+      {
+        id: 3,
+        chamber: 'percentage',
+        bucket: 'pct',
+        skillKey: 'skillPct',
+        whole: 100,
+        pct: 35,
+        showBubbles: false,
+        correct: '35%',
+        choices: ['35%', '30%', '45%', '53%'], // correct at index 0
+        promptEn: 'What percentage of the 3D 10×10 Hundredths Grid is glowing?',
+        promptVi: 'Bao nhiêu phần trăm của Lưới 10×10 3D đang phát sáng?',
+        subEn: 'Orbit the 3D deck: count the full columns of ten cubes plus the extra single cubes!',
+        subVi: 'Xoay mô hình 3D: đếm số cột đầy mười khối cộng thêm các khối lẻ!',
+        hintEn: 'Each full column holds ten cubes (10 per cent). Count the full glowing columns first, then add the leftover lit cubes.',
+        hintVi: 'Mỗi cột đầy gồm mười khối (10%). Đếm số cột sáng đầy trước rồi cộng thêm các khối lẻ đang sáng.',
+        explainEn: '3 full columns (30 cubes) + 5 extra cubes = 35 out of 100 cubes = 35%!',
+        explainVi: '3 cột đầy (30 khối) + 5 khối lẻ = 35 trên 100 khối = 35%!'
+      },
+      {
+        id: 4,
+        chamber: 'operator',
+        bucket: 'op',
+        skillKey: 'skillOp',
+        qty: 20,
+        num: 5,
+        den: 4,
+        correct: '25',
+        choices: ['15', '16', '24', '25'], // correct at index 3
+        promptEn: 'Calculate the Improper Fraction Operator:  5/4 of 20',
+        promptVi: 'Tính Toán Tử Lớn Hơn 1:  5/4 của 20',
+        subEn: 'Notice the glowing tower bursting ABOVE the 100% laser plane — your answer must exceed 20!',
+        subVi: 'Chú ý tháp phát sáng vươn CAO HƠN mặt phẳng laser 100% — kết quả phải lớn hơn 20!',
+        hintEn: 'Keep the exact same two-step rule: divide the starting quantity by the denominator to find one block, then multiply by the larger numerator.',
+        hintVi: 'Giữ nguyên quy tắc hai bước: chia số ban đầu cho mẫu số để tìm 1 khối, rồi nhân với tử số lớn hơn.',
+        explainEn: 'Step 1: 20 ÷ 4 = 5 per unit block. Step 2: 5 × 5 = 25! The extra quarter pushes the tower 5 units above 20.',
+        explainVi: 'Bước 1: 20 ÷ 4 = 5 mỗi khối. Bước 2: 5 × 5 = 25! Phần tư dư đẩy tháp cao hơn mốc 20 đúng 5 đơn vị.'
+      },
+      {
+        id: 5,
+        chamber: 'percentage',
+        bucket: 'pct',
+        skillKey: 'skillPct',
+        whole: 80,
+        pct: 15,
+        showBubbles: true,
+        correct: '12',
+        choices: ['8', '12', '15', '16'], // correct at index 1
+        promptEn: 'Use the 3D Bubble Cylinders to find:  15% of 80',
+        promptVi: 'Dùng Trụ Bong Bóng 3D để tính:  15% của 80',
+        subEn: 'Watch the cyan (10%) and emerald (5%) cylinders snap together in the Forge!',
+        subVi: 'Quan sát trụ xanh lam (10%) và trụ lục bảo (5%) ghép lại trong Lò Rèn!',
+        hintEn: 'Find 10 per cent by dividing the whole number by ten, halve that result to get 5 per cent, then add both bubbles together.',
+        hintVi: 'Tìm 10% bằng cách chia số gốc cho 10, lấy một nửa kết quả đó để ra 5%, rồi cộng cả hai bong bóng lại.',
+        explainEn: '10% of 80 = 8, and 5% of 80 = 4 (half of 8). Adding both bubbles gives 8 + 4 = 12!',
+        explainVi: '10% của 80 = 8, và 5% của 80 = 4 (một nửa của 8). Cộng hai bong bóng lại được 8 + 4 = 12!'
+      },
+      {
+        id: 6,
+        chamber: 'division',
+        bucket: 'div',
+        skillKey: 'skillDiv',
+        items: 17,
+        sharers: 5,
+        correct: '3 2/5',
+        choices: ['3 1/5', '3 3/5', '3 2/5', '2 3/5'], // correct at index 2
+        promptEn: '17 warm baguettes are shared equally across 5 tables. Write  17 ÷ 5  as a mixed number!',
+        promptVi: 'Chia đều 17 ổ bánh mì nóng cho 5 bàn. Viết phép chia  17 ÷ 5  dưới dạng hỗn số!',
+        subEn: 'Count the Whole Loaf Trays and look closely at how many fifth-slices are glowing.',
+        subVi: 'Đếm số Khay Bánh Nguyên và quan sát kỹ có bao nhiêu lát phần năm đang phát sáng.',
+        hintEn: 'Find how many whole groups of 5 fit into 17 first, then place the leftover slices over the denominator 5.',
+        hintVi: 'Tìm xem có bao nhiêu nhóm tròn 5 nằm trong 17 trước, rồi viết số lát dư lên trên mẫu số 5.',
+        explainEn: '17 ÷ 5 = 17/5. Five fits into 17 three times (3 × 5 = 15) with 2 slices left over, giving 3 2/5! Check: 3 × 5 + 2 = 17.',
+        explainVi: '17 ÷ 5 = 17/5. 5 nhân 3 bằng 15, còn dư 2 lát phần năm, nên kết quả là 3 2/5! Kiểm tra: 3 × 5 + 2 = 17.'
+      },
+      {
+        id: 7,
+        chamber: 'percentage',
+        bucket: 'pct',
+        skillKey: 'skillPct',
+        whole: 300,
+        pct: 1,
+        showBubbles: true,
+        correct: '3',
+        choices: ['3', '30', '0.3', '13'], // correct at index 0
+        promptEn: 'Watch out for the 1% vs 10% trap! Calculate:  1% of 300',
+        promptVi: 'Coi chừng bẫy 1% và 10%! Hãy tính:  1% của 300',
+        subEn: 'Look at the single glowing cube on the 10×10 grid and the tiny violet Bubble Cylinder.',
+        subVi: 'Nhìn khối vuông duy nhất đang sáng trên lưới 10×10 và Trụ Bong Bóng tím nhỏ.',
+        hintEn: 'Per cent means out of one hundred! Divide the whole number by one hundred to find one single cube.',
+        hintVi: 'Phần trăm nghĩa là trên một trăm! Hãy chia số gốc cho 100 để tìm giá trị của đúng 1 khối.',
+        explainEn: '1% = 1/100, so 1% of 300 = 300 ÷ 100 = 3 (whereas 30 would be 10%)!',
+        explainVi: '1% = 1/100, nên 1% của 300 = 300 ÷ 100 = 3 (còn 30 là 10%)!'
+      },
+      {
+        id: 8,
+        chamber: 'percentage',
+        bucket: 'pct',
+        skillKey: 'skillPct',
+        whole: 120,
+        pct: 65,
+        showBubbles: true,
+        correct: '78',
+        choices: ['65', '72', '84', '78'], // correct at index 3
+        promptEn: 'Boss Round — Snap the 3D Bubble Cylinders to find:  65% of 120',
+        promptVi: 'Vòng Trùm Cuối — Ghép Trụ Bong Bóng 3D để tính:  65% của 120',
+        subEn: 'Combine the glowing magenta (50%), cyan (10%), and emerald (5%) cylinders in the Forge!',
+        subVi: 'Cộng gộp trụ hồng tím (50%), xanh lam (10%) và lục bảo (5%) trong Lò Rèn!',
+        hintEn: 'Break 65 per cent into three friendly anchor bubbles: half of the number, plus one tenth, plus half of that tenth!',
+        hintVi: 'Tách 65% thành ba mốc bong bóng thân thiện: một nửa số gốc (50%), cộng một phần mười (10%), cộng nửa của 10% (5%)!',
+        explainEn: '50% of 120 = 60, 10% of 120 = 12, and 5% of 120 = 6. Snapping all three bubbles gives 60 + 12 + 6 = 78!',
+        explainVi: '50% của 120 = 60, 10% của 120 = 12, và 5% của 120 = 6. Ghép cả ba trụ bong bóng lại được 60 + 12 + 6 = 78!'
+      }
+    ];
+
+    function stopArcadeTimer() {
+      if (state.arcadeTimerInterval) {
+        clearInterval(state.arcadeTimerInterval);
+        state.arcadeTimerInterval = null;
+      }
+    }
+
+    function updateArcadeTimerDisplay() {
+      var el = document.getElementById('hudArcadeTimer');
+      if (!el) return;
+      var sec = Math.max(0, Math.floor((Date.now() - state.arcadeStartTime) / 1000));
+      state.arcadeElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    window.startArcade = function () {
+      stopArcadeTimer();
+      state.arcadeActive = true;
+      state.arcadeRoundIdx = 0;
+      state.arcadeScore = 0;
+      state.arcadeStreak = 0;
+      state.arcadeAnswered = false;
+      state.arcadeHintOpen = false;
+      state.arcadeResults = [];
+      state.arcadeStartTime = Date.now();
+      state.arcadeElapsedSec = 0;
+
+      syncAntiSpoilerUI();
+
+      document.getElementById('arcadeSummaryBox').classList.add('hidden');
+      document.getElementById('arcadeQuestionBox').classList.remove('hidden');
+
+      state.arcadeTimerInterval = setInterval(updateArcadeTimerDisplay, 500);
+      updateArcadeTimerDisplay();
+      loadArcadeRound(0);
+    };
+
+    function renderArcadeDots() {
+      var wrap = document.getElementById('arcadeDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < ARCADE_ROUNDS.length; i++) {
+        var res = state.arcadeResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) {
+          cls += 'bg-emerald-500';
+        } else if (res === false) {
+          cls += 'bg-rose-500';
+        } else if (i === state.arcadeRoundIdx) {
+          cls += 'bg-fuchsia-500 ring-2 ring-fuchsia-300';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderArcadeRound3D(round, revealSprites) {
+      setChamberVisibility(round.chamber);
+      if (round.chamber === 'division') {
+        rebuildDivision3D(round.items, round.sharers, revealSprites);
+        state.divAnimActive = true;
+        state.divAnimTimer = 0;
+      } else if (round.chamber === 'operator') {
+        rebuildOperator3D(round.qty, round.num, round.den, revealSprites);
+        state.opAnimActive = true;
+        state.opAnimTimer = 0;
+      } else if (round.chamber === 'percentage') {
+        rebuildPercentage3D(round.whole, round.pct, round.showBubbles, revealSprites);
+        state.pctAnimActive = true;
+        state.pctAnimTimer = 0;
+      }
+    }
+
+    function loadArcadeRound(idx) {
+      var round = ARCADE_ROUNDS[idx];
+      if (!round) return;
+
+      state.arcadeRoundIdx = idx;
+      state.arcadeAnswered = false;
+      state.arcadeHintOpen = false;
+
+      syncAntiSpoilerUI();
+      renderArcadeDots();
+
+      document.getElementById('arcScorePill').textContent = state.arcadeScore + ' / 8';
+      document.getElementById('arcStreakPill').textContent = '🔥 ' + state.arcadeStreak;
+      document.getElementById('hudArcadeRound').textContent = t('arcRoundOf') + ' ' + (idx + 1) + ' / 8';
+      document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+      document.getElementById('hudArcadeShield').textContent = t('arcShieldHud');
+
+      document.getElementById('arcadeRoundLabel').textContent = t('arcRoundOf') + ' ' + (idx + 1) + ' ' + t('arcOf') + ' 8';
+      document.getElementById('arcadeSkillTag').textContent = t(round.skillKey);
+      document.getElementById('arcadePrompt').textContent = state.lang === 'vi' ? round.promptVi : round.promptEn;
+      document.getElementById('arcadeSubPrompt').textContent = state.lang === 'vi' ? round.subVi : round.subEn;
+
+      var hintBox = document.getElementById('arcadeHintBox');
+      hintBox.classList.add('hidden');
+      hintBox.textContent = state.lang === 'vi' ? round.hintVi : round.hintEn;
+
+      document.getElementById('arcadeFeedbackBox').classList.add('hidden');
+
+      // Deterministic balanced option order (zero random bias)
+      var choicesWrap = document.getElementById('arcadeChoices');
+      var btnHtml = '';
+      for (var c = 0; c < round.choices.length; c++) {
+        var val = round.choices[c];
+        var safeVal = val.replace(/'/g, '&#39;');
+        btnHtml += '<button type="button" data-choice="' + safeVal + '" onclick="submitArcadeChoice(this)" class="tactile-btn py-3 px-4 rounded-2xl bg-slate-100 hover:bg-indigo-50 border-2 border-slate-300 hover:border-indigo-400 font-display font-bold text-lg text-slate-900 shadow-sm mono-num">' + val + '</button>';
+      }
+      choicesWrap.innerHTML = btnHtml;
+
+      // Clean visual-only 3D stage (ZERO numeric answer sprites!)
+      renderArcadeRound3D(round, false);
+      window.setCameraView('iso');
+    }
+
+    window.toggleArcadeHint = function () {
+      playClick();
+      state.arcadeHintOpen = !state.arcadeHintOpen;
+      document.getElementById('arcadeHintBox').classList.toggle('hidden', !state.arcadeHintOpen);
+    };
+
+    window.submitArcadeChoice = function (btnEl) {
+      if (state.arcadeAnswered || !state.arcadeActive) return;
+      state.arcadeAnswered = true;
+
+      var round = ARCADE_ROUNDS[state.arcadeRoundIdx];
+      var chosen = btnEl.getAttribute('data-choice');
+      var isCorrect = (chosen === round.correct);
+
+      state.arcadeResults[state.arcadeRoundIdx] = isCorrect;
+      if (isCorrect) {
+        state.arcadeScore += 1;
+        state.arcadeStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.arcadeStreak = 0;
+        playWrongSfx();
+      }
+
+      var allBtns = document.getElementById('arcadeChoices').querySelectorAll('button');
+      for (var i = 0; i < allBtns.length; i++) {
+        var b = allBtns[i];
+        b.disabled = true;
+        var bVal = b.getAttribute('data-choice');
+        if (bVal === round.correct) {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-emerald-500 text-white border-2 border-emerald-700 font-display font-bold text-lg shadow-md mono-num';
+        } else if (b === btnEl && !isCorrect) {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-rose-500 text-white border-2 border-rose-700 font-display font-bold text-lg shadow-md mono-num';
+        } else {
+          b.className = 'tactile-btn py-3 px-4 rounded-2xl bg-slate-100 text-slate-400 border-2 border-slate-200 font-display font-bold text-lg mono-num';
+        }
+      }
+
+      // Reveal 3D verification sprites AFTER submission while keeping HUD & Explorer strictly hidden!
+      renderArcadeRound3D(round, true);
+
+      renderArcadeDots();
+      document.getElementById('arcScorePill').textContent = state.arcadeScore + ' / 8';
+      document.getElementById('arcStreakPill').textContent = '🔥 ' + state.arcadeStreak;
+      document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+
+      var fbBox = document.getElementById('arcadeFeedbackBox');
+      var fbTitle = document.getElementById('arcadeFeedbackTitle');
+      var fbText = document.getElementById('arcadeFeedbackText');
+      var nextBtn = document.getElementById('arcadeNextBtn');
+
+      fbBox.className = isCorrect
+        ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+        : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+      fbTitle.textContent = isCorrect ? ('✅ ' + t('arcCorrectTitle')) : ('💡 ' + t('arcWrongTitle'));
+      fbText.textContent = state.lang === 'vi' ? round.explainVi : round.explainEn;
+      nextBtn.textContent = (state.arcadeRoundIdx >= ARCADE_ROUNDS.length - 1) ? t('arcFinishBtn') : t('arcNextBtn');
+      fbBox.classList.remove('hidden');
+
+      syncAntiSpoilerUI();
+    };
+
+    window.nextArcadeRound = function () {
+      playClick();
+      if (state.arcadeRoundIdx + 1 < ARCADE_ROUNDS.length) {
+        loadArcadeRound(state.arcadeRoundIdx + 1);
+      } else {
+        finishArcadeRun();
+      }
+    };
+
+    function renderArcadeSummary() {
+      var score = state.arcadeScore;
+      var trophy = score >= 7 ? '🏆' : (score >= 5 ? '🌟' : '🧭');
+      var heading = score >= 7 ? t('arcSummaryChamp') : (score >= 5 ? t('arcSummaryGreat') : t('arcSummaryGood'));
+
+      document.getElementById('arcadeTrophyIcon').textContent = trophy;
+      document.getElementById('arcadeSummaryHeading').textContent = heading;
+      document.getElementById('arcadeSummaryScore').textContent = state.lang === 'vi'
+        ? ('Điểm số: ' + score + ' / 8 · Thời gian: ' + state.arcadeElapsedSec + ' giây')
+        : ('Score: ' + score + ' / 8 · Time: ' + state.arcadeElapsedSec + ' seconds');
+
+      var buckets = {
+        div: { ok: 0, tot: 0, key: 'skillDiv' },
+        op:  { ok: 0, tot: 0, key: 'skillOp' },
+        pct: { ok: 0, tot: 0, key: 'skillPct' }
+      };
+      for (var i = 0; i < ARCADE_ROUNDS.length; i++) {
+        var r = ARCADE_ROUNDS[i];
+        buckets[r.bucket].tot += 1;
+        if (state.arcadeResults[i]) buckets[r.bucket].ok += 1;
+      }
+
+      var bKeys = ['div', 'op', 'pct'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">'
+          + '<div class="text-[10px] font-bold uppercase text-cyan-300">' + t(b.key) + '</div>'
+          + '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>'
+          + '</div>';
+      }
+      document.getElementById('arcadeSkillBreakdown').innerHTML = bdHtml;
+    }
+
+    function finishArcadeRun() {
+      stopArcadeTimer();
+      playVictorySfx();
+      state.arcadeActive = false;
+
+      // CRITICAL POST-SUMMARY RULE: Keep HUD/Explorer hidden while state.mode === 'arcade',
+      // and keep the 3D stage cleanly locked on Round 8 (ZERO stale pre-arcade jump)!
+      syncAntiSpoilerUI();
+      var round8 = ARCADE_ROUNDS[ARCADE_ROUNDS.length - 1];
+      if (round8) {
+        setChamberVisibility(round8.chamber);
+        rebuildPercentage3D(round8.whole, round8.pct, round8.showBubbles, true);
+      }
+
+      document.getElementById('arcadeQuestionBox').classList.add('hidden');
+      document.getElementById('arcadeSummaryBox').classList.remove('hidden');
+      renderArcadeSummary();
+    }
+
+    // =========================================================================
+    // 15. LOWER EXPLORER TABS & ONE-CLICK 3D LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var active = (i === tabNum);
+        if (btn) {
+          btn.className = active
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !active);
+      }
+    };
+
+    window.launchDivisionFromExplorer = function (items, sharers) {
+      state.divItems = items;
+      state.divSharers = sharers;
+      window.setMode('division');
+      renderDivSharerButtons();
+      updateDivisionUI();
+      window.triggerDivisionSliceAnim();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchOperatorFromExplorer = function (qty, num, den) {
+      state.opQty = qty;
+      state.opDen = den;
+      state.opNum = num;
+      window.setMode('operator');
+      renderOpButtons();
+      updateOperatorUI();
+      window.triggerOperatorIgniteAnim();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchPctFromExplorer = function (whole, pct) {
+      state.pctWhole = whole;
+      var idx = PCT_STEPS.indexOf(pct);
+      state.pctIndex = idx >= 0 ? idx : 10;
+      window.setMode('percentage');
+      renderPctWholeButtons();
+      updatePercentageUI();
+      window.triggerPctForgeAnim();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 16. BILINGUAL LANGUAGE TOGGLE (INLINE SVG FLAGS) & AUDIO MUTE
+    //     Mid-round EN/VN toggle updates ONLY translated labels without hiding
+    //     feedback or soft-locking!
+    // =========================================================================
+    function applyLanguage() {
+      document.documentElement.lang = t('htmlLang');
+      document.title = t('pageTitle');
+
+      // Highlight active SVG flag
+      var ukWrap = document.getElementById('flagUkWrap');
+      var vnWrap = document.getElementById('flagVnWrap');
+      if (ukWrap && vnWrap) {
+        if (state.lang === 'en') {
+          ukWrap.className = 'inline-flex items-center rounded overflow-hidden ring-2 ring-cyan-300 transition-opacity';
+          vnWrap.className = 'inline-flex items-center rounded overflow-hidden opacity-45 transition-opacity';
+        } else {
+          ukWrap.className = 'inline-flex items-center rounded overflow-hidden opacity-45 transition-opacity';
+          vnWrap.className = 'inline-flex items-center rounded overflow-hidden ring-2 ring-amber-300 transition-opacity';
+        }
+      }
+
+      var textIds = {
+        headerTitle: 'headerTitle',
+        headerSubtitle: 'headerSubtitle',
+        modeBtnDivision: 'modeDivision',
+        modeBtnOperator: 'modeOperator',
+        modeBtnPercentage: 'modePercentage',
+        modeBtnArcade: 'modeArcade',
+        langLabel: 'langLabel',
+        camBtn3D: 'cam3D',
+        camBtnFront: 'camFront',
+        camBtnTop: 'camTop',
+        camBtnReset: 'camReset',
+        fallbackHeading: 'fallbackHeading',
+        fallbackDesc: 'fallbackDesc',
+        legTxt1: 'legTxt1',
+        legTxt2: 'legTxt2',
+        legTxt3: 'legTxt3',
+        legTxt4: 'legTxt4',
+        divTitle: 'divTitle',
+        divSub: 'divSub',
+        divItemsLbl: 'divItemsLbl',
+        divSharersLbl: 'divSharersLbl',
+        divPresetLbl: 'divPresetLbl',
+        btnSliceAnimLbl: 'btnSliceAnimLbl',
+        divCardTitle: 'divCardTitle',
+        divBox1Lbl: 'divBox1Lbl',
+        divBox2Lbl: 'divBox2Lbl',
+        divBox3Lbl: 'divBox3Lbl',
+        secretDivHeading: 'secretDivHeading',
+        opTitle: 'opTitle',
+        opSub: 'opSub',
+        opQtyLbl: 'opQtyLbl',
+        opDenLbl: 'opDenLbl',
+        opNumLbl: 'opNumLbl',
+        opPresetLbl: 'opPresetLbl',
+        btnOpIgniteLbl: 'btnOpIgniteLbl',
+        opStepTitle: 'opStepTitle',
+        opStep1Lbl: 'opStep1Lbl',
+        opStep2Lbl: 'opStep2Lbl',
+        opStep3Lbl: 'opStep3Lbl',
+        secretOpHeading: 'secretOpHeading',
+        pctTitle: 'pctTitle',
+        pctSub: 'pctSub',
+        pctWholeLbl: 'pctWholeLbl',
+        pctValLbl: 'pctValLbl',
+        pctPresetLbl: 'pctPresetLbl',
+        btnPctForgeLbl: 'btnPctForgeLbl',
+        pctBubbleTitle: 'pctBubbleTitle',
+        secretPctHeading: 'secretPctHeading',
+        arcTitle: 'arcTitle',
+        arcSub: 'arcSub',
+        arcadeHintBtn: 'arcHintBtn',
+        arcadeLockStatus: 'arcLockStatus',
+        btnPlayAgain: 'arcPlayAgain',
+        btnBackSandbox: 'arcBackSandbox',
+        expMainTitle: 'expMainTitle',
+        expTabBtn1: 'expTab1',
+        expTabBtn2: 'expTab2',
+        expTabBtn3: 'expTab3',
+        ex1Title: 'ex1Title',
+        ex1Btn: 'ex1Btn',
+        ex2Title: 'ex2Title',
+        ex2Btn: 'ex2Btn',
+        ex3Title: 'ex3Title',
+        ex3Btn: 'ex3Btn',
+        ex4Title: 'ex4Title',
+        ex4Btn: 'ex4Btn',
+        cm1Title: 'cm1Title',
+        cm1Btn: 'cm1Btn',
+        cm2Title: 'cm2Title',
+        cm2Btn: 'cm2Btn',
+        cm3Title: 'cm3Title',
+        cm3Btn: 'cm3Btn',
+        tr1Tag: 'tr1Tag',
+        tr1Btn: 'tr1Btn',
+        tr2Tag: 'tr2Tag',
+        tr2Btn: 'tr2Btn',
+        tr3Tag: 'tr3Tag',
+        tr3Btn: 'tr3Btn',
+        tr4Tag: 'tr4Tag',
+        tr4Btn: 'tr4Btn'
+      };
+
+      var idKeys = Object.keys(textIds);
+      for (var i = 0; i < idKeys.length; i++) {
+        var el = document.getElementById(idKeys[i]);
+        if (el) el.textContent = t(textIds[idKeys[i]]);
+      }
+
+      var htmlIds = [
+        'ex1Text', 'ex2Text', 'ex3Text', 'ex4Text',
+        'cm1Text', 'cm2Text', 'cm3Text',
+        'tr1Text', 'tr2Text', 'tr3Text', 'tr4Text'
+      ];
+      for (var j = 0; j < htmlIds.length; j++) {
+        var hEl = document.getElementById(htmlIds[j]);
+        if (hEl) hEl.innerHTML = t(htmlIds[j]);
+      }
+
+      document.getElementById('muteLabel').textContent = state.isMuted ? t('sfxOff') : t('sfxOn');
+
+      var presetBtns = document.querySelectorAll('[data-preset-en]');
+      for (var pIdx = 0; pIdx < presetBtns.length; pIdx++) {
+        presetBtns[pIdx].textContent = state.lang === 'vi'
+          ? presetBtns[pIdx].getAttribute('data-preset-vi')
+          : presetBtns[pIdx].getAttribute('data-preset-en');
+      }
+
+      // Refresh active mode dynamic text WITHOUT resetting arcade round or hiding feedback!
+      if (state.mode === 'division') {
+        updateDivisionUI();
+      } else if (state.mode === 'operator') {
+        updateOperatorUI();
+      } else if (state.mode === 'percentage') {
+        updatePercentageUI();
+      } else if (state.mode === 'arcade') {
+        if (state.arcadeActive) {
+          var r = ARCADE_ROUNDS[state.arcadeRoundIdx];
+          if (r) {
+            document.getElementById('hudArcadeRound').textContent = t('arcRoundOf') + ' ' + (state.arcadeRoundIdx + 1) + ' / 8';
+            document.getElementById('hudArcadeScore').textContent = t('arcScoreLbl') + ' ' + state.arcadeScore;
+            document.getElementById('hudArcadeShield').textContent = t('arcShieldHud');
+            document.getElementById('arcadeRoundLabel').textContent = t('arcRoundOf') + ' ' + (state.arcadeRoundIdx + 1) + ' ' + t('arcOf') + ' 8';
+            document.getElementById('arcadeSkillTag').textContent = t(r.skillKey);
+            document.getElementById('arcadePrompt').textContent = state.lang === 'vi' ? r.promptVi : r.promptEn;
+            document.getElementById('arcadeSubPrompt').textContent = state.lang === 'vi' ? r.subVi : r.subEn;
+            document.getElementById('arcadeHintBox').textContent = state.lang === 'vi' ? r.hintVi : r.hintEn;
+            if (state.arcadeAnswered) {
+              var ok = state.arcadeResults[state.arcadeRoundIdx];
+              document.getElementById('arcadeFeedbackTitle').textContent = ok ? ('✅ ' + t('arcCorrectTitle')) : ('💡 ' + t('arcWrongTitle'));
+              document.getElementById('arcadeFeedbackText').textContent = state.lang === 'vi' ? r.explainVi : r.explainEn;
+              document.getElementById('arcadeNextBtn').textContent = (state.arcadeRoundIdx >= ARCADE_ROUNDS.length - 1) ? t('arcFinishBtn') : t('arcNextBtn');
+              renderArcadeRound3D(r, true);
+            }
+          }
+        } else {
+          renderArcadeSummary();
+          var round8 = ARCADE_ROUNDS[ARCADE_ROUNDS.length - 1];
+          if (round8) {
+            setChamberVisibility(round8.chamber);
+            rebuildPercentage3D(round8.whole, round8.pct, round8.showBubbles, true);
+          }
+        }
+      }
+    }
+
+    window.toggleLang = function () {
+      playClick();
+      state.lang = (state.lang === 'en') ? 'vi' : 'en';
+      applyLanguage();
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      var btn = document.getElementById('muteBtn');
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? t('sfxOff') : t('sfxOn');
+      if (btn) btn.setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 17. INITIALISE LAB ON DOM READY
+    // =========================================================================
+    function initLab() {
+      renderDivSharerButtons();
+      renderOpButtons();
+      renderPctWholeButtons();
+      init3DScene();
+      applyLanguage();
+      updateDivisionUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initLab);
+    } else {
+      initLab();
+    }
+  })();
+  </script>
+</body>
+</html>

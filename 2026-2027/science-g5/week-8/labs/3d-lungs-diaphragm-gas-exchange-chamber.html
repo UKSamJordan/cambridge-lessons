@@ -1,0 +1,3826 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Lungs, Diaphragm &amp; Gas-Exchange Chamber — Cambridge Stage 6 Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lab-bg: #07131e;
+      --lab-panel: #0d1f30;
+      --lab-card: #12293e;
+      --lab-border: rgba(56, 189, 248, 0.24);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 18% 10%, #102b44 0%, #07131e 56%, #040b12 100%);
+      color: #e2f1ff;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(16, 36, 56, 0.93), rgba(10, 24, 38, 0.96));
+      border: 1px solid var(--lab-border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .stage-shell {
+      position: relative;
+      background: radial-gradient(circle at 50% 42%, #0f2f49 0%, #06131f 74%, #03090f 100%);
+      border: 2px solid rgba(56, 189, 248, 0.34);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), inset 0 0 42px rgba(14, 165, 233, 0.14);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.38);
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .mode-pill-active {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6) !important;
+      color: #031520 !important;
+      border-color: #7dd3fc !important;
+      box-shadow: 0 0 22px rgba(20, 184, 166, 0.45), 0 4px 0 rgba(0, 0, 0, 0.3);
+    }
+    .mode-pill-arcade-active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+      color: #1e1302 !important;
+      border-color: #fde68a !important;
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.48), 0 4px 0 rgba(0, 0, 0, 0.3);
+    }
+    .hud-chip {
+      background: rgba(5, 16, 28, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+    .organ-btn-active {
+      border-color: #2dd4bf !important;
+      background: linear-gradient(135deg, rgba(20, 184, 166, 0.28), rgba(14, 116, 144, 0.45)) !important;
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.3), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .preset-btn-active {
+      border-color: #38bdf8 !important;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(2, 132, 199, 0.5)) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.32), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .toggle-btn-on {
+      border-color: #34d399 !important;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(6, 78, 59, 0.55)) !important;
+      color: #ecfdf5 !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.32), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .activity-btn-active {
+      border-color: #f43f5e !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.3), rgba(159, 18, 57, 0.5)) !important;
+      color: #fff1f2 !important;
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.3), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .explorer-tab-active {
+      background: linear-gradient(135deg, #0284c7, #0d9488) !important;
+      color: #ffffff !important;
+      border-color: #5eead4 !important;
+    }
+    .badge-unlocked {
+      opacity: 1 !important;
+      border-color: #34d399 !important;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.18), rgba(15, 23, 42, 0.85)) !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.22);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6366f1 0%, #38bdf8 50%, #2dd4bf 100%);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #0ea5e9;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.55);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #0ea5e9;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.55);
+      cursor: pointer;
+    }
+    .flag-svg {
+      width: 20px;
+      height: 13px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-400 selection:text-slate-950">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+
+    <!-- TOP LAB HEADER -->
+    <header class="glass-panel rounded-3xl px-4 sm:px-5 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-teal-400 to-rose-400 flex items-center justify-center text-2xl shadow-lg shrink-0">
+          🫁
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="hdrTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              3D Lungs, Diaphragm &amp; Gas-Exchange Chamber
+            </h1>
+            <span id="hdrUnitPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/20 text-teal-200 border border-teal-400/40">
+              Stage 6 • Unit 1.2 Respiratory System
+            </span>
+          </div>
+          <p id="hdrSubtitle" class="text-xs sm:text-sm text-sky-200/80 mt-0.5">
+            Animate the ribcage &amp; diaphragm, dive inside 3D alveoli gas exchange, track exercise recovery, and beat the 8-round Arcade!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnModeTorso" type="button" class="tactile-btn mode-pill-active px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🫁</span><span id="lblModeTorso">Lungs &amp; Diaphragm</span>
+        </button>
+        <button id="btnModeAlveoli" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🫧</span><span id="lblModeAlveoli">Alveoli Zoom</span>
+        </button>
+        <button id="btnModeExercise" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🏃</span><span id="lblModeExercise">Exercise Monitor</span>
+        </button>
+        <button id="btnModeArcade" type="button" class="tactile-btn bg-amber-500/20 text-amber-200 border border-amber-400/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🩺</span><span id="lblModeArcade">Diagnostic Arcade</span>
+          <span id="headerScoreChip" class="ml-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/25 text-amber-100 text-xs">0/8</span>
+        </button>
+        <button id="btnLang" type="button" aria-label="Switch language between English and Vietnamese" class="tactile-btn bg-indigo-500/25 text-indigo-100 border border-indigo-400/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span id="langFlagSlot" class="inline-flex items-center"></span>
+          <span id="langLabelText">EN → VN</span>
+        </button>
+        <button id="btnMute" type="button" aria-label="Toggle sound effects" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🔊 Sound On
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKBENCH -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL BIOLOGICAL STAGE -->
+      <section class="lg:col-span-7 flex flex-col">
+        <div id="stageContainer" class="stage-shell rounded-3xl overflow-hidden flex-1 min-h-[400px] sm:min-h-[490px] lg:min-h-[570px] relative">
+          <!-- WebGL Canvas Mount -->
+          <div id="canvasHost" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Top-Left Live HUD Badge (Strictly Neutral During Arcade!) -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[65%] pointer-events-none">
+            <div id="hudTitleBadge" class="hud-chip rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+              <span id="hudIcon" class="text-xl">🫁</span>
+              <div class="leading-tight">
+                <div id="hudSubLabel" class="text-[10px] uppercase tracking-wider font-bold text-teal-300">
+                  3D Breathing Mechanics
+                </div>
+                <div id="hudMainTitle" class="font-display text-sm sm:text-base font-bold text-white">
+                  Ribcage, Lungs &amp; Diaphragm
+                </div>
+              </div>
+            </div>
+
+            <!-- Telemetry Badges (Strictly Hidden During Arcade!) -->
+            <div id="hudTelemetryRow" class="flex flex-wrap gap-1.5">
+              <span id="hudStatA" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                🌬️ Phase: Inhaling (50%)
+              </span>
+              <span id="hudStatB" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                🎯 Focus: Lungs
+              </span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera Presets -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="cam3D" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">3D</button>
+            <button id="camFront" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Front</button>
+            <button id="camSide" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Side</button>
+            <button id="camTop" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Top</button>
+            <button id="camReset" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-teal-200 hover:bg-teal-500/30">Reset</button>
+          </div>
+
+          <!-- Bottom-Left Drag & Click Hint -->
+          <div class="absolute bottom-3 left-3 z-10 pointer-events-none">
+            <div id="hudDragHint" class="hud-chip rounded-xl px-3 py-1.5 text-[11px] font-medium text-sky-200/90 flex flex-wrap items-center gap-2">
+              <span id="lblDragHint">🖱️ Drag to orbit 360°</span>
+              <span class="opacity-40">•</span>
+              <span id="lblZoomHint">🔍 Scroll to zoom</span>
+              <span id="hudClickHintWrap" class="inline-flex items-center gap-2">
+                <span class="opacity-40">•</span>
+                <span id="hudClickHintText">👆 Click any 3D organ</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Live Telemetry Badge (Exercise / Alveoli, Strictly Hidden in Arcade!) -->
+          <div id="hudSideBadge" class="hidden absolute bottom-3 right-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-2xl px-3.5 py-2 text-right border border-teal-400/40">
+              <div id="hudSideCaption" class="text-[10px] uppercase tracking-wider font-bold text-teal-300">
+                Breathing Rate
+              </div>
+              <div id="hudSideValue" class="font-display text-lg sm:text-xl font-bold text-white">
+                16 / min
+              </div>
+            </div>
+          </div>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 z-20 bg-slate-950/95 flex items-center justify-center p-6 text-center">
+            <div class="max-w-md space-y-2.5">
+              <div class="text-4xl">🫁</div>
+              <h2 id="fallbackTitle" class="font-display text-xl font-bold text-white">3D WebGL View Unavailable</h2>
+              <p id="fallbackDesc" class="text-sm text-sky-200/80">
+                Your browser could not start WebGL graphics. You can still use the breathing controls, live exercise graph, and 8-round Diagnostic Arcade!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <aside class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+
+        <!-- PANEL 1: MODE 1 — 3D RIBCAGE, LUNGS & DIAPHRAGM ANIMATOR -->
+        <div id="panelTorso" class="space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="torsoHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🫁</span><span>Breathing Mechanics Lab</span>
+            </h2>
+            <span id="torsoPhaseChip" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-200 border border-sky-400/25">
+              Inhaling ↑
+            </span>
+          </div>
+
+          <!-- Manual Breathe Slider -->
+          <div class="rounded-2xl bg-slate-900/75 border border-sky-400/25 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span id="lblBreatheSlider" class="text-sky-200">🎚️ Breathe Slider (Pull Diaphragm)</span>
+              <span id="breatheSliderVal" class="text-teal-300 font-display text-sm">50%</span>
+            </div>
+            <input id="breatheSlider" type="range" min="0" max="100" value="50" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[10px] font-semibold text-sky-300/80">
+              <span id="lblExhaleEnd">Exhale (Dome Up)</span>
+              <span id="lblInhaleEnd">Inhale (Flat Down)</span>
+            </div>
+          </div>
+
+          <!-- Auto-Breathe Presets -->
+          <div class="space-y-1.5">
+            <div id="lblAutoPresets" class="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+              Auto-Breathe Rhythm
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-rhythm="manual" type="button" class="rhythm-btn tactile-btn rounded-xl py-2 px-1.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-[11px] font-bold text-center">
+                ✋ <span id="lblRhyManual">Manual</span>
+              </button>
+              <button data-rhythm="rest" type="button" class="rhythm-btn preset-btn-active tactile-btn rounded-xl py-2 px-1.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-[11px] font-bold text-center">
+                😌 <span id="lblRhyRest">Rest</span>
+              </button>
+              <button data-rhythm="jog" type="button" class="rhythm-btn tactile-btn rounded-xl py-2 px-1.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-[11px] font-bold text-center">
+                🏃 <span id="lblRhyJog">Jogging</span>
+              </button>
+              <button data-rhythm="sprint" type="button" class="rhythm-btn tactile-btn rounded-xl py-2 px-1.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-[11px] font-bold text-center">
+                ⚡ <span id="lblRhySprint">Sprint</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bottle-Lung Model Comparison Toggle -->
+          <button id="btnToggleBottle" type="button" class="tactile-btn w-full rounded-2xl px-3.5 py-2.5 border border-teal-400/45 bg-teal-500/15 text-teal-100 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span class="text-lg">🧴</span>
+              <span id="lblToggleBottle">Bottle-Lung Model Comparison</span>
+            </span>
+            <span id="pillToggleBottle" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/80 text-sky-200 border border-sky-400/30">
+              OFF
+            </span>
+          </button>
+
+          <!-- Clickable Organ Focus Grid -->
+          <div class="grid grid-cols-4 gap-1.5">
+            <button data-organ="trachea" type="button" class="torso-organ-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+              <div class="w-3 h-3 rounded-full bg-sky-400 mx-auto"></div>
+              <div id="btnOrgTrachea" class="font-display font-bold text-[11px] text-white mt-1">Windpipe</div>
+            </button>
+            <button data-organ="lungs" type="button" class="torso-organ-btn organ-btn-active tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+              <div class="w-3 h-3 rounded-full bg-rose-400 mx-auto"></div>
+              <div id="btnOrgLungs" class="font-display font-bold text-[11px] text-white mt-1">Lungs</div>
+            </button>
+            <button data-organ="diaphragm" type="button" class="torso-organ-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+              <div class="w-3 h-3 rounded-full bg-amber-400 mx-auto"></div>
+              <div id="btnOrgDiaphragm" class="font-display font-bold text-[11px] text-white mt-1">Diaphragm</div>
+            </button>
+            <button data-organ="ribcage" type="button" class="torso-organ-btn tactile-btn rounded-xl p-2 text-center border border-slate-600/60 bg-slate-800/75">
+              <div class="w-3 h-3 rounded-full bg-cyan-200 mx-auto"></div>
+              <div id="btnOrgRibcage" class="font-display font-bold text-[11px] text-white mt-1">Ribcage</div>
+            </button>
+          </div>
+
+          <!-- Instant Science Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-sky-950/90 to-teal-950/75 border border-teal-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="torsoSecretTag" class="text-xs font-bold uppercase tracking-wider text-teal-300">
+                💡 Science Secret
+              </span>
+              <span id="torsoSecretChip" class="px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-100 text-[11px] font-bold">
+                Lungs
+              </span>
+            </div>
+            <p id="torsoSecretDesc" class="text-xs sm:text-sm text-sky-100 leading-relaxed"></p>
+            <div id="torsoSecretNote" class="rounded-xl bg-slate-900/65 border border-sky-400/20 px-3 py-1.5 text-[11px] text-amber-200/95 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: MODE 2 — 3D ALVEOLI CAPILLARY GAS-EXCHANGE ZOOM -->
+        <div id="panelAlveoli" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="alveoliHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🫧</span><span>Alveoli Gas-Exchange Zoom</span>
+            </h2>
+            <span id="alveoliMagChip" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+              Micro-Air Sac
+            </span>
+          </div>
+
+          <!-- Gas Exchange Colour Legend -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-2xl bg-sky-950/70 border border-sky-400/35 p-2.5 flex items-center gap-2.5">
+              <span class="w-4 h-4 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] shrink-0"></span>
+              <div class="leading-tight">
+                <div id="lblO2Legend" class="font-display font-bold text-xs text-sky-200">Oxygen (O₂)</div>
+                <div id="lblO2Sub" class="text-[10px] text-sky-100/80">Air sac → Blood</div>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-purple-950/65 border border-purple-400/35 p-2.5 flex items-center gap-2.5">
+              <span class="w-4 h-4 rounded-full bg-purple-400 shadow-[0_0_10px_#c084fc] shrink-0"></span>
+              <div class="leading-tight">
+                <div id="lblCO2Legend" class="font-display font-bold text-xs text-purple-200">Carbon Dioxide (CO₂)</div>
+                <div id="lblCO2Sub" class="text-[10px] text-purple-100/80">Blood → Exhaled</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Blood Colour Transformation Indicator -->
+          <div class="rounded-2xl bg-slate-900/75 border border-rose-400/30 p-3 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-rose-950 border border-purple-400"></span>
+              <span id="lblDeoxy" class="font-semibold text-purple-200">Low O₂ Blood</span>
+            </div>
+            <span class="text-teal-300 font-bold">→ +O₂ →</span>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]"></span>
+              <span id="lblOxy" class="font-semibold text-rose-200">Bright Scarlet O₂ Blood</span>
+            </div>
+          </div>
+
+          <!-- Filter & Pause Controls -->
+          <div class="grid grid-cols-2 gap-2">
+            <button data-gas="all" type="button" class="gas-filter-btn preset-btn-active tactile-btn rounded-xl py-2 px-2.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-xs font-bold">
+              🔄 <span id="lblGasAll">Both O₂ &amp; CO₂</span>
+            </button>
+            <button data-gas="o2" type="button" class="gas-filter-btn tactile-btn rounded-xl py-2 px-2.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-xs font-bold">
+              🔵 <span id="lblGasO2">Track O₂ In</span>
+            </button>
+            <button data-gas="co2" type="button" class="gas-filter-btn tactile-btn rounded-xl py-2 px-2.5 border border-slate-600/60 bg-slate-800/80 text-sky-100 text-xs font-bold">
+              🟣 <span id="lblGasCO2">Track CO₂ Out</span>
+            </button>
+            <button id="btnPauseGas" type="button" class="tactile-btn rounded-xl py-2 px-2.5 border border-amber-400/40 bg-amber-500/15 text-amber-100 text-xs font-bold">
+              ⏸️ <span id="lblPauseGas">Pause Motion</span>
+            </button>
+          </div>
+
+          <!-- Flow Speed Slider -->
+          <div class="rounded-2xl bg-slate-900/75 border border-sky-400/20 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span id="lblGasSpeed" class="text-sky-200">⚡ Capillary Flow Speed</span>
+              <span id="gasSpeedVal" class="text-teal-300">1.0×</span>
+            </div>
+            <input id="gasSpeedSlider" type="range" min="30" max="220" value="100" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-sky-300/75">
+              <span id="lblGasSlow">Slow Study</span>
+              <span id="lblGasNorm">Resting</span>
+              <span id="lblGasFast">Exercise Surge</span>
+            </div>
+          </div>
+
+          <!-- Alveoli Science Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-sky-950/90 to-indigo-950/75 border border-sky-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span id="alveoliSecretTag" class="text-xs font-bold uppercase tracking-wider text-sky-300">
+                💡 Gas-Exchange Secret
+              </span>
+              <span id="alveoliCounterChip" class="px-2 py-0.5 rounded-full bg-teal-400/20 text-teal-100 text-[10px] font-bold">
+                O₂ ↔ CO₂ Live
+              </span>
+            </div>
+            <p id="alveoliSecretText" class="text-xs sm:text-sm text-sky-100 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- PANEL 3: MODE 3 — 3D EXERCISE & RECOVERY MONITOR -->
+        <div id="panelExercise" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="exerciseHeading" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🏃</span><span>Exercise &amp; Recovery Monitor</span>
+            </h2>
+            <button id="btnDemoCurve" type="button" class="tactile-btn px-2.5 py-1.5 rounded-xl bg-teal-500/25 border border-teal-400/50 text-teal-100 text-[11px] font-bold">
+              📈 <span id="lblDemoCurve">5-Min Recovery Sim</span>
+            </button>
+          </div>
+
+          <!-- 4 Activity Buttons -->
+          <div class="grid grid-cols-2 gap-2">
+            <button data-activity="rest" type="button" class="activity-btn activity-btn-active tactile-btn rounded-xl p-2.5 text-left border border-slate-600/60 bg-slate-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-lg">🪑</span>
+                <span id="chipRateRest" class="text-[10px] font-bold text-sky-300">~16/min</span>
+              </div>
+              <div id="lblActRest" class="font-display font-bold text-xs text-white mt-0.5">Resting</div>
+            </button>
+            <button data-activity="walk" type="button" class="activity-btn tactile-btn rounded-xl p-2.5 text-left border border-slate-600/60 bg-slate-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-lg">🚶</span>
+                <span id="chipRateWalk" class="text-[10px] font-bold text-teal-300">~26/min</span>
+              </div>
+              <div id="lblActWalk" class="font-display font-bold text-xs text-white mt-0.5">Brisk Walk</div>
+            </button>
+            <button data-activity="sprint" type="button" class="activity-btn tactile-btn rounded-xl p-2.5 text-left border border-slate-600/60 bg-slate-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-lg">⚡</span>
+                <span id="chipRateSprint" class="text-[10px] font-bold text-rose-300">~48/min</span>
+              </div>
+              <div id="lblActSprint" class="font-display font-bold text-xs text-white mt-0.5">200 m Sprint</div>
+            </button>
+            <button data-activity="recovery" type="button" class="activity-btn tactile-btn rounded-xl p-2.5 text-left border border-slate-600/60 bg-slate-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-lg">😮‍💨</span>
+                <span class="text-[10px] font-bold text-amber-300">48 → 16</span>
+              </div>
+              <div id="lblActRecovery" class="font-display font-bold text-xs text-white mt-0.5">Seated Recovery</div>
+            </button>
+          </div>
+
+          <!-- Live Breaths/min & 30 s x 2 Telemetry Strip -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-xl bg-slate-900/80 border border-sky-400/25 p-2 text-center">
+              <div id="lblMetricRate" class="text-[10px] uppercase font-bold text-sky-300">Rate</div>
+              <div id="valMetricRate" class="font-display text-lg font-bold text-white">16/min</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 border border-teal-400/25 p-2 text-center">
+              <div id="lblMetric30s" class="text-[10px] uppercase font-bold text-teal-300">30 s × 2</div>
+              <div id="valMetric30s" class="font-display text-lg font-bold text-teal-200">8 × 2</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 border border-rose-400/25 p-2 text-center">
+              <div id="lblMetricDemand" class="text-[10px] uppercase font-bold text-rose-300">O₂ Need</div>
+              <div id="valMetricDemand" class="font-display text-lg font-bold text-rose-200">Low</div>
+            </div>
+          </div>
+
+          <!-- Live Dynamic Recovery Curve Canvas -->
+          <div class="rounded-2xl bg-slate-950/85 border border-sky-400/30 p-2.5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span id="lblGraphTitle" class="text-sky-200">📊 Live Breathing-Rate &amp; Recovery Curve</span>
+              <span id="lblGraphUnit" class="text-teal-300">breaths/min</span>
+            </div>
+            <canvas id="recoveryCanvas" width="420" height="145" class="w-full h-[135px] rounded-xl bg-slate-900/80"></canvas>
+          </div>
+
+          <!-- Exercise Science Secret -->
+          <div class="rounded-2xl bg-gradient-to-br from-rose-950/70 to-slate-900/90 border border-rose-400/35 p-3 space-y-1">
+            <div id="exerciseSecretTitle" class="text-xs font-bold uppercase tracking-wider text-rose-300">
+              💡 Why Muscles Need Faster Breathing
+            </div>
+            <p id="exerciseSecretText" class="text-xs text-sky-100 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- PANEL 4: MODE 4 — 8-ROUND RESPIRATORY DIAGNOSTIC ARCADE (STRICT ANTI-SPOILER!) -->
+        <div id="panelArcade" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div id="arcadeEyebrow" class="text-[11px] uppercase tracking-wider font-bold text-amber-300">
+                Respiratory Diagnostic Arcade
+              </div>
+              <h2 id="arcadeRoundTitle" class="font-display text-lg sm:text-xl font-bold text-white">
+                Round 1 of 8
+              </h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="arcadeScoreBadge" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                Score: 0 / 8
+              </span>
+              <span id="arcadeStreakBadge" class="px-2.5 py-1 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-200 text-xs font-bold">
+                🔥 0
+              </span>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="arcadeDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Quiz Card -->
+          <div id="arcadeCaseBox" class="space-y-3">
+            <div class="rounded-2xl bg-slate-900/85 border border-amber-400/35 p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span id="arcadeLockPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  🔒 Anti-Spoiler Lock Active
+                </span>
+                <span id="arcadeInspectTip" class="text-[11px] text-sky-300/85 font-medium">
+                  Orbit 3D stage to inspect!
+                </span>
+              </div>
+              <p id="arcadeClueText" class="text-sm text-white font-medium leading-relaxed"></p>
+              <!-- Optional Mini SVG Graph for Round 8 -->
+              <div id="arcadeMiniGraphWrap" class="hidden pt-1"></div>
+            </div>
+
+            <!-- 4 Multiple-Choice Options -->
+            <div id="arcadeOptions" class="grid grid-cols-1 gap-2"></div>
+
+            <!-- Instant Science Feedback Banner -->
+            <div id="arcadeFeedback" class="hidden rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1"></div>
+
+            <!-- Next Round Button -->
+            <button id="btnNextCase" type="button" class="hidden w-full tactile-btn py-3 rounded-2xl bg-gradient-to-r from-teal-400 to-sky-400 text-slate-950 font-display font-bold text-base">
+              Next Round →
+            </button>
+          </div>
+
+          <!-- Final Quiz Summary Card -->
+          <div id="arcadeSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-teal-950/90 to-slate-900/95 border border-teal-400/45 p-5 text-center space-y-3">
+            <div id="summaryTrophy" class="text-5xl">🏆</div>
+            <h3 id="summaryRank" class="font-display text-2xl font-bold text-white">Respiratory Lab Master!</h3>
+            <p id="summaryText" class="text-sm text-sky-100 leading-relaxed"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="btnReplayArcade" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btnReturnFreeplay" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-sky-500/25 border border-sky-400/45 text-sky-100 font-display font-bold text-sm">
+                🫁 Back to 3D Chamber
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN WHENEVER state.arcadeActive || state.mode === 'arcade'!) -->
+    <section id="lowerExplorerSection" class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-sky-400/20 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button data-tab="atlas" type="button" class="explorer-tab explorer-tab-active tactile-btn px-4 py-2 rounded-xl border border-sky-400/35 text-xs sm:text-sm font-bold">
+            📘 <span id="tabLblAtlas">Respiratory Atlas</span>
+          </button>
+          <button data-tab="compare" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            ⚖️ <span id="tabLblCompare">Bottle Model &amp; Vertebrates</span>
+          </button>
+          <button data-tab="badges" type="button" class="explorer-tab tactile-btn px-4 py-2 rounded-xl border border-sky-400/30 bg-slate-800/80 text-sky-100 text-xs sm:text-sm font-bold">
+            🏅 <span id="tabLblBadges">Lab Field Badges</span>
+          </button>
+        </div>
+        <div id="lowerExplorerHint" class="text-xs text-sky-200/75 font-medium">
+          Click any respiratory organ card to jump straight to that 3D view!
+        </div>
+      </div>
+
+      <!-- TAB 1: RESPIRATORY ORGAN ATLAS -->
+      <div id="tabAtlas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+
+      <!-- TAB 2: BOTTLE MODEL & VERTEBRATE BREATHING COMPARISON -->
+      <div id="tabCompare" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-slate-900/75 border border-teal-400/30 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="cmpBottleTitle" class="font-display font-bold text-base text-teal-300 flex items-center gap-2">
+              <span>🧴</span><span>Bottle-Lung Model vs Real Body</span>
+            </h3>
+            <button id="btnJumpBottle" type="button" class="tactile-btn px-3 py-1.5 rounded-xl bg-teal-500/25 border border-teal-400/45 text-teal-100 text-xs font-bold">
+              Open in 3D 🫁
+            </button>
+          </div>
+          <div id="cmpBottleTable" class="space-y-1.5 text-xs"></div>
+          <div id="cmpBottleLimit" class="rounded-xl bg-amber-950/50 border border-amber-400/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed"></div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-sky-400/30 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="cmpVertTitle" class="font-display font-bold text-base text-sky-300 flex items-center gap-2">
+              <span>🐟</span><span>Vertebrates: Lungs vs Gills</span>
+            </h3>
+            <button id="btnJumpAlveoli" type="button" class="tactile-btn px-3 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/45 text-sky-100 text-xs font-bold">
+              Zoom Alveoli 🫧
+            </button>
+          </div>
+          <div id="cmpVertCards" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: LAB FIELD BADGES -->
+      <div id="tabBadges" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div id="badgeTorso" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🫁</div>
+          <div id="badgeTorsoTitle" class="font-display font-bold text-sm text-white">Breathing Mechanic</div>
+          <div id="badgeTorsoStatus" class="text-[11px] text-sky-200/80">Use slider &amp; Bottle Model</div>
+        </div>
+        <div id="badgeAlveoli" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🫧</div>
+          <div id="badgeAlveoliTitle" class="font-display font-bold text-sm text-white">Gas-Exchange Scout</div>
+          <div id="badgeAlveoliStatus" class="text-[11px] text-sky-200/80">Track O₂ &amp; CO₂ in Alveoli</div>
+        </div>
+        <div id="badgeExercise" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🏃</div>
+          <div id="badgeExerciseTitle" class="font-display font-bold text-sm text-white">Recovery Analyst</div>
+          <div id="badgeExerciseStatus" class="text-[11px] text-sky-200/80">Test Sprint &amp; Recovery</div>
+        </div>
+        <div id="badgeArcade" class="rounded-2xl bg-slate-900/75 border border-slate-700 p-3.5 text-center space-y-1 opacity-60">
+          <div class="text-3xl">🏆</div>
+          <div id="badgeArcadeTitle" class="font-display font-bold text-sm text-white">Diagnostic Star</div>
+          <div id="badgeArcadeStatus" class="text-[11px] text-sky-200/80">Complete 8-Round Arcade</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STRICT ANTI-SPOILER LOCK BANNER (SHOWN ONLY WHILE state.arcadeActive || state.mode === 'arcade') -->
+    <div id="arcadeSpoilerBanner" class="hidden glass-panel rounded-2xl px-4 py-3 text-center border border-amber-400/40 bg-amber-950/35">
+      <span id="arcadeSpoilerBannerText" class="text-xs sm:text-sm font-bold text-amber-200">
+        🔒 Diagnostic Arcade Anti-Spoiler Active: Organ labels, telemetry badges, and the Lower Explorer are hidden for all 8 rounds!
+      </span>
+    </div>
+
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. INLINE SVG UK & VIETNAM FLAGS (ZERO RAW EMOJI FLAGS)
+    // =========================================================================
+    var SVG_FLAG_UK = '<svg class="flag-svg" viewBox="0 0 60 36" aria-hidden="true">' +
+      '<rect width="60" height="36" fill="#012169"/>' +
+      '<path d="M0,0 L60,36 M60,0 L0,36" stroke="#ffffff" stroke-width="7"/>' +
+      '<path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="4"/>' +
+      '<path d="M30,0 V36 M0,18 H60" stroke="#ffffff" stroke-width="11"/>' +
+      '<path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6"/>' +
+      '</svg>';
+
+    var SVG_FLAG_VN = '<svg class="flag-svg" viewBox="0 0 60 36" aria-hidden="true">' +
+      '<rect width="60" height="36" fill="#DA251D"/>' +
+      '<polygon points="30,6 32.8,14.6 41.8,14.6 34.5,19.9 37.3,28.5 30,23.2 22.7,28.5 25.5,19.9 18.2,14.6 27.2,14.6" fill="#FFFF00"/>' +
+      '</svg>';
+
+    // =========================================================================
+    // 2. WEB AUDIO API OFFLINE SOUND SYNTHESISER
+    // =========================================================================
+    var audioCtx = null;
+    var soundMuted = false;
+
+    function getAudioCtx() {
+      if (soundMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playTone(freqStart, freqEnd, duration, type, gainPeak) {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd && freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak || 0.075, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playClick() { playTone(520, 670, 0.07, 'triangle', 0.055); }
+    function playSelect() { playTone(430, 660, 0.11, 'sine', 0.07); }
+    function playBreathWhoosh(isInhale) {
+      playTone(isInhale ? 240 : 410, isInhale ? 440 : 210, 0.16, 'sine', 0.04);
+    }
+    function playCorrect() {
+      playTone(523.25, 523.25, 0.11, 'triangle', 0.085);
+      setTimeout(function () { playTone(659.25, 659.25, 0.12, 'triangle', 0.085); }, 95);
+      setTimeout(function () { playTone(783.99, 1046.5, 0.22, 'sine', 0.085); }, 190);
+    }
+    function playWrong() {
+      playTone(255, 180, 0.18, 'sawtooth', 0.045);
+      setTimeout(function () { playTone(190, 140, 0.21, 'sawtooth', 0.045); }, 120);
+    }
+    function playFanfare() {
+      var notes = [523.25, 659.25, 783.99, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        (function (n, idx) {
+          setTimeout(function () { playTone(n, n, 0.24, 'triangle', 0.08); }, idx * 115);
+        })(notes[i], i);
+      }
+    }
+
+    // =========================================================================
+    // 3. BILINGUAL DICTIONARY (STRICT BRITISH ENGLISH + VIETNAMESE)
+    // =========================================================================
+    var I18N = {
+      en: {
+        docTitle: '3D Lungs, Diaphragm & Gas-Exchange Chamber — Cambridge Stage 6 Science',
+        hdrTitle: '3D Lungs, Diaphragm & Gas-Exchange Chamber',
+        hdrUnitPill: 'Stage 6 • Unit 1.2 Respiratory System',
+        hdrSubtitle: 'Animate the ribcage & diaphragm, dive inside 3D alveoli gas exchange, track exercise recovery, and beat the 8-round Arcade!',
+        modeTorso: 'Lungs & Diaphragm',
+        modeAlveoli: 'Alveoli Zoom',
+        modeExercise: 'Exercise Monitor',
+        modeArcade: 'Diagnostic Arcade',
+        langBtn: 'EN → VN',
+        soundOn: '🔊 Sound On',
+        soundMuted: '🔇 Muted',
+        cam3D: '3D',
+        camFront: 'Front',
+        camSide: 'Side',
+        camTop: 'Top',
+        camReset: 'Reset',
+        dragHint: '🖱️ Drag to orbit 360°',
+        zoomHint: '🔍 Scroll to zoom',
+        clickOrganHint: '👆 Click any 3D organ',
+        fallbackTitle: '3D WebGL View Unavailable',
+        fallbackDesc: 'Your browser could not start WebGL graphics. You can still use the breathing controls, live exercise graph, and 8-round Diagnostic Arcade!',
+        hudSubTorso: '3D Breathing Mechanics',
+        hudTitleTorso: 'Ribcage, Lungs & Diaphragm',
+        hudTitleBottle: 'Torso vs Bottle-Lung Model',
+        hudSubAlveoli: '3D Microscopic Air Sac',
+        hudTitleAlveoli: 'Alveoli & Capillary Gas Exchange',
+        hudSubExercise: '3D Oxygen Supply & Recovery',
+        hudTitleExercise: 'Exercise Breathing-Rate Monitor',
+        hudSubArcade: 'Diagnostic Arcade • Anti-Spoiler Active',
+        hudTitleArcadePre: 'Round ',
+        hudTitleArcadeMid: ' of 8 — Inspect 3D Chamber',
+        phaseInhale: 'Inhaling ↑',
+        phaseExhale: 'Exhaling ↓',
+        phaseFullIn: 'Full Inhale (100%)',
+        phaseFullOut: 'Full Exhale (0%)',
+        statPhasePre: '🌬️ Breath: ',
+        statFocusPre: '🎯 Focus: ',
+        statBottleOn: '🧴 Bottle Model: ON',
+        statGasAll: '🔄 O₂ In & CO₂ Out',
+        statGasO2: '🔵 Tracking O₂ Into Blood',
+        statGasCO2: '🟣 Tracking CO₂ Out to Air',
+        statSpeedPre: '⚡ Flow: ',
+        statActPre: '🏃 Mode: ',
+        statRatePre: '🌬️ Rate: ',
+        sideCapRate: 'Breathing Rate',
+        sideCapGas: 'Gas Exchanged',
+        torsoHeading: 'Breathing Mechanics Lab',
+        lblBreatheSlider: '🎚️ Breathe Slider (Pull Diaphragm)',
+        lblExhaleEnd: 'Exhale (Dome Up)',
+        lblInhaleEnd: 'Inhale (Flat Down)',
+        lblAutoPresets: 'Auto-Breathe Rhythm',
+        rhyManual: 'Manual',
+        rhyRest: 'Rest',
+        rhyJog: 'Jogging',
+        rhySprint: 'Sprint',
+        lblToggleBottle: 'Bottle-Lung Model Comparison',
+        stateOn: 'ON',
+        stateOff: 'OFF',
+        torsoSecretTag: '💡 Science Secret',
+        bottleSecretChip: 'Bottle Model',
+        bottleSecretDesc: 'Pulling the bottom rubber sheet downwards increases space inside the plastic bottle, lowering air pressure so outside air rushes through the straw to inflate the balloons — just like your diaphragm inflating your lungs!',
+        bottleSecretNote: 'Model limit: The plastic bottle is rigid, whereas your real ribcage moves upwards and outwards when you breathe in.',
+        alveoliHeading: 'Alveoli Gas-Exchange Zoom',
+        alveoliMagChip: 'Micro-Air Sac',
+        lblO2Legend: 'Oxygen (O₂)',
+        lblO2Sub: 'Air sac → Blood',
+        lblCO2Legend: 'Carbon Dioxide (CO₂)',
+        lblCO2Sub: 'Blood → Exhaled',
+        lblDeoxy: 'Low O₂ Blood',
+        lblOxy: 'Bright Scarlet O₂ Blood',
+        lblGasAll: 'Both O₂ & CO₂',
+        lblGasO2: 'Track O₂ In',
+        lblGasCO2: 'Track CO₂ Out',
+        lblPauseGas: 'Pause Motion',
+        lblResumeGas: 'Resume Motion',
+        lblGasSpeed: '⚡ Capillary Flow Speed',
+        lblGasSlow: 'Slow Study',
+        lblGasNorm: 'Resting',
+        lblGasFast: 'Exercise Surge',
+        alveoliSecretTag: '💡 Gas-Exchange Secret',
+        alveoliSecretAll: 'Inside your lungs are millions of tiny thin-walled air sacs (alveoli) wrapped in capillaries. Bright blue Oxygen (O₂) passes into red blood cells (turning them vivid scarlet), whilst waste Carbon Dioxide (CO₂) passes out of the blood into the air sac to be breathed out!',
+        alveoliSecretO2: 'Oxygen (O₂) is breathed into the alveoli and crosses the ultra-thin moist wall into the bloodstream. Red blood cells carry this oxygen all around the body to every living cell.',
+        alveoliSecretCO2: 'Working body cells release waste Carbon Dioxide (CO₂) into the blood. At the alveoli, CO₂ leaves the capillary and enters the air sac so your lungs can exhale it out of the body.',
+        exerciseHeading: 'Exercise & Recovery Monitor',
+        lblDemoCurve: '5-Min Recovery Sim',
+        actRest: 'Resting',
+        actWalk: 'Brisk Walk',
+        actSprint: '200 m Sprint',
+        actRecovery: 'Seated Recovery',
+        lblMetricRate: 'Rate',
+        lblMetric30s: '30 s × 2',
+        lblMetricDemand: 'O₂ Need',
+        demandLow: 'Low',
+        demandMed: 'Medium',
+        demandHigh: 'Very High',
+        demandRec: 'Dropping',
+        lblGraphTitle: '📊 Live Breathing-Rate & Recovery Curve',
+        lblGraphUnit: 'breaths/min',
+        exerciseSecretTitle: '💡 Why Muscles Need Faster Breathing',
+        exerciseSecretRest: 'At rest (~16 breaths/min), your muscles need only a steady supply of oxygen. Counting 8 breaths in 30 seconds and multiplying by 2 gives 16 breaths per minute.',
+        exerciseSecretWalk: 'During a brisk walk (~26 breaths/min), leg muscles work harder, so you breathe faster and slightly deeper to supply extra O₂ and remove extra CO₂.',
+        exerciseSecretSprint: 'During a 200 m sprint (~48 breaths/min), muscles work at top speed! Your diaphragm and ribs pump rapidly so the lungs deliver huge amounts of O₂ and clear built-up CO₂.',
+        exerciseSecretRecovery: 'When you stop sprinting and sit down, breathing stays fast at first to repay the oxygen needed and clear leftover CO₂, then smoothly curves back down to resting rate!',
+        arcadeEyebrow: 'Respiratory Diagnostic Arcade',
+        arcadeRoundPrefix: 'Round ',
+        arcadeRoundOf: ' of 8',
+        arcadeScorePrefix: 'Score: ',
+        arcadeLockPill: '🔒 Anti-Spoiler Lock Active',
+        arcadeInspectTip: 'Orbit 3D stage to inspect!',
+        arcadeNextBtn: 'Next Round →',
+        arcadeFinishBtn: 'View Final Results 🏆',
+        arcadeReplayBtn: '🔄 Play Again',
+        arcadeReturnBtn: '🫁 Back to 3D Chamber',
+        arcadeSpoilerBanner: '🔒 Diagnostic Arcade Anti-Spoiler Active: Organ labels, telemetry badges, and the Lower Explorer are hidden for all 8 rounds!',
+        feedbackCorrectTag: '✅ Spot On! Respiratory Science:',
+        feedbackWrongTag: '🧪 Good Try! Respiratory Fact:',
+        rankGold: 'Chief Respiratory Scientist!',
+        rankSilver: 'Brilliant Breathing Investigator!',
+        rankBronze: 'Rising Stage 6 Explorer!',
+        summaryLine1: 'You scored ',
+        summaryLine2: ' out of 8 in the Respiratory Diagnostic Arcade! Click below to replay or return to the unlocked 3D Chamber.',
+        tabAtlas: 'Respiratory Atlas',
+        tabCompare: 'Bottle Model & Vertebrates',
+        tabBadges: 'Lab Field Badges',
+        lowerHint: 'Click any respiratory organ card to jump straight to that 3D view!',
+        jumpBtn: 'Inspect in 3D 🫁',
+        cmpBottleTitle: 'Bottle-Lung Model vs Real Body',
+        btnJumpBottle: 'Open in 3D 🫁',
+        cmpBottleRows: [
+          { model: 'Clear plastic bottle', body: 'Ribcage / Chest cavity' },
+          { model: 'Y-shaped straw / tube', body: 'Windpipe (trachea) & bronchi' },
+          { model: 'Two pink balloons inside', body: 'Left and right lungs' },
+          { model: 'Stretched rubber sheet at base', body: 'Diaphragm muscle' }
+        ],
+        cmpBottleLimit: 'Key scientific evaluation: A plastic bottle has stiff, rigid sides, whereas a real human ribcage moves upwards and outwards as you breathe in!',
+        cmpVertTitle: 'Vertebrates: Lungs vs Gills',
+        btnJumpAlveoli: 'Zoom Alveoli 🫧',
+        cmpVertItems: [
+          { icon: '🦁', group: 'Mammals, Birds & Reptiles', detail: 'Breathe air using lungs! Even marine mammals such as whales and dolphins must surface to breathe air with lungs.' },
+          { icon: '🐟', group: 'Fish (Aquatic Vertebrates)', detail: 'Use feathery gills instead of lungs to absorb dissolved oxygen (O₂) directly from water flowing over them.' },
+          { icon: '🐸', group: 'Amphibians (Frogs & Newts)', detail: 'Young tadpoles breathe underwater with gills; adult frogs develop lungs and can also absorb oxygen through moist skin.' }
+        ],
+        badgeTorsoTitle: 'Breathing Mechanic',
+        badgeAlveoliTitle: 'Gas-Exchange Scout',
+        badgeExerciseTitle: 'Recovery Analyst',
+        badgeArcadeTitle: 'Diagnostic Star',
+        badgeTorsoTodo: 'Use slider & Bottle Model',
+        badgeAlveoliTodo: 'Track O₂ & CO₂ in Alveoli',
+        badgeExerciseTodo: 'Test Sprint & Recovery',
+        badgeArcadeTodo: 'Complete 8-Round Arcade',
+        badgeDone: 'Unlocked ✓',
+        badgeBestPre: 'Best score: '
+      },
+      vi: {
+        docTitle: 'Phòng Thí Nghiệm 3D Phổi, Cơ Hoành & Trao Đổi Khí — Khoa Học Cambridge Giai Đoạn 6',
+        hdrTitle: 'Phòng Thí Nghiệm 3D Phổi, Cơ Hoành & Trao Đổi Khí',
+        hdrUnitPill: 'Giai đoạn 6 • Bài 1.2 Hệ Hô Hấp',
+        hdrSubtitle: 'Điều khiển lồng ngực & cơ hoành 3D, phóng to phế nang trao đổi khí, theo dõi nhịp thở khi vận động và chinh phục 8 vòng Đấu Trường!',
+        modeTorso: 'Phổi & Cơ Hoành',
+        modeAlveoli: 'Phóng To Phế Nang',
+        modeExercise: 'Nhịp Thở Vận Động',
+        modeArcade: 'Đấu Trường 8 Vòng',
+        langBtn: 'VN → EN',
+        soundOn: '🔊 Bật Âm',
+        soundMuted: '🔇 Tắt Âm',
+        cam3D: '3D',
+        camFront: 'Chính diện',
+        camSide: 'Mặt bên',
+        camTop: 'Từ trên',
+        camReset: 'Đặt lại',
+        dragHint: '🖱️ Kéo để xoay 360°',
+        zoomHint: '🔍 Cuộn để phóng to',
+        clickOrganHint: '👆 Nhấn vào cơ quan 3D',
+        fallbackTitle: 'Không Thể Mở Đồ Hoạ 3D WebGL',
+        fallbackDesc: 'Trình duyệt không thể khởi chạy WebGL. Em vẫn có thể dùng thanh điều khiển hô hấp, biểu đồ vận động và Đấu Trường 8 vòng!',
+        hudSubTorso: 'Cơ Chế Hô Hấp 3D',
+        hudTitleTorso: 'Lồng Ngực, Phổi & Cơ Hoành',
+        hudTitleBottle: 'So Sánh Cơ Thể & Mô Hình Chai Nhựa',
+        hudSubAlveoli: 'Túi Khí Phế Nang Vi Mô 3D',
+        hudTitleAlveoli: 'Trao Đổi Khí Ở Phế Nang & Mao Mạch',
+        hudSubExercise: 'Cung Cấp O₂ & Phục Hồi 3D',
+        hudTitleExercise: 'Theo Dõi Nhịp Thở Khi Vận Động',
+        hudSubArcade: 'Đấu Trường Chẩn Đoán • Đã Khoá Gợi Ý',
+        hudTitleArcadePre: 'Vòng ',
+        hudTitleArcadeMid: ' / 8 — Quan Sát Mô Hình 3D',
+        phaseInhale: 'Đang hít vào ↑',
+        phaseExhale: 'Đang thở ra ↓',
+        phaseFullIn: 'Hít vào tối đa (100%)',
+        phaseFullOut: 'Thở ra tối đa (0%)',
+        statPhasePre: '🌬️ Nhịp thở: ',
+        statFocusPre: '🎯 Đang xem: ',
+        statBottleOn: '🧴 Mô hình chai: ĐANG BẬT',
+        statGasAll: '🔄 O₂ vào & CO₂ ra',
+        statGasO2: '🔵 Theo dõi O₂ vào máu',
+        statGasCO2: '🟣 Theo dõi CO₂ ra ngoài',
+        statSpeedPre: '⚡ Tốc độ: ',
+        statActPre: '🏃 Hoạt động: ',
+        statRatePre: '🌬️ Tốc độ thở: ',
+        sideCapRate: 'Nhịp Thở',
+        sideCapGas: 'Khí Đã Trao Đổi',
+        torsoHeading: 'Thí Nghiệm Cơ Chế Hô Hấp',
+        lblBreatheSlider: '🎚️ Thanh Kéo Hít Thở (Cơ Hoành)',
+        lblExhaleEnd: 'Thở ra (Vòm lên)',
+        lblInhaleEnd: 'Hít vào (Hạ phẳng)',
+        lblAutoPresets: 'Nhịp Thở Tự Động',
+        rhyManual: 'Tự kéo',
+        rhyRest: 'Nghỉ ngơi',
+        rhyJog: 'Chạy bộ',
+        rhySprint: 'Nước rút',
+        lblToggleBottle: 'So Sánh Mô Hình Chai - Phổi',
+        stateOn: 'BẬT',
+        stateOff: 'TẮT',
+        torsoSecretTag: '💡 Bí Mật Khoa Học',
+        bottleSecretChip: 'Mô Hình Chai',
+        bottleSecretDesc: 'Kéo màng cao su ở đáy xuống làm tăng thể tích bên trong chai nhựa, giảm áp suất khiến không khí tràn qua ống hút làm phồng hai quả bóng — giống hệt cơ hoành giúp phổi phồng lên!',
+        bottleSecretNote: 'Hạn chế của mô hình: Thành chai nhựa cứng không di chuyển được, còn lồng ngực thật của người nâng lên và nở rộng ra khi hít vào.',
+        alveoliHeading: 'Phóng To Phế Nang Trao Đổi Khí',
+        alveoliMagChip: 'Túi Khí Phổi',
+        lblO2Legend: 'Khí Ô-xy (O₂)',
+        lblO2Sub: 'Túi khí → Dòng máu',
+        lblCO2Legend: 'Khí Các-bô-níc (CO₂)',
+        lblCO2Sub: 'Dòng máu → Thở ra',
+        lblDeoxy: 'Máu ít O₂',
+        lblOxy: 'Máu đỏ tươi giàu O₂',
+        lblGasAll: 'Cả O₂ & CO₂',
+        lblGasO2: 'Chỉ xem O₂ vào',
+        lblGasCO2: 'Chỉ xem CO₂ ra',
+        lblPauseGas: 'Tạm Dừng',
+        lblResumeGas: 'Tiếp Tục',
+        lblGasSpeed: '⚡ Tốc Độ Dòng Máu Mao Mạch',
+        lblGasSlow: 'Chậm để quan sát',
+        lblGasNorm: 'Nghỉ ngơi',
+        lblGasFast: 'Tăng tốc vận động',
+        alveoliSecretTag: '💡 Bí Mật Trao Đổi Khí',
+        alveoliSecretAll: 'Trong phổi có hàng triệu túi khí thành mỏng (phế nang) được bao quanh bởi mao mạch máu. Ô-xy xanh (O₂) thấm vào tế bào hồng cầu (chuyển màu đỏ tươi), còn khí thải Các-bô-níc (CO₂) đi từ máu ra túi khí để thở ra ngoài!',
+        alveoliSecretO2: 'Khí Ô-xy (O₂) được hít vào phế nang rồi thấm qua thành túi khí siêu mỏng vào mạch máu. Tế bào hồng cầu mang Ô-xy đi nuôi mọi tế bào sống trong cơ thể.',
+        alveoliSecretCO2: 'Các tế bào cơ thể thải ra khí Các-bô-níc (CO₂) vào máu. Tại phế nang, CO₂ rời mao mạch đi vào túi khí để phổi đẩy ra ngoài khi thở ra.',
+        exerciseHeading: 'Theo Dõi Vận Động & Phục Hồi',
+        lblDemoCurve: 'Mô Phỏng 5 Phút',
+        actRest: 'Nghỉ Ngơi',
+        actWalk: 'Đi Bộ Nhanh',
+        actSprint: 'Chạy 200 m',
+        actRecovery: 'Ngồi Phục Hồi',
+        lblMetricRate: 'Nhịp thở',
+        lblMetric30s: '30 giây × 2',
+        lblMetricDemand: 'Nhu cầu O₂',
+        demandLow: 'Thấp',
+        demandMed: 'Trung bình',
+        demandHigh: 'Rất cao',
+        demandRec: 'Đang giảm',
+        lblGraphTitle: '📊 Biểu Đồ Nhịp Thở & Đường Cong Phục Hồi',
+        lblGraphUnit: 'nhịp/phút',
+        exerciseSecretTitle: '💡 Vì Sao Cơ Bắp Cần Thở Nhanh Hơn',
+        exerciseSecretRest: 'Khi nghỉ ngơi (~16 nhịp/phút), cơ bắp chỉ cần lượng Ô-xy ổn định. Đếm 8 nhịp trong 30 giây rồi nhân 2 sẽ ra 16 nhịp mỗi phút.',
+        exerciseSecretWalk: 'Khi đi bộ nhanh (~26 nhịp/phút), cơ chân hoạt động mạnh hơn nên ta thở nhanh và sâu hơn để nạp thêm O₂ và thải thêm CO₂.',
+        exerciseSecretSprint: 'Khi chạy nước rút 200 m (~48 nhịp/phút), cơ bắp làm việc hết công suất! Cơ hoành và lồng ngực hoạt động dồn dập để cung cấp thật nhiều O₂ và thải nhanh CO₂.',
+        exerciseSecretRecovery: 'Khi dừng chạy và ngồi nghỉ, nhịp thở vẫn còn nhanh trong vài phút đầu để bù đủ Ô-xy và thải hết CO₂ tích tụ, rồi hạ dần về mức nghỉ ngơi!',
+        arcadeEyebrow: 'Đấu Trường Chẩn Đoán Hô Hấp',
+        arcadeRoundPrefix: 'Vòng ',
+        arcadeRoundOf: ' / 8',
+        arcadeScorePrefix: 'Điểm: ',
+        arcadeLockPill: '🔒 Đang Bật Chống Lộ Đáp Án',
+        arcadeInspectTip: 'Xoay mô hình 3D để quan sát!',
+        arcadeNextBtn: 'Vòng Tiếp Theo →',
+        arcadeFinishBtn: 'Xem Kết Quả Chung Cuộc 🏆',
+        arcadeReplayBtn: '🔄 Chơi Lại',
+        arcadeReturnBtn: '🫁 Quay Lại Phòng 3D',
+        arcadeSpoilerBanner: '🔒 Chế Độ Chống Lộ Đáp Án Đang Bật: Toàn bộ nhãn cơ quan, chỉ số đo và bảng tra cứu phía dưới đã được ẩn suốt cả 8 vòng!',
+        feedbackCorrectTag: '✅ Chính Xác! Khoa Học Hô Hấp:',
+        feedbackWrongTag: '🧪 Cố Gắng Lên! Kiến Thức Cần Nhớ:',
+        rankGold: 'Chuyên Gia Hệ Hô Hấp Giai Đoạn 6!',
+        rankSilver: 'Nhà Thám Hiểm Hô Hấp Xuất Sắc!',
+        rankBronze: 'Nhà Khoa Học Trẻ Tiềm Năng!',
+        summaryLine1: 'Em đạt được ',
+        summaryLine2: ' / 8 điểm trong Đấu Trường Chẩn Đoán Hô Hấp! Nhấn bên dưới để chơi lại hoặc quay về phòng thí nghiệm 3D.',
+        tabAtlas: 'Bản Đồ Hệ Hô Hấp',
+        tabCompare: 'Mô Hình Chai & Động Vật',
+        tabBadges: 'Huy Hiệu Phòng Thí Nghiệm',
+        lowerHint: 'Nhấn vào bất kỳ thẻ cơ quan nào để mở thẳng góc nhìn 3D tương ứng!',
+        jumpBtn: 'Xem Trong 3D 🫁',
+        cmpBottleTitle: 'Mô Hình Chai - Phổi vs Cơ Thể Thật',
+        btnJumpBottle: 'Mở Trong 3D 🫁',
+        cmpBottleRows: [
+          { model: 'Chai nhựa trong suốt', body: 'Lồng ngực / Khoang ngực' },
+          { model: 'Ống hút chữ Y', body: 'Khí quản & Hai nhánh phế quản' },
+          { model: 'Hai quả bóng bay hồng bên trong', body: 'Lá phổi trái và lá phổi phải' },
+          { model: 'Màng cao su căng ở đáy chai', body: 'Cơ hoành' }
+        ],
+        cmpBottleLimit: 'Nhận xét khoa học: Thành chai nhựa cứng cố định, còn lồng ngực thật của người nâng lên và nở rộng ra khi hít vào!',
+        cmpVertTitle: 'Động Vật Có Xương Sống: Phổi vs Mang',
+        btnJumpAlveoli: 'Phóng Phế Nang 🫧',
+        cmpVertItems: [
+          { icon: '🦁', group: 'Thú, Chim & Bò Sát', detail: 'Hô hấp bằng phổi để lấy Ô-xy từ không khí! Ngay cả cá voi và cá heo sống dưới biển cũng phải ngoi lên mặt nước để thở bằng phổi.' },
+          { icon: '🐟', group: 'Cá (Động Vật Dưới Nước)', detail: 'Dùng mang có nhiều tia mỏng thay vì phổi để hấp thụ Ô-xy hoà tan trực tiếp từ dòng nước chảy qua mang.' },
+          { icon: '🐸', group: 'Lưỡng Cư (Ếch, Nhái)', detail: 'Nòng nọc sống dưới nước thở bằng mang; ếch trưởng thành phát triển phổi và có thể trao đổi khí thêm qua làn da ẩm.' }
+        ],
+        badgeTorsoTitle: 'Kỹ Sư Cơ Chế Thở',
+        badgeAlveoliTitle: 'Thám Hiểm Phế Nang',
+        badgeExerciseTitle: 'Chuyên Gia Phục Hồi',
+        badgeArcadeTitle: 'Ngôi Sao Chẩn Đoán',
+        badgeTorsoTodo: 'Dùng thanh kéo & Mô hình chai',
+        badgeAlveoliTodo: 'Theo dõi O₂ & CO₂ ở phế nang',
+        badgeExerciseTodo: 'Thử Chạy nước rút & Phục hồi',
+        badgeArcadeTodo: 'Hoàn thành Đấu Trường 8 vòng',
+        badgeDone: 'Đã Mở Khoá ✓',
+        badgeBestPre: 'Điểm cao nhất: '
+      }
+    };
+
+    var ORGANS = {
+      trachea: {
+        id: 'trachea',
+        mode: 'torso',
+        dotClass: 'bg-sky-400',
+        name: { en: 'Windpipe (Trachea)', vi: 'Khí quản' },
+        short: { en: 'Ringed air tube', vi: 'Ống dẫn khí có vòng sụn' },
+        desc: {
+          en: 'A strong tube reinforced with C-shaped cartilage rings so it stays open whilst carrying air down from your nose and mouth into two bronchi leading to the lungs.',
+          vi: 'Ống dẫn khí chắc chắn có các vòng sụn hình chữ C giúp ống luôn mở rộng, dẫn không khí từ mũi và miệng xuống hai phế quản vào phổi.'
+        },
+        note: {
+          en: 'In the bottle-lung model, the Y-shaped straw represents the windpipe and bronchi.',
+          vi: 'Trong mô hình chai nhựa, ống hút hình chữ Y đại diện cho khí quản và hai phế quản.'
+        }
+      },
+      lungs: {
+        id: 'lungs',
+        mode: 'torso',
+        dotClass: 'bg-rose-400',
+        name: { en: 'Lungs & Bronchi', vi: 'Hai Lá Phổi & Phế Quản' },
+        short: { en: 'Twin spongy organs', vi: 'Cặp cơ quan xốp đàn hồi' },
+        desc: {
+          en: 'Two spongy, elastic organs inside your chest that fill with oxygen-rich air when you inhale and squeeze out carbon dioxide-rich air when you exhale.',
+          vi: 'Hai lá phổi xốp và đàn hồi trong lồng ngực, phồng lên nạp không khí giàu Ô-xy khi hít vào và xẹp xuống đẩy khí giàu Các-bô-níc khi thở ra.'
+        },
+        note: {
+          en: 'Lungs do not have their own muscles — they inflate because your diaphragm and ribcage expand the chest space!',
+          vi: 'Phổi không có cơ tự co bóp — phổi phồng lên nhờ cơ hoành và lồng ngực làm mở rộng khoang ngực!'
+        }
+      },
+      diaphragm: {
+        id: 'diaphragm',
+        mode: 'torso',
+        dotClass: 'bg-amber-400',
+        name: { en: 'Diaphragm', vi: 'Cơ Hoành' },
+        short: { en: 'Dome-shaped muscle', vi: 'Cơ hình vòm dưới phổi' },
+        desc: {
+          en: 'A dome-shaped sheet of muscle below your lungs. When you inhale, it contracts and flattens downwards; when you exhale, it relaxes and curves back upwards into a dome.',
+          vi: 'Tấm cơ hình vòm nằm ngay dưới hai lá phổi. Khi hít vào, cơ hoành co lại và hạ phẳng xuống; khi thở ra, cơ giãn ra và cong vòm trở lên.'
+        },
+        note: {
+          en: 'Drag the Breathe Slider left and right to watch the dome move up (exhale) and flatten down (inhale)!',
+          vi: 'Kéo thanh Hít Thở sang trái và phải để thấy cơ hoành nâng vòm lên (thở ra) và hạ phẳng xuống (hít vào)!'
+        }
+      },
+      ribcage: {
+        id: 'ribcage',
+        mode: 'torso',
+        dotClass: 'bg-cyan-200',
+        name: { en: 'Ribcage', vi: 'Lồng Ngực (Xương Sườn)' },
+        short: { en: 'Protective bone cage', vi: 'Khung xương bảo vệ' },
+        desc: {
+          en: 'Curved bones surrounding your lungs and heart like a protective shield. Muscles between the ribs pull the ribcage upwards and outwards as you breathe in.',
+          vi: 'Khung xương cong bao bọc bảo vệ phổi và tim. Các cơ liên sườn kéo lồng ngực nâng lên và nở rộng ra ngoài khi em hít vào.'
+        },
+        note: {
+          en: 'Place your hands gently on your ribs and take a deep breath — you can feel them lift upwards and outwards!',
+          vi: 'Đặt nhẹ tay lên hai bên sườn và hít một hơi thật sâu — em sẽ cảm nhận lồng ngực nâng lên và nở rộng!'
+        }
+      },
+      alveoli: {
+        id: 'alveoli',
+        mode: 'alveoli',
+        dotClass: 'bg-teal-400',
+        name: { en: 'Alveoli (Air Sacs)', vi: 'Phế Nang (Túi Khí)' },
+        short: { en: 'Gas-exchange chambers', vi: 'Nơi trao đổi O₂ và CO₂' },
+        desc: {
+          en: 'Millions of microscopic grape-like air sacs at the tips of the bronchioles. Wrapped in tiny blood capillaries where oxygen enters the blood and carbon dioxide leaves.',
+          vi: 'Hàng triệu túi khí siêu nhỏ như chùm nho nằm ở cuối tiểu phế quản, được bọc bởi mao mạch để Ô-xy vào máu và Các-bô-níc thoát ra ngoài.'
+        },
+        note: {
+          en: 'Jump to Alveoli Zoom to watch blue O₂ turn dark red blood cells bright scarlet!',
+          vi: 'Mở chế độ Phóng To Phế Nang để xem O₂ xanh biến hồng cầu sẫm thành đỏ tươi!'
+        }
+      }
+    };
+
+    // =========================================================================
+    // 4. 8-ROUND DIAGNOSTIC ARCADE (DETERMINISTIC ROTATED OPTIONS: B,D,A,C,B,A,D,C)
+    // =========================================================================
+    var ARCADE_ROUNDS = [
+      {
+        id: 1,
+        scene: 'torso',
+        highlightOrgan: 'trachea',
+        breathLock: 0.65,
+        showBottle: false,
+        camPos: [0.4, 1.35, 6.1],
+        camLook: [0, 0.85, 0],
+        correct: 'b',
+        clue: {
+          en: 'Inspect the glowing golden-ringed tube in the 3D chamber. Which respiratory part is strengthened with rings so it stays open and carries air towards the lungs?',
+          vi: 'Quan sát ống có các vòng đang phát sáng vàng trên sân khấu 3D. Bộ phận hô hấp nào có các vòng sụn giữ ống luôn mở để dẫn không khí xuống phổi?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Diaphragm muscle sheet', vi: 'Tấm cơ hoành hình vòm' } },
+          { id: 'b', text: { en: 'Windpipe (trachea)', vi: 'Khí quản (ống dẫn khí)' } },
+          { id: 'c', text: { en: 'Ribcage bone arch', vi: 'Khung xương sườn lồng ngực' } },
+          { id: 'd', text: { en: 'Capillary blood tube', vi: 'Ống mao mạch máu' } }
+        ],
+        explain: {
+          en: 'The windpipe (trachea) is held open by C-shaped cartilage rings and branches into two bronchi leading into the left and right lungs.',
+          vi: 'Khí quản có các vòng sụn hình chữ C giữ ống luôn mở rộng và chia thành hai phế quản đi vào hai lá phổi.'
+        }
+      },
+      {
+        id: 2,
+        scene: 'torso',
+        highlightOrgan: 'diaphragm',
+        breathLock: 0.96,
+        showBottle: false,
+        camPos: [1.2, -0.35, 6.4],
+        camLook: [0, -0.55, 0],
+        correct: 'd',
+        clue: {
+          en: 'Look closely at the 3D chest chamber during a deep INHALE (breathing in). What happens to the diaphragm and the volume of space inside the chest?',
+          vi: 'Quan sát kỹ khoang ngực 3D khi đang HÍT VÀO sâu. Điều gì xảy ra với cơ hoành và thể tích khoang ngực?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Diaphragm arches upwards and chest space gets smaller', vi: 'Cơ hoành cong vòm lên và khoang ngực nhỏ lại' } },
+          { id: 'b', text: { en: 'Diaphragm stays still whilst the ribs shrink inwards', vi: 'Cơ hoành đứng yên còn xương sườn co vào trong' } },
+          { id: 'c', text: { en: 'Diaphragm pushes air out through the windpipe', vi: 'Cơ hoành đẩy không khí thoát ra qua khí quản' } },
+          { id: 'd', text: { en: 'Diaphragm flattens downwards and chest space gets bigger', vi: 'Cơ hoành hạ phẳng xuống và khoang ngực mở rộng hơn' } }
+        ],
+        explain: {
+          en: 'When we inhale, the diaphragm contracts and flattens downwards whilst the ribs move upwards and outwards, increasing chest volume so air rushes into the lungs!',
+          vi: 'Khi hít vào, cơ hoành co lại và hạ phẳng xuống đồng thời lồng ngực nâng lên nở rộng, làm tăng thể tích khoang ngực để không khí tràn vào phổi!'
+        }
+      },
+      {
+        id: 3,
+        scene: 'torso',
+        highlightOrgan: 'bottleRubber',
+        breathLock: 0.88,
+        showBottle: true,
+        camPos: [2.1, -0.1, 7.6],
+        camLook: [1.65, -0.25, 0],
+        correct: 'a',
+        clue: {
+          en: 'Orbit to inspect the glowing bottom rubber sheet on the 3D Bottle-Lung Model. Which real human body part does this stretched rubber sheet represent?',
+          vi: 'Xoay mô hình 3D để xem màng cao su đang phát sáng ở đáy mô hình chai-phổi. Tấm màng cao su căng này đại diện cho bộ phận nào của cơ thể người?'
+        },
+        options: [
+          { id: 'a', text: { en: 'The diaphragm muscle', vi: 'Cơ hoành dưới hai lá phổi' } },
+          { id: 'b', text: { en: 'The windpipe (trachea)', vi: 'Khí quản' } },
+          { id: 'c', text: { en: 'The two spongy lungs', vi: 'Hai lá phổi xốp' } },
+          { id: 'd', text: { en: 'The protective ribcage', vi: 'Khung xương sườn' } }
+        ],
+        explain: {
+          en: 'Pulling the bottom rubber sheet down models the diaphragm flattening downwards, lowering pressure inside the bottle so the two balloons (lungs) inflate!',
+          vi: 'Kéo màng cao su ở đáy chai xuống mô phỏng cơ hoành hạ phẳng, làm giảm áp suất trong chai để hai quả bóng (phổi) phồng lên!'
+        }
+      },
+      {
+        id: 4,
+        scene: 'alveoli',
+        highlightOrgan: null,
+        gasMode: 'all',
+        camPos: [0.35, 0.35, 5.9],
+        camLook: [0, 0, 0],
+        correct: 'c',
+        clue: {
+          en: 'Observe the glowing blue and purple-grey spheres crossing between the 3D air sac and the blood capillary. Which statement correctly describes gas exchange in the lungs?',
+          vi: 'Quan sát các hạt màu xanh lam và tím xám di chuyển qua lại giữa túi khí 3D và mao mạch máu. Phát biểu nào mô tả đúng sự trao đổi khí trong phổi?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Carbon dioxide moves into the blood; oxygen is breathed out as waste', vi: 'CO₂ thấm vào máu; O₂ bị thở ra như chất thải' } },
+          { id: 'b', text: { en: 'Both oxygen and carbon dioxide stay trapped inside the windpipe', vi: 'Cả O₂ và CO₂ đều nằm yên trong khí quản' } },
+          { id: 'c', text: { en: 'Oxygen (O₂) moves from the lungs into the blood; carbon dioxide (CO₂) moves from the blood into the lungs', vi: 'Ô-xy (O₂) đi từ phổi vào máu; Các-bô-níc (CO₂) đi từ máu vào phổi để thở ra' } },
+          { id: 'd', text: { en: 'Blood turns water vapour into solid bones inside the air sac', vi: 'Máu biến hơi nước thành xương cứng trong túi khí' } }
+        ],
+        explain: {
+          en: 'Inside the thin-walled alveoli, oxygen (O₂) enters the blood (turning red blood cells bright scarlet) whilst waste carbon dioxide (CO₂) leaves the blood to be exhaled!',
+          vi: 'Tại các phế nang thành mỏng, Ô-xy (O₂) thấm vào máu (khiến hồng cầu đỏ tươi) còn khí thải Các-bô-níc (CO₂) rời máu vào túi khí để thở ra!'
+        }
+      },
+      {
+        id: 5,
+        scene: 'torso',
+        highlightOrgan: 'lungs',
+        breathLock: 0.06,
+        showBottle: false,
+        camPos: [-1.1, 0.4, 6.4],
+        camLook: [0, 0.1, 0],
+        correct: 'b',
+        clue: {
+          en: 'Watch the 3D chest chamber during a full EXHALE (breathing out). What causes air to be pushed out of the lungs?',
+          vi: 'Quan sát khoang ngực 3D khi THỞ RA hoàn toàn. Điều gì đẩy không khí từ phổi ra ngoài?'
+        },
+        options: [
+          { id: 'a', text: { en: 'The ribs expand wider and the diaphragm flattens downwards', vi: 'Xương sườn mở rộng ra và cơ hoành hạ phẳng xuống' } },
+          { id: 'b', text: { en: 'The diaphragm relaxes upwards into a dome and the ribs move downwards and inwards', vi: 'Cơ hoành giãn cong vòm lên trên và lồng ngực hạ xuống, thu hẹp vào trong' } },
+          { id: 'c', text: { en: 'The windpipe closes shut so the lungs pull air upwards', vi: 'Khí quản đóng kín lại để phổi hút khí lên trên' } },
+          { id: 'd', text: { en: 'The lungs inflate twice as large to push the ribs away', vi: 'Phổi phồng to gấp đôi để đẩy xương sườn ra xa' } }
+        ],
+        explain: {
+          en: 'When we exhale, the diaphragm relaxes upwards into a dome and the ribcage drops downwards and inwards, reducing chest space and pushing CO₂-rich air out.',
+          vi: 'Khi thở ra, cơ hoành giãn cong vòm lên trên còn lồng ngực hạ xuống và thu hẹp lại, làm giảm thể tích khoang ngực và đẩy khí giàu CO₂ ra ngoài.'
+        }
+      },
+      {
+        id: 6,
+        scene: 'alveoli',
+        highlightOrgan: null,
+        gasMode: 'o2',
+        camPos: [-1.4, 0.6, 6.1],
+        camLook: [0, 0, 0],
+        correct: 'a',
+        clue: {
+          en: 'Humans, lions, eagles, and dolphins all breathe air using lungs. Which vertebrate group instead uses feathery GILLS to absorb dissolved oxygen directly from water?',
+          vi: 'Con người, sư tử, đại bàng và cá heo đều thở không khí bằng phổi. Nhóm động vật có xương sống nào dùng MANG để hấp thụ Ô-xy hoà tan trực tiếp từ nước?'
+        },
+        options: [
+          { id: 'a', text: { en: 'Fish (such as salmon and sharks)', vi: 'Các loài cá (như cá hồi và cá mập)' } },
+          { id: 'b', text: { en: 'Birds (such as penguins and ducks)', vi: 'Các loài chim (như chim cánh cụt và vịt)' } },
+          { id: 'c', text: { en: 'Marine mammals (such as whales and seals)', vi: 'Thú biển (như cá voi và hải cẩu)' } },
+          { id: 'd', text: { en: 'Reptiles (such as sea turtles and crocodiles)', vi: 'Bò sát (như rùa biển và cá sấu)' } }
+        ],
+        explain: {
+          en: 'Fish are aquatic vertebrates with gills that extract dissolved oxygen from water. Whales, dolphins, penguins, and sea turtles all breathe air with lungs!',
+          vi: 'Cá là động vật có xương sống dưới nước dùng mang lấy Ô-xy hoà tan trong nước. Cá voi, cá heo, chim cánh cụt và rùa biển đều thở không khí bằng phổi!'
+        }
+      },
+      {
+        id: 7,
+        scene: 'exercise',
+        highlightOrgan: null,
+        activityLock: 'walk',
+        camPos: [0.9, 0.55, 6.6],
+        camLook: [0, 0, 0],
+        correct: 'd',
+        clue: {
+          en: 'After a brisk walk, a Stage 6 scientist counts 13 breaths in 30 seconds. Using the 30 s × 2 fair-test rule, what is their breathing rate in breaths per minute?',
+          vi: 'Sau khi đi bộ nhanh, một bạn học sinh đếm được 13 nhịp thở trong 30 giây. Áp dụng quy tắc 30 giây × 2, nhịp thở của bạn là bao nhiêu nhịp/phút?'
+        },
+        options: [
+          { id: 'a', text: { en: '13 breaths per minute', vi: '13 nhịp mỗi phút' } },
+          { id: 'b', text: { en: '20 breaths per minute', vi: '20 nhịp mỗi phút' } },
+          { id: 'c', text: { en: '24 breaths per minute', vi: '24 nhịp mỗi phút' } },
+          { id: 'd', text: { en: '26 breaths per minute', vi: '26 nhịp mỗi phút' } }
+        ],
+        explain: {
+          en: 'Since 1 minute = 60 seconds (two 30-second periods), multiply 13 × 2 = 26 breaths per minute!',
+          vi: 'Vì 1 phút = 60 giây (gấp đôi 30 giây), ta lấy 13 × 2 = 26 nhịp mỗi phút!'
+        }
+      },
+      {
+        id: 8,
+        scene: 'exercise',
+        highlightOrgan: null,
+        activityLock: 'recovery',
+        showMiniGraph: true,
+        camPos: [-0.85, 0.65, 6.6],
+        camLook: [0, 0, 0],
+        correct: 'c',
+        clue: {
+          en: 'Analyse the recovery line graph below after a 200 m sprint stops at Minute 2 (46/min). Why does breathing rate stay high at Minute 3 (32/min) before returning to 16/min by Minute 5?',
+          vi: 'Phân tích biểu đồ đường phục hồi bên dưới sau khi dừng chạy 200 m ở phút thứ 2 (46 nhịp/phút). Vì sao nhịp thở ở phút thứ 3 vẫn còn cao (32 nhịp/phút) rồi mới giảm dần về 16 nhịp/phút ở phút thứ 5?'
+        },
+        options: [
+          { id: 'a', text: { en: 'The student forgot to close their ribcage after running', vi: 'Bạn học sinh quên đóng lồng ngực sau khi chạy' } },
+          { id: 'b', text: { en: 'The lungs stop taking in oxygen as soon as you sit down', vi: 'Phổi ngừng lấy Ô-xy ngay lập tức khi ngồi xuống' } },
+          { id: 'c', text: { en: 'Working muscles still need extra O₂ and extra CO₂ removal during recovery', vi: 'Cơ bắp vừa vận động vẫn cần bù thêm O₂ và thải bớt CO₂ dư trong lúc phục hồi' } },
+          { id: 'd', text: { en: 'Exercise permanently changes a person’s resting breathing rate to 46/min', vi: 'Vận động làm nhịp thở nghỉ ngơi tăng vĩnh viễn lên 46 nhịp/phút' } }
+        ],
+        explain: {
+          en: 'During recovery, muscles still need extra oxygen supplied and built-up carbon dioxide cleared away — so breathing rate curves down gradually back to the resting rate!',
+          vi: 'Trong giai đoạn phục hồi, cơ bắp vẫn cần bù thêm Ô-xy và thải hết khí CO₂ tích tụ — nên nhịp thở giảm từ từ theo đường cong về mức nghỉ ngơi!'
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 5. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    var state = {
+      lang: 'en',
+      mode: 'torso',          // 'torso' | 'alveoli' | 'exercise' | 'arcade'
+      arcadeActive: false,
+      arcadeIndex: 0,
+      arcadeScore: 0,
+      arcadeBestScore: 0,
+      arcadeStreak: 0,
+      arcadeAnswered: false,
+      arcadeFinished: false,
+      lastChosenOptId: null,
+      // Mode 1: Torso & Bottle
+      breathPhase: 0.5,       // 0 = full exhale, 1 = full inhale
+      breathDir: 1,
+      breathClock: 0,
+      rhythm: 'rest',         // 'manual' | 'rest' | 'jog' | 'sprint'
+      showBottleModel: false,
+      selectedOrgan: 'lungs', // 'trachea' | 'lungs' | 'diaphragm' | 'ribcage'
+      // Mode 2: Alveoli
+      gasFilter: 'all',       // 'all' | 'o2' | 'co2'
+      gasPaused: false,
+      gasSpeed: 1.0,
+      o2Exchanged: 0,
+      co2Exchanged: 0,
+      // Mode 3: Exercise
+      activity: 'rest',       // 'rest' | 'walk' | 'sprint' | 'recovery'
+      currentBpm: 16,
+      targetBpm: 16,
+      recoveryHistory: [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16],
+      graphTimer: 0,
+      demoCurveActive: false,
+      demoCurveIdx: 0,
+      // Lower Explorer
+      lowerTab: 'atlas',
+      // Progress Badges
+      progress: {
+        usedSlider: false,
+        usedBottle: false,
+        trackedO2: false,
+        trackedCO2: false,
+        testedSprint: false,
+        testedRecovery: false,
+        completedArcade: false
+      }
+    };
+
+    var dom = {
+      hdrTitle: document.getElementById('hdrTitle'),
+      hdrUnitPill: document.getElementById('hdrUnitPill'),
+      hdrSubtitle: document.getElementById('hdrSubtitle'),
+      btnModeTorso: document.getElementById('btnModeTorso'),
+      btnModeAlveoli: document.getElementById('btnModeAlveoli'),
+      btnModeExercise: document.getElementById('btnModeExercise'),
+      btnModeArcade: document.getElementById('btnModeArcade'),
+      lblModeTorso: document.getElementById('lblModeTorso'),
+      lblModeAlveoli: document.getElementById('lblModeAlveoli'),
+      lblModeExercise: document.getElementById('lblModeExercise'),
+      lblModeArcade: document.getElementById('lblModeArcade'),
+      headerScoreChip: document.getElementById('headerScoreChip'),
+      btnLang: document.getElementById('btnLang'),
+      langFlagSlot: document.getElementById('langFlagSlot'),
+      langLabelText: document.getElementById('langLabelText'),
+      btnMute: document.getElementById('btnMute'),
+      stageContainer: document.getElementById('stageContainer'),
+      canvasHost: document.getElementById('canvasHost'),
+      webglFallback: document.getElementById('webglFallback'),
+      fallbackTitle: document.getElementById('fallbackTitle'),
+      fallbackDesc: document.getElementById('fallbackDesc'),
+      hudIcon: document.getElementById('hudIcon'),
+      hudSubLabel: document.getElementById('hudSubLabel'),
+      hudMainTitle: document.getElementById('hudMainTitle'),
+      hudTelemetryRow: document.getElementById('hudTelemetryRow'),
+      hudStatA: document.getElementById('hudStatA'),
+      hudStatB: document.getElementById('hudStatB'),
+      hudSideBadge: document.getElementById('hudSideBadge'),
+      hudSideCaption: document.getElementById('hudSideCaption'),
+      hudSideValue: document.getElementById('hudSideValue'),
+      lblDragHint: document.getElementById('lblDragHint'),
+      lblZoomHint: document.getElementById('lblZoomHint'),
+      hudClickHintWrap: document.getElementById('hudClickHintWrap'),
+      hudClickHintText: document.getElementById('hudClickHintText'),
+      cam3D: document.getElementById('cam3D'),
+      camFront: document.getElementById('camFront'),
+      camSide: document.getElementById('camSide'),
+      camTop: document.getElementById('camTop'),
+      camReset: document.getElementById('camReset'),
+      // Panels
+      panelTorso: document.getElementById('panelTorso'),
+      panelAlveoli: document.getElementById('panelAlveoli'),
+      panelExercise: document.getElementById('panelExercise'),
+      panelArcade: document.getElementById('panelArcade'),
+      // Torso controls
+      torsoHeading: document.getElementById('torsoHeading'),
+      torsoPhaseChip: document.getElementById('torsoPhaseChip'),
+      lblBreatheSlider: document.getElementById('lblBreatheSlider'),
+      breatheSlider: document.getElementById('breatheSlider'),
+      breatheSliderVal: document.getElementById('breatheSliderVal'),
+      lblExhaleEnd: document.getElementById('lblExhaleEnd'),
+      lblInhaleEnd: document.getElementById('lblInhaleEnd'),
+      lblAutoPresets: document.getElementById('lblAutoPresets'),
+      lblRhyManual: document.getElementById('lblRhyManual'),
+      lblRhyRest: document.getElementById('lblRhyRest'),
+      lblRhyJog: document.getElementById('lblRhyJog'),
+      lblRhySprint: document.getElementById('lblRhySprint'),
+      btnToggleBottle: document.getElementById('btnToggleBottle'),
+      lblToggleBottle: document.getElementById('lblToggleBottle'),
+      pillToggleBottle: document.getElementById('pillToggleBottle'),
+      btnOrgTrachea: document.getElementById('btnOrgTrachea'),
+      btnOrgLungs: document.getElementById('btnOrgLungs'),
+      btnOrgDiaphragm: document.getElementById('btnOrgDiaphragm'),
+      btnOrgRibcage: document.getElementById('btnOrgRibcage'),
+      torsoSecretTag: document.getElementById('torsoSecretTag'),
+      torsoSecretChip: document.getElementById('torsoSecretChip'),
+      torsoSecretDesc: document.getElementById('torsoSecretDesc'),
+      torsoSecretNote: document.getElementById('torsoSecretNote'),
+      // Alveoli controls
+      alveoliHeading: document.getElementById('alveoliHeading'),
+      alveoliMagChip: document.getElementById('alveoliMagChip'),
+      lblO2Legend: document.getElementById('lblO2Legend'),
+      lblO2Sub: document.getElementById('lblO2Sub'),
+      lblCO2Legend: document.getElementById('lblCO2Legend'),
+      lblCO2Sub: document.getElementById('lblCO2Sub'),
+      lblDeoxy: document.getElementById('lblDeoxy'),
+      lblOxy: document.getElementById('lblOxy'),
+      lblGasAll: document.getElementById('lblGasAll'),
+      lblGasO2: document.getElementById('lblGasO2'),
+      lblGasCO2: document.getElementById('lblGasCO2'),
+      btnPauseGas: document.getElementById('btnPauseGas'),
+      lblPauseGas: document.getElementById('lblPauseGas'),
+      lblGasSpeed: document.getElementById('lblGasSpeed'),
+      gasSpeedVal: document.getElementById('gasSpeedVal'),
+      gasSpeedSlider: document.getElementById('gasSpeedSlider'),
+      lblGasSlow: document.getElementById('lblGasSlow'),
+      lblGasNorm: document.getElementById('lblGasNorm'),
+      lblGasFast: document.getElementById('lblGasFast'),
+      alveoliSecretTag: document.getElementById('alveoliSecretTag'),
+      alveoliCounterChip: document.getElementById('alveoliCounterChip'),
+      alveoliSecretText: document.getElementById('alveoliSecretText'),
+      // Exercise controls
+      exerciseHeading: document.getElementById('exerciseHeading'),
+      btnDemoCurve: document.getElementById('btnDemoCurve'),
+      lblDemoCurve: document.getElementById('lblDemoCurve'),
+      lblActRest: document.getElementById('lblActRest'),
+      lblActWalk: document.getElementById('lblActWalk'),
+      lblActSprint: document.getElementById('lblActSprint'),
+      lblActRecovery: document.getElementById('lblActRecovery'),
+      chipRateRest: document.getElementById('chipRateRest'),
+      chipRateWalk: document.getElementById('chipRateWalk'),
+      chipRateSprint: document.getElementById('chipRateSprint'),
+      lblMetricRate: document.getElementById('lblMetricRate'),
+      valMetricRate: document.getElementById('valMetricRate'),
+      lblMetric30s: document.getElementById('lblMetric30s'),
+      valMetric30s: document.getElementById('valMetric30s'),
+      lblMetricDemand: document.getElementById('lblMetricDemand'),
+      valMetricDemand: document.getElementById('valMetricDemand'),
+      lblGraphTitle: document.getElementById('lblGraphTitle'),
+      lblGraphUnit: document.getElementById('lblGraphUnit'),
+      recoveryCanvas: document.getElementById('recoveryCanvas'),
+      exerciseSecretTitle: document.getElementById('exerciseSecretTitle'),
+      exerciseSecretText: document.getElementById('exerciseSecretText'),
+      // Arcade controls
+      arcadeEyebrow: document.getElementById('arcadeEyebrow'),
+      arcadeRoundTitle: document.getElementById('arcadeRoundTitle'),
+      arcadeScoreBadge: document.getElementById('arcadeScoreBadge'),
+      arcadeStreakBadge: document.getElementById('arcadeStreakBadge'),
+      arcadeDots: document.getElementById('arcadeDots'),
+      arcadeCaseBox: document.getElementById('arcadeCaseBox'),
+      arcadeLockPill: document.getElementById('arcadeLockPill'),
+      arcadeInspectTip: document.getElementById('arcadeInspectTip'),
+      arcadeClueText: document.getElementById('arcadeClueText'),
+      arcadeMiniGraphWrap: document.getElementById('arcadeMiniGraphWrap'),
+      arcadeOptions: document.getElementById('arcadeOptions'),
+      arcadeFeedback: document.getElementById('arcadeFeedback'),
+      btnNextCase: document.getElementById('btnNextCase'),
+      arcadeSummaryBox: document.getElementById('arcadeSummaryBox'),
+      summaryTrophy: document.getElementById('summaryTrophy'),
+      summaryRank: document.getElementById('summaryRank'),
+      summaryText: document.getElementById('summaryText'),
+      btnReplayArcade: document.getElementById('btnReplayArcade'),
+      btnReturnFreeplay: document.getElementById('btnReturnFreeplay'),
+      // Lower explorer & spoiler lock
+      lowerExplorerSection: document.getElementById('lowerExplorerSection'),
+      arcadeSpoilerBanner: document.getElementById('arcadeSpoilerBanner'),
+      arcadeSpoilerBannerText: document.getElementById('arcadeSpoilerBannerText'),
+      tabLblAtlas: document.getElementById('tabLblAtlas'),
+      tabLblCompare: document.getElementById('tabLblCompare'),
+      tabLblBadges: document.getElementById('tabLblBadges'),
+      lowerExplorerHint: document.getElementById('lowerExplorerHint'),
+      tabAtlas: document.getElementById('tabAtlas'),
+      tabCompare: document.getElementById('tabCompare'),
+      tabBadges: document.getElementById('tabBadges'),
+      cmpBottleTitle: document.getElementById('cmpBottleTitle'),
+      btnJumpBottle: document.getElementById('btnJumpBottle'),
+      cmpBottleTable: document.getElementById('cmpBottleTable'),
+      cmpBottleLimit: document.getElementById('cmpBottleLimit'),
+      cmpVertTitle: document.getElementById('cmpVertTitle'),
+      btnJumpAlveoli: document.getElementById('btnJumpAlveoli'),
+      cmpVertCards: document.getElementById('cmpVertCards'),
+      badgeTorso: document.getElementById('badgeTorso'),
+      badgeAlveoli: document.getElementById('badgeAlveoli'),
+      badgeExercise: document.getElementById('badgeExercise'),
+      badgeArcade: document.getElementById('badgeArcade'),
+      badgeTorsoTitle: document.getElementById('badgeTorsoTitle'),
+      badgeAlveoliTitle: document.getElementById('badgeAlveoliTitle'),
+      badgeExerciseTitle: document.getElementById('badgeExerciseTitle'),
+      badgeArcadeTitle: document.getElementById('badgeArcadeTitle'),
+      badgeTorsoStatus: document.getElementById('badgeTorsoStatus'),
+      badgeAlveoliStatus: document.getElementById('badgeAlveoliStatus'),
+      badgeExerciseStatus: document.getElementById('badgeExerciseStatus'),
+      badgeArcadeStatus: document.getElementById('badgeArcadeStatus')
+    };
+
+    function tStr(key) {
+      return I18N[state.lang][key];
+    }
+
+    function isArcadeLocked() {
+      return state.arcadeActive || state.mode === 'arcade';
+    }
+
+    // =========================================================================
+    // 6. THREE.JS 3D SCENE, CHAMBERS & ANIMATION ENGINE
+    // =========================================================================
+    var scene = null;
+    var camera = null;
+    var renderer = null;
+    var controls = null;
+    var webglReady = false;
+    var clock = null;
+    var raycaster = null;
+    var pointerVec = null;
+
+    var pedestalGroup = null;
+    var bgParticles = null;
+
+    // 3 Root 3D Chambers
+    var rootTorso = null;
+    var rootAlveoli = null;
+    var rootExercise = null;
+
+    // Mode 1 Torso & Bottle References
+    var torsoRigGroup = null;
+    var bottleRigGroup = null;
+    var leftLungGroup = null;
+    var rightLungGroup = null;
+    var ribcageGroup = null;
+    var diaphragmMesh = null;
+    var diaphragmBasePos = null;
+    var airStreamParticles = [];
+    var bottleBalloonL = null;
+    var bottleBalloonR = null;
+    var bottleRubberMesh = null;
+    var bottleRubberBasePos = null;
+    var bottlePullKnob = null;
+    var clickableTorsoMeshes = [];
+    var organMaterials = {};
+    var organHighlightRings = {};
+
+    // Mode 2 Alveoli Gas-Exchange References
+    var alveoliHeroSac = null;
+    var capillaryCurve = null;
+    var rbcPool = [];      // { group, discMat, offset, speed }
+    var o2Pool = [];       // { mesh, start, end, t, speed }
+    var co2Pool = [];      // { mesh, start, end, t, speed }
+    var o2ArcGroup = null;
+    var co2ArcGroup = null;
+
+    // Mode 3 Exercise & Recovery References
+    var exLeftLung = null;
+    var exRightLung = null;
+    var exDiaphragm = null;
+    var exMuscleBlock = null;
+    var exPulseRing = null;
+    var exSupplyParticles = [];
+    var exReturnParticles = [];
+    var exSupplyCurve = null;
+    var exReturnCurve = null;
+
+    // Smooth camera transitions
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Pointer-capture fallback orbit (if OrbitControls CDN is unavailable)
+    var fallbackOrbit = {
+      active: false,
+      dragging: false,
+      pointerId: null,
+      theta: 0.28,
+      phi: 1.42,
+      radius: 6.9,
+      lastX: 0,
+      lastY: 0,
+      target: null
+    };
+    var pointerDownPos = { x: 0, y: 0 };
+
+    function registerOrganMesh(mesh, organId, clickableList) {
+      mesh.userData.organId = organId;
+      if (clickableList) clickableList.push(mesh);
+      if (!organMaterials[organId]) organMaterials[organId] = [];
+      if (mesh.material && organMaterials[organId].indexOf(mesh.material) === -1) {
+        mesh.material.userData.baseEmissive = mesh.material.emissive ? mesh.material.emissive.getHex() : 0x000000;
+        mesh.material.userData.baseEmissiveIntensity = (typeof mesh.material.emissiveIntensity === 'number') ? mesh.material.emissiveIntensity : 0.25;
+        organMaterials[organId].push(mesh.material);
+      }
+    }
+
+    function createHighlightRing(radius, colourHex, pos) {
+      var ring = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.045, 14, 52),
+        new THREE.MeshBasicMaterial({
+          color: colourHex,
+          transparent: true,
+          opacity: 0.88
+        })
+      );
+      ring.position.set(pos[0], pos[1], pos[2]);
+      ring.visible = false;
+      return ring;
+    }
+
+    function buildPedestalAndBackdrop() {
+      pedestalGroup = new THREE.Group();
+
+      var disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.9, 3.15, 0.14, 52),
+        new THREE.MeshStandardMaterial({
+          color: 0x0c2438,
+          emissive: 0x07263d,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+          metalness: 0.65,
+          transparent: true,
+          opacity: 0.86
+        })
+      );
+      disc.position.y = -2.42;
+      pedestalGroup.add(disc);
+
+      var ringOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(3.0, 0.032, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+      );
+      ringOuter.rotation.x = Math.PI / 2;
+      ringOuter.position.y = -2.34;
+      pedestalGroup.add(ringOuter);
+
+      var ringInner = new THREE.Mesh(
+        new THREE.TorusGeometry(1.9, 0.02, 10, 48),
+        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.35 })
+      );
+      ringInner.rotation.x = Math.PI / 2;
+      ringInner.position.y = -2.33;
+      pedestalGroup.add(ringInner);
+
+      scene.add(pedestalGroup);
+
+      // Ambient floating air/oxygen dust particles
+      var pCount = 85;
+      var pGeo = new THREE.BufferGeometry();
+      var positions = new Float32Array(pCount * 3);
+      for (var i = 0; i < pCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 14;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 9;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      var pMat = new THREE.PointsMaterial({
+        color: 0x7dd3fc,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.42
+      });
+      bgParticles = new THREE.Points(pGeo, pMat);
+      scene.add(bgParticles);
+    }
+
+    // -------------------------------------------------------------------------
+    // CHAMBER 1: 3D RIBCAGE, LUNGS, DIAPHRAGM & BOTTLE-LUNG MODEL
+    // -------------------------------------------------------------------------
+    function buildSculptedLung(sideSign, lungMat, bronchioleMat) {
+      var g = new THREE.Group();
+
+      // Main upper & lower sculpted lobes
+      var upperGeo = new THREE.SphereGeometry(0.76, 28, 22);
+      upperGeo.scale(0.82, 1.38, 0.78);
+      var upper = new THREE.Mesh(upperGeo, lungMat);
+      upper.position.set(sideSign * 0.16, 0.25, 0);
+      g.add(upper);
+
+      var lowerGeo = new THREE.SphereGeometry(0.74, 28, 22);
+      lowerGeo.scale(0.95, 0.92, 0.84);
+      var lower = new THREE.Mesh(lowerGeo, lungMat);
+      lower.position.set(sideSign * 0.26, -0.52, 0.04);
+      g.add(lower);
+
+      // Glowing inner bronchial tree visible through translucent pink-coral lung
+      var branchTargets = [
+        [sideSign * 0.52, 0.55, 0.08],
+        [sideSign * 0.62, 0.02, -0.05],
+        [sideSign * 0.56, -0.56, 0.12],
+        [sideSign * 0.22, -0.72, -0.1]
+      ];
+      for (var b = 0; b < branchTargets.length; b++) {
+        var bt = branchTargets[b];
+        var bCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-sideSign * 0.18, 0.42, 0),
+          new THREE.Vector3(bt[0] * 0.55, (bt[1] + 0.35) * 0.5, bt[2] * 0.5),
+          new THREE.Vector3(bt[0], bt[1], bt[2])
+        ]);
+        var bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 14, 0.042, 8, false), bronchioleMat);
+        g.add(bMesh);
+
+        // Little glowing air-sac grape tip
+        var tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), bronchioleMat);
+        tip.position.set(bt[0], bt[1], bt[2]);
+        g.add(tip);
+      }
+
+      return { group: g, meshes: [upper, lower] };
+    }
+
+    function buildTorsoChamber() {
+      rootTorso = new THREE.Group();
+      torsoRigGroup = new THREE.Group();
+      rootTorso.add(torsoRigGroup);
+
+      // 1. RINGED WINDPIPE (TRACHEA) & BRONCHI
+      var tracheaMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        roughness: 0.28,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.88
+      });
+      var ringMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.38,
+        roughness: 0.25
+      });
+
+      // Upper airway / larynx collar
+      var larynx = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.32, 20), tracheaMat);
+      larynx.position.set(0, 1.98, 0);
+      registerOrganMesh(larynx, 'trachea', clickableTorsoMeshes);
+      torsoRigGroup.add(larynx);
+
+      // Trachea tube
+      var tracheaTube = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 1.45, 22), tracheaMat);
+      tracheaTube.position.set(0, 1.15, 0);
+      registerOrganMesh(tracheaTube, 'trachea', clickableTorsoMeshes);
+      torsoRigGroup.add(tracheaTube);
+
+      // C-shaped cartilage rings along windpipe
+      for (var r = 0; r < 8; r++) {
+        var cRing = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.032, 10, 24), ringMat);
+        cRing.rotation.x = Math.PI / 2;
+        cRing.position.set(0, 0.56 + r * 0.165, 0);
+        registerOrganMesh(cRing, 'trachea', clickableTorsoMeshes);
+        torsoRigGroup.add(cRing);
+      }
+
+      // Left & Right Bronchi forks
+      var bronchusL = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.52, 0),
+          new THREE.Vector3(-0.42, 0.36, 0),
+          new THREE.Vector3(-0.78, 0.22, 0)
+        ]), 18, 0.125, 12, false),
+        tracheaMat
+      );
+      var bronchusR = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.52, 0),
+          new THREE.Vector3(0.42, 0.36, 0),
+          new THREE.Vector3(0.78, 0.22, 0)
+        ]), 18, 0.125, 12, false),
+        tracheaMat
+      );
+      registerOrganMesh(bronchusL, 'trachea', clickableTorsoMeshes);
+      registerOrganMesh(bronchusR, 'trachea', clickableTorsoMeshes);
+      torsoRigGroup.add(bronchusL);
+      torsoRigGroup.add(bronchusR);
+
+      var tracheaHL = createHighlightRing(0.44, 0xfbbf24, [0, 1.18, 0]);
+      tracheaHL.rotation.x = Math.PI / 2;
+      torsoRigGroup.add(tracheaHL);
+      organHighlightRings.trachea = tracheaHL;
+
+      // 2. TWIN SOFT-EXPANDING 3D LUNGS
+      var lungMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfb7185,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.28,
+        roughness: 0.3,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false
+      });
+      var bronchioleMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.65,
+        roughness: 0.25
+      });
+
+      var leftBuilt = buildSculptedLung(-1, lungMat, bronchioleMat);
+      leftLungGroup = leftBuilt.group;
+      leftLungGroup.position.set(-0.76, -0.05, 0);
+      for (var li = 0; li < leftBuilt.meshes.length; li++) {
+        registerOrganMesh(leftBuilt.meshes[li], 'lungs', clickableTorsoMeshes);
+      }
+      torsoRigGroup.add(leftLungGroup);
+
+      var rightBuilt = buildSculptedLung(1, lungMat, bronchioleMat);
+      rightLungGroup = rightBuilt.group;
+      rightLungGroup.position.set(0.76, -0.05, 0);
+      for (var ri = 0; ri < rightBuilt.meshes.length; ri++) {
+        registerOrganMesh(rightBuilt.meshes[ri], 'lungs', clickableTorsoMeshes);
+      }
+      torsoRigGroup.add(rightLungGroup);
+
+      var lungsHL = createHighlightRing(1.62, 0xfbbf24, [0, -0.05, 0]);
+      lungsHL.scale.set(1.16, 0.85, 1);
+      torsoRigGroup.add(lungsHL);
+      organHighlightRings.lungs = lungsHL;
+
+      // 3. TRANSLUCENT EXPANDING RIBCAGE
+      ribcageGroup = new THREE.Group();
+      var ribMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.22,
+        roughness: 0.32,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.42
+      });
+
+      // Rear spine column & front sternum bar
+      var spine = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.55, 14), ribMat);
+      spine.position.set(0, -0.08, -0.96);
+      registerOrganMesh(spine, 'ribcage', clickableTorsoMeshes);
+      ribcageGroup.add(spine);
+
+      var sternum = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.55, 0.08), ribMat);
+      sternum.position.set(0, 0.1, 0.98);
+      registerOrganMesh(sternum, 'ribcage', clickableTorsoMeshes);
+      ribcageGroup.add(sternum);
+
+      // 6 pairs of sculpted curved ribs
+      var ribYs = [0.75, 0.42, 0.08, -0.26, -0.60, -0.92];
+      var ribWidths = [1.38, 1.62, 1.76, 1.82, 1.78, 1.66];
+      var ribDepths = [0.85, 0.98, 1.05, 1.06, 1.02, 0.94];
+      for (var rb = 0; rb < ribYs.length; rb++) {
+        var ry = ribYs[rb];
+        var rw = ribWidths[rb];
+        var rd = ribDepths[rb];
+        var signs = [-1, 1];
+        for (var rs = 0; rs < signs.length; rs++) {
+          var sgn = signs[rs];
+          var ribCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(sgn * 0.08, ry + 0.08, -0.92),
+            new THREE.Vector3(sgn * rw * 0.85, ry + 0.02, -0.58),
+            new THREE.Vector3(sgn * rw, ry - 0.05, 0.08),
+            new THREE.Vector3(sgn * rw * 0.72, ry - 0.08, rd * 0.82),
+            new THREE.Vector3(sgn * (rb < 5 ? 0.12 : 0.45), ry - 0.02, rd * 0.96)
+          ]);
+          var ribMesh = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 22, 0.052, 8, false), ribMat);
+          registerOrganMesh(ribMesh, 'ribcage', clickableTorsoMeshes);
+          ribcageGroup.add(ribMesh);
+        }
+      }
+      torsoRigGroup.add(ribcageGroup);
+
+      var ribHL = createHighlightRing(1.96, 0xfbbf24, [0, -0.02, 0.04]);
+      ribHL.rotation.x = Math.PI / 2;
+      torsoRigGroup.add(ribHL);
+      organHighlightRings.ribcage = ribHL;
+
+      // 4. SCULPTED DOME DIAPHRAGM MUSCLE SHEET (Dynamic Vertex Deformation!)
+      var diaGeo = new THREE.PlaneGeometry(3.3, 2.0, 26, 18);
+      diaGeo.rotateX(-Math.PI / 2);
+      diaphragmBasePos = new Float32Array(diaGeo.attributes.position.array.length);
+      diaphragmBasePos.set(diaGeo.attributes.position.array);
+
+      var diaMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.36,
+        roughness: 0.34,
+        metalness: 0.1,
+        side: THREE.DoubleSide
+      });
+      diaphragmMesh = new THREE.Mesh(diaGeo, diaMat);
+      diaphragmMesh.position.set(0, -1.36, 0.02);
+      registerOrganMesh(diaphragmMesh, 'diaphragm', clickableTorsoMeshes);
+      torsoRigGroup.add(diaphragmMesh);
+
+      var diaHL = createHighlightRing(1.62, 0xfbbf24, [0, -1.32, 0.02]);
+      diaHL.rotation.x = Math.PI / 2;
+      diaHL.scale.set(1.06, 0.68, 1);
+      torsoRigGroup.add(diaHL);
+      organHighlightRings.diaphragm = diaHL;
+
+      // 5. GLOWING AIR STREAM PARTICLES (Blue-cyan inhale down, purple-grey exhale up!)
+      var airGeo = new THREE.SphereGeometry(0.068, 10, 10);
+      for (var ap = 0; ap < 24; ap++) {
+        var isLeft = (ap % 2 === 0);
+        var airMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.9
+        });
+        var pMesh = new THREE.Mesh(airGeo, airMat);
+        torsoRigGroup.add(pMesh);
+        airStreamParticles.push({
+          mesh: pMesh,
+          side: isLeft ? -1 : 1,
+          t: (ap / 24),
+          jitterX: (Math.random() - 0.5) * 0.14,
+          jitterZ: (Math.random() - 0.5) * 0.14
+        });
+      }
+
+      // 6. SIDE-BY-SIDE 3D BOTTLE-LUNG MODEL COMPARISON RIG!
+      bottleRigGroup = new THREE.Group();
+      bottleRigGroup.position.set(2.35, -0.1, 0);
+      bottleRigGroup.visible = false;
+
+      // Translucent Plastic Bottle Shell (Ribcage equivalent)
+      var bottleMat = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.15,
+        metalness: 0.08,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      var bottleBody = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 2.35, 32, 1, true), bottleMat);
+      bottleBody.position.set(0, -0.15, 0);
+      bottleRigGroup.add(bottleBody);
+
+      var bottleShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.06, 0.58, 32, 1, true), bottleMat);
+      bottleShoulder.position.set(0, 1.31, 0);
+      bottleRigGroup.add(bottleShoulder);
+
+      var bottleNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 24), bottleMat);
+      bottleNeck.position.set(0, 1.76, 0);
+      bottleRigGroup.add(bottleNeck);
+
+      // Bottle Rim rings for visual crispness
+      var rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 10, 28), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+      rimTop.rotation.x = Math.PI / 2;
+      rimTop.position.set(0, 1.93, 0);
+      bottleRigGroup.add(rimTop);
+
+      var rimBot = new THREE.Mesh(new THREE.TorusGeometry(1.07, 0.032, 10, 36), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+      rimBot.rotation.x = Math.PI / 2;
+      rimBot.position.set(0, -1.32, 0);
+      bottleRigGroup.add(rimBot);
+
+      // Y-Shaped Straw (Windpipe & Bronchi equivalent)
+      var strawMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4, roughness: 0.25 });
+      var strawStem = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.45, 16), strawMat);
+      strawStem.position.set(0, 1.4, 0);
+      bottleRigGroup.add(strawStem);
+
+      var strawForkL = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.72, 0),
+          new THREE.Vector3(-0.36, 0.42, 0)
+        ]), 10, 0.068, 10, false),
+        strawMat
+      );
+      var strawForkR = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.72, 0),
+          new THREE.Vector3(0.36, 0.42, 0)
+        ]), 10, 0.068, 10, false),
+        strawMat
+      );
+      bottleRigGroup.add(strawForkL);
+      bottleRigGroup.add(strawForkR);
+
+      // Two Pink Balloons Inside (Lungs equivalent)
+      var balloonMat = new THREE.MeshStandardMaterial({
+        color: 0xf472b6,
+        emissive: 0xdb2777,
+        emissiveIntensity: 0.3,
+        roughness: 0.26,
+        metalness: 0.08
+      });
+      var balGeo = new THREE.SphereGeometry(0.42, 24, 20);
+      balGeo.scale(0.85, 1.25, 0.85);
+      bottleBalloonL = new THREE.Mesh(balGeo, balloonMat);
+      bottleBalloonL.position.set(-0.42, -0.05, 0);
+      bottleRigGroup.add(bottleBalloonL);
+
+      bottleBalloonR = new THREE.Mesh(balGeo, balloonMat);
+      bottleBalloonR.position.set(0.42, -0.05, 0);
+      bottleRigGroup.add(bottleBalloonR);
+
+      // Stretched Rubber Sheet at Bottom (Diaphragm equivalent!)
+      var rubGeo = new THREE.CircleGeometry(1.06, 32);
+      rubGeo.rotateX(-Math.PI / 2);
+      // Subdivide with rings via PlaneGeometry masked to circle radius for smooth pulling
+      var rubPlaneGeo = new THREE.PlaneGeometry(2.12, 2.12, 20, 20);
+      rubPlaneGeo.rotateX(-Math.PI / 2);
+      var rArr = rubPlaneGeo.attributes.position.array;
+      for (var rp = 0; rp < rArr.length; rp += 3) {
+        var rx = rArr[rp];
+        var rz = rArr[rp + 2];
+        var dist = Math.hypot(rx, rz);
+        if (dist > 1.06) {
+          rArr[rp] = (rx / dist) * 1.06;
+          rArr[rp + 2] = (rz / dist) * 1.06;
+        }
+      }
+      bottleRubberBasePos = new Float32Array(rArr.length);
+      bottleRubberBasePos.set(rArr);
+
+      var rubMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.35,
+        roughness: 0.38,
+        side: THREE.DoubleSide
+      });
+      bottleRubberMesh = new THREE.Mesh(rubPlaneGeo, rubMat);
+      bottleRubberMesh.position.set(0, -1.32, 0);
+      registerOrganMesh(bottleRubberMesh, 'bottleRubber', null);
+      bottleRigGroup.add(bottleRubberMesh);
+
+      // Pull-tab knob on rubber sheet
+      bottlePullKnob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 14), rubMat);
+      bottlePullKnob.position.set(0, -1.45, 0);
+      registerOrganMesh(bottlePullKnob, 'bottleRubber', null);
+      bottleRigGroup.add(bottlePullKnob);
+
+      var bottleRubHL = createHighlightRing(1.18, 0xfbbf24, [0, -1.32, 0]);
+      bottleRubHL.rotation.x = Math.PI / 2;
+      bottleRigGroup.add(bottleRubHL);
+      organHighlightRings.bottleRubber = bottleRubHL;
+
+      rootTorso.add(bottleRigGroup);
+      scene.add(rootTorso);
+    }
+
+    // -------------------------------------------------------------------------
+    // CHAMBER 2: 3D ALVEOLI CAPILLARY GAS-EXCHANGE ZOOM
+    // -------------------------------------------------------------------------
+    function buildAlveoliChamber() {
+      rootAlveoli = new THREE.Group();
+
+      // Bronchiole neck entering from the top
+      var neckMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.32,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.68
+      });
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.35, 24, 1, true), neckMat);
+      neck.position.set(0, 1.85, 0);
+      rootAlveoli.add(neck);
+
+      // Hero Translucent Alveolus (Air Sac) in the centre
+      var sacMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfda4af,
+        emissive: 0x9f1239,
+        emissiveIntensity: 0.25,
+        roughness: 0.22,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      alveoliHeroSac = new THREE.Mesh(new THREE.SphereGeometry(1.42, 36, 28), sacMat);
+      alveoliHeroSac.position.set(0, 0.1, 0);
+      rootAlveoli.add(alveoliHeroSac);
+
+      // Subtle glowing equatorial membrane ring showing thin 1-cell exchange wall
+      var wallRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.43, 0.025, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0xfecdd3, transparent: true, opacity: 0.55 })
+      );
+      wallRing.position.set(0, 0.1, 0);
+      rootAlveoli.add(wallRing);
+
+      // Neighbouring grape-cluster air sacs around back/sides
+      var clusterOffsets = [
+        [-1.38, 0.85, -0.78, 0.72],
+        [1.42, 0.78, -0.82, 0.68],
+        [-1.22, -0.85, -0.88, 0.66],
+        [1.26, -0.78, -0.92, 0.70],
+        [0.05, 0.35, -1.55, 0.85]
+      ];
+      var subSacMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        emissive: 0x881337,
+        emissiveIntensity: 0.28,
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.45
+      });
+      for (var cs = 0; cs < clusterOffsets.length; cs++) {
+        var co = clusterOffsets[cs];
+        var subSac = new THREE.Mesh(new THREE.SphereGeometry(co[3], 22, 18), subSacMat);
+        subSac.position.set(co[0], co[1], co[2]);
+        rootAlveoli.add(subSac);
+      }
+
+      // Wrapping Pulsing 3D Capillary Tube hugging the front & lower rim of the hero air sac
+      capillaryCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.65, -0.75, 0.45),
+        new THREE.Vector3(-1.72, -0.92, 0.95),
+        new THREE.Vector3(-0.78, -0.68, 1.54),
+        new THREE.Vector3(0.0, -0.45, 1.68),
+        new THREE.Vector3(0.82, -0.62, 1.54),
+        new THREE.Vector3(1.75, -0.88, 0.96),
+        new THREE.Vector3(2.68, -0.68, 0.42)
+      ]);
+      var capMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfecdd3,
+        emissive: 0x881337,
+        emissiveIntensity: 0.22,
+        roughness: 0.18,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false
+      });
+      var capTube = new THREE.Mesh(new THREE.TubeGeometry(capillaryCurve, 64, 0.36, 20, false), capMat);
+      rootAlveoli.add(capTube);
+
+      // 3D Red Blood Cells (Biconcave-style discs) turning from dark plum-crimson -> bright scarlet!
+      var rbcGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.085, 22);
+      rbcGeo.rotateX(Math.PI / 2);
+      for (var r = 0; r < 11; r++) {
+        var rbcGroup = new THREE.Group();
+        var rbcMat = new THREE.MeshStandardMaterial({
+          color: 0x7e22ce,
+          emissive: 0x581c87,
+          emissiveIntensity: 0.42,
+          roughness: 0.28,
+          metalness: 0.08
+        });
+        var disc = new THREE.Mesh(rbcGeo, rbcMat);
+        rbcGroup.add(disc);
+
+        // Dimple centre dot
+        var dimple = new THREE.Mesh(
+          new THREE.SphereGeometry(0.085, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0x450a0a, transparent: true, opacity: 0.45 })
+        );
+        dimple.scale.set(1, 1, 0.45);
+        rbcGroup.add(dimple);
+
+        rootAlveoli.add(rbcGroup);
+        rbcPool.push({
+          group: rbcGroup,
+          mat: rbcMat,
+          offset: r / 11,
+          speed: 0.145
+        });
+      }
+
+      // Bright Blue Oxygen (O₂) Spheres crossing FROM Air Sac -> INTO Capillary!
+      o2ArcGroup = new THREE.Group();
+      var o2Mat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.85,
+        roughness: 0.2
+      });
+      var o2Geo = new THREE.SphereGeometry(0.115, 14, 12);
+      for (var o = 0; o < 14; o++) {
+        var oMesh = new THREE.Mesh(o2Geo, o2Mat);
+        o2ArcGroup.add(oMesh);
+        var spread = ((o % 7) - 3) * 0.26;
+        o2Pool.push({
+          mesh: oMesh,
+          start: new THREE.Vector3(spread * 0.65, 1.35 - (o % 3) * 0.35, 0.15 + (o % 2) * 0.2),
+          mid: new THREE.Vector3(spread * 0.85, -0.05, 1.08),
+          end: new THREE.Vector3(spread * 1.05 + 0.2, -0.52, 1.62),
+          t: o / 14,
+          speed: 0.34 + (o % 3) * 0.05
+        });
+      }
+      rootAlveoli.add(o2ArcGroup);
+
+      // Purple-Grey Carbon Dioxide (CO₂) Spheres crossing FROM Capillary -> INTO Air Sac & UP!
+      co2ArcGroup = new THREE.Group();
+      var co2Mat = new THREE.MeshStandardMaterial({
+        color: 0xc084fc,
+        emissive: 0x7e22ce,
+        emissiveIntensity: 0.72,
+        roughness: 0.28
+      });
+      var co2Geo = new THREE.SphereGeometry(0.11, 14, 12);
+      for (var c = 0; c < 14; c++) {
+        var cMesh = new THREE.Mesh(co2Geo, co2Mat);
+        co2ArcGroup.add(cMesh);
+        var cSpread = ((c % 7) - 3) * 0.25;
+        co2Pool.push({
+          mesh: cMesh,
+          start: new THREE.Vector3(cSpread - 0.35, -0.58, 1.6),
+          mid: new THREE.Vector3(cSpread * 0.75, 0.08, 0.85),
+          end: new THREE.Vector3(cSpread * 0.3, 1.95, 0.05),
+          t: (c / 14 + 0.5) % 1,
+          speed: 0.32 + (c % 3) * 0.045
+        });
+      }
+      rootAlveoli.add(co2ArcGroup);
+
+      rootAlveoli.visible = false;
+      scene.add(rootAlveoli);
+    }
+
+    // -------------------------------------------------------------------------
+    // CHAMBER 3: 3D EXERCISE & RECOVERY MONITOR (LUNGS + ACTIVE MUSCLE CIRCUIT)
+    // -------------------------------------------------------------------------
+    function buildExerciseChamber() {
+      rootExercise = new THREE.Group();
+
+      // Compact glowing lungs on the left side of the stage
+      var exLungMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfb7185,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.34,
+        roughness: 0.28,
+        transparent: true,
+        opacity: 0.78
+      });
+      var exBronchMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.65
+      });
+
+      var exLeft = buildSculptedLung(-1, exLungMat, exBronchMat);
+      exLeftLung = exLeft.group;
+      exLeftLung.scale.setScalar(0.8);
+      exLeftLung.position.set(-1.62, 0.45, 0);
+      rootExercise.add(exLeftLung);
+
+      var exRight = buildSculptedLung(1, exLungMat, exBronchMat);
+      exRightLung = exRight.group;
+      exRightLung.scale.setScalar(0.8);
+      exRightLung.position.set(-0.48, 0.45, 0);
+      rootExercise.add(exRightLung);
+
+      // Compact trachea above exercise lungs
+      var exTrach = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 1.0, 16),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 })
+      );
+      exTrach.position.set(-1.05, 1.48, 0);
+      rootExercise.add(exTrach);
+
+      // Compact diaphragm bar beneath exercise lungs
+      exDiaphragm = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 0.14, 28),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45 })
+      );
+      exDiaphragm.scale.set(1, 1, 0.65);
+      exDiaphragm.position.set(-1.05, -0.78, 0);
+      rootExercise.add(exDiaphragm);
+
+      // Active Working Muscle Fibre Cylinder on the right side
+      exMuscleBlock = new THREE.Group();
+      exMuscleBlock.position.set(1.75, -0.1, 0);
+
+      var muscleMat = new THREE.MeshStandardMaterial({
+        color: 0xf43f5e,
+        emissive: 0x9f1239,
+        emissiveIntensity: 0.35,
+        roughness: 0.32
+      });
+      var fibreCoords = [
+        [0, 0, 0], [0.28, 0.16, 0.12], [-0.28, 0.16, -0.12],
+        [0.24, -0.22, -0.16], [-0.24, -0.22, 0.16]
+      ];
+      for (var fc = 0; fc < fibreCoords.length; fc++) {
+        var fGeo = new THREE.SphereGeometry(0.32, 18, 14);
+        fGeo.scale(0.85, 2.35, 0.85);
+        var fMesh = new THREE.Mesh(fGeo, muscleMat);
+        fMesh.position.set(fibreCoords[fc][0], fibreCoords[fc][1], fibreCoords[fc][2]);
+        exMuscleBlock.add(fMesh);
+      }
+      exPulseRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.96, 0.04, 12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+      );
+      exPulseRing.rotation.x = Math.PI / 2;
+      exMuscleBlock.add(exPulseRing);
+      rootExercise.add(exMuscleBlock);
+
+      // O₂ Supply Tube (Lungs -> Working Muscles, top arch)
+      exSupplyCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.35, 0.55, 0.15),
+        new THREE.Vector3(0.45, 1.35, 0.35),
+        new THREE.Vector3(1.35, 0.75, 0.15)
+      ]);
+      var supTube = new THREE.Mesh(
+        new THREE.TubeGeometry(exSupplyCurve, 32, 0.085, 12, false),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, transparent: true, opacity: 0.5 })
+      );
+      rootExercise.add(supTube);
+
+      // CO₂ Return Tube (Working Muscles -> Lungs, bottom arch)
+      exReturnCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.35, -0.65, 0.15),
+        new THREE.Vector3(0.45, -1.35, 0.35),
+        new THREE.Vector3(-0.35, -0.35, 0.15)
+      ]);
+      var retTube = new THREE.Mesh(
+        new THREE.TubeGeometry(exReturnCurve, 32, 0.085, 12, false),
+        new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x7e22ce, emissiveIntensity: 0.5, transparent: true, opacity: 0.5 })
+      );
+      rootExercise.add(retTube);
+
+      // Particles pulsing along O₂ Supply & CO₂ Return loops
+      var pGeoS = new THREE.SphereGeometry(0.11, 12, 10);
+      var pMatO2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      var pMatCO2 = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+      for (var ep = 0; ep < 10; ep++) {
+        var o2P = new THREE.Mesh(pGeoS, pMatO2);
+        rootExercise.add(o2P);
+        exSupplyParticles.push({ mesh: o2P, t: ep / 10 });
+
+        var co2P = new THREE.Mesh(pGeoS, pMatCO2);
+        rootExercise.add(co2P);
+        exReturnParticles.push({ mesh: co2P, t: ep / 10 });
+      }
+
+      rootExercise.visible = false;
+      scene.add(rootExercise);
+    }
+
+    // -------------------------------------------------------------------------
+    // CAMERA, RESIZE & POINTER-CAPTURE FALLBACK
+    // -------------------------------------------------------------------------
+    function setCameraSmooth(posArr, lookArr) {
+      if (!webglReady || !camera) return;
+      camTargetPos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
+      camTargetLook = new THREE.Vector3(lookArr[0], lookArr[1], lookArr[2]);
+      camLerpActive = true;
+      if (fallbackOrbit.active) {
+        var diff = camTargetPos.clone().sub(camTargetLook);
+        fallbackOrbit.radius = diff.length();
+        fallbackOrbit.phi = Math.acos(Math.max(-0.98, Math.min(0.98, diff.y / fallbackOrbit.radius)));
+        fallbackOrbit.theta = Math.atan2(diff.x, diff.z);
+        fallbackOrbit.target.copy(camTargetLook);
+      }
+    }
+
+    function setCameraPreset(preset) {
+      playClick();
+      var bottleOffset = (!isArcadeLocked() && state.mode === 'torso' && state.showBottleModel);
+      var cx = bottleOffset ? 0.5 : 0;
+      var distMult = bottleOffset ? 1.24 : 1.0;
+
+      if (preset === 'front') {
+        setCameraSmooth([cx, 0.15, 6.7 * distMult], [cx, 0.05, 0]);
+      } else if (preset === 'side') {
+        setCameraSmooth([6.7 * distMult, 0.25, 0.2], [cx, 0.05, 0]);
+      } else if (preset === 'top') {
+        setCameraSmooth([cx, 6.9 * distMult, 1.6], [cx, 0.0, 0]);
+      } else {
+        // 3d / reset
+        setCameraSmooth([cx + 1.55 * distMult, 0.75, 6.45 * distMult], [cx, 0.05, 0]);
+      }
+    }
+
+    function handleResize() {
+      if (!webglReady || !renderer || !camera || !dom.stageContainer) return;
+      var w = dom.stageContainer.clientWidth || 640;
+      var h = dom.stageContainer.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var x = fallbackOrbit.target.x + r * Math.sin(fallbackOrbit.phi) * Math.sin(fallbackOrbit.theta);
+      var y = fallbackOrbit.target.y + r * Math.cos(fallbackOrbit.phi);
+      var z = fallbackOrbit.target.z + r * Math.sin(fallbackOrbit.phi) * Math.cos(fallbackOrbit.theta);
+      camera.position.set(x, y, z);
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function performOrganRaycast(e) {
+      if (!raycaster || !camera || !renderer) return null;
+      var rect = renderer.domElement.getBoundingClientRect();
+      pointerVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerVec, camera);
+      var hits = raycaster.intersectObjects(clickableTorsoMeshes, false);
+      if (hits && hits.length > 0 && hits[0].object && hits[0].object.userData.organId) {
+        return hits[0].object.userData.organId;
+      }
+      return null;
+    }
+
+    function attachPointerHandlers() {
+      var canvasEl = renderer.domElement;
+
+      function releaseFallbackDrag(e) {
+        if (fallbackOrbit.active && fallbackOrbit.dragging) {
+          fallbackOrbit.dragging = false;
+          if (e && canvasEl.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+            try { canvasEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+          }
+          fallbackOrbit.pointerId = null;
+        }
+      }
+
+      canvasEl.addEventListener('pointerdown', function (e) {
+        pointerDownPos.x = e.clientX;
+        pointerDownPos.y = e.clientY;
+        if (fallbackOrbit.active) {
+          camLerpActive = false;
+          fallbackOrbit.dragging = true;
+          fallbackOrbit.pointerId = e.pointerId;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          if (canvasEl.setPointerCapture) {
+            try { canvasEl.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+        }
+      });
+
+      canvasEl.addEventListener('pointermove', function (e) {
+        if (fallbackOrbit.active && fallbackOrbit.dragging) {
+          var dx = e.clientX - fallbackOrbit.lastX;
+          var dy = e.clientY - fallbackOrbit.lastY;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          fallbackOrbit.theta -= dx * 0.008;
+          fallbackOrbit.phi = Math.max(0.24, Math.min(Math.PI - 0.24, fallbackOrbit.phi - dy * 0.008));
+          updateFallbackCamera();
+          return;
+        }
+        // Strictly disable organ hover cursor during Arcade!
+        if (isArcadeLocked() || state.mode !== 'torso') {
+          canvasEl.style.cursor = 'grab';
+          return;
+        }
+        var hit = performOrganRaycast(e);
+        canvasEl.style.cursor = hit ? 'pointer' : 'grab';
+      });
+
+      canvasEl.addEventListener('pointerup', function (e) {
+        releaseFallbackDrag(e);
+        // Ignore clicks during strict Anti-Spoiler Arcade mode!
+        if (isArcadeLocked() || state.mode !== 'torso') return;
+        var dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 7) return;
+        var organId = performOrganRaycast(e);
+        if (organId && ORGANS[organId]) {
+          selectTorsoOrgan(organId);
+        }
+      });
+
+      canvasEl.addEventListener('pointercancel', releaseFallbackDrag);
+      canvasEl.addEventListener('lostpointercapture', releaseFallbackDrag);
+
+      if (fallbackOrbit.active) {
+        canvasEl.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          fallbackOrbit.radius = Math.max(3.6, Math.min(12.5, fallbackOrbit.radius + e.deltaY * 0.005));
+          updateFallbackCamera();
+        }, { passive: false });
+      }
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        var w = dom.stageContainer.clientWidth || 640;
+        var h = dom.stageContainer.clientHeight || 480;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+        camera.position.set(1.55, 0.75, 6.45);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        dom.canvasHost.innerHTML = '';
+        dom.canvasHost.appendChild(renderer.domElement);
+
+        // 3-point balanced scientific lighting
+        var hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.96);
+        scene.add(hemiLight);
+
+        var keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        keyLight.position.set(5, 7, 6);
+        scene.add(keyLight);
+
+        var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        rimLight.position.set(-5, 2.5, -4);
+        scene.add(rimLight);
+
+        var warmLight = new THREE.PointLight(0xf59e0b, 0.45, 14);
+        warmLight.position.set(2.5, -2.0, 3.8);
+        scene.add(warmLight);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.enablePan = false;
+          controls.minDistance = 3.5;
+          controls.maxDistance = 12.5;
+          controls.target.set(0, 0.05, 0);
+          controls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+        } else {
+          fallbackOrbit.active = true;
+          fallbackOrbit.target = new THREE.Vector3(0, 0.05, 0);
+          updateFallbackCamera();
+        }
+
+        clock = new THREE.Clock();
+        raycaster = new THREE.Raycaster();
+        pointerVec = new THREE.Vector2();
+
+        buildPedestalAndBackdrop();
+        buildTorsoChamber();
+        buildAlveoliChamber();
+        buildExerciseChamber();
+        attachPointerHandlers();
+
+        webglReady = true;
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(handleResize).observe(dom.stageContainer);
+        }
+
+        applySceneVisibility();
+        animate();
+      } catch (err) {
+        webglReady = false;
+        dom.webglFallback.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 7. SCENE VISIBILITY & REAL-TIME BIOLOGICAL ANIMATIONS
+    // =========================================================================
+    function getActiveHighlightOrgan() {
+      if (isArcadeLocked()) {
+        var r = ARCADE_ROUNDS[state.arcadeIndex];
+        return r ? r.highlightOrgan : null;
+      }
+      if (state.mode === 'torso') {
+        return state.showBottleModel ? 'bottleRubber' : state.selectedOrgan;
+      }
+      return null;
+    }
+
+    function applySceneVisibility() {
+      if (!webglReady) return;
+      var activeScene = isArcadeLocked() ? ARCADE_ROUNDS[state.arcadeIndex].scene : state.mode;
+
+      rootTorso.visible = (activeScene === 'torso');
+      rootAlveoli.visible = (activeScene === 'alveoli');
+      rootExercise.visible = (activeScene === 'exercise');
+
+      var showBottle = isArcadeLocked() ? Boolean(ARCADE_ROUNDS[state.arcadeIndex].showBottle) : state.showBottleModel;
+      if (bottleRigGroup && torsoRigGroup) {
+        bottleRigGroup.visible = showBottle;
+        torsoRigGroup.position.x = showBottle ? -1.42 : 0;
+        torsoRigGroup.scale.setScalar(showBottle ? 0.84 : 1.0);
+        bottleRigGroup.position.x = showBottle ? 1.85 : 2.35;
+      }
+
+      // Alveoli gas visibility
+      var activeGas = isArcadeLocked() ? (ARCADE_ROUNDS[state.arcadeIndex].gasMode || 'all') : state.gasFilter;
+      if (o2ArcGroup && co2ArcGroup) {
+        o2ArcGroup.visible = (activeGas === 'all' || activeGas === 'o2');
+        co2ArcGroup.visible = (activeGas === 'all' || activeGas === 'co2');
+      }
+
+      // Highlight rings
+      var hlOrgan = getActiveHighlightOrgan();
+      var rKeys = Object.keys(organHighlightRings);
+      for (var i = 0; i < rKeys.length; i++) {
+        var k = rKeys[i];
+        organHighlightRings[k].visible = (k === hlOrgan);
+      }
+    }
+
+    function updateOrganGlows(t) {
+      var hlOrgan = getActiveHighlightOrgan();
+      var pulse = 0.55 + Math.sin(t * 5.0) * 0.28;
+      var keys = Object.keys(organMaterials);
+      for (var i = 0; i < keys.length; i++) {
+        var id = keys[i];
+        var mats = organMaterials[id];
+        var isHL = (id === hlOrgan);
+        for (var j = 0; j < mats.length; j++) {
+          var m = mats[j];
+          if (isHL) {
+            if (isArcadeLocked()) {
+              m.emissive.setHex(0xf59e0b);
+              m.emissiveIntensity = 0.55 + pulse * 0.42;
+            } else {
+              m.emissive.setHex(m.userData.baseEmissive || 0x0ea5e9);
+              m.emissiveIntensity = 0.52 + pulse * 0.34;
+            }
+          } else {
+            m.emissive.setHex(m.userData.baseEmissive || 0x000000);
+            m.emissiveIntensity = m.userData.baseEmissiveIntensity || 0.25;
+          }
+        }
+      }
+      if (hlOrgan && organHighlightRings[hlOrgan]) {
+        var s = 1 + Math.sin(t * 4.5) * 0.055;
+        if (hlOrgan === 'lungs') organHighlightRings[hlOrgan].scale.set(1.16 * s, 0.85 * s, 1);
+        else if (hlOrgan === 'diaphragm') organHighlightRings[hlOrgan].scale.set(1.06 * s, 0.68 * s, 1);
+        else organHighlightRings[hlOrgan].scale.set(s, s, s);
+      }
+    }
+
+    function animateTorsoChamber(t, dt) {
+      if (!rootTorso || !rootTorso.visible) return;
+
+      var targetBreath = state.breathPhase;
+      var prevBreath = state.breathPhase;
+
+      if (isArcadeLocked()) {
+        var round = ARCADE_ROUNDS[state.arcadeIndex];
+        var baseLock = (typeof round.breathLock === 'number') ? round.breathLock : 0.6;
+        // Subtle organic breathing oscillation around the round's locked inhale/exhale state
+        targetBreath = Math.max(0.02, Math.min(0.98, baseLock + Math.sin(t * 2.2) * 0.04));
+        state.breathDir = Math.cos(t * 2.2) >= 0 ? 1 : -1;
+      } else if (state.rhythm !== 'manual') {
+        var speedMap = { rest: 1.65, jog: 3.25, sprint: 5.15 };
+        state.breathClock += dt * (speedMap[state.rhythm] || 1.65);
+        targetBreath = 0.5 - 0.5 * Math.cos(state.breathClock);
+        state.breathDir = Math.sin(state.breathClock) >= 0 ? 1 : -1;
+        state.breathPhase = targetBreath;
+        dom.breatheSlider.value = Math.round(targetBreath * 100);
+        dom.breatheSliderVal.textContent = Math.round(targetBreath * 100) + '%';
+        updateTorsoLiveBadges();
+      } else {
+        targetBreath = state.breathPhase;
+        if (Math.abs(targetBreath - prevBreath) > 0.001) {
+          state.breathDir = (targetBreath > prevBreath) ? 1 : -1;
+        }
+      }
+
+      var b = targetBreath; // 0 = exhaled, 1 = inhaled
+
+      // 1. Inflate / Deflate Twin Lungs
+      var lungScaleX = 0.84 + b * 0.28;
+      var lungScaleY = 0.88 + b * 0.22;
+      var lungScaleZ = 0.84 + b * 0.28;
+      leftLungGroup.scale.set(lungScaleX, lungScaleY, lungScaleZ);
+      rightLungGroup.scale.set(lungScaleX, lungScaleY, lungScaleZ);
+      leftLungGroup.position.x = -0.72 - b * 0.14;
+      rightLungGroup.position.x = 0.72 + b * 0.14;
+
+      // 2. Expand Ribcage Upwards & Outwards on Inhale
+      ribcageGroup.scale.set(0.92 + b * 0.14, 0.96 + b * 0.08, 0.91 + b * 0.16);
+      ribcageGroup.position.y = b * 0.11;
+
+      // 3. Sculpted Dome Diaphragm (Arched UP dome at b=0, Flattened DOWN at b=1!)
+      var posAttr = diaphragmMesh.geometry.attributes.position;
+      var arr = posAttr.array;
+      var domeHeight = 0.56 * (1.0 - b) - 0.12 * b;
+      for (var i = 0; i < arr.length; i += 3) {
+        var bx = diaphragmBasePos[i];
+        var bz = diaphragmBasePos[i + 2];
+        var nx = bx / 1.65;
+        var nz = bz / 1.0;
+        var r2 = nx * nx + nz * nz;
+        var domeFactor = Math.max(0, 1 - r2);
+        arr[i + 1] = domeFactor * domeHeight;
+      }
+      posAttr.needsUpdate = true;
+      diaphragmMesh.geometry.computeVertexNormals();
+      diaphragmMesh.position.y = -1.26 - b * 0.26;
+
+      // 4. Air Stream Particles (Inhale = Cyan Downwards, Exhale = Purple-Grey Upwards)
+      var flowSpeed = (state.rhythm === 'manual' && !isArcadeLocked()) ? 0.42 : (0.52 + (state.rhythm === 'sprint' ? 0.55 : 0));
+      var flowingIn = (state.breathDir >= 0);
+      for (var p = 0; p < airStreamParticles.length; p++) {
+        var ap = airStreamParticles[p];
+        if (flowingIn) {
+          ap.t = (ap.t + dt * flowSpeed) % 1;
+          ap.mesh.material.color.setHex(0x38bdf8);
+        } else {
+          ap.t = (ap.t - dt * flowSpeed + 1) % 1;
+          ap.mesh.material.color.setHex(0xc084fc);
+        }
+        var u = ap.t;
+        if (u < 0.52) {
+          var seg = u / 0.52;
+          ap.mesh.position.set(ap.jitterX * 0.45, 2.08 - seg * 1.56, ap.jitterZ * 0.45);
+        } else {
+          var seg2 = (u - 0.52) / 0.48;
+          ap.mesh.position.set(
+            ap.side * (0.12 + seg2 * (0.85 + b * 0.18)) + ap.jitterX,
+            0.52 - seg2 * 0.92,
+            ap.jitterZ
+          );
+        }
+        ap.mesh.scale.setScalar(0.7 + Math.sin(u * Math.PI) * 0.55);
+      }
+
+      // 5. Bottle-Lung Model Synchronised Animation
+      if (bottleRigGroup && bottleRigGroup.visible) {
+        var bScale = 0.68 + b * 0.52;
+        bottleBalloonL.scale.set(bScale, bScale * 1.05, bScale);
+        bottleBalloonR.scale.set(bScale, bScale * 1.05, bScale);
+
+        var rPosAttr = bottleRubberMesh.geometry.attributes.position;
+        var rArr = rPosAttr.array;
+        var pullDepth = 0.24 - b * 0.66; // +0.24 pushed up on exhale, -0.42 pulled down on inhale
+        for (var j = 0; j < rArr.length; j += 3) {
+          var rx = bottleRubberBasePos[j];
+          var rz = bottleRubberBasePos[j + 2];
+          var rn = Math.min(1, Math.hypot(rx, rz) / 1.06);
+          var cone = Math.max(0, 1 - rn * rn);
+          rArr[j + 1] = cone * pullDepth;
+        }
+        rPosAttr.needsUpdate = true;
+        bottleRubberMesh.geometry.computeVertexNormals();
+        bottlePullKnob.position.y = -1.36 + pullDepth;
+      }
+    }
+
+    function animateAlveoliChamber(t, dt) {
+      if (!rootAlveoli || !rootAlveoli.visible) return;
+
+      // Gentle air sac breathing pulse
+      var sacPulse = 1 + Math.sin(t * 2.1) * 0.035;
+      alveoliHeroSac.scale.setScalar(sacPulse);
+
+      if (state.gasPaused && !isArcadeLocked()) return;
+      var spd = isArcadeLocked() ? 1.0 : state.gasSpeed;
+
+      // Red Blood Cells travelling along capillary & turning dark plum -> vivid scarlet!
+      var deoxyCol = new THREE.Color(0x7e22ce);
+      var oxyCol = new THREE.Color(0xf43f5e);
+      var deoxyEm = new THREE.Color(0x4c1d95);
+      var oxyEm = new THREE.Color(0xe11d48);
+
+      for (var i = 0; i < rbcPool.length; i++) {
+        var rbc = rbcPool[i];
+        rbc.offset = (rbc.offset + dt * rbc.speed * spd) % 1;
+        var pos = capillaryCurve.getPointAt(rbc.offset);
+        var tan = capillaryCurve.getTangentAt(rbc.offset);
+        rbc.group.position.copy(pos);
+        rbc.group.lookAt(pos.clone().add(tan));
+
+        // Transition across the gas-exchange zone (offset 0.32 -> 0.68)
+        var oxRatio = Math.max(0, Math.min(1, (rbc.offset - 0.30) / 0.36));
+        rbc.mat.color.copy(deoxyCol).lerp(oxyCol, oxRatio);
+        rbc.mat.emissive.copy(deoxyEm).lerp(oxyEm, oxRatio);
+      }
+
+      // Blue Oxygen (O₂) crossing into Capillary
+      if (o2ArcGroup.visible) {
+        for (var o = 0; o < o2Pool.length; o++) {
+          var op = o2Pool[o];
+          var prevT = op.t;
+          op.t = (op.t + dt * op.speed * spd) % 1;
+          if (op.t < prevT) state.o2Exchanged += 1;
+          var u = op.t;
+          var inv = 1 - u;
+          op.mesh.position.set(
+            inv * inv * op.start.x + 2 * inv * u * op.mid.x + u * u * op.end.x,
+            inv * inv * op.start.y + 2 * inv * u * op.mid.y + u * u * op.end.y,
+            inv * inv * op.start.z + 2 * inv * u * op.mid.z + u * u * op.end.z
+          );
+          op.mesh.scale.setScalar(0.65 + Math.sin(u * Math.PI) * 0.55);
+        }
+      }
+
+      // Purple-Grey Carbon Dioxide (CO₂) crossing out into Air Sac & up bronchiole
+      if (co2ArcGroup.visible) {
+        for (var c = 0; c < co2Pool.length; c++) {
+          var cp = co2Pool[c];
+          var prevC = cp.t;
+          cp.t = (cp.t + dt * cp.speed * spd) % 1;
+          if (cp.t < prevC) state.co2Exchanged += 1;
+          var v = cp.t;
+          var invC = 1 - v;
+          cp.mesh.position.set(
+            invC * invC * cp.start.x + 2 * invC * v * cp.mid.x + v * v * cp.end.x,
+            invC * invC * cp.start.y + 2 * invC * v * cp.mid.y + v * v * cp.end.y,
+            invC * invC * cp.start.z + 2 * invC * v * cp.mid.z + v * v * cp.end.z
+          );
+          cp.mesh.scale.setScalar(0.65 + Math.sin(v * Math.PI) * 0.55);
+        }
+      }
+
+      if (!isArcadeLocked() && state.mode === 'alveoli') {
+        dom.hudSideValue.textContent = 'O₂ ' + state.o2Exchanged + ' • CO₂ ' + state.co2Exchanged;
+      }
+    }
+
+    function animateExerciseChamber(t, dt) {
+      if (!rootExercise || !rootExercise.visible) return;
+
+      var activeAct = isArcadeLocked() ? (ARCADE_ROUNDS[state.arcadeIndex].activityLock || 'walk') : state.activity;
+      var targetMap = { rest: 16, walk: 26, sprint: 48, recovery: 16 };
+
+      if (!isArcadeLocked()) {
+        if (state.demoCurveActive) {
+          // 5-Minute Recovery Simulation preset curve
+          state.graphTimer += dt;
+          if (state.graphTimer > 0.35) {
+            state.graphTimer = 0;
+            var demoProfile = [16, 17, 28, 38, 46, 48, 42, 34, 27, 22, 18, 16];
+            if (state.demoCurveIdx < demoProfile.length) {
+              state.currentBpm = demoProfile[state.demoCurveIdx];
+              state.recoveryHistory.push(state.currentBpm);
+              if (state.recoveryHistory.length > 26) state.recoveryHistory.shift();
+              state.demoCurveIdx += 1;
+              drawRecoveryGraph();
+              updateExerciseMetrics();
+            } else {
+              state.demoCurveActive = false;
+              state.activity = 'recovery';
+              updateHUDAndPanels();
+            }
+          }
+        } else {
+          var tgt = targetMap[activeAct] || 16;
+          var approachSpeed = (activeAct === 'recovery') ? 0.38 : 1.6;
+          state.currentBpm += (tgt - state.currentBpm) * Math.min(1, dt * approachSpeed);
+          state.graphTimer += dt;
+          if (state.graphTimer >= 0.45) {
+            state.graphTimer = 0;
+            var jitter = Math.sin(t * 2.1) * 0.4;
+            state.recoveryHistory.push(Math.round(Math.max(14, Math.min(52, state.currentBpm + jitter))));
+            if (state.recoveryHistory.length > 26) state.recoveryHistory.shift();
+            drawRecoveryGraph();
+            updateExerciseMetrics();
+          }
+        }
+      }
+
+      var bpmVal = isArcadeLocked() ? (targetMap[activeAct] || 26) : state.currentBpm;
+      var freq = (bpmVal / 60) * Math.PI * 2;
+      var b = 0.5 + 0.5 * Math.sin(t * freq);
+      var depth = 0.16 + ((bpmVal - 16) / 32) * 0.16;
+
+      exLeftLung.scale.setScalar(0.75 + b * depth);
+      exRightLung.scale.setScalar(0.75 + b * depth);
+      exDiaphragm.position.y = -0.70 - b * (0.22 + depth * 0.3);
+
+      // Muscle pulse intensity proportional to BPM
+      var mScale = 1 + Math.sin(t * freq * 1.2) * (0.04 + ((bpmVal - 16) / 32) * 0.08);
+      exMuscleBlock.scale.set(mScale, 1, mScale);
+      exPulseRing.rotation.z = t * (0.8 + (bpmVal / 20));
+
+      var pSpeed = 0.28 + (bpmVal / 48) * 0.68;
+      for (var i = 0; i < exSupplyParticles.length; i++) {
+        var sp = exSupplyParticles[i];
+        sp.t = (sp.t + dt * pSpeed) % 1;
+        sp.mesh.position.copy(exSupplyCurve.getPointAt(sp.t));
+
+        var rp = exReturnParticles[i];
+        rp.t = (rp.t + dt * pSpeed) % 1;
+        rp.mesh.position.copy(exReturnCurve.getPointAt(rp.t));
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var t = clock.getElapsedTime();
+
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.09);
+        if (controls) {
+          controls.target.lerp(camTargetLook, 0.09);
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.09);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+        }
+      }
+
+      if (controls) controls.update();
+      if (bgParticles) bgParticles.rotation.y = t * 0.025;
+
+      updateOrganGlows(t);
+      animateTorsoChamber(t, dt);
+      animateAlveoliChamber(t, dt);
+      animateExerciseChamber(t, dt);
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 8. LIVE EXERCISE RECOVERY CANVAS GRAPH & MINI ARCADE SVG GRAPH
+    // =========================================================================
+    function drawRecoveryGraph() {
+      var canvas = dom.recoveryCanvas;
+      if (!canvas || !canvas.getContext) return;
+      var ctx = canvas.getContext('2d');
+      var w = canvas.width;
+      var h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Gridlines (10, 20, 30, 40, 50 breaths/min)
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+
+      var padL = 32;
+      var padR = 12;
+      var padT = 14;
+      var padB = 20;
+      var plotW = w - padL - padR;
+      var plotH = h - padT - padB;
+
+      var ticks = [10, 20, 30, 40, 50];
+      for (var ti = 0; ti < ticks.length; ti++) {
+        var val = ticks[ti];
+        var y = padT + plotH - ((val - 10) / 45) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(String(val), 6, y + 3);
+      }
+
+      // Plot history curve
+      var data = state.recoveryHistory;
+      if (data.length < 2) return;
+
+      // Gradient fill underneath
+      var grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      grad.addColorStop(0, 'rgba(244, 63, 94, 0.38)');
+      grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.22)');
+      grad.addColorStop(1, 'rgba(45, 212, 191, 0.04)');
+
+      ctx.beginPath();
+      for (var i = 0; i < data.length; i++) {
+        var x = padL + (i / (data.length - 1)) * plotW;
+        var yv = padT + plotH - ((Math.max(10, Math.min(55, data[i])) - 10) / 45) * plotH;
+        if (i === 0) ctx.moveTo(x, yv);
+        else ctx.lineTo(x, yv);
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Highlight latest dot
+      var lastX = padL + plotW;
+      var lastVal = data[data.length - 1];
+      var lastY = padT + plotH - ((Math.max(10, Math.min(55, lastVal)) - 10) / 45) * plotH;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = (lastVal >= 36) ? '#fb7185' : '#2dd4bf';
+      ctx.fill();
+    }
+
+    function buildMiniRecoverySvg() {
+      var lblMin = (state.lang === 'vi') ? 'Phút' : 'Min';
+      var lblBpm = (state.lang === 'vi') ? 'nhịp/phút' : 'breaths/min';
+      var lblSprint = (state.lang === 'vi') ? 'Chạy 200 m' : '200 m Sprint';
+      var lblRec = (state.lang === 'vi') ? 'Phục hồi' : 'Recovery';
+      return '<svg viewBox="0 0 320 118" class="w-full h-28 rounded-xl bg-slate-950/90 border border-sky-400/25">' +
+        '<line x1="36" y1="16" x2="36" y2="92" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>' +
+        '<line x1="36" y1="92" x2="302" y2="92" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>' +
+        '<line x1="36" y1="16" x2="302" y2="16" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="0.8" stroke-dasharray="3 3"/>' +
+        '<line x1="36" y1="35" x2="302" y2="35" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="0.8" stroke-dasharray="3 3"/>' +
+        '<line x1="36" y1="54" x2="302" y2="54" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="0.8" stroke-dasharray="3 3"/>' +
+        '<line x1="36" y1="73" x2="302" y2="73" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="0.8" stroke-dasharray="3 3"/>' +
+        '<text x="31" y="19" text-anchor="end" fill="#94a3b8" font-size="8.5">50</text>' +
+        '<text x="31" y="38" text-anchor="end" fill="#94a3b8" font-size="8.5">40</text>' +
+        '<text x="31" y="57" text-anchor="end" fill="#94a3b8" font-size="8.5">30</text>' +
+        '<text x="31" y="76" text-anchor="end" fill="#94a3b8" font-size="8.5">20</text>' +
+        '<text x="31" y="95" text-anchor="end" fill="#94a3b8" font-size="8.5">10</text>' +
+        '<text x="36" y="12" fill="#7dd3fc" font-size="8.5" font-weight="bold">' + lblBpm + '</text>' +
+        '<rect x="92" y="16" width="54" height="76" fill="#f43f5e" fill-opacity="0.14"/>' +
+        '<text x="119" y="13" text-anchor="middle" fill="#fda4af" font-size="8" font-weight="bold">' + lblSprint + '</text>' +
+        '<text x="224" y="27" text-anchor="middle" fill="#5eead4" font-size="8" font-weight="bold">' + lblRec + '</text>' +
+        '<polyline fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" points="42,80.6 92,80.6 146,23.6 198,50.2 248,69.2 296,80.6"/>' +
+        '<circle cx="42" cy="80.6" r="3.5" fill="#2dd4bf"/>' +
+        '<circle cx="92" cy="80.6" r="3.5" fill="#2dd4bf"/>' +
+        '<circle cx="146" cy="23.6" r="4" fill="#fb7185"/>' +
+        '<circle cx="198" cy="50.2" r="4" fill="#fbbf24"/>' +
+        '<circle cx="248" cy="69.2" r="3.5" fill="#38bdf8"/>' +
+        '<circle cx="296" cy="80.6" r="3.5" fill="#2dd4bf"/>' +
+        '<text x="154" y="22" fill="#fda4af" font-size="8.5" font-weight="bold">46</text>' +
+        '<text x="198" y="42" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="bold">32</text>' +
+        '<text x="292" y="73" text-anchor="middle" fill="#5eead4" font-size="8.5" font-weight="bold">16</text>' +
+        '<text x="42" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">0</text>' +
+        '<text x="92" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">1</text>' +
+        '<text x="146" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">2</text>' +
+        '<text x="198" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">3</text>' +
+        '<text x="248" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">4</text>' +
+        '<text x="292" y="106" text-anchor="middle" fill="#cbd5e1" font-size="8.5">5 ' + lblMin + '</text>' +
+        '</svg>';
+    }
+
+    // =========================================================================
+    // 9. UI SYNC, ANTI-SPOILER LOCK & BILINGUAL UPDATES
+    // =========================================================================
+    function updateTorsoLiveBadges() {
+      if (isArcadeLocked() || state.mode !== 'torso') return;
+      var pct = Math.round(state.breathPhase * 100);
+      var phaseTxt = (pct >= 96) ? tStr('phaseFullIn')
+        : (pct <= 4) ? tStr('phaseFullOut')
+        : (state.breathDir >= 0 ? tStr('phaseInhale') : tStr('phaseExhale'));
+      dom.torsoPhaseChip.textContent = phaseTxt;
+      dom.hudStatA.textContent = tStr('statPhasePre') + phaseTxt + ' (' + pct + '%)';
+    }
+
+    function updateExerciseMetrics() {
+      if (isArcadeLocked() || state.mode !== 'exercise') return;
+      var bpm = Math.round(state.currentBpm);
+      var count30 = Math.round(bpm / 2);
+      var uMin = (state.lang === 'vi') ? '/phút' : '/min';
+      dom.valMetricRate.textContent = bpm + uMin;
+      dom.valMetric30s.textContent = count30 + ' × 2';
+      dom.hudSideValue.textContent = bpm + ' ' + uMin;
+      dom.hudStatB.textContent = tStr('statRatePre') + bpm + uMin;
+
+      var dem = tStr('demandLow');
+      if (bpm >= 38) dem = tStr('demandHigh');
+      else if (bpm >= 23) dem = tStr('demandMed');
+      if (state.activity === 'recovery' && bpm > 19) dem = tStr('demandRec');
+      dom.valMetricDemand.textContent = dem;
+    }
+
+    function renderLowerExplorerContent() {
+      // Tab 1: Respiratory Organ Atlas
+      var order = ['trachea', 'lungs', 'diaphragm', 'ribcage', 'alveoli'];
+      var html = '';
+      for (var i = 0; i < order.length; i++) {
+        var o = ORGANS[order[i]];
+        html += '<div class="rounded-2xl bg-slate-900/75 border border-sky-400/25 p-3.5 flex flex-col justify-between gap-2.5 hover:border-teal-400/55 transition-colors">';
+        html += '  <div class="space-y-1.5">';
+        html += '    <div class="flex items-center gap-2">';
+        html += '      <span class="w-3 h-3 rounded-full ' + o.dotClass + ' shrink-0"></span>';
+        html += '      <h3 class="font-display font-bold text-sm text-white">' + o.name[state.lang] + '</h3>';
+        html += '    </div>';
+        html += '    <p class="text-[11px] text-sky-100/85 leading-relaxed">' + o.desc[state.lang] + '</p>';
+        html += '  </div>';
+        html += '  <button data-jump="' + o.id + '" type="button" class="atlas-jump-btn tactile-btn w-full py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/35 text-sky-100 text-[11px] font-bold">' + tStr('jumpBtn') + '</button>';
+        html += '</div>';
+      }
+      dom.tabAtlas.innerHTML = html;
+
+      var jBtns = dom.tabAtlas.querySelectorAll('.atlas-jump-btn');
+      for (var jb = 0; jb < jBtns.length; jb++) {
+        jBtns[jb].addEventListener('click', function () {
+          jumpToOrganFromAtlas(this.getAttribute('data-jump'));
+        });
+      }
+
+      // Tab 2: Bottle Model & Vertebrates
+      dom.cmpBottleTitle.innerHTML = '<span>🧴</span><span>' + tStr('cmpBottleTitle') + '</span>';
+      dom.btnJumpBottle.textContent = tStr('btnJumpBottle');
+      var bRows = tStr('cmpBottleRows');
+      var bHtml = '';
+      for (var r = 0; r < bRows.length; r++) {
+        bHtml += '<div class="flex items-center justify-between gap-2 rounded-xl bg-slate-800/70 border border-slate-700/80 px-3 py-2">';
+        bHtml += '  <span class="font-semibold text-amber-200">' + bRows[r].model + '</span>';
+        bHtml += '  <span class="text-teal-300 font-bold">↔</span>';
+        bHtml += '  <span class="font-semibold text-sky-100 text-right">' + bRows[r].body + '</span>';
+        bHtml += '</div>';
+      }
+      dom.cmpBottleTable.innerHTML = bHtml;
+      dom.cmpBottleLimit.textContent = tStr('cmpBottleLimit');
+
+      dom.cmpVertTitle.innerHTML = '<span>🐟</span><span>' + tStr('cmpVertTitle') + '</span>';
+      dom.btnJumpAlveoli.textContent = tStr('btnJumpAlveoli');
+      var vItems = tStr('cmpVertItems');
+      var vHtml = '';
+      for (var vi = 0; vi < vItems.length; vi++) {
+        vHtml += '<div class="rounded-xl bg-slate-800/70 border border-slate-700/80 p-2.5 flex items-start gap-2.5">';
+        vHtml += '  <span class="text-xl shrink-0">' + vItems[vi].icon + '</span>';
+        vHtml += '  <div><div class="font-display font-bold text-white text-xs">' + vItems[vi].group + '</div>';
+        vHtml += '  <div class="text-[11px] text-sky-100/85 leading-relaxed mt-0.5">' + vItems[vi].detail + '</div></div>';
+        vHtml += '</div>';
+      }
+      dom.cmpVertCards.innerHTML = vHtml;
+
+      // Tab 3: Badges
+      dom.badgeTorsoTitle.textContent = tStr('badgeTorsoTitle');
+      dom.badgeAlveoliTitle.textContent = tStr('badgeAlveoliTitle');
+      dom.badgeExerciseTitle.textContent = tStr('badgeExerciseTitle');
+      dom.badgeArcadeTitle.textContent = tStr('badgeArcadeTitle');
+
+      var b1 = state.progress.usedSlider && state.progress.usedBottle;
+      var b2 = state.progress.trackedO2 && state.progress.trackedCO2;
+      var b3 = state.progress.testedSprint && state.progress.testedRecovery;
+      var b4 = state.progress.completedArcade;
+
+      dom.badgeTorso.classList.toggle('badge-unlocked', b1);
+      dom.badgeAlveoli.classList.toggle('badge-unlocked', b2);
+      dom.badgeExercise.classList.toggle('badge-unlocked', b3);
+      dom.badgeArcade.classList.toggle('badge-unlocked', b4);
+
+      dom.badgeTorsoStatus.textContent = b1 ? tStr('badgeDone') : tStr('badgeTorsoTodo');
+      dom.badgeAlveoliStatus.textContent = b2 ? tStr('badgeDone') : tStr('badgeAlveoliTodo');
+      dom.badgeExerciseStatus.textContent = b3 ? tStr('badgeDone') : tStr('badgeExerciseTodo');
+      dom.badgeArcadeStatus.textContent = b4 ? (tStr('badgeBestPre') + state.arcadeBestScore + '/8') : tStr('badgeArcadeTodo');
+    }
+
+    function updateHUDAndPanels() {
+      var locked = isArcadeLocked();
+
+      // Sync <html lang> & <title>
+      document.documentElement.lang = (state.lang === 'vi') ? 'vi' : 'en-GB';
+      document.title = tStr('docTitle');
+
+      // Header text & Inline SVG UK/VN Flag Button
+      dom.hdrTitle.textContent = tStr('hdrTitle');
+      dom.hdrUnitPill.textContent = tStr('hdrUnitPill');
+      dom.hdrSubtitle.textContent = tStr('hdrSubtitle');
+      dom.hdrSubtitle.classList.toggle('hidden', locked);
+
+      dom.lblModeTorso.textContent = tStr('modeTorso');
+      dom.lblModeAlveoli.textContent = tStr('modeAlveoli');
+      dom.lblModeExercise.textContent = tStr('modeExercise');
+      dom.lblModeArcade.textContent = tStr('modeArcade');
+      dom.headerScoreChip.textContent = state.arcadeScore + '/8';
+
+      dom.langFlagSlot.innerHTML = (state.lang === 'en') ? SVG_FLAG_UK : SVG_FLAG_VN;
+      dom.langLabelText.textContent = tStr('langBtn');
+      dom.btnMute.textContent = soundMuted ? tStr('soundMuted') : tStr('soundOn');
+
+      // Camera & Drag hints
+      dom.cam3D.textContent = tStr('cam3D');
+      dom.camFront.textContent = tStr('camFront');
+      dom.camSide.textContent = tStr('camSide');
+      dom.camTop.textContent = tStr('camTop');
+      dom.camReset.textContent = tStr('camReset');
+      dom.lblDragHint.textContent = tStr('dragHint');
+      dom.lblZoomHint.textContent = tStr('zoomHint');
+      dom.hudClickHintText.textContent = tStr('clickOrganHint');
+      dom.hudClickHintWrap.classList.toggle('hidden', locked || state.mode !== 'torso');
+      dom.fallbackTitle.textContent = tStr('fallbackTitle');
+      dom.fallbackDesc.textContent = tStr('fallbackDesc');
+
+      // Active Mode Pill Styles
+      dom.btnModeTorso.classList.toggle('mode-pill-active', !locked && state.mode === 'torso');
+      dom.btnModeAlveoli.classList.toggle('mode-pill-active', !locked && state.mode === 'alveoli');
+      dom.btnModeExercise.classList.toggle('mode-pill-active', !locked && state.mode === 'exercise');
+      dom.btnModeArcade.classList.toggle('mode-pill-arcade-active', locked);
+
+      // Right-column panel visibility
+      dom.panelTorso.classList.toggle('hidden', locked || state.mode !== 'torso');
+      dom.panelAlveoli.classList.toggle('hidden', locked || state.mode !== 'alveoli');
+      dom.panelExercise.classList.toggle('hidden', locked || state.mode !== 'exercise');
+      dom.panelArcade.classList.toggle('hidden', !locked);
+
+      // STRICT ANTI-SPOILER LOCK: Hide Lower Explorer, Telemetry Badges & Side Readout!
+      dom.lowerExplorerSection.classList.toggle('hidden', locked);
+      dom.arcadeSpoilerBanner.classList.toggle('hidden', !locked);
+      dom.arcadeSpoilerBannerText.textContent = tStr('arcadeSpoilerBanner');
+      dom.hudTelemetryRow.classList.toggle('hidden', locked);
+
+      // Top-Left Stage HUD
+      if (locked) {
+        dom.hudIcon.textContent = '🩺';
+        dom.hudSubLabel.textContent = tStr('hudSubArcade');
+        dom.hudMainTitle.textContent = state.arcadeFinished
+          ? ((state.lang === 'vi') ? 'Hoàn Thành Đấu Trường 8 Vòng' : 'Diagnostic Arcade Complete')
+          : (tStr('hudTitleArcadePre') + (state.arcadeIndex + 1) + tStr('hudTitleArcadeMid'));
+        dom.hudSideBadge.classList.add('hidden');
+      } else if (state.mode === 'torso') {
+        dom.hudIcon.textContent = '🫁';
+        dom.hudSubLabel.textContent = tStr('hudSubTorso');
+        dom.hudMainTitle.textContent = state.showBottleModel ? tStr('hudTitleBottle') : tStr('hudTitleTorso');
+        dom.hudStatB.textContent = state.showBottleModel
+          ? tStr('statBottleOn')
+          : (tStr('statFocusPre') + ORGANS[state.selectedOrgan].name[state.lang]);
+        dom.hudSideBadge.classList.add('hidden');
+        updateTorsoLiveBadges();
+      } else if (state.mode === 'alveoli') {
+        dom.hudIcon.textContent = '🫧';
+        dom.hudSubLabel.textContent = tStr('hudSubAlveoli');
+        dom.hudMainTitle.textContent = tStr('hudTitleAlveoli');
+        dom.hudStatA.textContent = (state.gasFilter === 'o2') ? tStr('statGasO2')
+          : (state.gasFilter === 'co2') ? tStr('statGasCO2')
+          : tStr('statGasAll');
+        dom.hudStatB.textContent = tStr('statSpeedPre') + state.gasSpeed.toFixed(1) + '×';
+        dom.hudSideBadge.classList.remove('hidden');
+        dom.hudSideCaption.textContent = tStr('sideCapGas');
+        dom.hudSideValue.textContent = 'O₂ ' + state.o2Exchanged + ' • CO₂ ' + state.co2Exchanged;
+      } else if (state.mode === 'exercise') {
+        var actNames = { rest: tStr('actRest'), walk: tStr('actWalk'), sprint: tStr('actSprint'), recovery: tStr('actRecovery') };
+        dom.hudIcon.textContent = '🏃';
+        dom.hudSubLabel.textContent = tStr('hudSubExercise');
+        dom.hudMainTitle.textContent = tStr('hudTitleExercise');
+        dom.hudStatA.textContent = tStr('statActPre') + actNames[state.activity];
+        dom.hudSideBadge.classList.remove('hidden');
+        dom.hudSideCaption.textContent = tStr('sideCapRate');
+        updateExerciseMetrics();
+      }
+
+      // Mode 1: Torso Panel Labels & Secret Card
+      dom.torsoHeading.innerHTML = '<span>🫁</span><span>' + tStr('torsoHeading') + '</span>';
+      dom.lblBreatheSlider.textContent = tStr('lblBreatheSlider');
+      dom.lblExhaleEnd.textContent = tStr('lblExhaleEnd');
+      dom.lblInhaleEnd.textContent = tStr('lblInhaleEnd');
+      dom.lblAutoPresets.textContent = tStr('lblAutoPresets');
+      dom.lblRhyManual.textContent = tStr('rhyManual');
+      dom.lblRhyRest.textContent = tStr('rhyRest');
+      dom.lblRhyJog.textContent = tStr('rhyJog');
+      dom.lblRhySprint.textContent = tStr('rhySprint');
+      dom.lblToggleBottle.textContent = tStr('lblToggleBottle');
+      dom.pillToggleBottle.textContent = state.showBottleModel ? tStr('stateOn') : tStr('stateOff');
+      dom.btnToggleBottle.classList.toggle('toggle-btn-on', state.showBottleModel);
+
+      dom.btnOrgTrachea.textContent = (state.lang === 'vi') ? 'Khí Quản' : 'Windpipe';
+      dom.btnOrgLungs.textContent = (state.lang === 'vi') ? 'Hai Lá Phổi' : 'Lungs';
+      dom.btnOrgDiaphragm.textContent = ORGANS.diaphragm.name[state.lang];
+      dom.btnOrgRibcage.textContent = (state.lang === 'vi') ? 'Lồng Ngực' : 'Ribcage';
+
+      var rBtns = document.querySelectorAll('.rhythm-btn');
+      for (var ri = 0; ri < rBtns.length; ri++) {
+        rBtns[ri].classList.toggle('preset-btn-active', rBtns[ri].getAttribute('data-rhythm') === state.rhythm);
+      }
+      var oBtns = document.querySelectorAll('.torso-organ-btn');
+      for (var oi = 0; oi < oBtns.length; oi++) {
+        oBtns[oi].classList.toggle('organ-btn-active', !state.showBottleModel && oBtns[oi].getAttribute('data-organ') === state.selectedOrgan);
+      }
+
+      dom.torsoSecretTag.textContent = tStr('torsoSecretTag');
+      if (state.showBottleModel) {
+        dom.torsoSecretChip.textContent = tStr('bottleSecretChip');
+        dom.torsoSecretDesc.textContent = tStr('bottleSecretDesc');
+        dom.torsoSecretNote.textContent = tStr('bottleSecretNote');
+      } else {
+        var selOrg = ORGANS[state.selectedOrgan];
+        dom.torsoSecretChip.textContent = selOrg.name[state.lang];
+        dom.torsoSecretDesc.textContent = selOrg.desc[state.lang];
+        dom.torsoSecretNote.textContent = selOrg.note[state.lang];
+      }
+
+      // Mode 2: Alveoli Panel Labels
+      dom.alveoliHeading.innerHTML = '<span>🫧</span><span>' + tStr('alveoliHeading') + '</span>';
+      dom.alveoliMagChip.textContent = tStr('alveoliMagChip');
+      dom.lblO2Legend.textContent = tStr('lblO2Legend');
+      dom.lblO2Sub.textContent = tStr('lblO2Sub');
+      dom.lblCO2Legend.textContent = tStr('lblCO2Legend');
+      dom.lblCO2Sub.textContent = tStr('lblCO2Sub');
+      dom.lblDeoxy.textContent = tStr('lblDeoxy');
+      dom.lblOxy.textContent = tStr('lblOxy');
+      dom.lblGasAll.textContent = tStr('lblGasAll');
+      dom.lblGasO2.textContent = tStr('lblGasO2');
+      dom.lblGasCO2.textContent = tStr('lblGasCO2');
+      dom.lblPauseGas.textContent = state.gasPaused ? tStr('lblResumeGas') : tStr('lblPauseGas');
+      dom.btnPauseGas.classList.toggle('toggle-btn-on', state.gasPaused);
+      dom.lblGasSpeed.textContent = tStr('lblGasSpeed');
+      dom.gasSpeedVal.textContent = state.gasSpeed.toFixed(1) + '×';
+      dom.lblGasSlow.textContent = tStr('lblGasSlow');
+      dom.lblGasNorm.textContent = tStr('lblGasNorm');
+      dom.lblGasFast.textContent = tStr('lblGasFast');
+      dom.alveoliSecretTag.textContent = tStr('alveoliSecretTag');
+      dom.alveoliCounterChip.textContent = (state.lang === 'vi') ? 'O₂ ↔ CO₂ Trực tiếp' : 'O₂ ↔ CO₂ Live';
+      dom.alveoliSecretText.textContent = (state.gasFilter === 'o2') ? tStr('alveoliSecretO2')
+        : (state.gasFilter === 'co2') ? tStr('alveoliSecretCO2')
+        : tStr('alveoliSecretAll');
+
+      var gBtns = document.querySelectorAll('.gas-filter-btn');
+      for (var gi = 0; gi < gBtns.length; gi++) {
+        gBtns[gi].classList.toggle('preset-btn-active', gBtns[gi].getAttribute('data-gas') === state.gasFilter);
+      }
+
+      // Mode 3: Exercise Panel Labels
+      var uMinChip = (state.lang === 'vi') ? '/phút' : '/min';
+      dom.exerciseHeading.innerHTML = '<span>🏃</span><span>' + tStr('exerciseHeading') + '</span>';
+      dom.lblDemoCurve.textContent = tStr('lblDemoCurve');
+      dom.lblActRest.textContent = tStr('actRest');
+      dom.lblActWalk.textContent = tStr('actWalk');
+      dom.lblActSprint.textContent = tStr('actSprint');
+      dom.lblActRecovery.textContent = tStr('actRecovery');
+      if (dom.chipRateRest) dom.chipRateRest.textContent = '~16' + uMinChip;
+      if (dom.chipRateWalk) dom.chipRateWalk.textContent = '~26' + uMinChip;
+      if (dom.chipRateSprint) dom.chipRateSprint.textContent = '~48' + uMinChip;
+      dom.lblMetricRate.textContent = tStr('lblMetricRate');
+      dom.lblMetric30s.textContent = tStr('lblMetric30s');
+      dom.lblMetricDemand.textContent = tStr('lblMetricDemand');
+      dom.lblGraphTitle.textContent = tStr('lblGraphTitle');
+      dom.lblGraphUnit.textContent = tStr('lblGraphUnit');
+      dom.exerciseSecretTitle.textContent = tStr('exerciseSecretTitle');
+      var exKeyMap = { rest: 'exerciseSecretRest', walk: 'exerciseSecretWalk', sprint: 'exerciseSecretSprint', recovery: 'exerciseSecretRecovery' };
+      dom.exerciseSecretText.textContent = tStr(exKeyMap[state.activity] || 'exerciseSecretRest');
+
+      var aBtns = document.querySelectorAll('.activity-btn');
+      for (var ai = 0; ai < aBtns.length; ai++) {
+        aBtns[ai].classList.toggle('activity-btn-active', aBtns[ai].getAttribute('data-activity') === state.activity);
+      }
+      if (!locked && state.mode === 'exercise') {
+        drawRecoveryGraph();
+      }
+
+      // Lower Explorer Labels (hidden during Arcade!)
+      dom.tabLblAtlas.textContent = tStr('tabAtlas');
+      dom.tabLblCompare.textContent = tStr('tabCompare');
+      dom.tabLblBadges.textContent = tStr('tabBadges');
+      dom.lowerExplorerHint.textContent = tStr('lowerHint');
+      if (!locked) {
+        renderLowerExplorerContent();
+      }
+
+      // Mid-round bilingual refresh during Arcade (ZERO soft-lock or state reset!)
+      if (locked) {
+        renderArcadePanelContent();
+      }
+    }
+
+    // =========================================================================
+    // 10. 8-ROUND DIAGNOSTIC ARCADE ENGINE (STRICT ANTI-SPOILER)
+    // =========================================================================
+    function startArcadeRound(idx) {
+      state.mode = 'arcade';
+      state.arcadeActive = true;
+      state.arcadeIndex = idx;
+      state.arcadeAnswered = false;
+      state.arcadeFinished = false;
+      state.lastChosenOptId = null;
+
+      var round = ARCADE_ROUNDS[idx];
+      applySceneVisibility();
+      setCameraSmooth(round.camPos, round.camLook);
+      updateHUDAndPanels();
+    }
+
+    function renderArcadePanelContent() {
+      dom.arcadeEyebrow.textContent = tStr('arcadeEyebrow');
+      dom.arcadeRoundTitle.textContent = tStr('arcadeRoundPrefix') + (state.arcadeIndex + 1) + tStr('arcadeRoundOf');
+      dom.arcadeScoreBadge.textContent = tStr('arcadeScorePrefix') + state.arcadeScore + ' / 8';
+      dom.arcadeStreakBadge.textContent = '🔥 ' + state.arcadeStreak;
+      dom.arcadeLockPill.textContent = tStr('arcadeLockPill');
+      dom.arcadeInspectTip.textContent = tStr('arcadeInspectTip');
+      dom.btnReplayArcade.textContent = tStr('arcadeReplayBtn');
+      dom.btnReturnFreeplay.textContent = tStr('arcadeReturnBtn');
+
+      // Progress dots
+      var dotsHtml = '';
+      for (var d = 0; d < ARCADE_ROUNDS.length; d++) {
+        var dotCls = 'bg-slate-700 border-slate-600';
+        if (d < state.arcadeIndex || state.arcadeFinished) dotCls = 'bg-teal-400 border-teal-200';
+        else if (d === state.arcadeIndex) dotCls = 'bg-amber-400 border-amber-200 scale-110';
+        dotsHtml += '<span class="h-2.5 flex-1 rounded-full border transition-all ' + dotCls + '"></span>';
+      }
+      dom.arcadeDots.innerHTML = dotsHtml;
+
+      if (state.arcadeFinished) {
+        dom.hudMainTitle.textContent = (state.lang === 'vi') ? 'Hoàn Thành Đấu Trường 8 Vòng' : 'Diagnostic Arcade Complete';
+        dom.arcadeCaseBox.classList.add('hidden');
+        dom.arcadeSummaryBox.classList.remove('hidden');
+        if (state.arcadeScore >= 7) {
+          dom.summaryTrophy.textContent = '🏆';
+          dom.summaryRank.textContent = tStr('rankGold');
+        } else if (state.arcadeScore >= 5) {
+          dom.summaryTrophy.textContent = '🥈';
+          dom.summaryRank.textContent = tStr('rankSilver');
+        } else {
+          dom.summaryTrophy.textContent = '🩺';
+          dom.summaryRank.textContent = tStr('rankBronze');
+        }
+        dom.summaryText.textContent = tStr('summaryLine1') + state.arcadeScore + tStr('summaryLine2');
+        return;
+      }
+
+      dom.arcadeCaseBox.classList.remove('hidden');
+      dom.arcadeSummaryBox.classList.add('hidden');
+
+      var round = ARCADE_ROUNDS[state.arcadeIndex];
+      dom.arcadeClueText.textContent = round.clue[state.lang];
+
+      if (round.showMiniGraph) {
+        dom.arcadeMiniGraphWrap.classList.remove('hidden');
+        dom.arcadeMiniGraphWrap.innerHTML = buildMiniRecoverySvg();
+      } else {
+        dom.arcadeMiniGraphWrap.classList.add('hidden');
+        dom.arcadeMiniGraphWrap.innerHTML = '';
+      }
+
+      var letters = ['A', 'B', 'C', 'D'];
+      var optsHtml = '';
+      for (var i = 0; i < round.options.length; i++) {
+        var opt = round.options[i];
+        var cls = 'border-slate-600/70 bg-slate-800/85 text-sky-100 hover:border-amber-400/70';
+        if (state.arcadeAnswered) {
+          if (opt.id === round.correct) {
+            cls = 'border-emerald-400 bg-emerald-500/25 text-emerald-100';
+          } else if (opt.id === state.lastChosenOptId && opt.id !== round.correct) {
+            cls = 'border-rose-400 bg-rose-500/25 text-rose-100';
+          } else {
+            cls = 'border-slate-700 bg-slate-900/60 text-slate-400';
+          }
+        }
+        var disAttr = state.arcadeAnswered ? ' disabled' : '';
+        optsHtml += '<button data-opt="' + opt.id + '" type="button"' + disAttr + ' class="arcade-opt-btn tactile-btn w-full rounded-xl px-3.5 py-2.5 border text-left text-xs sm:text-sm font-semibold flex items-center gap-2.5 ' + cls + '">';
+        optsHtml += '  <span class="w-6 h-6 rounded-lg bg-slate-900/80 border border-sky-400/30 flex items-center justify-center text-xs font-bold shrink-0">' + letters[i] + '</span>';
+        optsHtml += '  <span>' + opt.text[state.lang] + '</span>';
+        optsHtml += '</button>';
+      }
+      dom.arcadeOptions.innerHTML = optsHtml;
+
+      var optBtns = dom.arcadeOptions.querySelectorAll('.arcade-opt-btn');
+      for (var ob = 0; ob < optBtns.length; ob++) {
+        optBtns[ob].addEventListener('click', function () {
+          handleArcadeAnswer(this.getAttribute('data-opt'));
+        });
+      }
+
+      if (state.arcadeAnswered) {
+        var wasRight = (state.lastChosenOptId === round.correct);
+        dom.arcadeFeedback.classList.remove('hidden');
+        dom.arcadeFeedback.className = 'rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1 ' +
+          (wasRight
+            ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-100'
+            : 'bg-rose-950/70 border-rose-400/50 text-rose-100');
+        dom.arcadeFeedback.innerHTML =
+          '<div class="font-bold">' + (wasRight ? tStr('feedbackCorrectTag') : tStr('feedbackWrongTag')) + '</div>' +
+          '<div>' + round.explain[state.lang] + '</div>';
+
+        dom.btnNextCase.classList.remove('hidden');
+        dom.btnNextCase.textContent = (state.arcadeIndex + 1 < ARCADE_ROUNDS.length)
+          ? tStr('arcadeNextBtn')
+          : tStr('arcadeFinishBtn');
+      } else {
+        dom.arcadeFeedback.classList.add('hidden');
+        dom.btnNextCase.classList.add('hidden');
+      }
+    }
+
+    function handleArcadeAnswer(chosenId) {
+      if (!isArcadeLocked() || state.arcadeAnswered) return;
+      var round = ARCADE_ROUNDS[state.arcadeIndex];
+      state.arcadeAnswered = true;
+      state.lastChosenOptId = chosenId;
+
+      if (chosenId === round.correct) {
+        state.arcadeScore += 1;
+        state.arcadeStreak += 1;
+        playCorrect();
+      } else {
+        state.arcadeStreak = 0;
+        playWrong();
+      }
+      if (state.arcadeScore > state.arcadeBestScore) {
+        state.arcadeBestScore = state.arcadeScore;
+      }
+      dom.headerScoreChip.textContent = state.arcadeScore + '/8';
+      renderArcadePanelContent();
+    }
+
+    function showArcadeSummary() {
+      state.arcadeFinished = true;
+      state.progress.completedArcade = true;
+      if (state.arcadeScore > state.arcadeBestScore) {
+        state.arcadeBestScore = state.arcadeScore;
+      }
+      playFanfare();
+      renderArcadePanelContent();
+    }
+
+    // =========================================================================
+    // 11. INTERACTION HANDLERS & EVENT BINDINGS
+    // =========================================================================
+    function selectTorsoOrgan(organId) {
+      if (isArcadeLocked() || !ORGANS[organId]) return;
+      playSelect();
+      state.showBottleModel = false;
+      state.selectedOrgan = organId;
+      applySceneVisibility();
+      updateHUDAndPanels();
+    }
+
+    function switchMode(newMode) {
+      playClick();
+      if (newMode === 'arcade') {
+        state.arcadeScore = 0;
+        state.arcadeStreak = 0;
+        state.lastChosenOptId = null;
+        startArcadeRound(0);
+        return;
+      }
+      state.mode = newMode;
+      state.arcadeActive = false;
+      state.demoCurveActive = false;
+      applySceneVisibility();
+      if (newMode === 'alveoli') {
+        setCameraSmooth([0.55, 0.35, 5.95], [0, 0.05, 0]);
+      } else if (newMode === 'exercise') {
+        setCameraSmooth([0.4, 0.5, 6.75], [0.2, 0.0, 0]);
+      } else {
+        setCameraPreset('3d');
+      }
+      updateHUDAndPanels();
+    }
+
+    function jumpToOrganFromAtlas(organId) {
+      var o = ORGANS[organId];
+      if (!o) return;
+      playSelect();
+      state.arcadeActive = false;
+      if (o.mode === 'alveoli') {
+        state.mode = 'alveoli';
+        applySceneVisibility();
+        setCameraSmooth([0.55, 0.35, 5.95], [0, 0.05, 0]);
+      } else {
+        state.mode = 'torso';
+        state.showBottleModel = false;
+        state.selectedOrgan = organId;
+        applySceneVisibility();
+        setCameraPreset('3d');
+      }
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Header Mode Buttons
+    dom.btnModeTorso.addEventListener('click', function () { switchMode('torso'); });
+    dom.btnModeAlveoli.addEventListener('click', function () { switchMode('alveoli'); });
+    dom.btnModeExercise.addEventListener('click', function () { switchMode('exercise'); });
+    dom.btnModeArcade.addEventListener('click', function () { switchMode('arcade'); });
+
+    // Bilingual Toggle (Safe Mid-Round in Arcade!)
+    dom.btnLang.addEventListener('click', function () {
+      playClick();
+      state.lang = (state.lang === 'en') ? 'vi' : 'en';
+      updateHUDAndPanels();
+    });
+
+    // Audio Mute Toggle
+    dom.btnMute.addEventListener('click', function () {
+      soundMuted = !soundMuted;
+      dom.btnMute.textContent = soundMuted ? tStr('soundMuted') : tStr('soundOn');
+      if (!soundMuted) playClick();
+    });
+
+    // Camera Presets
+    dom.cam3D.addEventListener('click', function () { setCameraPreset('3d'); });
+    dom.camFront.addEventListener('click', function () { setCameraPreset('front'); });
+    dom.camSide.addEventListener('click', function () { setCameraPreset('side'); });
+    dom.camTop.addEventListener('click', function () { setCameraPreset('top'); });
+    dom.camReset.addEventListener('click', function () { setCameraPreset('reset'); });
+
+    // Mode 1: Breathe Slider
+    dom.breatheSlider.addEventListener('input', function () {
+      if (isArcadeLocked()) return;
+      var nextVal = parseInt(this.value, 10) / 100;
+      var goingIn = (nextVal >= state.breathPhase);
+      if (goingIn !== (state.breathDir >= 0)) {
+        playBreathWhoosh(goingIn);
+      }
+      state.breathDir = goingIn ? 1 : -1;
+      state.breathPhase = nextVal;
+      state.rhythm = 'manual';
+      state.progress.usedSlider = true;
+      dom.breatheSliderVal.textContent = this.value + '%';
+      updateHUDAndPanels();
+    });
+
+    // Mode 1: Rhythm Presets
+    var rhythmBtns = document.querySelectorAll('.rhythm-btn');
+    for (var rb = 0; rb < rhythmBtns.length; rb++) {
+      rhythmBtns[rb].addEventListener('click', function () {
+        if (isArcadeLocked()) return;
+        playSelect();
+        state.rhythm = this.getAttribute('data-rhythm');
+        if (state.rhythm === 'manual') state.progress.usedSlider = true;
+        updateHUDAndPanels();
+      });
+    }
+
+    // Mode 1: Bottle-Lung Model Comparison Toggle
+    dom.btnToggleBottle.addEventListener('click', function () {
+      if (isArcadeLocked()) return;
+      state.showBottleModel = !state.showBottleModel;
+      if (state.showBottleModel) {
+        state.progress.usedBottle = true;
+        playSelect();
+      } else {
+        playClick();
+      }
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+    });
+
+    // Mode 1: Organ Buttons
+    var torsoOrgBtns = document.querySelectorAll('.torso-organ-btn');
+    for (var tb = 0; tb < torsoOrgBtns.length; tb++) {
+      torsoOrgBtns[tb].addEventListener('click', function () {
+        selectTorsoOrgan(this.getAttribute('data-organ'));
+      });
+    }
+
+    // Mode 2: Alveoli Filters & Speed
+    var gasFilterBtns = document.querySelectorAll('.gas-filter-btn');
+    for (var gfb = 0; gfb < gasFilterBtns.length; gfb++) {
+      gasFilterBtns[gfb].addEventListener('click', function () {
+        if (isArcadeLocked()) return;
+        playSelect();
+        state.gasFilter = this.getAttribute('data-gas');
+        if (state.gasFilter === 'o2') state.progress.trackedO2 = true;
+        if (state.gasFilter === 'co2') state.progress.trackedCO2 = true;
+        if (state.gasFilter === 'all') {
+          state.progress.trackedO2 = true;
+          state.progress.trackedCO2 = true;
+        }
+        applySceneVisibility();
+        updateHUDAndPanels();
+      });
+    }
+
+    dom.btnPauseGas.addEventListener('click', function () {
+      if (isArcadeLocked()) return;
+      playClick();
+      state.gasPaused = !state.gasPaused;
+      updateHUDAndPanels();
+    });
+
+    dom.gasSpeedSlider.addEventListener('input', function () {
+      if (isArcadeLocked()) return;
+      state.gasSpeed = parseInt(this.value, 10) / 100;
+      dom.gasSpeedVal.textContent = state.gasSpeed.toFixed(1) + '×';
+      dom.hudStatB.textContent = tStr('statSpeedPre') + state.gasSpeed.toFixed(1) + '×';
+    });
+
+    // Mode 3: Exercise Activity Buttons & 5-Min Recovery Sim
+    var actBtns = document.querySelectorAll('.activity-btn');
+    for (var ab = 0; ab < actBtns.length; ab++) {
+      actBtns[ab].addEventListener('click', function () {
+        if (isArcadeLocked()) return;
+        playSelect();
+        state.demoCurveActive = false;
+        var nextAct = this.getAttribute('data-activity');
+        state.activity = nextAct;
+        if (nextAct === 'sprint') {
+          state.progress.testedSprint = true;
+        } else if (nextAct === 'recovery') {
+          state.progress.testedRecovery = true;
+          if (state.currentBpm < 36) state.currentBpm = 46;
+        }
+        updateHUDAndPanels();
+      });
+    }
+
+    dom.btnDemoCurve.addEventListener('click', function () {
+      if (isArcadeLocked()) return;
+      playSelect();
+      state.progress.testedSprint = true;
+      state.progress.testedRecovery = true;
+      state.demoCurveActive = true;
+      state.demoCurveIdx = 0;
+      state.activity = 'sprint';
+      state.recoveryHistory = [16, 16, 16, 16, 16, 16];
+      drawRecoveryGraph();
+      updateHUDAndPanels();
+    });
+
+    // Mode 4: Arcade Buttons
+    dom.btnNextCase.addEventListener('click', function () {
+      playClick();
+      if (state.arcadeIndex + 1 < ARCADE_ROUNDS.length) {
+        startArcadeRound(state.arcadeIndex + 1);
+      } else {
+        showArcadeSummary();
+      }
+    });
+
+    dom.btnReplayArcade.addEventListener('click', function () {
+      playClick();
+      state.arcadeScore = 0;
+      state.arcadeStreak = 0;
+      state.lastChosenOptId = null;
+      startArcadeRound(0);
+    });
+
+    dom.btnReturnFreeplay.addEventListener('click', function () {
+      switchMode('torso');
+    });
+
+    // Lower Explorer Tabs
+    var expTabs = document.querySelectorAll('.explorer-tab');
+    for (var et = 0; et < expTabs.length; et++) {
+      expTabs[et].addEventListener('click', function () {
+        playClick();
+        var target = this.getAttribute('data-tab');
+        state.lowerTab = target;
+        for (var k = 0; k < expTabs.length; k++) {
+          expTabs[k].classList.remove('explorer-tab-active');
+          expTabs[k].classList.add('bg-slate-800/80', 'text-sky-100');
+        }
+        this.classList.add('explorer-tab-active');
+        this.classList.remove('bg-slate-800/80', 'text-sky-100');
+        dom.tabAtlas.classList.toggle('hidden', target !== 'atlas');
+        dom.tabCompare.classList.toggle('hidden', target !== 'compare');
+        dom.tabBadges.classList.toggle('hidden', target !== 'badges');
+      });
+    }
+
+    dom.btnJumpBottle.addEventListener('click', function () {
+      playSelect();
+      state.arcadeActive = false;
+      state.mode = 'torso';
+      state.showBottleModel = true;
+      state.progress.usedBottle = true;
+      applySceneVisibility();
+      setCameraPreset('3d');
+      updateHUDAndPanels();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    dom.btnJumpAlveoli.addEventListener('click', function () {
+      switchMode('alveoli');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Boot 3D Respiratory Lab
+    initThree();
+    updateHUDAndPanels();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grade 4 Science · Week 8 Lesson 2 · The Water Cycle &amp; Scientific Models</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap');
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 50%, #ecfeff 100%);
+      color: #1e1b4b;
+      margin: 0;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display { font-family: 'Fredoka', sans-serif; }
+
+    /* Auto-hiding fixed top header */
+    #topHeader {
+      transition: transform 0.3s ease-in-out;
+      z-index: 50;
+    }
+    #topHeader.header-hidden {
+      transform: translateY(-110%);
+    }
+
+    /* 3D Flip Cards for Station 1 Spaced Flashback 3 */
+    .flip-perspective { perspective: 1200px; }
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 350px;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flip-inner.flipped { transform: rotateY(180deg); }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.5rem;
+    }
+    .flip-back { transform: rotateY(180deg); }
+
+    /* Organic animations for water vapour, cloud droplets, rainfall & model drips */
+    @keyframes floatUp {
+      0% { transform: translateY(0px) translateX(0px); opacity: 0.95; }
+      50% { transform: translateY(-30px) translateX(6px); opacity: 1; }
+      100% { transform: translateY(-62px) translateX(-5px); opacity: 0.1; }
+    }
+    @keyframes rainDropFall {
+      0% { transform: translateY(0px); opacity: 0.95; }
+      100% { transform: translateY(72px); opacity: 0.1; }
+    }
+    @keyframes modelDrip {
+      0% { transform: translateY(0px); opacity: 0.95; }
+      100% { transform: translateY(44px); opacity: 0.15; }
+    }
+    @keyframes cloudDrift {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(8px); }
+    }
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .vapour-rise { animation: floatUp 2.3s ease-in-out infinite; }
+    .rain-drop { animation: rainDropFall 1.15s linear infinite; }
+    .drip-fall { animation: modelDrip 1.4s linear infinite; }
+    .cloud-float { animation: cloudDrift 4.2s ease-in-out infinite; }
+    .sun-glow { animation: sunPulse 2.6s ease-in-out infinite; transform-origin: 90px 58px; }
+
+    /* Station visibility (never apply flex/grid directly on <section>) */
+    .station-panel { display: none; }
+    .station-panel.active { display: block; }
+
+    /* Fullscreen projection stage */
+    .lab-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 65 !important;
+      background: #f8fafc !important;
+      overflow-y: auto !important;
+      padding: 1.25rem !important;
+      border-radius: 0 !important;
+    }
+
+    /* Confetti canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 95;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<!-- AUTO-HIDING FIXED HEADER -->
+<header id="topHeader" class="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-md border-b-2 border-violet-200 shadow-md">
+  <div class="max-w-7xl mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-3 min-w-0">
+      <span class="px-2.5 py-1 rounded-lg bg-violet-700 text-white font-display font-bold text-xs tracking-wide uppercase">G4 Science · Stage 5 (0097)</span>
+      <div class="leading-tight truncate">
+        <div class="text-xs font-bold text-violet-700">Enquiry: How does Earth recycle water continuously, and how do models represent it?</div>
+        <div class="text-sm font-extrabold text-indigo-950">LO: Explain the water cycle and improve tests.</div>
+      </div>
+    </div>
+
+    <!-- Controls & Live Scoreboard -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-1.5 bg-slate-100 border-2 border-slate-200 rounded-xl px-2 py-1">
+        <button onclick="addScore('red', 1)" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition" title="Add point to Team Red">Red: <span id="scoreRed">0</span></button>
+        <button onclick="addScore('blue', 1)" class="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition" title="Add point to Team Blue">Blue: <span id="scoreBlue">0</span></button>
+        <button onclick="resetScores()" class="text-slate-500 hover:text-slate-800 text-xs px-1 font-bold" title="Reset Scores">↺</button>
+      </div>
+
+      <button id="muteBtn" onclick="toggleMute()" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 font-bold text-xs transition" title="Mute / Unmute (M)">🔊 Sound (M)</button>
+      <button onclick="toggleWhiteboard()" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 border-2 border-emerald-300 text-emerald-900 font-bold text-xs transition" title="David's Board (W)">✏️ David's Board (W)</button>
+      <button onclick="toggleTeacherDrawer()" class="px-2.5 py-1.5 rounded-xl bg-violet-100 hover:bg-violet-200 border-2 border-violet-300 text-violet-900 font-bold text-xs transition" title="Teacher Prompts (T)">📋 Prompts (T)</button>
+    </div>
+  </div>
+
+  <!-- Flex-Wrap Station Tabs -->
+  <nav id="stationNav" class="max-w-7xl mx-auto px-3 pb-2 flex flex-wrap items-center gap-1.5">
+    <button onclick="goStation(0)" data-st="0" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">0. LO &amp; SC</button>
+    <button onclick="goStation(1)" data-st="1" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">1. Flashback 3</button>
+    <button onclick="goStation(2)" data-st="2" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">2. Vocabulary (12)</button>
+    <button onclick="goStation(3)" data-st="3" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">3. I Do / We Do Labs</button>
+    <button onclick="goStation(4)" data-st="4" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">4. You Do Launch</button>
+    <button onclick="goStation(5)" data-st="5" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">5. Misconception Clinic</button>
+    <button onclick="goStation(6)" data-st="6" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">6. SC Whiteboard Check</button>
+    <button onclick="goStation(7)" data-st="7" class="st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 transition">7. Quickfire Engine</button>
+  </nav>
+</header>
+
+<!-- MAIN CONTENT CONTAINER -->
+<main class="max-w-7xl mx-auto px-4 pt-32 pb-12">
+
+  <!-- ====================================================================== -->
+  <!-- STATION 0: LO & SC [SoL: Cognitive Load Management] [SoL: Metacognition] -->
+  <!-- ====================================================================== -->
+  <section id="station-0" class="station-panel active">
+    <div class="flex flex-col gap-6">
+      <div class="bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 text-white rounded-3xl p-8 shadow-xl border-2 border-violet-300">
+        <div class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider mb-3">Week 8 · Lesson 2 · Unit 3.3 Evaporation &amp; Condensation</div>
+        <h1 class="text-4xl md:text-5xl font-display font-bold leading-tight mb-3">Explain the water cycle and improve tests.</h1>
+        <p class="text-violet-100 text-lg font-semibold">Cambridge Stage 5 · 5ESc.01 · 5Cc.01 · 5TWSm.02 · 5TWSa.04</p>
+      </div>
+
+      <!-- Must / Should / Could Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="bg-white rounded-2xl p-6 border-2 border-emerald-300 shadow-md">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="px-3 py-1 rounded-full bg-emerald-600 text-white font-display font-bold text-sm">MUST</span>
+            <span class="text-xs font-bold text-emerald-700 uppercase">Core Target</span>
+          </div>
+          <p class="text-xl font-bold text-slate-800">Label evaporation, condensation and precipitation on a water-cycle diagram.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-6 border-2 border-sky-300 shadow-md">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="px-3 py-1 rounded-full bg-sky-600 text-white font-display font-bold text-sm">SHOULD</span>
+            <span class="text-xs font-bold text-sky-700 uppercase">Secure Target</span>
+          </div>
+          <p class="text-xl font-bold text-slate-800">Explain what each part of a classroom water-cycle model represents.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-6 border-2 border-violet-300 shadow-md">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="px-3 py-1 rounded-full bg-violet-600 text-white font-display font-bold text-sm">COULD</span>
+            <span class="text-xs font-bold text-violet-700 uppercase">Mastery Stretch</span>
+          </div>
+          <p class="text-xl font-bold text-slate-800">Suggest practical improvements to make an evaporation test fairer.</p>
+        </div>
+      </div>
+
+      <!-- 3 "I can..." Statements -->
+      <div class="bg-white rounded-2xl p-6 border-2 border-indigo-200 shadow-sm">
+        <h2 class="text-xl font-display font-bold text-indigo-900 mb-3">Our 3 "I Can..." Success Goals</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm font-bold text-slate-700">
+          <div class="p-4 rounded-xl bg-violet-50 border-2 border-violet-200">
+            <span class="text-violet-700 font-extrabold">1.</span> I can label and sequence the three main stages of the water cycle: evaporation, condensation and precipitation.
+          </div>
+          <div class="p-4 rounded-xl bg-sky-50 border-2 border-sky-200">
+            <span class="text-sky-700 font-extrabold">2.</span> I can explain how a simple bowl-and-clingfilm model represents the Sun, ocean, clouds and rain, and state one limitation of the model.
+          </div>
+          <div class="p-4 rounded-xl bg-emerald-50 border-2 border-emerald-200">
+            <span class="text-emerald-700 font-extrabold">3.</span> I can spot flaws in an unfair evaporation test and suggest clear improvements to make results more reliable.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 1: SPACED FLASHBACK 3 [SoL: Retrieval Practice] [SoL: Spaced Practice] [SoL: Interleaving] -->
+  <!-- ====================================================================== -->
+  <section id="station-1" class="station-panel">
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border-2 border-amber-300 text-xs font-bold uppercase">Spaced Retrieval · Mini-Whiteboards Ready</span>
+          <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">Flashback 3: Memory Workout</h2>
+        </div>
+        <button onclick="flipAllFlashbacks(false)" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">Reset All Cards</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Card 1: Unit 1.4 (Wk 4) -->
+        <div class="flip-perspective">
+          <div id="fb-card-0" class="flip-inner" onclick="toggleFlip(0)">
+            <div class="flip-face bg-gradient-to-br from-emerald-500 to-teal-600 text-white border-2 border-emerald-300 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-bold">Card 1 · Unit 1.4 (Wk 4 · 5Bp.04)</span>
+                <span class="text-2xl">🌱</span>
+              </div>
+              <div class="text-center my-auto">
+                <p class="text-2xl font-display font-bold leading-snug">Name two conditions a dry seed needs in order to germinate.</p>
+              </div>
+              <div class="text-center text-xs font-bold uppercase tracking-wider bg-black/15 rounded-xl py-2">Click to Reveal Answer</div>
+            </div>
+            <div class="flip-face flip-back bg-white text-slate-900 border-2 border-emerald-500 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Answer · Unit 1.4</span>
+                <span class="text-2xl">💧</span>
+              </div>
+              <div class="my-auto text-center">
+                <div class="text-3xl font-display font-bold text-emerald-700 mb-3">Water &amp; Warmth</div>
+                <p class="text-base font-bold text-slate-700">A seed needs <strong>water</strong> and <strong>warmth</strong> (plus air/oxygen) to germinate. Remember: a seed does <strong>NOT</strong> need light to begin germinating!</p>
+              </div>
+              <div class="text-center text-xs font-bold text-emerald-700">Tap again to flip back</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Unit 3.2 (Wk 7) -->
+        <div class="flip-perspective">
+          <div id="fb-card-1" class="flip-inner" onclick="toggleFlip(1)">
+            <div class="flip-face bg-gradient-to-br from-sky-500 to-indigo-600 text-white border-2 border-sky-300 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-bold">Card 2 · Unit 3.2 (Wk 7 · 5ESp.02)</span>
+                <span class="text-2xl">🌊</span>
+              </div>
+              <div class="text-center my-auto">
+                <p class="text-2xl font-display font-bold leading-snug">Why is most river and sea water on Earth NOT pure water?</p>
+              </div>
+              <div class="text-center text-xs font-bold uppercase tracking-wider bg-black/15 rounded-xl py-2">Click to Reveal Answer</div>
+            </div>
+            <div class="flip-face flip-back bg-white text-slate-900 border-2 border-sky-500 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Answer · Unit 3.2</span>
+                <span class="text-2xl">🔬</span>
+              </div>
+              <div class="my-auto text-center">
+                <div class="text-3xl font-display font-bold text-sky-700 mb-3">Contains Other Substances</div>
+                <p class="text-base font-bold text-slate-700">Sea water contains <strong>salts</strong>, and river water contains tiny <strong>minerals, gases and soil bits</strong> mixed in. Pure water has ONLY water particles and nothing else!</p>
+              </div>
+              <div class="text-center text-xs font-bold text-sky-700">Tap again to flip back</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Unit 3.3 L1 (Wk 8 L1) -->
+        <div class="flip-perspective">
+          <div id="fb-card-2" class="flip-inner" onclick="toggleFlip(2)">
+            <div class="flip-face bg-gradient-to-br from-violet-600 to-purple-700 text-white border-2 border-violet-300 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-bold">Card 3 · Unit 3.3 (Wk 8 L1 · 5Cc.01)</span>
+                <span class="text-2xl">❄️</span>
+              </div>
+              <div class="text-center my-auto">
+                <p class="text-2xl font-display font-bold leading-snug">Do water particles speed up or slow down during condensation, and is heat added or removed?</p>
+              </div>
+              <div class="text-center text-xs font-bold uppercase tracking-wider bg-black/15 rounded-xl py-2">Click to Reveal Answer</div>
+            </div>
+            <div class="flip-face flip-back bg-white text-slate-900 border-2 border-violet-500 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-bold">Answer · Unit 3.3 L1</span>
+                <span class="text-2xl">💧</span>
+              </div>
+              <div class="my-auto text-center">
+                <div class="text-3xl font-display font-bold text-violet-700 mb-3">Slow Down · Heat Removed</div>
+                <p class="text-base font-bold text-slate-700">During <strong>condensation</strong>, cooling removes heat energy. Water vapour particles <strong>slow down</strong> and move closer together to form liquid droplets!</p>
+              </div>
+              <div class="text-center text-xs font-bold text-violet-700">Tap again to flip back</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 2: BILINGUAL VOCABULARY (SOLE VN EXCEPTION IN MODAL) [SoL: Dual Coding] [SoL: Schema Building] -->
+  <!-- ====================================================================== -->
+  <section id="station-2" class="station-panel">
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 border-2 border-violet-300 text-xs font-bold uppercase">Tap Any Term · Bilingual Audio &amp; Visual Model Inside Modal</span>
+          <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">Key Science Vocabulary (12 Terms)</h2>
+        </div>
+      </div>
+
+      <!-- 12 Clickable Vocab Buttons -->
+      <div id="vocabGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5"></div>
+
+      <!-- Real-Life Science Relevance Strip -->
+      <div class="bg-white rounded-2xl p-5 border-2 border-emerald-300 shadow-md">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase">Real-Life Science in Vietnam</span>
+          <h3 class="text-lg font-display font-bold text-indigo-950">Vietnam's East Sea to Ba Vi Mountains Monsoon Water Cycle</h3>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl bg-amber-50 border-2 border-amber-200 flex items-start gap-3">
+            <span class="text-3xl">☀️</span>
+            <div>
+              <h4 class="font-display font-bold text-amber-900 text-base">1. Warm East Sea Evaporation</h4>
+              <p class="text-sm font-semibold text-slate-700 mt-1">Strong tropical sunshine heats surface water in Vietnam's <strong>East Sea</strong>, turning millions of litres of liquid water into invisible rising <strong>water vapour</strong>.</p>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-sky-50 border-2 border-sky-200 flex items-start gap-3">
+            <span class="text-3xl">⛰️</span>
+            <div>
+              <h4 class="font-display font-bold text-sky-900 text-base">2. Ba Vi Mountain Clouds</h4>
+              <p class="text-sm font-semibold text-slate-700 mt-1">Moist winds push vapour high over the cool peaks of <strong>Ba Vi</strong> and <strong>Hoang Lien Son</strong>. Cooling makes vapour <strong>condense</strong> into thick clouds of tiny liquid droplets!</p>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-violet-50 border-2 border-violet-200 flex items-start gap-3">
+            <span class="text-3xl">🌧️</span>
+            <div>
+              <h4 class="font-display font-bold text-violet-900 text-base">3. Monsoon Rain &amp; Rivers</h4>
+              <p class="text-sm font-semibold text-slate-700 mt-1">When droplets join and grow heavy, they fall as <strong>precipitation</strong> (monsoon rain), refilling Hanoi's Red River and flowing back to the sea continuously!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 3: I DO / WE DO INTERACTIVE LABS [SoL: Worked Examples] [SoL: CPA Progression] [SoL: Elaborative Interrogation] -->
+  <!-- ====================================================================== -->
+  <section id="station-3" class="station-panel">
+    <div id="station3Container" class="flex flex-col gap-5 rounded-3xl">
+      <!-- Lab Switcher & Fullscreen -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border-2 border-violet-200 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="labTabA" onclick="switchLab('A')" class="px-4 py-2 rounded-xl font-display font-bold text-sm border-2 bg-violet-700 text-white border-violet-700 transition">🌍 Lab A: 3-Stage Water Cycle Engine</button>
+          <button id="labTabB" onclick="switchLab('B')" class="px-4 py-2 rounded-xl font-display font-bold text-sm border-2 bg-white text-slate-700 border-slate-300 hover:bg-sky-50 transition">🥣 Lab B: Bowl-and-Clingfilm Model X-Ray</button>
+          <button id="labTabC" onclick="switchLab('C')" class="px-4 py-2 rounded-xl font-display font-bold text-sm border-2 bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 transition">🔧 Lab C: Flawed Test Improver</button>
+        </div>
+        <button id="fsBtn" onclick="toggleLabFullscreen()" class="px-3.5 py-2 rounded-xl bg-indigo-950 hover:bg-indigo-800 text-white font-bold text-xs transition">⛶ Full-Screen Projection</button>
+      </div>
+
+      <!-- ==================== LAB A: 3-STAGE WATER CYCLE ENGINE ==================== -->
+      <div id="labPanelA" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-3xl p-5 border-2 border-violet-300 shadow-md flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold uppercase text-violet-700">I Do / We Do · 5ESc.01 &amp; 5Cc.01</span>
+              <h3 class="text-2xl font-display font-bold text-indigo-950">Interactive 3-Stage Water Cycle Engine</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="wcBtn0" onclick="setCycleStage(0)" class="px-3 py-1.5 rounded-xl bg-violet-700 text-white font-bold text-xs">🔄 Full Continuous Loop</button>
+              <button id="wcBtn1" onclick="setCycleStage(1)" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border-2 border-amber-300 font-bold text-xs">1. Evaporation</button>
+              <button id="wcBtn2" onclick="setCycleStage(2)" class="px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900 border-2 border-sky-300 font-bold text-xs">2. Condensation</button>
+              <button id="wcBtn3" onclick="setCycleStage(3)" class="px-3 py-1.5 rounded-xl bg-indigo-100 text-indigo-900 border-2 border-indigo-300 font-bold text-xs">3. Precipitation</button>
+            </div>
+          </div>
+
+          <!-- Sun Heat Control -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-4 py-2.5">
+            <label for="sunSlider" class="text-xs sm:text-sm font-extrabold text-amber-950">☀️ Sun Heat Energy (Ocean Surface Temp): <span id="sunTempVal" class="text-rose-700">34°C (Strong Sun)</span></label>
+            <input id="sunSlider" type="range" min="1" max="3" value="3" oninput="updateSunEnergy()" class="w-48 accent-amber-600">
+          </div>
+
+          <!-- Interactive Water Cycle SVG -->
+          <div class="rounded-2xl border-2 border-sky-200 overflow-hidden bg-sky-50">
+            <svg viewBox="0 0 720 345" class="w-full h-auto block" role="img" aria-label="Interactive three-stage water cycle diagram">
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#bae6fd"/>
+                  <stop offset="100%" stop-color="#f0f9ff"/>
+                </linearGradient>
+                <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0284c7"/>
+                  <stop offset="100%" stop-color="#0369a1"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Sky -->
+              <rect width="720" height="345" fill="url(#skyGrad)"/>
+
+              <!-- Cold Upper Air Temperature Banner -->
+              <rect x="260" y="10" width="240" height="24" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+              <text x="380" y="26" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0c4a6e">❄️ HIGH SKY: COOL AIR (6°C)</text>
+
+              <!-- Sun (Stage 1 Heat Source) -->
+              <g id="svgSunGroup" class="sun-glow">
+                <circle cx="90" cy="58" r="30" fill="#facc15" stroke="#d97706" stroke-width="3"/>
+                <g stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round">
+                  <line x1="90" y1="14" x2="90" y2="23"/>
+                  <line x1="90" y1="93" x2="90" y2="102"/>
+                  <line x1="46" y1="58" x2="55" y2="58"/>
+                  <line x1="125" y1="58" x2="134" y2="58"/>
+                  <line x1="59" y1="27" x2="66" y2="34"/>
+                  <line x1="114" y1="82" x2="121" y2="89"/>
+                  <line x1="121" y1="27" x2="114" y2="34"/>
+                  <line x1="66" y1="82" x2="59" y2="89"/>
+                </g>
+                <text x="90" y="62" text-anchor="middle" font-size="11" font-weight="800" fill="#92400e">SUN</text>
+              </g>
+
+              <!-- Heat Rays down to Sea -->
+              <g id="svgHeatRays">
+                <path d="M116 92 L152 190" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6,4"/>
+                <polygon points="154,197 145,188 157,184" fill="#f59e0b"/>
+                <rect x="22" y="114" width="124" height="24" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+                <text x="84" y="130" text-anchor="middle" font-size="10.5" font-weight="800" fill="#92400e">☀️ HEAT ADDED</text>
+              </g>
+
+              <!-- Mountains & Land on Right -->
+              <path d="M350 265 L455 170 L535 208 L625 130 L720 198 L720 345 L350 345 Z" fill="#84cc16" stroke="#3f6212" stroke-width="2.5"/>
+              <path d="M590 160 L625 130 L660 158 L642 152 L625 162 L608 152 Z" fill="#f8fafc"/>
+              <!-- River flowing down mountain back to sea -->
+              <path d="M578 195 Q525 224 480 245 Q428 264 366 272 L366 290 Q435 280 495 258 Q544 236 592 206 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
+              <text x="530" y="294" text-anchor="middle" font-size="11.5" font-weight="800" fill="#14532d">← RIVER RETURNS TO SEA</text>
+
+              <!-- Ocean / East Sea on Left -->
+              <rect x="0" y="246" width="380" height="99" fill="url(#seaGrad)"/>
+              <path d="M0 246 Q45 236 90 246 T180 246 T270 246 T360 246 L380 246" fill="none" stroke="#bae6fd" stroke-width="3"/>
+              <rect x="44" y="286" width="230" height="26" rx="7" fill="#ffffff" fill-opacity="0.9"/>
+              <text x="159" y="303" text-anchor="middle" font-size="12" font-weight="800" fill="#0369a1">WARM OCEAN / SEA WATER</text>
+
+              <!-- STAGE 1: EVAPORATION (Rising Vapour) -->
+              <g id="svgEvapGroup">
+                <g class="vapour-rise" style="animation-delay:0s">
+                  <path d="M175 234 Q167 205 177 176" fill="none" stroke="#0284c7" stroke-width="4" stroke-dasharray="5,3"/>
+                  <polygon points="177,166 170,178 184,178" fill="#0284c7"/>
+                </g>
+                <g class="vapour-rise" style="animation-delay:0.65s">
+                  <path d="M225 234 Q217 205 227 176" fill="none" stroke="#0284c7" stroke-width="4" stroke-dasharray="5,3"/>
+                  <polygon points="227,166 220,178 234,178" fill="#0284c7"/>
+                </g>
+                <g class="vapour-rise" style="animation-delay:1.3s">
+                  <path d="M275 234 Q267 205 277 176" fill="none" stroke="#0284c7" stroke-width="4" stroke-dasharray="5,3"/>
+                  <polygon points="277,166 270,178 284,178" fill="#0284c7"/>
+                </g>
+                <rect x="135" y="196" width="186" height="36" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2.5"/>
+                <text x="228" y="212" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">1. EVAPORATION</text>
+                <text x="228" y="226" text-anchor="middle" font-size="10" font-weight="800" fill="#b45309">Liquid ➔ Invisible Vapour</text>
+              </g>
+
+              <!-- STAGE 2: CONDENSATION (Clouds of Tiny Liquid Droplets) -->
+              <g id="svgCondGroup" class="cloud-float">
+                <g transform="translate(240, 48)">
+                  <ellipse cx="105" cy="46" rx="92" ry="26" fill="#ffffff" stroke="#0284c7" stroke-width="3"/>
+                  <circle cx="62" cy="34" r="28" fill="#ffffff" stroke="#0284c7" stroke-width="3"/>
+                  <circle cx="112" cy="24" r="32" fill="#ffffff" stroke="#0284c7" stroke-width="3"/>
+                  <circle cx="154" cy="36" r="24" fill="#ffffff" stroke="#0284c7" stroke-width="3"/>
+                  <ellipse cx="106" cy="44" rx="84" ry="22" fill="#ffffff"/>
+                  <!-- Tiny liquid droplets inside cloud -->
+                  <circle cx="65" cy="42" r="3.5" fill="#38bdf8"/>
+                  <circle cx="88" cy="34" r="3.5" fill="#0284c7"/>
+                  <circle cx="116" cy="44" r="3.5" fill="#38bdf8"/>
+                  <circle cx="142" cy="38" r="3.5" fill="#0284c7"/>
+                </g>
+                <rect x="242" y="114" width="212" height="36" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="2.5"/>
+                <text x="348" y="130" text-anchor="middle" font-size="12" font-weight="800" fill="#0369a1">2. CONDENSATION</text>
+                <text x="348" y="144" text-anchor="middle" font-size="10" font-weight="800" fill="#0c4a6e">Vapour cools ➔ Liquid droplets</text>
+              </g>
+
+              <!-- Wind Arrow pushing cloud to mountains -->
+              <path d="M446 82 L500 82" stroke="#6d28d9" stroke-width="4"/>
+              <polygon points="509,82 496,74 496,90" fill="#6d28d9"/>
+
+              <!-- STAGE 3: PRECIPITATION (Rain Cloud & Falling Drops) -->
+              <g id="svgPrecipGroup">
+                <g transform="translate(500, 44)">
+                  <ellipse cx="95" cy="42" rx="80" ry="22" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+                  <circle cx="60" cy="32" r="24" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+                  <circle cx="102" cy="24" r="28" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+                  <circle cx="138" cy="34" r="21" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+                  <ellipse cx="95" cy="40" rx="74" ry="18" fill="#cbd5e1"/>
+                </g>
+                <!-- Falling Raindrops -->
+                <g class="rain-drop" style="animation-delay:0s"><ellipse cx="545" cy="112" rx="3.5" ry="7.5" fill="#1d4ed8"/></g>
+                <g class="rain-drop" style="animation-delay:0.25s"><ellipse cx="575" cy="116" rx="3.5" ry="7.5" fill="#1d4ed8"/></g>
+                <g class="rain-drop" style="animation-delay:0.5s"><ellipse cx="605" cy="110" rx="3.5" ry="7.5" fill="#1d4ed8"/></g>
+                <g class="rain-drop" style="animation-delay:0.75s"><ellipse cx="635" cy="115" rx="3.5" ry="7.5" fill="#1d4ed8"/></g>
+
+                <rect x="498" y="198" width="204" height="36" rx="8" fill="#eef2ff" stroke="#4338ca" stroke-width="2.5"/>
+                <text x="600" y="214" text-anchor="middle" font-size="12" font-weight="800" fill="#312e81">3. PRECIPITATION</text>
+                <text x="600" y="228" text-anchor="middle" font-size="10" font-weight="800" fill="#4338ca">Heavy drops fall (rain/hail/snow)</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Dedicated Readout Dashboard (Outside Canvas) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-2xl bg-violet-50 border-2 border-violet-200">
+              <div class="text-xs font-extrabold uppercase text-violet-700">Active Stage</div>
+              <div id="wcStageOut" class="text-base font-display font-bold text-indigo-950 mt-0.5">Full Continuous Water Cycle</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50 border-2 border-amber-200">
+              <div class="text-xs font-extrabold uppercase text-amber-800">Temperature &amp; Particles</div>
+              <div id="wcTempOut" class="text-sm font-extrabold text-amber-950 mt-0.5">Heat speeds up ➔ Cool slows down</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+              <div class="text-xs font-extrabold uppercase text-emerald-800">Key Science Fact</div>
+              <div id="wcNoteOut" class="text-xs font-bold text-emerald-950 mt-0.5">Earth's water cycles over and over with no single start or finish!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Steps to Success & Particle Mechanism Sidebar -->
+        <aside class="lg:col-span-4 bg-white rounded-3xl p-5 border-2 border-violet-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="p-3 rounded-2xl bg-violet-700 text-white">
+              <h3 class="font-display font-bold text-lg">3-Action Water Cycle Rule</h3>
+              <p class="text-xs text-violet-100 font-semibold">Cambridge 5ESc.01 &amp; 5Cc.01</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-200 text-sm font-bold text-slate-800">
+              <strong>E = Escape Up (Evaporation):</strong> Sun adds heat ➔ liquid water particles gain energy, speed up and escape as <strong>invisible water vapour</strong> gas.
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border-2 border-sky-200 text-sm font-bold text-slate-800">
+              <strong>C = Cool into Clouds (Condensation):</strong> Warm vapour rises high and cools ➔ particles lose energy, slow down and join into tiny <strong>LIQUID droplets</strong> that make clouds!
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-sm font-bold text-slate-800">
+              <strong>P = Pour Down (Precipitation):</strong> Cloud droplets merge, become too heavy to stay up, and fall as <strong>rain, hail or snow</strong>.
+            </div>
+          </div>
+
+          <button onclick="toggleEl('particleExplainer')" class="w-full py-2.5 rounded-xl bg-violet-100 hover:bg-violet-200 border-2 border-violet-300 text-violet-900 font-display font-bold text-sm">🔬 Click to Reveal Particle Zoom</button>
+          <div id="particleExplainer" class="hidden p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-xs font-bold text-emerald-950">
+            <strong>Important!</strong> Water vapour gas is <em>invisible</em>. The white clouds we see in the sky are made of millions of tiny condensed <strong>LIQUID water droplets</strong> floating together!
+          </div>
+        </aside>
+      </div>
+
+      <!-- ==================== LAB B: CLASSROOM BOWL-AND-CLINGFILM MODEL X-RAY ==================== -->
+      <div id="labPanelB" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-3xl p-5 border-2 border-sky-300 shadow-md flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold uppercase text-sky-700">We Do · Scientific Models · 5TWSm.02</span>
+              <h3 class="text-2xl font-display font-bold text-indigo-950">Classroom Bowl-and-Clingfilm Model X-Ray</h3>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-bold text-xs">Tap Each Model Part to Match to Nature!</span>
+          </div>
+
+          <!-- Clickable Part Selector Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button id="mpBtn0" onclick="selectModelPart(0)" class="px-3 py-1.5 rounded-xl bg-sky-700 text-white font-bold text-xs border-2 border-sky-700">💡 Warm Lamp</button>
+            <button id="mpBtn1" onclick="selectModelPart(1)" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs border-2 border-slate-300">🥣 Warm Water in Bowl</button>
+            <button id="mpBtn2" onclick="selectModelPart(2)" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs border-2 border-slate-300">🧊 Ice &amp; Clingfilm Lid</button>
+            <button id="mpBtn3" onclick="selectModelPart(3)" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs border-2 border-slate-300">💧 Drops Under Clingfilm</button>
+            <button id="mpBtn4" onclick="selectModelPart(4)" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs border-2 border-slate-300">🥛 Drips Into Inner Cup</button>
+          </div>
+
+          <!-- Classroom Bowl-and-Clingfilm SVG -->
+          <div class="rounded-2xl border-2 border-sky-200 bg-slate-50 p-3 flex justify-center">
+            <svg viewBox="0 0 640 310" class="w-full max-w-2xl h-auto block" role="img" aria-label="Classroom bowl and clingfilm water cycle model">
+              <!-- Desk -->
+              <rect x="20" y="280" width="600" height="18" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+
+              <!-- Warm Lamp -->
+              <g id="mPart0" onclick="selectModelPart(0)" style="cursor:pointer">
+                <rect x="44" y="256" width="54" height="24" rx="5" fill="#475569"/>
+                <path d="M70 256 L70 76 L138 76" fill="none" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
+                <polygon points="122,58 176,58 192,102 106,102" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
+                <ellipse cx="149" cy="102" rx="22" ry="10" fill="#fef08a" stroke="#d97706" stroke-width="2"/>
+                <line x1="168" y1="112" x2="246" y2="162" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6,4"/>
+                <line x1="156" y1="118" x2="218" y2="188" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6,4"/>
+                <rect x="24" y="20" width="124" height="26" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+                <text x="86" y="37" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400e">WARM LAMP</text>
+              </g>
+
+              <!-- Large Clear Bowl -->
+              <path d="M210 112 L236 276 Q240 280 254 280 L516 280 Q530 280 534 276 L560 112" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+
+              <!-- Warm Water at Bottom -->
+              <g id="mPart1" onclick="selectModelPart(1)" style="cursor:pointer">
+                <path d="M228 214 L542 214 L532 276 L238 276 Z" fill="#38bdf8" fill-opacity="0.72" stroke="#0284c7" stroke-width="2"/>
+                <!-- Vapour rising inside bowl -->
+                <g class="vapour-rise" style="animation-delay:0s"><line x1="274" y1="208" x2="274" y2="156" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,3"/><polygon points="274,148 269,158 279,158" fill="#0284c7"/></g>
+                <g class="vapour-rise" style="animation-delay:0.7s"><line x1="494" y1="208" x2="494" y2="156" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,3"/><polygon points="494,148 489,158 499,158" fill="#0284c7"/></g>
+                <text x="294" y="252" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0c4a6e">WARM WATER</text>
+              </g>
+
+              <!-- Small Empty Cup Inside Bowl -->
+              <g id="mPart4" onclick="selectModelPart(4)" style="cursor:pointer">
+                <path d="M342 184 L350 276 L420 276 L428 184 Z" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+                <rect x="352" y="246" width="66" height="28" fill="#60a5fa"/>
+                <!-- Falling drips from underside of clingfilm -->
+                <g class="drip-fall" style="animation-delay:0s"><ellipse cx="385" cy="144" rx="4" ry="7" fill="#1d4ed8"/></g>
+                <g class="drip-fall" style="animation-delay:0.7s"><ellipse cx="385" cy="166" rx="4" ry="7" fill="#1d4ed8"/></g>
+                <text x="385" y="264" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">INNER CUP</text>
+              </g>
+
+              <!-- Clingfilm & Ice Cubes on Top -->
+              <g id="mPart2" onclick="selectModelPart(2)" style="cursor:pointer">
+                <path d="M204 112 Q385 138 566 112" fill="none" stroke="#6d28d9" stroke-width="5"/>
+                <rect x="350" y="88" width="26" height="22" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5"/>
+                <rect x="380" y="92" width="26" height="22" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5"/>
+                <rect x="366" y="70" width="26" height="22" rx="4" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+                <rect x="466" y="34" width="152" height="40" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+                <text x="542" y="51" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">ICE CUBES ON</text>
+                <text x="542" y="66" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">CLINGFILM LID</text>
+                <line x1="466" y1="60" x2="412" y2="96" stroke="#0284c7" stroke-width="2"/>
+              </g>
+
+              <!-- Tiny Droplets Under Clingfilm -->
+              <g id="mPart3" onclick="selectModelPart(3)" style="cursor:pointer">
+                <circle cx="322" cy="126" r="4.5" fill="#0284c7"/>
+                <circle cx="344" cy="130" r="4.5" fill="#0284c7"/>
+                <circle cx="366" cy="133" r="5" fill="#0284c7"/>
+                <circle cx="385" cy="136" r="5.5" fill="#1d4ed8"/>
+                <circle cx="406" cy="133" r="5" fill="#0284c7"/>
+                <circle cx="428" cy="130" r="4.5" fill="#0284c7"/>
+                <circle cx="450" cy="126" r="4.5" fill="#0284c7"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- X-Ray Readout Panel -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-200">
+              <div class="text-xs font-extrabold uppercase text-sky-700">Selected Classroom Part</div>
+              <div id="mpPartOut" class="text-xl font-display font-bold text-indigo-950 mt-0.5">Warm Lamp</div>
+              <div id="mpNatureOut" class="text-sm font-extrabold text-violet-700 mt-1">Represents in Nature: The Sun (Heat Source)</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+              <div class="text-xs font-extrabold uppercase text-emerald-700">How It Works Scientifically</div>
+              <p id="mpExplainOut" class="text-sm font-bold text-emerald-950 mt-1">The lamp provides heat energy to warm the water in the bowl, just as the Sun warms oceans, lakes and rivers to drive evaporation.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Strengths & Limitations Sidebar -->
+        <aside class="lg:col-span-4 bg-white rounded-3xl p-5 border-2 border-sky-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="p-3 rounded-2xl bg-sky-700 text-white">
+              <h3 class="font-display font-bold text-lg">Evaluating Scientific Models</h3>
+              <p class="text-xs text-sky-100 font-semibold">Cambridge 5TWSm.02</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-200 text-sm font-bold text-slate-800">
+              <strong>Why Models Help:</strong> Earth's real water cycle is huge and takes days! A tabletop bowl model lets us safely observe evaporation, condensation and precipitation in 15 minutes.
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-200 text-sm font-bold text-slate-800">
+              <strong>Model Limitations (How It Differs From Nature):</strong>
+              <ul class="list-disc pl-4 mt-1.5 space-y-1 text-xs">
+                <li>A bowl is tiny and sealed — real Earth is massive and open.</li>
+                <li>There is no real wind, mountains, soil, or flowing rivers inside the bowl.</li>
+                <li>Clingfilm is a solid plastic sheet, whereas clouds float freely in cold upper air.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="p-3 rounded-2xl bg-violet-50 border-2 border-violet-200 text-xs font-extrabold text-violet-950">
+            Check: If we remove the ice cubes on top, condensation slows down because the clingfilm stays warm!
+          </div>
+        </aside>
+      </div>
+
+      <!-- ==================== LAB C: FLAWED EVAPORATION TEST IMPROVER (5TWSa.04) ==================== -->
+      <div id="labPanelC" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-3xl p-5 border-2 border-emerald-300 shadow-md flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold uppercase text-emerald-700">We Do · Improving Investigations · 5TWSa.04</span>
+              <h3 class="text-2xl font-display font-bold text-indigo-950">Fix Quang's Unfair Evaporation Test!</h3>
+            </div>
+            <div id="fixCounter" class="px-4 py-1.5 rounded-xl bg-rose-600 text-white font-display font-bold text-sm">0 / 4 Flaws Fixed</div>
+          </div>
+
+          <p class="text-sm font-bold text-slate-700"><strong>Quang's Question:</strong> "Does higher air temperature make water evaporate faster?" Inspect his two setups below and click the 4 Fix buttons to make his test fair and reliable!</p>
+
+          <!-- Side-by-Side Comparison Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2">
+              <div class="font-display font-bold text-lg text-amber-950">☀️ Setup 1: Sunny Balcony (35°C)</div>
+              <ul class="text-sm font-bold text-slate-800 space-y-1.5">
+                <li>• Container: <span id="t1Shape" class="text-rose-700">Wide metal tray (20 cm)</span></li>
+                <li>• Starting water: <span id="t1Vol" class="text-rose-700">120 ml</span></li>
+                <li>• Time waited: <span id="t1Time" class="text-rose-700">3 hours</span></li>
+                <li>• Repeats: <span id="t1Rep" class="text-rose-700">Tested only once</span></li>
+              </ul>
+            </div>
+            <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-300 space-y-2">
+              <div class="font-display font-bold text-lg text-sky-950">☁️ Setup 2: Shady Hallway (22°C)</div>
+              <ul class="text-sm font-bold text-slate-800 space-y-1.5">
+                <li>• Container: <span id="t2Shape" class="text-rose-700">Narrow plastic cup (6 cm)</span></li>
+                <li>• Starting water: <span id="t2Vol" class="text-rose-700">70 ml</span></li>
+                <li>• Time waited: <span id="t2Time" class="text-rose-700">5 hours</span></li>
+                <li>• Repeats: <span id="t2Rep" class="text-rose-700">Tested only once</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- 4 Interactive Fix Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="fixBtn0" onclick="applyTestFix(0)" class="p-3 rounded-xl bg-white hover:bg-emerald-50 border-2 border-rose-400 text-left text-xs sm:text-sm font-extrabold text-slate-800 transition">🔧 Fix 1: Use TWO identical wide trays (same surface area)</button>
+            <button id="fixBtn1" onclick="applyTestFix(1)" class="p-3 rounded-xl bg-white hover:bg-emerald-50 border-2 border-rose-400 text-left text-xs sm:text-sm font-extrabold text-slate-800 transition">🔧 Fix 2: Measure the SAME 100 ml starting water in both</button>
+            <button id="fixBtn2" onclick="applyTestFix(2)" class="p-3 rounded-xl bg-white hover:bg-emerald-50 border-2 border-rose-400 text-left text-xs sm:text-sm font-extrabold text-slate-800 transition">🔧 Fix 3: Measure BOTH trays after the exact same 4 hours</button>
+            <button id="fixBtn3" onclick="applyTestFix(3)" class="p-3 rounded-xl bg-white hover:bg-emerald-50 border-2 border-rose-400 text-left text-xs sm:text-sm font-extrabold text-slate-800 transition">🔧 Fix 4: Repeat the test 3 times for reliable results</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-violet-50 border-2 border-violet-200">
+            <p id="fixFeedback" class="text-sm font-bold text-indigo-950">Click each improvement above to control variables and make Quang's investigation fair and reliable!</p>
+            <button onclick="resetTestFixes()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs shrink-0">↺ Reset</button>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-4 bg-white rounded-3xl p-5 border-2 border-emerald-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="p-3 rounded-2xl bg-emerald-700 text-white">
+              <h3 class="font-display font-bold text-lg">How to Improve Any Test</h3>
+              <p class="text-xs text-emerald-100 font-semibold">Cambridge 5TWSa.04 Checklist</p>
+            </div>
+            <div class="p-3 rounded-xl bg-violet-50 border-2 border-violet-200 text-sm font-bold text-slate-800">
+              <strong>1. Change ONLY ONE thing:</strong> Keep only the Independent Variable (here: air temperature) different.
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border-2 border-sky-200 text-sm font-bold text-slate-800">
+              <strong>2. Control all other factors:</strong> Match container width, starting water volume and waiting time identically!
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-200 text-sm font-bold text-slate-800">
+              <strong>3. Boost Reliability:</strong> Use accurate measuring tools (measuring cylinder, timer) and <strong>repeat</strong> readings to spot mistakes.
+            </div>
+          </div>
+          <div class="p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-xs font-extrabold text-emerald-950">
+            Sentence Starter: "To improve the test, I would keep ___ the same so only ___ changes, and repeat measurements to make results more reliable."
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 4: YOU DO LAUNCH (WORKSHEET 2) [SoL: Cognitive Load Management] -->
+  <!-- ====================================================================== -->
+  <section id="station-4" class="station-panel">
+    <div class="flex flex-col gap-6">
+      <div class="bg-white rounded-3xl p-6 border-2 border-violet-300 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 border-2 border-violet-300 text-xs font-bold uppercase">Independent Desk Practice · 20 Minutes</span>
+          <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">You Do: Complete Worksheet 2</h2>
+          <p class="text-slate-600 font-bold text-sm mt-1">Water-Cycle Diagram, Clouds Clinic, Sunny Zip-Bag &amp; Bowl Model, and Improving an Unfair Test</p>
+        </div>
+        <div class="flex items-center gap-3 bg-indigo-950 text-white px-5 py-3 rounded-2xl shadow-lg">
+          <div id="youDoTimer" class="font-display font-bold text-4xl tracking-wider">20:00</div>
+          <div class="flex flex-col gap-1">
+            <button id="youDoTimerBtn" onclick="toggleYouDoTimer()" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold">Start</button>
+            <button onclick="resetYouDoTimer()" class="px-3 py-1 rounded-lg bg-slate-600 hover:bg-slate-500 text-white text-xs font-extrabold">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl p-5 border-2 border-amber-300 shadow-sm space-y-3">
+          <h3 class="text-xl font-display font-bold text-amber-900">📄 Page 1: Water Cycle Diagram &amp; Clouds</h3>
+          <ul class="space-y-2 text-sm font-bold text-slate-700 list-disc pl-5">
+            <li>Label Evaporation, Condensation and Precipitation on the clean B&amp;W diagram.</li>
+            <li>Mark where Heating (Sun) and Cooling (high sky) happen on the diagram.</li>
+            <li>Explain why the water cycle is described as continuous.</li>
+            <li>Correct the pupil who thinks clouds are made of invisible gas — explain that clouds are tiny condensed liquid droplets!</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border-2 border-sky-300 shadow-sm space-y-3">
+          <h3 class="text-xl font-display font-bold text-sky-900">📄 Page 2: Classroom Model &amp; Test Improver</h3>
+          <ul class="space-y-2 text-sm font-bold text-slate-700 list-disc pl-5">
+            <li>Match each part of a sunny zip-bag / bowl model to the real water cycle in nature.</li>
+            <li>State one clear limitation of using a classroom model to represent Earth's water cycle.</li>
+            <li>Inspect Bao's unfair wind-evaporation test table and identify two unfair errors.</li>
+            <li>Suggest two practical improvements and one way to make his measurements more reliable.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-300 flex flex-wrap items-center justify-between gap-3">
+        <div class="font-bold text-emerald-950 text-sm">
+          <strong>Desk Reminder:</strong> Check your spelling of <span class="underline">evaporation</span>, <span class="underline">condensation</span>, <span class="underline">precipitation</span>, <span class="underline">water vapour</span>, <span class="underline">continuous</span> and <span class="underline">reliable</span>!
+        </div>
+        <span class="px-3 py-1 rounded-xl bg-emerald-600 text-white font-bold text-xs">20 Marks Total</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 5: MISCONCEPTION CLINIC (NEUTRAL FRONT BADGES!) [SoL: Misconceptions] [SoL: Elaborative Interrogation] -->
+  <!-- ====================================================================== -->
+  <section id="station-5" class="station-panel">
+    <div class="flex flex-col gap-5">
+      <div>
+        <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 border-2 border-violet-300 text-xs font-bold uppercase">Science Debate · Think–Pair–Share</span>
+        <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">Misconception Clinic: True or False?</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Statement A (Neutral Front Badge!) -->
+        <div class="bg-white rounded-3xl p-6 border-2 border-indigo-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <span class="px-3 py-1 rounded-full bg-indigo-700 text-white text-xs font-extrabold uppercase">Statement A · Sky Investigation</span>
+            <p class="text-2xl font-display font-bold text-indigo-950">"White fluffy clouds floating high in the sky are made of invisible water vapour gas."</p>
+            <p class="text-sm font-bold text-slate-600">Turn to your partner: Do you agree or disagree? Give a scientific reason!</p>
+          </div>
+
+          <button onclick="revealMyth(1)" class="w-full py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-display font-bold text-base">Reveal Scientific Verdict</button>
+
+          <div id="mythProof1" class="hidden p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-sm font-bold text-emerald-950 space-y-2">
+            <div class="text-base font-display font-bold text-rose-700">❌ FALSE — MISCONCEPTION BUSTED!</div>
+            <p>Water vapour gas is completely <strong>invisible</strong> — you cannot see a gas! When warm water vapour rises into cold upper air, it <strong>condenses</strong> into millions of tiny <strong>LIQUID water droplets</strong> (or ice crystals in freezing air).</p>
+            <p>So clouds we see in the sky are made of tiny condensed <strong>liquid droplets</strong>, NOT invisible gas!</p>
+          </div>
+        </div>
+
+        <!-- Statement B (Neutral Front Badge!) -->
+        <div class="bg-white rounded-3xl p-6 border-2 border-sky-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <span class="px-3 py-1 rounded-full bg-sky-700 text-white text-xs font-extrabold uppercase">Statement B · Water Journey Check</span>
+            <p class="text-2xl font-display font-bold text-indigo-950">"The water cycle always starts in the ocean and stops completely as soon as rain hits the ground."</p>
+            <p class="text-sm font-bold text-slate-600">Turn to your partner: Does the water cycle have a single start and end point?</p>
+          </div>
+
+          <button onclick="revealMyth(2)" class="w-full py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-display font-bold text-base">Reveal Scientific Verdict</button>
+
+          <div id="mythProof2" class="hidden p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-sm font-bold text-emerald-950 space-y-2">
+            <div class="text-base font-display font-bold text-rose-700">❌ FALSE — MISCONCEPTION BUSTED!</div>
+            <p>The water cycle is a <strong>continuous</strong> loop with NO single beginning and NO end! After precipitation lands, water flows through rivers, soaks into soil, or evaporates straight back into the air from puddles, lakes, rivers and seas.</p>
+            <p>The exact same water on Earth has been cycling around for millions of years!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 6: SC WHITEBOARD CHECK (3 FRESH CHECKS) [SoL: Metacognition] [SoL: Immediate Feedback] -->
+  <!-- ====================================================================== -->
+  <section id="station-6" class="station-panel">
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border-2 border-emerald-300 text-xs font-bold uppercase">Plenary Hinge Check · Mini-Whiteboards Up!</span>
+          <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">Success Criteria Whiteboard Check</h2>
+        </div>
+        <div id="scMetBadge" class="px-5 py-2 rounded-2xl bg-violet-700 text-white font-display font-bold text-xl shadow">0/3 Met</div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- SC Check 1 -->
+        <div class="bg-white rounded-3xl p-5 border-2 border-violet-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <span class="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-800 text-xs font-extrabold">SC 1 · Water Cycle Stages &amp; Temp</span>
+            <p class="text-lg font-display font-bold text-indigo-950">On a sunny 36°C afternoon at <strong>Ha Long Bay</strong>, water rises into 8°C sky air above coastal hills and later falls as rain. Name the 3 stages in order and state where <strong>heating</strong> vs <strong>cooling</strong> happens.</p>
+          </div>
+          <div class="space-y-2">
+            <button onclick="toggleEl('scAns1')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Show / Hide Model Answer</button>
+            <div id="scAns1" class="hidden p-3 rounded-xl bg-violet-50 border-2 border-violet-200 text-xs font-bold text-indigo-950">
+              <strong>1. Evaporation</strong> (heating from the Sun warms sea water) ➔ <strong>2. Condensation</strong> (cooling in 8°C high air turns vapour into liquid cloud droplets) ➔ <strong>3. Precipitation</strong> (heavy droplets fall as rain).
+            </div>
+            <button id="scBtn1" onclick="toggleScMet(1)" class="w-full py-2.5 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-500 text-emerald-800 font-display font-bold text-sm">Mark Criterion 1 Met ✓</button>
+          </div>
+        </div>
+
+        <!-- SC Check 2 -->
+        <div class="bg-white rounded-3xl p-5 border-2 border-sky-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-xs font-extrabold">SC 2 · Scientific Models</span>
+            <p class="text-lg font-display font-bold text-indigo-950">A pupil builds a <strong>glass jar model</strong> with warm water at the bottom and a metal lid holding crushed ice on top. What do the <strong>warm water</strong> and <strong>cold lid</strong> represent, and name 1 model limitation?</p>
+          </div>
+          <div class="space-y-2">
+            <button onclick="toggleEl('scAns2')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Show / Hide Model Answer</button>
+            <div id="scAns2" class="hidden p-3 rounded-xl bg-sky-50 border-2 border-sky-200 text-xs font-bold text-indigo-950">
+              <strong>Warm water</strong> = ocean/river warmed by the Sun; <strong>Cold lid</strong> = cold upper atmosphere where condensation happens. <strong>Limitation:</strong> tiny sealed jar has no wind, mountains, soil, or real clouds floating in open air.
+            </div>
+            <button id="scBtn2" onclick="toggleScMet(2)" class="w-full py-2.5 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-500 text-emerald-800 font-display font-bold text-sm">Mark Criterion 2 Met ✓</button>
+          </div>
+        </div>
+
+        <!-- SC Check 3 -->
+        <div class="bg-white rounded-3xl p-5 border-2 border-emerald-300 shadow-md flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">SC 3 · Improving Investigations</span>
+            <p class="text-lg font-display font-bold text-indigo-950"><strong>Thao</strong> tests if a fan speeds up evaporation. She puts <strong>80 ml</strong> of warm water in a wide saucer by a fan, and <strong>40 ml</strong> of cold water in a tall mug in a cupboard. Suggest <strong>TWO</strong> improvements!</p>
+          </div>
+          <div class="space-y-2">
+            <button onclick="toggleEl('scAns3')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Show / Hide Model Answer</button>
+            <div id="scAns3" class="hidden p-3 rounded-xl bg-emerald-50 border-2 border-emerald-200 text-xs font-bold text-indigo-950">
+              Any TWO: (1) Use the <strong>same starting volume</strong> (e.g. 60 ml) in both; (2) Use <strong>two identical containers</strong> (same width); (3) Use water at the <strong>same starting temperature</strong> in the same room temperature; (4) Repeat the test for reliability!
+            </div>
+            <button id="scBtn3" onclick="toggleScMet(3)" class="w-full py-2.5 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-500 text-emerald-800 font-display font-bold text-sm">Mark Criterion 3 Met ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- STATION 7: 10-ROUND QUICKFIRE ENGINE [SoL: Automaticity] [SoL: Immediate Feedback] [SoL: Retrieval Practice] -->
+  <!-- ====================================================================== -->
+  <section id="station-7" class="station-panel">
+    <div class="flex flex-col gap-5 max-w-4xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span id="qfTopicBadge" class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 border-2 border-violet-300 text-xs font-extrabold uppercase">Round 1 of 10</span>
+          <h2 class="text-3xl font-display font-bold text-indigo-950 mt-1">Lesson 2 Quickfire Challenge</h2>
+        </div>
+        <div id="qfTimerDisplay" class="px-5 py-2 rounded-2xl bg-indigo-950 text-amber-300 font-display font-bold text-3xl shadow">15s</div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-8 border-2 border-violet-300 shadow-xl text-center flex flex-col gap-6">
+        <div id="qfBoardsUp" class="hidden py-2 px-5 rounded-2xl bg-rose-600 text-white font-display font-bold text-2xl tracking-wider uppercase animate-bounce">🚨 BOARDS UP! 🚨</div>
+
+        <p id="qfQuestionText" class="text-2xl sm:text-3xl font-display font-bold text-indigo-950 leading-snug"></p>
+
+        <div id="qfAnswerBox" class="hidden p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 font-display font-bold text-2xl"></div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="startQfTimer()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-base shadow">⏱️ Start 15s Timer</button>
+          <button onclick="revealQfAnswer()" class="px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-display font-bold text-base shadow">💡 Reveal Answer</button>
+          <button onclick="prevQf()" class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">← Prev</button>
+          <button onclick="nextQf()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Next Round →</button>
+        </div>
+
+        <div class="pt-4 border-t-2 border-slate-100 flex flex-wrap justify-center items-center gap-3">
+          <span class="text-xs font-extrabold text-slate-500 uppercase">Award Team Point:</span>
+          <button onclick="addScore('red', 1)" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-display font-bold text-sm">+1 Team Red</button>
+          <button onclick="addScore('blue', 1)" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm">+1 Team Blue</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ====================================================================== -->
+<!-- BILINGUAL VOCABULARY MODAL (SOLE VIETNAMESE EXCEPTION IN SMARTBOARD)   -->
+<!-- ====================================================================== -->
+<div id="vocabModal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 border-2 border-violet-400 shadow-2xl relative flex flex-col gap-5">
+    <button onclick="closeVocabModal()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-lg">✕</button>
+
+    <div class="flex flex-wrap items-baseline gap-3 pr-10">
+      <h3 id="vmEn" class="text-3xl sm:text-4xl font-display font-bold text-violet-800"></h3>
+      <span id="vmVn" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-bold text-lg"></span>
+    </div>
+
+    <div class="flex flex-wrap gap-3">
+      <button onclick="speakVocab('en-GB')" class="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-sm inline-flex items-center gap-2">
+        <svg viewBox="0 0 60 36" class="w-5 h-3.5 rounded-sm shrink-0" aria-hidden="true"><rect width="60" height="36" fill="#012169"/><path d="M0 0 L60 36 M60 0 L0 36" stroke="#ffffff" stroke-width="7"/><path d="M0 0 L60 36 M60 0 L0 36" stroke="#C8102E" stroke-width="4"/><path d="M30 0 V36 M0 18 H60" stroke="#ffffff" stroke-width="11"/><path d="M30 0 V36 M0 18 H60" stroke="#C8102E" stroke-width="6.5"/></svg>
+        <span>Listen (English)</span>
+      </button>
+      <button onclick="speakVocab('vi-VN')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm inline-flex items-center gap-2">
+        <svg viewBox="0 0 60 40" class="w-5 h-3.5 rounded-sm shrink-0" aria-hidden="true"><rect width="60" height="40" fill="#DA251D"/><polygon points="30,7 33.4,17.2 44.2,17.2 35.4,23.6 38.8,33.8 30,27.4 21.2,33.8 24.6,23.6 15.8,17.2 26.6,17.2" fill="#FFFF00"/></svg>
+        <span>Nghe (Tiếng Việt)</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+      <div id="vmSvg" class="bg-violet-50 rounded-2xl border-2 border-violet-200 p-3 flex items-center justify-center"></div>
+      <div class="space-y-3">
+        <div class="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200">
+          <div class="text-xs font-extrabold uppercase text-violet-700 mb-1">Primary Definition</div>
+          <p id="vmDef" class="text-base font-bold text-slate-800"></p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+          <div class="text-xs font-extrabold uppercase text-emerald-700 mb-1">Example Sentence</div>
+          <p id="vmEx" class="text-sm font-bold text-emerald-950"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- DAVID'S BOARD INTERACTIVE WHITEBOARD MODAL (W)                         -->
+<!-- ====================================================================== -->
+<div id="whiteboardModal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl w-full max-w-5xl h-[82vh] border-2 border-emerald-400 shadow-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 bg-emerald-700 text-white flex flex-wrap items-center justify-between gap-2">
+      <div class="font-display font-bold text-lg">✏️ David's Board — Sketch Water Cycle Arrows, Clouds &amp; Bowl Models</div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="setPenColor('#0f172a')" class="w-7 h-7 rounded-full bg-slate-900 border-2 border-white" title="Black Pen"></button>
+        <button onclick="setPenColor('#7c3aed')" class="w-7 h-7 rounded-full bg-violet-600 border-2 border-white" title="Violet Pen"></button>
+        <button onclick="setPenColor('#0284c7')" class="w-7 h-7 rounded-full bg-sky-500 border-2 border-white" title="Blue Pen"></button>
+        <button onclick="setPenColor('#dc2626')" class="w-7 h-7 rounded-full bg-red-600 border-2 border-white" title="Red Pen"></button>
+        <button onclick="setPenColor('#16a34a')" class="w-7 h-7 rounded-full bg-green-600 border-2 border-white" title="Green Pen"></button>
+        <button onclick="setPenColor('#ffffff')" class="px-2.5 py-1 rounded-lg bg-white text-slate-800 text-xs font-extrabold">Eraser</button>
+        <button onclick="clearWhiteboard()" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold">Clear</button>
+        <button onclick="toggleWhiteboard()" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold">Close (Esc)</button>
+      </div>
+    </div>
+    <div class="flex-1 relative bg-white">
+      <canvas id="davidCanvas" class="w-full h-full block touch-none cursor-crosshair"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- TEACHER PROMPT & INTERVENTION DRAWER (T)                               -->
+<!-- ====================================================================== -->
+<div id="teacherDrawer" class="hidden fixed inset-y-0 right-0 z-[80] w-full max-w-md bg-white border-l-4 border-violet-700 shadow-2xl p-6 overflow-y-auto flex flex-col gap-4">
+  <div class="flex items-center justify-between border-b-2 border-violet-100 pb-3">
+    <h3 class="font-display font-bold text-xl text-violet-900">📋 Teacher Prompt &amp; Intervention Drawer</h3>
+    <button onclick="toggleTeacherDrawer()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">✕</button>
+  </div>
+
+  <div class="p-4 rounded-2xl bg-violet-50 border-2 border-violet-200 text-sm space-y-2">
+    <div class="font-extrabold text-violet-900">70-Minute Pacing Guide</div>
+    <p class="font-semibold text-slate-700">• 0–8 min: Station 0–1 (LO/SC + Flashback 3)<br>• 8–15 min: Station 2 (12 Bilingual Vocab + East Sea to Ba Vi Link)<br>• 15–33 min: Station 3 (Water Cycle Engine + Bowl Model X-Ray + Test Improver)<br>• 33–53 min: Station 4 (Worksheet 2 Independent Practice)<br>• 53–63 min: Station 5–6 (Misconception Clinic + SC Check)<br>• 63–70 min: Station 7 (10-Round Quickfire)</p>
+  </div>
+
+  <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-sm space-y-2">
+    <div class="font-extrabold text-rose-900">Red-Flag Hinge Check (If They Aren't Getting It)</div>
+    <p class="font-semibold text-slate-800"><strong>Watch for:</strong> Pupils thinking clouds are made of invisible gas/smoke, mixing up condensation and precipitation, or forgetting the Sun's heat drives evaporation.</p>
+    <p class="font-semibold text-slate-800"><strong>Support Table Move:</strong> Use the 3-Action Chant — <em>E = Escape up (Sun heats ➔ Evaporation), C = Cool into Clouds (Condensation into tiny LIQUID droplets), P = Pour down (Precipitation)</em>.</p>
+    <p class="font-semibold text-slate-800"><strong>2-Min Whole-Class Backup Pivot:</strong> Quick whiteboard match on the 4 Bowl Model parts (Lamp = Sun, Warm bowl = Sea, Cold ice/clingfilm = Cold sky, Dripping water = Precipitation).</p>
+  </div>
+
+  <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 text-xs font-bold text-amber-950">
+    <strong>Keyboard Shortcuts:</strong> ← / → Switch Station · W David's Board · T Teacher Drawer · M Mute Sound &amp; Speech · Esc Close Modal / Exit Full-Screen.
+  </div>
+</div>
+
+<script>
+  /* ================= AUDIO & CONFETTI ENGINE ================= */
+  let isMuted = false;
+  let audioCtx = null;
+
+  function playChime(type) {
+    if (isMuted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const notes = type === 'fanfare' ? [523.25, 659.25, 783.99, 1046.5]
+                  : type === 'success' ? [523.25, 659.25]
+                  : type === 'alert' ? [440, 349.23, 440]
+                  : [600];
+      notes.forEach(function(freq, idx) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type === 'alert' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.11, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.24);
+      });
+    } catch (err) {}
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    if (isMuted && window.speechSynthesis) window.speechSynthesis.cancel();
+    const btn = document.getElementById('muteBtn');
+    btn.textContent = isMuted ? '🔇 Muted (M)' : '🔊 Sound (M)';
+  }
+
+  function fireConfetti() {
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const palette = ['#7c3aed', '#0284c7', '#10b981', '#f59e0b', '#e11d48'];
+    const bits = [];
+    for (let i = 0; i < 85; i++) {
+      bits.push({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: 3 + Math.random() * 4.5,
+        size: 6 + Math.random() * 6,
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 10,
+        col: palette[i % palette.length]
+      });
+    }
+    let frames = 0;
+    function tick() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      bits.forEach(function(b) {
+        b.x += b.vx; b.y += b.vy; b.rot += b.vrot;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot * Math.PI / 180);
+        ctx.fillStyle = b.col;
+        ctx.fillRect(-b.size / 2, -b.size / 2, b.size, b.size * 0.65);
+        ctx.restore();
+      });
+      frames++;
+      if (frames < 115) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    tick();
+  }
+
+  /* ================= HEADER AUTO-HIDE & SCOREBOARD ================= */
+  let lastScroll = 0;
+  window.addEventListener('scroll', function() {
+    const curr = window.scrollY;
+    const hdr = document.getElementById('topHeader');
+    if (curr > lastScroll && curr > 60) hdr.classList.add('header-hidden');
+    else hdr.classList.remove('header-hidden');
+    lastScroll = curr;
+  });
+
+  const scores = { red: 0, blue: 0 };
+  function addScore(team, delta) {
+    scores[team] = Math.max(0, scores[team] + delta);
+    document.getElementById('scoreRed').textContent = scores.red;
+    document.getElementById('scoreBlue').textContent = scores.blue;
+    playChime('success');
+    if (scores[team] > 0 && scores[team] % 5 === 0) fireConfetti();
+  }
+  function resetScores() {
+    scores.red = 0; scores.blue = 0;
+    document.getElementById('scoreRed').textContent = '0';
+    document.getElementById('scoreBlue').textContent = '0';
+    playChime('click');
+  }
+
+  /* ================= STATION NAVIGATION ================= */
+  let currentStation = 0;
+  const totalStations = 8;
+  function goStation(idx) {
+    if (idx < 0 || idx >= totalStations) return;
+    currentStation = idx;
+    document.querySelectorAll('.station-panel').forEach(function(p, i) {
+      p.classList.toggle('active', i === idx);
+    });
+    document.querySelectorAll('.st-tab').forEach(function(btn) {
+      const st = Number(btn.getAttribute('data-st'));
+      if (st === idx) {
+        btn.className = 'st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 bg-violet-700 text-white border-violet-700 shadow transition';
+      } else {
+        btn.className = 'st-tab px-3 py-1 rounded-lg text-xs font-bold border-2 bg-white text-slate-700 border-slate-200 hover:border-violet-300 transition';
+      }
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    playChime('click');
+  }
+
+  /* ================= STATION 1: FLASHBACK FLIP CARDS ================= */
+  function toggleFlip(i) {
+    document.getElementById('fb-card-' + i).classList.toggle('flipped');
+    playChime('click');
+  }
+  function flipAllFlashbacks(state) {
+    for (let i = 0; i < 3; i++) {
+      document.getElementById('fb-card-' + i).classList.toggle('flipped', state);
+    }
+    playChime('click');
+  }
+
+  /* ================= STATION 2: 12 BILINGUAL VOCAB TERMS ================= */
+  const vocabData = [
+    {
+      en: 'water cycle', vn: 'vòng tuần hoàn của nước', icon: '🔄',
+      def: 'The continuous movement of water on, above and back to Earth through evaporation, condensation and precipitation.',
+      ex: 'The water cycle recycles the same water across oceans, clouds and rivers again and again.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><circle cx="90" cy="60" r="38" fill="none" stroke="#0284c7" stroke-width="5" stroke-dasharray="14,6"/><polygon points="90,14 98,28 82,28" fill="#f59e0b"/><polygon points="134,64 120,56 120,72" fill="#0284c7"/><polygon points="86,106 72,98 72,114" fill="#4338ca"/><text x="90" y="64" text-anchor="middle" font-size="11" font-weight="800" fill="#1e1b4b">E ➔ C ➔ P</text></svg>'
+    },
+    {
+      en: 'evaporation', vn: 'sự bay hơi', icon: '☀️',
+      def: 'The process where liquid water gains heat energy and turns into invisible water vapour gas at the surface.',
+      ex: 'Sunshine causes evaporation from the warm East Sea every afternoon.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><circle cx="34" cy="26" r="15" fill="#facc15" stroke="#d97706" stroke-width="2.5"/><rect x="24" y="82" width="132" height="24" rx="5" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><path d="M62 74 Q56 52 64 34" fill="none" stroke="#f59e0b" stroke-width="3.5"/><polygon points="64,26 58,36 70,36" fill="#f59e0b"/><path d="M96 74 Q90 52 98 34" fill="none" stroke="#f59e0b" stroke-width="3.5"/><polygon points="98,26 92,36 104,36" fill="#f59e0b"/><path d="M130 74 Q124 52 132 34" fill="none" stroke="#f59e0b" stroke-width="3.5"/><polygon points="132,26 126,36 138,36" fill="#f59e0b"/></svg>'
+    },
+    {
+      en: 'condensation', vn: 'sự ngưng tụ', icon: '☁️',
+      def: 'The process where water vapour gas cools down, loses heat energy and turns back into tiny liquid water droplets.',
+      ex: 'Condensation high in the cold sky forms clouds of tiny liquid droplets.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><ellipse cx="90" cy="64" rx="56" ry="22" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><circle cx="66" cy="52" r="20" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><circle cx="104" cy="46" r="24" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><ellipse cx="90" cy="64" rx="50" ry="18" fill="#e0f2fe"/><circle cx="70" cy="62" r="4" fill="#0284c7"/><circle cx="90" cy="56" r="4" fill="#0284c7"/><circle cx="112" cy="64" r="4" fill="#0284c7"/></svg>'
+    },
+    {
+      en: 'precipitation', vn: 'sự giáng thủy / mưa', icon: '🌧️',
+      def: 'Water falling from clouds down to Earth as rain, hail, sleet or snow when droplets become too heavy.',
+      ex: 'Heavy monsoon rain in Hanoi is a form of precipitation.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><ellipse cx="90" cy="38" rx="48" ry="16" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/><circle cx="70" cy="30" r="16" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/><circle cx="106" cy="28" r="18" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/><ellipse cx="90" cy="38" rx="42" ry="13" fill="#cbd5e1"/><ellipse cx="64" cy="76" rx="4" ry="8" fill="#1d4ed8"/><ellipse cx="90" cy="88" rx="4" ry="8" fill="#1d4ed8"/><ellipse cx="116" cy="74" rx="4" ry="8" fill="#1d4ed8"/></svg>'
+    },
+    {
+      en: 'water vapour', vn: 'hơi nước', icon: '💨',
+      def: 'Water in the gas state. Water vapour is completely invisible and spreads out in the air.',
+      ex: 'Invisible water vapour rises from warm rivers into the sky.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><circle cx="48" cy="44" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2"/><circle cx="94" cy="28" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2"/><circle cx="134" cy="52" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2"/><circle cx="72" cy="76" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2"/><circle cx="122" cy="86" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="2" stroke-dasharray="3,2"/><text x="90" y="110" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">INVISIBLE GAS</text></svg>'
+    },
+    {
+      en: 'clouds', vn: 'đám mây', icon: '⛅',
+      def: 'Visible masses floating high in the sky made of millions of tiny condensed liquid water droplets (or ice crystals).',
+      ex: 'Thick grey clouds formed above Ba Vi mountain when moist air cooled.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><ellipse cx="90" cy="72" rx="60" ry="20" fill="#ffffff" stroke="#64748b" stroke-width="3"/><circle cx="62" cy="58" r="22" fill="#ffffff" stroke="#64748b" stroke-width="3"/><circle cx="104" cy="50" r="26" fill="#ffffff" stroke="#64748b" stroke-width="3"/><ellipse cx="90" cy="70" rx="54" ry="17" fill="#ffffff"/><text x="90" y="75" text-anchor="middle" font-size="10" font-weight="800" fill="#0369a1">LIQUID DROPLETS</text></svg>'
+    },
+    {
+      en: 'droplets', vn: 'giọt nước nhỏ', icon: '💧',
+      def: 'Very small drops of liquid water that form during condensation and join together to make rain.',
+      ex: 'Tiny liquid droplets collected on the cool underside of the clingfilm.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><path d="M55 40 Q42 64 55 72 Q68 64 55 40 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><path d="M92 26 Q74 58 92 70 Q110 58 92 26 Z" fill="#0284c7" stroke="#0c4a6e" stroke-width="2.5"/><path d="M128 46 Q116 68 128 76 Q140 68 128 46 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><text x="90" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">LIQUID STATE</text></svg>'
+    },
+    {
+      en: 'continuous', vn: 'liên tục', icon: '♾️',
+      def: 'Happening again and again without stopping, with no single start or finish.',
+      ex: 'The water cycle is continuous because water keeps evaporating, condensing and falling.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><path d="M56 60 C56 36, 90 36, 90 60 C90 84, 124 84, 124 60 C124 36, 90 36, 90 60 C90 84, 56 84, 56 60 Z" fill="none" stroke="#7c3aed" stroke-width="6"/><text x="90" y="106" text-anchor="middle" font-size="10.5" font-weight="800" fill="#5b21b6">NEVER STOPS</text></svg>'
+    },
+    {
+      en: 'model', vn: 'mô hình', icon: '🧪',
+      def: 'A simple diagram or physical setup that represents a real scientific process so we can study it clearly.',
+      ex: 'Our classroom bowl-and-clingfilm model represents the natural water cycle.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><path d="M36 44 L48 98 L132 98 L144 44" fill="#ffffff" stroke="#1e293b" stroke-width="3"/><rect x="48" y="76" width="84" height="20" fill="#38bdf8"/><path d="M34 44 Q90 56 146 44" fill="none" stroke="#7c3aed" stroke-width="3.5"/><rect x="78" y="28" width="24" height="14" rx="3" fill="#bae6fd" stroke="#0284c7" stroke-width="2"/></svg>'
+    },
+    {
+      en: 'clingfilm', vn: 'màng bọc thực phẩm', icon: '🧊',
+      def: 'Thin, clear plastic wrap stretched across a bowl to trap rising vapour and cool it in a water-cycle model.',
+      ex: 'Ice cubes rested on top of the clingfilm to cool the rising water vapour.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><rect x="24" y="42" width="132" height="14" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="2.5"/><circle cx="62" cy="64" r="4" fill="#0284c7"/><circle cx="90" cy="68" r="4.5" fill="#0284c7"/><circle cx="118" cy="64" r="4" fill="#0284c7"/><text x="90" y="98" text-anchor="middle" font-size="10.5" font-weight="800" fill="#4c1d95">COOL SURFACE</text></svg>'
+    },
+    {
+      en: 'improve', vn: 'cải thiện', icon: '🔧',
+      def: 'To change a scientific investigation so it becomes fairer, more accurate or easier to trust.',
+      ex: 'We can improve Bao\'s evaporation test by using two identical containers.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><rect x="24" y="34" width="48" height="52" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2.5"/><text x="48" y="64" text-anchor="middle" font-size="16" font-weight="800" fill="#b91c1c">✗</text><path d="M78 60 L102 60" stroke="#1e293b" stroke-width="3"/><polygon points="106,60 98,54 98,66" fill="#1e293b"/><rect x="108" y="34" width="48" height="52" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/><text x="132" y="64" text-anchor="middle" font-size="16" font-weight="800" fill="#15803d">✓</text></svg>'
+    },
+    {
+      en: 'reliable', vn: 'đáng tin cậy', icon: '✅',
+      def: 'Results that you can trust because the test was fair, measured accurately and repeated.',
+      ex: 'Repeating each puddle measurement three times made our results more reliable.',
+      svg: '<svg viewBox="0 0 180 120" class="w-44 h-28"><circle cx="90" cy="54" r="34" fill="#dcfce7" stroke="#16a34a" stroke-width="4"/><path d="M74 54 L86 66 L108 42" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><text x="90" y="108" text-anchor="middle" font-size="10.5" font-weight="800" fill="#166534">REPEAT &amp; CHECK</text></svg>'
+    }
+  ];
+
+  let activeVocab = null;
+  function renderVocabGrid() {
+    const grid = document.getElementById('vocabGrid');
+    grid.innerHTML = vocabData.map(function(v, idx) {
+      return '<button onclick="openVocabModal(' + idx + ')" class="bg-white hover:bg-violet-50 rounded-2xl p-4 border-2 border-violet-200 hover:border-violet-500 shadow-sm text-left transition flex items-center gap-3">'
+        + '<span class="text-3xl">' + v.icon + '</span>'
+        + '<div><div class="font-display font-bold text-lg text-indigo-950 capitalize">' + v.en + '</div>'
+        + '<div class="text-xs font-bold text-violet-700">Tap for Audio &amp; Model</div></div>'
+        + '</button>';
+    }).join('');
+  }
+
+  function openVocabModal(idx) {
+    activeVocab = vocabData[idx];
+    document.getElementById('vmEn').textContent = activeVocab.en;
+    document.getElementById('vmVn').textContent = activeVocab.vn;
+    document.getElementById('vmDef').textContent = activeVocab.def;
+    document.getElementById('vmEx').textContent = activeVocab.ex;
+    document.getElementById('vmSvg').innerHTML = activeVocab.svg;
+    document.getElementById('vocabModal').classList.remove('hidden');
+    playChime('click');
+  }
+
+  function closeVocabModal() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    document.getElementById('vocabModal').classList.add('hidden');
+  }
+
+  function speakVocab(langCode) {
+    if (isMuted || !activeVocab || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(langCode === 'vi-VN' ? activeVocab.vn : activeVocab.en);
+    utter.lang = langCode;
+    utter.rate = 0.9;
+    window.speechSynthesis.speak(utter);
+  }
+
+  /* ================= STATION 3: LAB A, LAB B & LAB C ================= */
+  let activeLab = 'A';
+  function switchLab(which) {
+    activeLab = which;
+    ['A', 'B', 'C'].forEach(function(key) {
+      document.getElementById('labPanel' + key).classList.toggle('hidden', which !== key);
+      const btn = document.getElementById('labTab' + key);
+      const activeStyles = key === 'A'
+        ? 'bg-violet-700 text-white border-violet-700'
+        : key === 'B'
+        ? 'bg-sky-700 text-white border-sky-700'
+        : 'bg-emerald-700 text-white border-emerald-700';
+      btn.className = 'px-4 py-2 rounded-xl font-display font-bold text-sm border-2 transition '
+        + (which === key ? activeStyles : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50');
+    });
+    playChime('click');
+  }
+
+  /* Lab A: 3-Stage Water Cycle Engine */
+  function setCycleStage(stage) {
+    document.getElementById('svgHeatRays').setAttribute('opacity', (stage === 0 || stage === 1) ? '1' : '0.22');
+    document.getElementById('svgEvapGroup').setAttribute('opacity', (stage === 0 || stage === 1) ? '1' : '0.22');
+    document.getElementById('svgCondGroup').setAttribute('opacity', (stage === 0 || stage === 2) ? '1' : '0.22');
+    document.getElementById('svgPrecipGroup').setAttribute('opacity', (stage === 0 || stage === 3) ? '1' : '0.22');
+
+    for (let i = 0; i <= 3; i++) {
+      const b = document.getElementById('wcBtn' + i);
+      if (i === stage) {
+        b.className = 'px-3 py-1.5 rounded-xl bg-violet-700 text-white border-2 border-violet-700 font-bold text-xs shadow';
+      } else {
+        b.className = 'px-3 py-1.5 rounded-xl bg-white text-slate-700 border-2 border-slate-300 font-bold text-xs';
+      }
+    }
+
+    const stOut = document.getElementById('wcStageOut');
+    const tpOut = document.getElementById('wcTempOut');
+    const ntOut = document.getElementById('wcNoteOut');
+
+    if (stage === 0) {
+      stOut.textContent = 'Full Continuous Water Cycle';
+      tpOut.textContent = 'Sun heats surface ➔ Cold sky cools vapour';
+      ntOut.textContent = 'Earth\'s water moves continuously in a loop: Evaporation ➔ Condensation ➔ Precipitation ➔ Rivers/Sea!';
+    } else if (stage === 1) {
+      stOut.textContent = 'Stage 1: Evaporation';
+      tpOut.textContent = 'HEAT ADDED · Particles speed up & escape';
+      ntOut.textContent = 'Liquid water at the surface of oceans, rivers or puddles turns into invisible water vapour gas and rises.';
+    } else if (stage === 2) {
+      stOut.textContent = 'Stage 2: Condensation';
+      tpOut.textContent = 'COOLING (6°C) · Particles slow down & join';
+      ntOut.textContent = 'Rising water vapour cools high in the sky and turns into millions of tiny LIQUID droplets forming visible clouds!';
+    } else {
+      stOut.textContent = 'Stage 3: Precipitation';
+      tpOut.textContent = 'Droplets merge & grow too heavy to float';
+      ntOut.textContent = 'Heavy water drops fall back to Earth as rain, hail or snow, refilling rivers, lakes and the sea!';
+    }
+    playChime('click');
+  }
+
+  function updateSunEnergy() {
+    const val = Number(document.getElementById('sunSlider').value);
+    const labels = ['', '20°C (Gentle Sun — Slow Evaporation)', '27°C (Warm Sun — Steady Evaporation)', '34°C (Strong Sun — Fast Evaporation)'];
+    const durations = ['', '3.8s', '2.6s', '1.7s'];
+    document.getElementById('sunTempVal').textContent = labels[val];
+    document.querySelectorAll('#svgEvapGroup .vapour-rise').forEach(function(el) {
+      el.style.animationDuration = durations[val];
+    });
+    const heatRayPath = document.querySelector('#svgHeatRays path');
+    if (heatRayPath) heatRayPath.setAttribute('stroke-width', val === 3 ? '5' : (val === 2 ? '3.5' : '2'));
+  }
+
+  /* Lab B: Classroom Bowl-and-Clingfilm Model X-Ray */
+  const modelParts = [
+    {
+      part: 'Warm Lamp (or Sunny Window)',
+      nature: 'Represents in Nature: The Sun (Heat Energy)',
+      explain: 'The lamp shines heat energy onto the bowl water, just as the Sun heats oceans, rivers and lakes to start evaporation.'
+    },
+    {
+      part: 'Large Bowl of Warm Water',
+      nature: 'Represents in Nature: Oceans, Rivers & Lakes',
+      explain: 'The warm liquid water provides the water source. Surface particles gain energy and evaporate upwards as invisible water vapour.'
+    },
+    {
+      part: 'Clingfilm Lid with Ice Cubes on Top',
+      nature: 'Represents in Nature: Cold Upper Atmosphere',
+      explain: 'High in the sky, the air is very cold. Ice cubes chill the clingfilm so rising warm vapour loses heat energy when it hits it.'
+    },
+    {
+      part: 'Tiny Droplets Forming Under Clingfilm',
+      nature: 'Represents in Nature: Condensation (Clouds)',
+      explain: 'Cooling causes invisible water vapour gas to slow down and condense into tiny visible LIQUID droplets underneath the plastic wrap.'
+    },
+    {
+      part: 'Heavy Drops Dripping Into Inner Cup',
+      nature: 'Represents in Nature: Precipitation (Rain)',
+      explain: 'As droplets merge under the dipping centre of the clingfilm, they grow heavy and fall downwards like rain onto land!'
+    }
+  ];
+
+  function selectModelPart(idx) {
+    const item = modelParts[idx];
+    document.getElementById('mpPartOut').textContent = item.part;
+    document.getElementById('mpNatureOut').textContent = item.nature;
+    document.getElementById('mpExplainOut').textContent = item.explain;
+    for (let i = 0; i < 5; i++) {
+      const btn = document.getElementById('mpBtn' + i);
+      btn.className = i === idx
+        ? 'px-3 py-1.5 rounded-xl bg-sky-700 text-white font-bold text-xs border-2 border-sky-700 shadow'
+        : 'px-3 py-1.5 rounded-xl bg-white text-slate-700 font-bold text-xs border-2 border-slate-300';
+    }
+    playChime('click');
+  }
+
+  /* Lab C: Flawed Evaporation Test Improver */
+  const fixedState = [false, false, false, false];
+  function applyTestFix(idx) {
+    fixedState[idx] = true;
+    const btn = document.getElementById('fixBtn' + idx);
+    btn.className = 'p-3 rounded-xl bg-emerald-100 border-2 border-emerald-600 text-left text-xs sm:text-sm font-extrabold text-emerald-950 transition';
+    if (idx === 0) {
+      document.getElementById('t1Shape').textContent = 'Wide metal tray (20 cm) ✓';
+      document.getElementById('t2Shape').textContent = 'Wide metal tray (20 cm) ✓';
+      document.getElementById('t1Shape').className = 'text-emerald-700';
+      document.getElementById('t2Shape').className = 'text-emerald-700';
+      document.getElementById('fixFeedback').textContent = 'Great Fix 1! Same container width controls surface area so wide vs narrow shape cannot skew results.';
+    } else if (idx === 1) {
+      document.getElementById('t1Vol').textContent = '100 ml ✓';
+      document.getElementById('t2Vol').textContent = '100 ml ✓';
+      document.getElementById('t1Vol').className = 'text-emerald-700';
+      document.getElementById('t2Vol').className = 'text-emerald-700';
+      document.getElementById('fixFeedback').textContent = 'Great Fix 2! Starting with the exact same 100 ml volume in both trays keeps the comparison fair.';
+    } else if (idx === 2) {
+      document.getElementById('t1Time').textContent = '4 hours ✓';
+      document.getElementById('t2Time').textContent = '4 hours ✓';
+      document.getElementById('t1Time').className = 'text-emerald-700';
+      document.getElementById('t2Time').className = 'text-emerald-700';
+      document.getElementById('fixFeedback').textContent = 'Great Fix 3! Measuring both trays after the same 4 hours ensures equal drying time.';
+    } else if (idx === 3) {
+      document.getElementById('t1Rep').textContent = 'Repeated 3 times ✓';
+      document.getElementById('t2Rep').textContent = 'Repeated 3 times ✓';
+      document.getElementById('t1Rep').className = 'text-emerald-700';
+      document.getElementById('t2Rep').className = 'text-emerald-700';
+      document.getElementById('fixFeedback').textContent = 'Great Fix 4! Repeating the test 3 times helps spot errors and makes Quang\'s results much more reliable!';
+    }
+    const cnt = fixedState.filter(Boolean).length;
+    const badge = document.getElementById('fixCounter');
+    badge.textContent = cnt + ' / 4 Flaws Fixed';
+    if (cnt === 4) {
+      badge.className = 'px-4 py-1.5 rounded-xl bg-emerald-600 text-white font-display font-bold text-sm';
+      document.getElementById('fixFeedback').textContent = 'ALL 4 FLAWS FIXED! Now ONLY air temperature (35°C vs 22°C) changes — Quang has a fair, reliable evaporation investigation!';
+      playChime('fanfare');
+      fireConfetti();
+    } else {
+      playChime('success');
+    }
+  }
+
+  function resetTestFixes() {
+    for (let i = 0; i < 4; i++) {
+      fixedState[i] = false;
+      document.getElementById('fixBtn' + i).className = 'p-3 rounded-xl bg-white hover:bg-emerald-50 border-2 border-rose-400 text-left text-xs sm:text-sm font-extrabold text-slate-800 transition';
+    }
+    document.getElementById('t1Shape').textContent = 'Wide metal tray (20 cm)';
+    document.getElementById('t2Shape').textContent = 'Narrow plastic cup (6 cm)';
+    document.getElementById('t1Vol').textContent = '120 ml';
+    document.getElementById('t2Vol').textContent = '70 ml';
+    document.getElementById('t1Time').textContent = '3 hours';
+    document.getElementById('t2Time').textContent = '5 hours';
+    document.getElementById('t1Rep').textContent = 'Tested only once';
+    document.getElementById('t2Rep').textContent = 'Tested only once';
+    ['t1Shape','t2Shape','t1Vol','t2Vol','t1Time','t2Time','t1Rep','t2Rep'].forEach(function(id) {
+      document.getElementById(id).className = 'text-rose-700';
+    });
+    document.getElementById('fixCounter').textContent = '0 / 4 Flaws Fixed';
+    document.getElementById('fixCounter').className = 'px-4 py-1.5 rounded-xl bg-rose-600 text-white font-display font-bold text-sm';
+    document.getElementById('fixFeedback').textContent = 'Click each improvement above to control variables and make Quang\'s investigation fair and reliable!';
+    playChime('click');
+  }
+
+  let isLabFs = false;
+  function toggleLabFullscreen() {
+    isLabFs = !isLabFs;
+    const el = document.getElementById('station3Container');
+    const btn = document.getElementById('fsBtn');
+    el.classList.toggle('lab-fullscreen', isLabFs);
+    btn.textContent = isLabFs ? '✕ Exit Full-Screen (Esc)' : '⛶ Full-Screen Projection';
+  }
+
+  /* ================= STATION 4: YOU DO TIMER ================= */
+  let youDoSecs = 20 * 60;
+  let youDoInterval = null;
+  function renderYouDoTimer() {
+    const m = String(Math.floor(youDoSecs / 60)).padStart(2, '0');
+    const s = String(youDoSecs % 60).padStart(2, '0');
+    document.getElementById('youDoTimer').textContent = m + ':' + s;
+  }
+  function toggleYouDoTimer() {
+    const btn = document.getElementById('youDoTimerBtn');
+    if (youDoInterval) {
+      clearInterval(youDoInterval); youDoInterval = null;
+      btn.textContent = 'Resume';
+    } else {
+      btn.textContent = 'Pause';
+      youDoInterval = setInterval(function() {
+        if (youDoSecs > 0) { youDoSecs--; renderYouDoTimer(); }
+        else { clearInterval(youDoInterval); youDoInterval = null; playChime('alert'); }
+      }, 1000);
+    }
+  }
+  function resetYouDoTimer() {
+    if (youDoInterval) { clearInterval(youDoInterval); youDoInterval = null; }
+    youDoSecs = 20 * 60;
+    document.getElementById('youDoTimerBtn').textContent = 'Start';
+    renderYouDoTimer();
+  }
+
+  /* ================= STATION 5 & 6: MISCONCEPTIONS & SC CHECK ================= */
+  function revealMyth(n) {
+    document.getElementById('mythProof' + n).classList.remove('hidden');
+    playChime('success');
+  }
+  function toggleEl(id) {
+    document.getElementById(id).classList.toggle('hidden');
+    playChime('click');
+  }
+  const scMet = { 1: false, 2: false, 3: false };
+  function toggleScMet(n) {
+    scMet[n] = !scMet[n];
+    const btn = document.getElementById('scBtn' + n);
+    btn.className = scMet[n]
+      ? 'w-full py-2.5 rounded-xl bg-emerald-600 text-white border-2 border-emerald-700 font-display font-bold text-sm'
+      : 'w-full py-2.5 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-500 text-emerald-800 font-display font-bold text-sm';
+    btn.textContent = scMet[n] ? 'Criterion ' + n + ' MET ✓' : 'Mark Criterion ' + n + ' Met ✓';
+    const count = Object.values(scMet).filter(Boolean).length;
+    document.getElementById('scMetBadge').textContent = count + '/3 Met';
+    if (count === 3) { playChime('fanfare'); fireConfetti(); }
+    else playChime('click');
+  }
+
+  /* ================= STATION 7: 10-ROUND QUICKFIRE ENGINE ================= */
+  const qfQuestions = [
+    { topic: '5ESc.01 · Three Stages', q: 'Name the three main stages of the water cycle in order starting from warm sea water.', a: 'Evaporation ➔ Condensation ➔ Precipitation' },
+    { topic: '5Cc.01 · Energy Source', q: 'What provides the heat energy that drives evaporation across Earth\'s oceans and rivers?', a: 'The Sun' },
+    { topic: '5ESc.01 · State of Clouds', q: 'Are visible clouds in the sky made of invisible gas or tiny liquid water droplets?', a: 'Tiny condensed LIQUID water droplets (or ice crystals in freezing high air)' },
+    { topic: '5Cc.01 · Cooling Stage', q: 'Which water-cycle stage happens when rising water vapour cools down high in the atmosphere?', a: 'Condensation' },
+    { topic: '5ESc.01 · Falling Water', q: 'What scientific word describes rain, hail, sleet or snow falling from clouds to the ground?', a: 'Precipitation' },
+    { topic: '5TWSm.02 · Bowl Model', q: 'In our classroom bowl-and-clingfilm model, what do the ICE CUBES on top of the clingfilm represent?', a: 'The cold upper atmosphere (cold air high in the sky)' },
+    { topic: '5TWSm.02 · Bowl Model', q: 'In the bowl-and-clingfilm model, what stage of the water cycle is shown when heavy drops drip into the inner cup?', a: 'Precipitation (rain falling onto land)' },
+    { topic: '5TWSm.02 · Model Limits', q: 'State ONE limitation of a classroom bowl-and-clingfilm water-cycle model.', a: 'It is tiny and closed, with no real wind, mountains, soil, or flowing rivers (any valid difference!)' },
+    { topic: '5ESc.01 · Continuous Loop', q: 'Does the water cycle end once rain lands on a Hanoi street? Explain in one sentence.', a: 'No! The water cycle is continuous — rainwater flows to rivers or evaporates again.' },
+    { topic: '5TWSa.04 · Improving Tests', q: 'A pupil tests evaporation using 100 ml in a wide dish and 50 ml in a tall cup. Give ONE improvement to make it fair.', a: 'Use the exact same starting volume of water OR two identical containers (and repeat for reliability!)' }
+  ];
+
+  let qfIdx = 0;
+  let qfSecs = 15;
+  let qfTimer = null;
+
+  function renderQf() {
+    if (qfTimer) { clearInterval(qfTimer); qfTimer = null; }
+    qfSecs = 15;
+    const item = qfQuestions[qfIdx];
+    document.getElementById('qfTopicBadge').textContent = 'Round ' + (qfIdx + 1) + ' of ' + qfQuestions.length + ' · ' + item.topic;
+    document.getElementById('qfQuestionText').textContent = item.q;
+    document.getElementById('qfAnswerBox').textContent = '✅ ' + item.a;
+    document.getElementById('qfAnswerBox').classList.add('hidden');
+    document.getElementById('qfBoardsUp').classList.add('hidden');
+    document.getElementById('qfTimerDisplay').textContent = '15s';
+  }
+  function startQfTimer() {
+    if (qfTimer) clearInterval(qfTimer);
+    qfSecs = 15;
+    document.getElementById('qfBoardsUp').classList.add('hidden');
+    document.getElementById('qfTimerDisplay').textContent = '15s';
+    qfTimer = setInterval(function() {
+      qfSecs--;
+      document.getElementById('qfTimerDisplay').textContent = qfSecs + 's';
+      if (qfSecs <= 0) {
+        clearInterval(qfTimer); qfTimer = null;
+        document.getElementById('qfBoardsUp').classList.remove('hidden');
+        playChime('alert');
+      }
+    }, 1000);
+  }
+  function revealQfAnswer() {
+    if (qfTimer) { clearInterval(qfTimer); qfTimer = null; }
+    document.getElementById('qfAnswerBox').classList.remove('hidden');
+    playChime('success');
+  }
+  function nextQf() { qfIdx = (qfIdx + 1) % qfQuestions.length; renderQf(); playChime('click'); }
+  function prevQf() { qfIdx = (qfIdx - 1 + qfQuestions.length) % qfQuestions.length; renderQf(); playChime('click'); }
+
+  /* ================= DAVID'S BOARD WHITEBOARD (DPR / POINTERCANCEL / SOURCE-OVER HARDENED) ================= */
+  const wbModal = document.getElementById('whiteboardModal');
+  const wbCanvas = document.getElementById('davidCanvas');
+  const wbCtx = wbCanvas.getContext('2d');
+  let wbDrawing = false;
+  let wbColour = '#0f172a';
+  let wbSize = 4;
+  let wbErasing = false;
+  let wbInit = false;
+
+  function resizeWhiteboard() {
+    const rect = wbCanvas.parentElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = window.devicePixelRatio || 1;
+    const snap = wbInit ? wbCanvas.toDataURL() : null;
+    wbCanvas.width = Math.round(rect.width * dpr);
+    wbCanvas.height = Math.round(rect.height * dpr);
+    wbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wbCtx.lineCap = 'round';
+    wbCtx.lineJoin = 'round';
+    wbInit = true;
+    if (snap) {
+      const img = new Image();
+      img.onload = function() {
+        wbCtx.save();
+        wbCtx.globalCompositeOperation = 'source-over';
+        wbCtx.drawImage(img, 0, 0, rect.width, rect.height);
+        wbCtx.restore();
+      };
+      img.src = snap;
+    }
+  }
+  function toggleWhiteboard() {
+    const isNowHidden = wbModal.classList.toggle('hidden');
+    if (!isNowHidden) requestAnimationFrame(resizeWhiteboard);
+  }
+  function setPenColor(c) {
+    wbErasing = (c === '#ffffff');
+    wbColour = c;
+    wbSize = wbErasing ? 24 : 4;
+    wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+  }
+  function clearWhiteboard() {
+    const rect = wbCanvas.getBoundingClientRect();
+    wbCtx.save();
+    wbCtx.globalCompositeOperation = 'source-over';
+    wbCtx.clearRect(0, 0, rect.width, rect.height);
+    wbCtx.restore();
+  }
+  function wbCoords(e) {
+    const r = wbCanvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function setupCanvasEvents() {
+    wbCanvas.addEventListener('pointerdown', function(e) {
+      wbCanvas.setPointerCapture(e.pointerId);
+      wbDrawing = true;
+      wbCtx.globalCompositeOperation = wbErasing ? 'destination-out' : 'source-over';
+      wbCtx.strokeStyle = wbColour;
+      wbCtx.lineWidth = wbSize;
+      const p = wbCoords(e);
+      wbCtx.beginPath();
+      wbCtx.moveTo(p.x, p.y);
+    });
+    wbCanvas.addEventListener('pointermove', function(e) {
+      if (!wbDrawing) return;
+      const p = wbCoords(e);
+      wbCtx.lineTo(p.x, p.y);
+      wbCtx.stroke();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(ev) {
+      wbCanvas.addEventListener(ev, function() {
+        if (wbDrawing) { wbDrawing = false; wbCtx.closePath(); }
+      });
+    });
+    window.addEventListener('resize', function() {
+      if (!wbModal.classList.contains('hidden')) resizeWhiteboard();
+    });
+  }
+
+  /* ================= TEACHER DRAWER & KEYBOARD GUARD ================= */
+  function toggleTeacherDrawer() {
+    document.getElementById('teacherDrawer').classList.toggle('hidden');
+  }
+  function isAnyModalOpen() {
+    return !document.getElementById('vocabModal').classList.contains('hidden')
+        || !document.getElementById('whiteboardModal').classList.contains('hidden')
+        || !document.getElementById('teacherDrawer').classList.contains('hidden')
+        || isLabFs;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      closeVocabModal();
+      document.getElementById('whiteboardModal').classList.add('hidden');
+      document.getElementById('teacherDrawer').classList.add('hidden');
+      if (isLabFs) toggleLabFullscreen();
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === 'w') { toggleWhiteboard(); return; }
+    if (k === 't') { toggleTeacherDrawer(); return; }
+    if (k === 'm') { toggleMute(); return; }
+    if (isAnyModalOpen()) return;
+    if (e.key === 'ArrowRight') goStation(currentStation + 1);
+    if (e.key === 'ArrowLeft') goStation(currentStation - 1);
+  });
+
+  /* ================= INITIALISE ================= */
+  renderVocabGrid();
+  setupCanvasEvents();
+  setCycleStage(0);
+  updateSunEnergy();
+  selectModelPart(0);
+  renderQf();
+  goStation(0);
+</script>
+</body>
+</html>
