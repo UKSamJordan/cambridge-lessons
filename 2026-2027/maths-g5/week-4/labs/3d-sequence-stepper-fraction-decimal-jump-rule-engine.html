@@ -1,0 +1,4182 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Sequence Stepper, Fraction-Decimal Jump &amp; Rule Engine — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #f0f9ff 0%, #f8fafc 46%, #eef2ff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 22%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].lab-slider.amber-slider {
+      background: linear-gradient(90deg, #06b6d4 0%, #f59e0b 55%, #f97316 100%);
+    }
+    input[type="range"].lab-slider.cyan-slider {
+      background: linear-gradient(90deg, #0284c7 0%, #06b6d4 50%, #10b981 100%);
+    }
+    input[type="range"].lab-slider.violet-slider {
+      background: linear-gradient(90deg, #0ea5e9 0%, #6366f1 50%, #d946ef 100%);
+    }
+    input[type="range"].lab-slider.emerald-slider {
+      background: linear-gradient(90deg, #10b981 0%, #06b6d4 50%, #3b82f6 100%);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.cyan-slider::-webkit-slider-thumb {
+      border-color: #0284c7;
+    }
+    input[type="range"].lab-slider.violet-slider::-webkit-slider-thumb {
+      border-color: #7c3aed;
+    }
+    input[type="range"].lab-slider.emerald-slider::-webkit-slider-thumb {
+      border-color: #059669;
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.cyan-slider::-moz-range-thumb {
+      border-color: #0284c7;
+    }
+    input[type="range"].lab-slider.violet-slider::-moz-range-thumb {
+      border-color: #7c3aed;
+    }
+    input[type="range"].lab-slider.emerald-slider::-moz-range-thumb {
+      border-color: #059669;
+    }
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-gold {
+      animation: goldPulse 2.1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-amber-400/50 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-amber-700 text-sm">2.1</span>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Sequence Stepper, Fraction-Decimal Jump &amp; Rule Engine
+          </h1>
+          <p class="text-xs text-amber-300 font-medium">
+            Cambridge Stage 6 Maths (Unit 2.1 · 6Nc.01, 6Nc.03) · Week 4: Counting &amp; Sequences
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Reference Drawer & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnBridge" type="button" onclick="setMode('bridge')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow">
+            1. Zero Bridge
+          </button>
+          <button id="modeBtnHopper" type="button" onclick="setMode('hopper')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            2. Dec/Frac Hop
+          </button>
+          <button id="modeBtnTowers" type="button" onclick="setMode('towers')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            3. Rule Towers
+          </button>
+          <button id="modeBtnLinear" type="button" onclick="setMode('linear')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            4. Linear Spotter
+          </button>
+          <button id="modeBtnChallenge" type="button" onclick="setMode('challenge')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            5. Mastery (6)
+          </button>
+        </div>
+
+        <button id="refDrawerBtn" type="button" onclick="toggleRefDrawer()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 flex items-center gap-1" aria-expanded="false">
+          <span>📘</span>
+          <span>Reference</span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Quick Reference Drawer (Strictly hidden during Mastery Challenge!) -->
+    <div id="refDrawerPanel" class="hidden bg-slate-900/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-800/90 border border-amber-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-amber-300 text-sm">1. Zero-Crossing &amp; Negative Steps</div>
+          <p class="text-slate-200 leading-relaxed">
+            When counting across <strong>0</strong>, split the jump into <strong>two parts</strong>: jump to <strong>0</strong> first, then jump the leftover distance past <strong>0</strong>. Example: <strong>+3 − 5</strong> = (3 − 3 = 0) then (0 − 2 = <strong>−2</strong>). Zero is NEVER skipped or double-counted!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-cyan-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-cyan-300 text-sm">2. Decimal &amp; Fraction Bridges</div>
+          <p class="text-slate-200 leading-relaxed">
+            <strong>Ten tenths make 1 whole:</strong> 0.8 + 0.2 = <strong>1.0</strong> (NEVER 0.10!). With fractions, whenever the numerator reaches the denominator (like <strong>4/4 = 1 whole</strong>), click it into a complete whole pillar and carry the leftover fraction!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-fuchsia-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-fuchsia-300 text-sm">3. Position-to-Term Rules &amp; Linear Patterns</div>
+          <p class="text-slate-200 leading-relaxed">
+            A <strong>linear sequence</strong> has a <strong>constant step</strong> (straight ramp!). Its rule uses the times table of the step plus or minus a shift: <strong>Term = Position × Step ± Shift</strong>. NEVER just multiply the 1st term by 10 or 50!
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[490px] sm:min-h-[560px]">
+          <canvas id="labCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-20">
+            <div class="text-4xl mb-3">🌉</div>
+            <h2 class="text-xl font-bold mb-2 text-amber-300">3D Sequence Stage Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still explore the Zero-Crossing Bridge, Decimal &amp; Fraction Hopper, Position-to-Term Rule Engine, Linear Spotter, and 6-Question Mastery Challenge using the controls!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-amber-400/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  3D Zero-Crossing Bridge
+                </span>
+                <span id="hudObjPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 mono-num">
+                  6Nc.01
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                Start +3 · Step −5
+              </div>
+            </div>
+
+            <div id="hudSpecialBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/60 text-xs font-bold text-amber-200 shadow-lg">
+              ★ Zero-Crossing Split Active!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT CHALLENGE SPOILER-FREE STATUS BAR -->
+          <div id="hudChallengeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudChallRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Question 1 / 6
+              </span>
+              <span id="hudChallScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudChallTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudChallShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60">
+              3D
+            </button>
+            <button id="camBtnSide" type="button" onclick="setCameraView('side')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Side
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 hover:text-cyan-200 border border-cyan-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: STAGE METRICS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Watch the marble split its jump cleanly at the Golden Zero Arch!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-amber-400/40 text-xs font-bold text-amber-300 mono-num">
+                Current: +3
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Card Stage Readout -->
+            <div class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-2 py-1">
+                <div id="subLbl1" class="text-[10px] font-bold uppercase text-amber-300">Start Term</div>
+                <div id="subVal1" class="text-sm sm:text-base font-extrabold text-white">+3</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLbl2" class="text-[10px] font-bold uppercase text-emerald-300">Constant Step</div>
+                <div id="subVal2" class="text-sm sm:text-base font-extrabold text-white">−5</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLbl3" class="text-[10px] font-bold uppercase text-cyan-300">Current Position</div>
+                <div id="subVal3" class="text-sm sm:text-base font-extrabold text-cyan-200">+3</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span id="legDot1" class="w-3.5 h-3.5 rounded bg-sky-400 inline-block shadow-sm"></span> <span id="legTxt1">Negative Bridge (−20 to −1)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot2" class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legTxt2">Golden Zero Arch (0)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot3" class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legTxt3">Positive Bridge (+1 to +20)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot4" class="w-3.5 h-3.5 rounded bg-fuchsia-500 inline-block shadow-sm"></span> <span id="legTxt4">2-Part Zero-Crossing Arc</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANELS -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: ZERO-CROSSING NEGATIVE STEP BRIDGE (6Nc.01) ================= -->
+        <section id="panelBridge" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Zero-Crossing Negative Step Bridge</h2>
+              <p class="text-xs text-slate-500">Arc cleanly across the Golden Zero Arch (−20 to +20) in two parts — never skip zero!</p>
+            </div>
+            <span id="brCurrentPill" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-sm mono-num">
+              At +3
+            </span>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Zero-Crossing Presets
+            </div>
+            <div id="brPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Start Slider & Constant Step Grid -->
+          <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="brStartSlider" class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  Start Number (−10 to +12)
+                </label>
+                <span id="brStartBadge" class="text-base font-display font-bold text-amber-700 mono-num">+3</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeBridgeStart(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Decrease start number">−</button>
+                <input id="brStartSlider" type="range" min="-10" max="12" value="3" oninput="onBridgeStartSlide(this.value)" class="w-full lab-slider amber-slider" />
+                <button type="button" onclick="nudgeBridgeStart(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Increase start number">+</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Constant Step (±2 to ±6)</span>
+                <span id="brStepBadge" class="text-xs font-extrabold text-indigo-700 mono-num">Step: −5</span>
+              </div>
+              <div id="brStepGrid" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="brBackBtn" type="button" onclick="stepBridge(-1)" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-white hover:bg-slate-100 text-slate-800 border-2 border-slate-300 shadow-sm">
+                ◀ Step Back
+              </button>
+              <button id="brFwdBtn" type="button" onclick="stepBridge(1)" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow-sm">
+                Step Forward ▶
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="brPlayBtn" type="button" onclick="toggleBridgePlay()" class="tactile-btn pulse-gold col-span-2 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-display font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20">
+                ▶ Play Sequence
+              </button>
+              <button type="button" onclick="resetBridge()" class="tactile-btn py-2.5 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-xs sm:text-sm shadow">
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Two-Part Zero-Crossing Split Card -->
+          <div id="brZeroSplitCard" class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Sequence Trail &amp; Zero-Crossing Split</span>
+              <span id="brSplitBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40">Ready to jump!</span>
+            </div>
+            <div id="brTrailPills" class="flex flex-wrap gap-1.5"></div>
+            <div id="brSplitDetail" class="rounded-xl bg-slate-800/90 border border-amber-400/35 p-2.5 text-xs font-semibold text-amber-100 leading-relaxed">
+              Press <strong>Step Forward</strong> or <strong>Play Sequence</strong> to watch the marble arc cleanly to <strong>0</strong> first and then beyond!
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretBridgeText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretBridgeText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: DECIMAL & FRACTION STEPPING-STONE HOPPER (6Nc.01) ================= -->
+        <section id="panelHopper" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Decimal &amp; Fraction Hopper</h2>
+              <p class="text-xs text-slate-500">Bridge cleanly over wholes (0.8 ➔ 1.0) &amp; click fraction cylinders into whole pillars!</p>
+            </div>
+            <span id="hopCurrentPill" class="px-3 py-1 rounded-xl bg-cyan-100 text-cyan-900 border border-cyan-300 font-display font-bold text-sm mono-num">
+              0.4
+            </span>
+          </div>
+
+          <!-- Sub-Mode Toggle: Decimal vs Fraction/Mixed-Number -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+            <button id="hopSubDecBtn" type="button" onclick="setHopperSubMode('decimal')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow">
+              Decimal Mode
+            </button>
+            <button id="hopSubFracBtn" type="button" onclick="setHopperSubMode('fraction')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white">
+              Fraction / Mixed Mode
+            </button>
+          </div>
+
+          <!-- Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Choose a Stepping-Stone Sequence
+            </div>
+            <div id="hopPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Step & Start Controls -->
+          <div class="rounded-2xl bg-cyan-50/80 border border-cyan-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-900">Constant Step Size</span>
+                <span id="hopStepBadge" class="text-xs font-extrabold text-cyan-800 mono-num">+0.2</span>
+              </div>
+              <div id="hopStepGrid" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Start Value</span>
+                <span id="hopStartBadge" class="text-xs font-extrabold text-indigo-700 mono-num">0.4</span>
+              </div>
+              <div id="hopStartGrid" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Hop Actions -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="hopBackBtn" type="button" onclick="stepHopper(-1)" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-white hover:bg-slate-100 text-slate-800 border-2 border-slate-300">
+                ◀ Hop Back
+              </button>
+              <button id="hopFwdBtn" type="button" onclick="stepHopper(1)" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs bg-cyan-600 hover:bg-cyan-700 text-white border-2 border-cyan-800">
+                Hop Forward ▶
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="hopPlayBtn" type="button" onclick="toggleHopperPlay()" class="tactile-btn pulse-gold col-span-2 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-500 to-emerald-500 hover:from-cyan-500 hover:to-emerald-400 text-white font-display font-bold text-xs sm:text-sm shadow-lg">
+                ▶ Play 7-Stone Hop
+              </button>
+              <button type="button" onclick="resetHopper()" class="tactile-btn py-2.5 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-xs sm:text-sm shadow">
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Whole-Number Bridge & Sequence Strip -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Stepping-Stone Sequence</span>
+              <span id="hopBridgeTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/25 text-amber-200 border border-amber-400/40">Whole Bridge Spotlight</span>
+            </div>
+            <div id="hopTrailPills" class="flex flex-wrap gap-1.5"></div>
+            <div id="hopBridgeDetail" class="rounded-xl bg-amber-500/15 border border-amber-400/40 p-2.5 text-xs font-semibold text-amber-100 leading-relaxed">
+              Watch how tenths click into a solid golden whole pillar!
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-sky-50 border border-cyan-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-cyan-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretHopperText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-cyan-100 border border-cyan-300 text-[11px] font-bold text-cyan-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretHopperText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: POSITION-TO-TERM BLOCK-TOWER ENGINE (6Nc.03) ================= -->
+        <section id="panelTowers" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Position-to-Term Block-Tower Engine</h2>
+              <p class="text-xs text-slate-500">Build blue times-table bases + amber shift caps, then teleport to Position 10, 20, 50 or 100!</p>
+            </div>
+            <span id="twRulePill" class="px-3 py-1 rounded-xl bg-violet-100 text-violet-900 border border-violet-300 font-display font-bold text-xs mono-num">
+              ×4 + 3
+            </span>
+          </div>
+
+          <!-- Quick Rule Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Quick Position-to-Term Rule Presets
+            </div>
+            <div id="twPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Sliders: Step (2-9) & Shift (-5 to +6) -->
+          <div class="rounded-2xl bg-violet-50/80 border border-violet-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="twStepSlider" class="text-xs font-extrabold uppercase tracking-wider text-blue-900">
+                  Times-Table Step (2 to 9)
+                </label>
+                <span id="twStepBadge" class="text-base font-display font-bold text-blue-700 mono-num">× 4</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeTowerStep(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-blue-100 border-2 border-blue-300 font-display font-bold text-base text-slate-800" aria-label="Decrease step">−</button>
+                <input id="twStepSlider" type="range" min="2" max="9" value="4" oninput="onTowerStepSlide(this.value)" class="w-full lab-slider cyan-slider" />
+                <button type="button" onclick="nudgeTowerStep(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-blue-100 border-2 border-blue-300 font-display font-bold text-base text-slate-800" aria-label="Increase step">+</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="twShiftSlider" class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  Shift Cap Blocks (−5 to +6)
+                </label>
+                <span id="twShiftBadge" class="text-base font-display font-bold text-amber-700 mono-num">+ 3</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeTowerShift(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Decrease shift">−</button>
+                <input id="twShiftSlider" type="range" min="-5" max="6" value="3" oninput="onTowerShiftSlide(this.value)" class="w-full lab-slider amber-slider" />
+                <button type="button" onclick="nudgeTowerShift(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Increase shift">+</button>
+              </div>
+            </div>
+
+            <!-- Instant Teleport Predictor -->
+            <div class="space-y-1.5 pt-1">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-violet-900">
+                ⚡ Instant Teleport Predictor (Jump Straight Ahead!)
+              </div>
+              <div id="twTeleportGrid" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Word-Rule & Position-to-Term Readout Box (ZERO algebra letter n!) -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-300">Exact Word Rule (No Algebra Letters!)</span>
+              <span id="twNotTrapTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/25 text-rose-200 border border-rose-400/40">NOT 10 × 1st Term!</span>
+            </div>
+            <div id="twWordRuleLine" class="text-sm sm:text-base font-display font-bold text-amber-300">
+              Term = Position × 4 + 3
+            </div>
+            <div id="twMiniTable" class="grid grid-cols-6 gap-1 text-center text-[11px]"></div>
+            <div id="twTeleportBox" class="rounded-xl bg-violet-500/20 border border-violet-400/50 p-2.5 text-xs font-bold text-violet-100">
+              ⚡ Position 20 ➔ 20 × 4 + 3 = 83
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretTowersText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-violet-100 border border-violet-300 text-[11px] font-bold text-violet-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretTowersText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 4: LINEAR VS NON-LINEAR PATTERN SPOTTER ================= -->
+        <section id="panelLinear" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Linear vs Non-Linear Pattern Spotter</h2>
+              <p class="text-xs text-slate-500">Compare straight constant-step staircases against curved changing-step staircases in 3D!</p>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs">
+              Straight vs Curved
+            </span>
+          </div>
+
+          <!-- Comparison Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Choose a Side-by-Side 3D Staircase Comparison
+            </div>
+            <div id="linPresetWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <!-- Interactive Visual Tests -->
+          <div class="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-3.5 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="linDiffBtn" type="button" onclick="toggleLinearDiffs()" class="tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-emerald-600 text-white shadow border-2 border-emerald-800">
+                Step Bridges: ON
+              </button>
+              <button id="linLaserBtn" type="button" onclick="toggleLinearLaser()" class="tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-amber-500 text-slate-950 shadow border-2 border-amber-700">
+                Straight Laser: ON
+              </button>
+            </div>
+            <button id="linRollBtn" type="button" onclick="launchLinearMarbles()" class="tactile-btn pulse-gold w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-fuchsia-500 hover:from-emerald-400 hover:to-fuchsia-400 text-white font-display font-bold text-sm shadow-lg">
+              🏁 Roll Test Marbles Along Both Ramps!
+            </button>
+          </div>
+
+          <!-- Side-by-Side Terms & Differences Table -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="linLeftTitle" class="text-[11px] font-extrabold uppercase text-emerald-300">LEFT: LINEAR (Straight Ramp)</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[10px] font-extrabold">Constant Step</span>
+              </div>
+              <div id="linLeftTerms" class="text-xs font-bold text-white"></div>
+              <div id="linLeftDiffs" class="text-[11px] font-bold text-emerald-300"></div>
+            </div>
+
+            <div class="rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="linRightTitle" class="text-[11px] font-extrabold uppercase text-fuchsia-300">RIGHT: NON-LINEAR (Curved Ramp)</span>
+                <span class="px-2 py-0.5 rounded bg-fuchsia-400 text-slate-950 text-[10px] font-extrabold">Changing Steps</span>
+              </div>
+              <div id="linRightTerms" class="text-xs font-bold text-white"></div>
+              <div id="linRightDiffs" class="text-[11px] font-bold text-fuchsia-300"></div>
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretLinearText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-[11px] font-bold text-emerald-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretLinearText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 5: GUIDED 6-QUESTION 3D MASTERY CHALLENGE ================= -->
+        <section id="panelChallenge" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">6-Question 3D Mastery Challenge</h2>
+              <p class="text-xs text-slate-500">Prove mastery of zero-crossing, decimal &amp; fraction jumps, word rules &amp; term prediction!</p>
+            </div>
+            <div class="flex items-center gap-1.5 mono-num">
+              <span id="challScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">0 / 6</span>
+              <span id="challStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">🔥 0</span>
+              <button type="button" onclick="startChallenge(true)" class="tactile-btn px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold" title="Restart Challenge">↺</button>
+            </div>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="challDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question Card -->
+          <div id="challQuestionBox" class="space-y-3.5">
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="challRoundLabel" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 text-[11px] font-extrabold uppercase">
+                  Question 1 of 6
+                </span>
+                <div class="flex items-center gap-2">
+                  <span id="challSkillTag" class="text-[11px] font-bold text-amber-300">
+                    Zero-Crossing
+                  </span>
+                  <button type="button" onclick="speakChallengePrompt()" class="tactile-btn px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px]" aria-label="Read question aloud">🔊</button>
+                </div>
+              </div>
+              <h3 id="challPrompt" class="text-base sm:text-lg font-display font-bold leading-snug text-white">
+                Loading challenge...
+              </h3>
+              <p id="challSubPrompt" class="text-xs text-slate-300"></p>
+            </div>
+
+            <!-- Multiple Choice Buttons (Locked after selection) -->
+            <div id="challChoices" class="grid grid-cols-2 gap-2.5"></div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="challHintBtn" type="button" onclick="toggleChallengeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint
+              </button>
+              <span class="text-[11px] font-bold text-slate-500">
+                🔒 Readouts, Explorer &amp; Reference locked
+              </span>
+            </div>
+
+            <div id="challHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Question -->
+            <div id="challFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="challFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="challFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="challNextBtn" type="button" onclick="nextChallengeRound()" class="tactile-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Question ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mastery Celebration Summary Card -->
+          <div id="challSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-amber-400/50 text-center space-y-3">
+            <div id="challTrophyIcon" class="text-5xl">🏆</div>
+            <h3 id="challSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Mastery Challenge Complete!</h3>
+            <p id="challSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="challSkillBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2 flex-wrap">
+              <button type="button" onclick="startChallenge(true)" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button type="button" onclick="setMode('bridge')" class="tactile-btn px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-display font-bold text-sm">
+                Back to 3D Lab
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 class="font-display font-bold text-base sm:text-lg">Counting, Sequences &amp; Rule Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+            Explore Models
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Concepts
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Misconception Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE MODELS -->
+      <div id="expTabPanel1" class="p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl bg-amber-50/75 border border-amber-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Golden Zero Arch Jump</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Start at <strong>+3</strong> and count back in steps of <strong>−5</strong>. Watch the 3D marble split cleanly at <strong>0</strong>: −3 to 0, then −2 past 0 to land on <strong>−2</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchBridgeFromExplorer(3, -5)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              Jump +3 in Steps of −5 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-cyan-50/75 border border-cyan-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">The 0.8 ➔ 1.0 Whole Bridge</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Hop from <strong>0.4</strong> in steps of <strong>+0.2</strong>: watch 0.8 + 0.2 click straight into a solid golden <strong>1.0</strong> pillar (NEVER 0.10)!
+              </p>
+            </div>
+            <button type="button" onclick="launchHopperFromExplorer('decimal', 0.4, 0.2)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Hop 0.4 (+0.2) in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-violet-50/75 border border-violet-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Teleport to Position 50!</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Build <strong>Term = Position × 4 + 3</strong> with blue 4-times-table bases and amber +3 caps, then teleport straight to <strong>Position 50 = 203</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchTowersFromExplorer(4, 3, 50)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Build ×4 + 3 Towers ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Straight vs Curved Ramps</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Compare a linear <strong>+4</strong> staircase beside a non-linear <strong>+2, +3, +4, +5, +6</strong> staircase and roll test marbles to prove why only one ramp is straight!
+              </p>
+            </div>
+            <button type="button" onclick="launchLinearFromExplorer(0)" class="tactile-btn w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Compare 3D Ramps ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE CONCEPTS -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">1. Term-to-Term vs Position-to-Term</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                A <strong>term-to-term rule</strong> ("add 4 each time") steps one stone at a time. A <strong>position-to-term rule</strong> ("Position × 4 + 3") lets you teleport instantly to the 50th or 100th term without listing every step!
+              </p>
+            </div>
+            <button type="button" onclick="launchTowersFromExplorer(4, 3, 100)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Teleport to Position 100 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">2. Decimals vs Fraction Cylinders</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Decimals trade <strong>10 tenths</strong> for 1 whole (0.8 + 0.2 = 1.0). Fractions trade <strong>a full denominator of equal slices (like 4/4 or 5/5)</strong> for 1 whole (like 4/4 = 1 whole, so 1/4 + 3/4 = 1, then 1 3/4, then 2 1/2)!
+              </p>
+            </div>
+            <button type="button" onclick="launchHopperFromExplorer('fraction', 1, 3, 4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Fill +3/4 Cylinders in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">3. Linear vs Non-Linear Sequences</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Check the differences between neighbouring terms! If EVERY gap is identical (e.g. +5, +5, +5), the sequence is <strong>linear</strong> (straight ramp). If the gaps change (+3, +5, +7, +9), it is <strong>non-linear</strong> (curved ramp)!
+              </p>
+            </div>
+            <button type="button" onclick="launchLinearFromExplorer(1)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Compare Linear vs Growing-Step Curve ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MISCONCEPTION BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: Skipping or Double-Counting Zero</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Counting back 4 from <strong>+2</strong> does NOT land on −3 or −1! Jump <strong>2 to reach 0</strong>, then <strong>2 more past 0</strong> to land cleanly on <strong>−2</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchBridgeFromExplorer(2, -4)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Prove +2 − 4 = −2 on 3D Bridge
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[10px] font-extrabold uppercase">Trap 2: Writing 0.8 + 0.2 = 0.10</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>0.10 is the same as 0.1 (one tenth) — SMALLER than 0.8!</strong> Eight tenths plus two tenths equals <strong>ten tenths = 1.0 (one whole)</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchHopperFromExplorer('decimal', 0.4, 0.2)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">
+              Prove 0.8 + 0.2 = 1.0 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase">Trap 3: The "10 × 1st Term" Trap</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                For <strong>7, 11, 15, 19...</strong> (Position × 4 + 3), the 10th term is NEVER 10 × 7 = 70! The shift (+3) is added ONLY ONCE: <strong>10 × 4 + 3 = 43</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchTowersFromExplorer(4, 3, 10)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Prove 10th Term = 43 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Trap 4: Thinking Any Pattern Is Linear</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                A sequence like <strong>2, 4, 7, 11, 16, 22</strong> has a clear rule (+2, +3, +4, +5, +6), yet it is <strong>NON-LINEAR</strong> because the step keeps growing instead of staying constant!
+              </p>
+            </div>
+            <button type="button" onclick="launchLinearFromExplorer(0)" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              See Curved Non-Linear Ramp
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, PRESETS & APPLICATION STATE
+    // =========================================================================
+    var BRIDGE_MIN = -20;
+    var BRIDGE_MAX = 20;
+    var BRIDGE_PRESETS = [
+      { start: 3,   step: -5, label: '+3, Step −5' },
+      { start: 7,   step: -4, label: '+7, Step −4' },
+      { start: 2,   step: -4, label: '+2, Step −4' },
+      { start: -9,  step: 4,  label: '−9, Step +4' },
+      { start: 6,   step: -6, label: '+6, Step −6' },
+      { start: -11, step: 5,  label: '−11, Step +5' }
+    ];
+    var BRIDGE_STEPS = [-6, -5, -4, -3, -2, 2, 3, 4, 5, 6];
+
+    var DEC_PRESETS = [
+      { start: 0.4,  step: 0.2,  label: '0.4, +0.2 (0.8➔1.0)' },
+      { start: 0.25, step: 0.25, label: '0.25, +0.25' },
+      { start: 0.2,  step: 0.4,  label: '0.2, +0.4' },
+      { start: 1.8,  step: -0.3, label: '1.8, −0.3' }
+    ];
+    var DEC_STEPS = [0.2, 0.25, 0.4, -0.3];
+    var DEC_STARTS = [0.2, 0.25, 0.4, 0.6, 1.2, 1.5, 1.8];
+
+    // Fractions stored as exact integer { num, den }
+    var FRAC_PRESETS = [
+      { startN: 1, stepN: 1,  den: 4, label: '1/4, +1/4' },
+      { startN: 1, stepN: 3,  den: 4, label: '1/4, +3/4' },
+      { startN: 1, stepN: 2,  den: 5, label: '1/5, +2/5' },
+      { startN: 6, stepN: -1, den: 3, label: '2, −1/3' }
+    ];
+    var FRAC_STEPS = [
+      { stepN: 1,  den: 4, label: '+1/4' },
+      { stepN: 3,  den: 4, label: '+3/4' },
+      { stepN: 2,  den: 5, label: '+2/5' },
+      { stepN: -1, den: 3, label: '−1/3' }
+    ];
+
+    var TOWER_PRESETS = [
+      { step: 4, shift: 3,  label: '×4 + 3' },
+      { step: 5, shift: -2, label: '×5 − 2' },
+      { step: 3, shift: 4,  label: '×3 + 4' },
+      { step: 6, shift: -5, label: '×6 − 5' },
+      { step: 7, shift: 0,  label: '×7 (Pure)' }
+    ];
+    var TELEPORT_POSITIONS = [10, 20, 50, 100];
+
+    var LINEAR_PAIRS = [
+      {
+        label: 'Linear (+4) vs Growing Steps (+2,+3,+4,+5,+6)',
+        leftName: 'Linear (+4 Constant)',
+        leftTerms: [3, 7, 11, 15, 19, 23],
+        rightName: 'Non-Linear (Growing Steps)',
+        rightTerms: [2, 4, 7, 11, 16, 22],
+        secret: 'Look at the two 3D ramps! On the LEFT, every tower rises by +4, so the emerald ramp is laser-straight. On the RIGHT, the step grows (+2, +3, +4, +5, +6), forcing the fuchsia ramp to curve sharply upward above the straight reference laser!'
+      },
+      {
+        label: 'Linear (+5) vs Growing Steps (+3,+5,+7,+9,+11)',
+        leftName: 'Linear (+5 Constant)',
+        leftTerms: [2, 7, 12, 17, 22, 27],
+        rightName: 'Non-Linear (Growing Steps)',
+        rightTerms: [2, 5, 10, 17, 26, 37],
+        secret: 'Look at the two 3D ramps! On the LEFT, every step adds +5, forming a laser-straight ramp. On the RIGHT, the differences grow by consecutive odd steps (+3, +5, +7, +9, +11), so the ramp bends into a curve and is NON-LINEAR!'
+      },
+      {
+        label: 'Linear (+3) vs Doubling (1, 2, 4, 8, 16, 32)',
+        leftName: 'Linear (+3 Constant)',
+        leftTerms: [1, 4, 7, 10, 13, 16],
+        rightName: 'Non-Linear (Doubling ×2)',
+        rightTerms: [1, 2, 4, 8, 16, 32],
+        secret: 'Multiplying by 2 each time creates differences of +1, +2, +4, +8, +16! Watch how the doubling staircase rockets skyward in a steep curve — ONLY constant addition or subtraction makes a linear sequence!'
+      },
+      {
+        label: 'Linear (−3 Descending) vs Shrinking Steps (−6,−5,−4,−3,−2)',
+        leftName: 'Linear (−3 Constant)',
+        leftTerms: [18, 15, 12, 9, 6, 3],
+        rightName: 'Non-Linear (Shrinking Steps)',
+        rightTerms: [24, 18, 13, 9, 6, 4],
+        secret: 'A linear sequence can go DOWN too! Subtracting 3 every step (18, 15, 12, 9, 6, 3) still forms a laser-straight ramp, whereas shrinking downward steps (−6, −5, −4, −3, −2) bend into a curve and are NON-LINEAR!'
+      }
+    ];
+
+    var state = {
+      mode: 'bridge', // 'bridge' | 'hopper' | 'towers' | 'linear' | 'challenge'
+      challengeActive: false,
+      challengeCompleted: false,
+      challInProgress: false,
+      isMuted: false,
+      refDrawerOpen: false,
+      explorerTab: 1,
+
+      // Mode 1: Zero-Crossing Negative Step Bridge
+      brStart: 3,
+      brStep: -5,
+      brTrail: [3],
+      brPlaying: false,
+      brPlayTimer: 0,
+      brJumpAnim: { active: false, fromVal: 3, toVal: 3, progress: 1 },
+
+      // Mode 2: Decimal & Fraction Stepping-Stone Hopper
+      hopSubMode: 'decimal', // 'decimal' | 'fraction'
+      hopDecStart: 0.4,
+      hopDecStep: 0.2,
+      hopFracStartN: 1,
+      hopFracStepN: 3,
+      hopFracDen: 4,
+      hopStepIdx: 0, // 0..6 (7 stepping stones)
+      hopPlaying: false,
+      hopPlayTimer: 0,
+      hopAnim: { active: false, fromIdx: 0, toIdx: 0, progress: 1 },
+
+      // Mode 3: Position-to-Term Block-Tower Engine
+      twStep: 4,
+      twShift: 3,
+      twTeleportPos: 20,
+      twPulseTime: 0,
+
+      // Mode 4: Linear vs Non-Linear Pattern Spotter
+      linPairIdx: 0,
+      linShowDiffs: true,
+      linShowLaser: true,
+      linRollActive: false,
+      linRollT: 0,
+
+      // Mode 5: Guided 6-Question 3D Mastery Challenge
+      challRoundIdx: 0,
+      challScore: 0,
+      challStreak: 0,
+      challAnswered: false,
+      challChosenIdx: -1,
+      challHintOpen: false,
+      challStartTime: 0,
+      challElapsedSec: 0,
+      challBaseElapsedSec: 0,
+      challResults: [],
+      challTimerInterval: null
+    };
+
+    // =========================================================================
+    // 2. PURE MATHS & FORMATTING HELPERS
+    // =========================================================================
+    function gcd(a, b) {
+      var x = Math.abs(Math.round(a));
+      var y = Math.abs(Math.round(b));
+      while (y !== 0) {
+        var t = y;
+        y = x % y;
+        x = t;
+      }
+      return x || 1;
+    }
+
+    function fmtSigned(n) {
+      if (n > 0) return '+' + n;
+      if (n < 0) return '−' + Math.abs(n);
+      return '0';
+    }
+
+    function fmtPlainNum(n) {
+      if (n < 0) return '−' + Math.abs(n);
+      return String(n);
+    }
+
+    function roundDec(val) {
+      return Math.round(val * 1000) / 1000;
+    }
+
+    function fmtDec(val, step) {
+      var r = roundDec(val);
+      if (Math.abs(r) < 0.0005) r = 0;
+      var neg = r < 0;
+      var absV = Math.abs(r);
+      var needsTwo = (Math.abs(Math.round(absV * 100) % 10) > 0) || (step !== undefined && Math.abs(step * 100) % 10 !== 0 && Math.abs(absV - Math.round(absV)) > 0.001);
+      var str;
+      if (needsTwo) {
+        str = absV.toFixed(2).replace(/0$/, '');
+        if (str.indexOf('.') === -1) str += '.0';
+      } else {
+        str = absV.toFixed(1);
+      }
+      return (neg ? '−' : '') + str;
+    }
+
+    function fmtDecStep(s) {
+      var sign = s >= 0 ? '+' : '−';
+      var absS = Math.abs(s);
+      return sign + (Math.round(absS * 100) % 10 !== 0 ? absS.toFixed(2) : absS.toFixed(1));
+    }
+
+    function fmtFraction(num, den) {
+      if (num === 0) return '0';
+      var neg = num < 0;
+      var absN = Math.abs(num);
+      var wholes = Math.floor(absN / den);
+      var rem = absN % den;
+      var prefix = neg ? '−' : '';
+      if (rem === 0) return prefix + String(wholes);
+      var g = gcd(rem, den);
+      var sRem = rem / g;
+      var sDen = den / g;
+      if (wholes === 0) return prefix + sRem + '/' + sDen;
+      return prefix + wholes + ' ' + sRem + '/' + sDen;
+    }
+
+    function fmtFracStep(stepN, den) {
+      var sign = stepN >= 0 ? '+' : '−';
+      return sign + Math.abs(stepN) + '/' + den;
+    }
+
+    function fmtWordRule(step, shift) {
+      if (shift > 0) return 'Term = Position × ' + step + ' + ' + shift;
+      if (shift < 0) return 'Term = Position × ' + step + ' − ' + Math.abs(shift);
+      return 'Term = Position × ' + step;
+    }
+
+    function fmtShortRule(step, shift) {
+      if (shift > 0) return '×' + step + ' + ' + shift;
+      if (shift < 0) return '×' + step + ' − ' + Math.abs(shift);
+      return '×' + step;
+    }
+
+    function getHopperSequence() {
+      var items = [];
+      if (state.hopSubMode === 'decimal') {
+        for (var i = 0; i < 7; i++) {
+          var v = roundDec(state.hopDecStart + i * state.hopDecStep);
+          items.push({
+            idx: i,
+            value: v,
+            label: fmtDec(v, state.hopDecStep),
+            isWhole: Math.abs(v - Math.round(v)) < 0.001
+          });
+        }
+      } else {
+        for (var j = 0; j < 7; j++) {
+          var n = state.hopFracStartN + j * state.hopFracStepN;
+          var d = state.hopFracDen;
+          items.push({
+            idx: j,
+            num: n,
+            den: d,
+            value: n / d,
+            label: fmtFraction(n, d),
+            isWhole: (n % d === 0)
+          });
+        }
+      }
+      return items;
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API OFFLINE SOUND EFFECTS & SPEECH SYNTHESIS
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { audioCtx = new AC(); } catch (ignore) {}
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (ignore) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.1, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (ignore) {}
+    }
+
+    function playClick() {
+      playTone(540, 0.06, 'triangle', 0.075, 0);
+    }
+
+    function playStepChime() {
+      playTone(460, 0.09, 'triangle', 0.09, 0);
+      playTone(660, 0.14, 'sine', 0.095, 0.055);
+    }
+
+    function playZeroCrossSfx() {
+      playTone(523.25, 0.11, 'triangle', 0.11, 0);
+      playTone(783.99, 0.14, 'sine', 0.12, 0.08);
+      playTone(1046.5, 0.22, 'sine', 0.12, 0.16);
+    }
+
+    function playTeleportSfx() {
+      playTone(330, 0.09, 'sine', 0.09, 0);
+      playTone(554.37, 0.11, 'triangle', 0.1, 0.06);
+      playTone(880, 0.22, 'sine', 0.11, 0.12);
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.15, 'triangle', 0.13, 0);
+      playTone(659.25, 0.15, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.15, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    function cancelSpeech() {
+      if (typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (ignore) {}
+      }
+    }
+
+    function speakText(txt) {
+      if (state.isMuted || typeof window.speechSynthesis === 'undefined') return;
+      cancelSpeech();
+      try {
+        var u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'en-GB';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (ignore) {}
+    }
+
+    window.speakTextById = function (id) {
+      var el = document.getElementById(id);
+      if (el && el.textContent) speakText(el.textContent);
+    };
+
+    window.speakChallengePrompt = function () {
+      var p = document.getElementById('challPrompt');
+      var s = document.getElementById('challSubPrompt');
+      if (p) speakText(p.textContent + '. ' + (s ? s.textContent : ''));
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      if (state.isMuted) cancelSpeech();
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? 'Muted' : 'SFX On';
+      document.getElementById('muteBtn').setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 4. THREE.JS 3D ENGINE, CLEAN DISPOSAL & SAFE PLAQUES (WITH maxWidth!)
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+    var clockTime = 0;
+
+    // 4 Top-Level 3D Chamber Groups
+    var bridgeGroup = null;
+    var bridgeDynamicGroup = null;
+    var bridgeMarble = null;
+    var bridgeMarbleHalo = null;
+    var bridgeZeroArch = null;
+
+    var hopperGroup = null;
+    var hopperDynamicGroup = null;
+    var hopperCrystal = null;
+    var hopperStoneX = [];
+
+    var towersGroup = null;
+    var towersDynamicGroup = null;
+    var towersHoloRings = [];
+
+    var linearGroup = null;
+    var linearDynamicGroup = null;
+    var linLeftMarble = null;
+    var linRightMarble = null;
+    var linLeftPoints = [];
+    var linRightPoints = [];
+
+    var celebrationGroup = null;
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual pointer orbit (with pointercancel & lostpointercapture + syncFallbackOrbitFromCamera!)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.25,
+      phi: 1.08,
+      radius: 14.5,
+      target: null
+    };
+
+    function disposeGroupChildren(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        var child = grp.children[0];
+        grp.remove(child);
+        if (child.children && child.children.length > 0) {
+          disposeGroupChildren(child);
+        }
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var m = 0; m < child.material.length; m++) {
+              if (child.material[m].map) child.material[m].map.dispose();
+              child.material[m].dispose();
+            }
+          } else {
+            if (child.material.map) child.material.map.dispose();
+            child.material.dispose();
+          }
+        }
+      }
+    }
+
+    // MANDATORY QA HYGIENE: Every ctx.fillText call passes an explicit maxWidth!
+    function drawPlaqueCanvas(ctx, w, h, line1, line2, bgColor, borderColor, textColor, subColor) {
+      ctx.clearRect(0, 0, w, h);
+      var pad = 10;
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#fbbf24';
+      ctx.stroke();
+
+      var safeMaxW = w - 44;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (line2) {
+        var f1 = line1.length > 24 ? 26 : (line1.length > 16 ? 32 : 38);
+        ctx.font = 'bold ' + f1 + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h * 0.37, safeMaxW);
+
+        var f2 = line2.length > 28 ? 20 : 24;
+        ctx.font = 'bold ' + f2 + 'px Inter, sans-serif';
+        ctx.fillStyle = subColor || '#fde68a';
+        ctx.fillText(line2, w / 2, h * 0.72, safeMaxW);
+      } else {
+        var fSingle = line1.length > 24 ? 25 : (line1.length > 15 ? 32 : 40);
+        ctx.font = 'bold ' + fSingle + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h / 2 + 2, safeMaxW);
+      }
+    }
+
+    function createTextSprite(line1, bgColor, borderColor, textColor, scaleW, scaleH, line2, subColor) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = line2 ? 140 : 104;
+      var ctx = canvas.getContext('2d');
+      drawPlaqueCanvas(ctx, canvas.width, canvas.height, String(line1), line2 ? String(line2) : '', bgColor, borderColor, textColor, subColor);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 3.0, scaleH || (line2 ? 0.86 : 0.62), 1);
+      return sprite;
+    }
+
+    function createCircleBadgeSprite(numText, bgColor, borderColor, textColor, scaleSize) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 160, 160);
+
+      ctx.beginPath();
+      ctx.arc(80, 80, 68, 0, Math.PI * 2);
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = borderColor || '#fbbf24';
+      ctx.stroke();
+
+      var str = String(numText);
+      var fSize = str.length >= 4 ? 38 : (str.length === 3 ? 46 : (str.length === 2 ? 56 : 64));
+      ctx.font = 'bold ' + fSize + 'px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor || '#ffffff';
+      ctx.fillText(str, 80, 83, 114);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      var s = scaleSize || 0.72;
+      sprite.scale.set(s, s, 1);
+      return sprite;
+    }
+
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('labCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 200);
+        camera.position.set(0.6, 5.8, 13.8);
+        renderer.setSize(w, h, false);
+
+        // Starlight Studio Lighting
+        var hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x1e1b4b, 1.08);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(9, 16, 11);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var amberRim = new THREE.PointLight(0xf59e0b, 1.15, 36);
+        amberRim.position.set(-9, 6, 7);
+        scene.add(amberRim);
+
+        var cyanRim = new THREE.PointLight(0x38bdf8, 1.1, 36);
+        cyanRim.position.set(9, 5, 7);
+        scene.add(cyanRim);
+
+        var violetRim = new THREE.PointLight(0xa855f7, 0.85, 32);
+        violetRim.position.set(0, 7, -9);
+        scene.add(violetRim);
+
+        // Build all 4 3D Chambers + Celebration Layer
+        buildBridgeChamber();
+        buildHopperChamber();
+        buildTowersChamber();
+        buildLinearChamber();
+
+        celebrationGroup = new THREE.Group();
+        celebrationGroup.visible = false;
+        scene.add(celebrationGroup);
+
+        camTargetPos = new THREE.Vector3(0.6, 5.8, 13.8);
+        camTargetLook = new THREE.Vector3(0, 1.0, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 5.5;
+          orbitControls.maxDistance = 30;
+          orbitControls.maxPolarAngle = Math.PI * 0.48;
+          orbitControls.target.set(0, 1.0, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function releaseFallbackPointer(el) {
+      fallbackOrbit.active = false;
+      if (el && el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+        try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+      }
+      fallbackOrbit.pointerId = null;
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(0, 1.0, 0);
+      el.addEventListener('pointerdown', function (e) {
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.18, Math.min(1.46, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function () { releaseFallbackPointer(el); });
+      el.addEventListener('pointercancel', function () { releaseFallbackPointer(el); });
+      el.addEventListener('lostpointercapture', function () { releaseFallbackPointer(el); });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.radius = Math.max(5.5, Math.min(28, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      syncFallbackOrbitFromCamera();
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var dx = camera.position.x - fallbackOrbit.target.x;
+      var dy = camera.position.y - fallbackOrbit.target.y;
+      var dz = camera.position.z - fallbackOrbit.target.z;
+      var r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(5.5, Math.min(28, r));
+      fallbackOrbit.phi = Math.max(0.18, Math.min(1.48, Math.acos(Math.max(-1, Math.min(1, dy / r)))));
+      fallbackOrbit.theta = Math.atan2(dx, dz);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // =========================================================================
+    // 5. MODE 1 3D SCENE: ZERO-CROSSING NEGATIVE STEP BRIDGE (−20 TO +20)
+    // =========================================================================
+    function bridgeValToX(val) {
+      return val * 0.36;
+    }
+
+    function buildBridgeChamber() {
+      bridgeGroup = new THREE.Group();
+      scene.add(bridgeGroup);
+
+      // Main elevated viaduct bridge deck spanning -20 to +20 (-7.2 to +7.2)
+      var negDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(7.6, 0.36, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x0369a1, emissiveIntensity: 0.22, roughness: 0.5, metalness: 0.35 })
+      );
+      negDeck.position.set(-3.8, -0.18, 0);
+      negDeck.receiveShadow = true;
+      bridgeGroup.add(negDeck);
+
+      var posDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(7.6, 0.36, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x047857, emissiveIntensity: 0.22, roughness: 0.5, metalness: 0.35 })
+      );
+      posDeck.position.set(3.8, -0.18, 0);
+      posDeck.receiveShadow = true;
+      bridgeGroup.add(posDeck);
+
+      // Glowing side guardrails (negative icy cyan, positive warm emerald)
+      var railZ = [-0.92, 0.92];
+      for (var rz = 0; rz < railZ.length; rz++) {
+        var rNeg = new THREE.Mesh(
+          new THREE.BoxGeometry(7.5, 0.08, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+        );
+        rNeg.position.set(-3.8, 0.05, railZ[rz]);
+        bridgeGroup.add(rNeg);
+
+        var rPos = new THREE.Mesh(
+          new THREE.BoxGeometry(7.5, 0.08, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.65 })
+        );
+        rPos.position.set(3.8, 0.05, railZ[rz]);
+        bridgeGroup.add(rPos);
+      }
+
+      // Bridge support piers underneath
+      var pierXs = [-6.8, -3.4, 0, 3.4, 6.8];
+      for (var p = 0; p < pierXs.length; p++) {
+        var pier = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 2.2, 1.5),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.3 })
+        );
+        pier.position.set(pierXs[p], -1.45, 0);
+        bridgeGroup.add(pier);
+      }
+
+      // Radiant Golden Zero Arch (0) at x = 0!
+      var zeroGrp = new THREE.Group();
+      zeroGrp.position.set(0, 0.02, 0);
+
+      var zeroStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.08, 2.02),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.85, metalness: 0.6, roughness: 0.2 })
+      );
+      zeroGrp.add(zeroStrip);
+
+      bridgeZeroArch = new THREE.Mesh(
+        new THREE.TorusGeometry(1.45, 0.11, 16, 48, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.85, metalness: 0.7, roughness: 0.2 })
+      );
+      bridgeZeroArch.rotation.y = Math.PI / 2;
+      zeroGrp.add(bridgeZeroArch);
+
+      var zeroBadge = createCircleBadgeSprite('0', 'rgba(120, 53, 15, 0.98)', '#fef08a', '#fef9c3', 0.95);
+      zeroBadge.position.set(0, 2.15, 0);
+      zeroGrp.add(zeroBadge);
+
+      bridgeGroup.add(zeroGrp);
+
+      // Integer tick marks from -20 to +20
+      for (var v = BRIDGE_MIN; v <= BRIDGE_MAX; v++) {
+        var vx = bridgeValToX(v);
+        var isMajor = (v % 5 === 0);
+        var tickH = isMajor ? 0.09 : 0.05;
+        var tickD = isMajor ? 1.6 : 0.85;
+        var tCol = (v === 0) ? 0xfacc15 : (v < 0 ? 0x7dd3fc : 0x6ee7b7);
+        var tick = new THREE.Mesh(
+          new THREE.BoxGeometry(isMajor ? 0.07 : 0.035, tickH, tickD),
+          new THREE.MeshBasicMaterial({ color: tCol })
+        );
+        tick.position.set(vx, 0.02, 0);
+        bridgeGroup.add(tick);
+
+        if (isMajor && v !== 0) {
+          var lbl = createTextSprite(
+            fmtPlainNum(v),
+            v < 0 ? 'rgba(8, 51, 68, 0.92)' : 'rgba(6, 78, 59, 0.92)',
+            v < 0 ? '#38bdf8' : '#34d399',
+            '#f8fafc',
+            1.15,
+            0.42
+          );
+          lbl.position.set(vx, -0.58, 1.28);
+          bridgeGroup.add(lbl);
+        }
+      }
+
+      // Animated 3D Glowing Marble + Orbital Halo
+      bridgeMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.8, metalness: 0.3, roughness: 0.15 })
+      );
+      bridgeMarble.castShadow = true;
+      bridgeMarble.position.set(bridgeValToX(3), 0.36, 0);
+      bridgeGroup.add(bridgeMarble);
+
+      bridgeMarbleHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.045, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 })
+      );
+      bridgeMarbleHalo.rotation.x = Math.PI / 2;
+      bridgeMarble.add(bridgeMarbleHalo);
+
+      bridgeDynamicGroup = new THREE.Group();
+      bridgeGroup.add(bridgeDynamicGroup);
+    }
+
+    function addCurvedJumpArc(parentGrp, x1, x2, peakY, colHex, emHex, labelTxt, labelBg, labelBorder) {
+      var midX = (x1 + x2) / 2;
+      var curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(x1, 0.34, 0),
+        new THREE.Vector3(midX, peakY, 0),
+        new THREE.Vector3(x2, 0.34, 0)
+      );
+      var tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 24, 0.065, 10, false),
+        new THREE.MeshStandardMaterial({ color: colHex, emissive: emHex, emissiveIntensity: 0.72, roughness: 0.25 })
+      );
+      parentGrp.add(tube);
+
+      if (labelTxt) {
+        var spr = createTextSprite(labelTxt, labelBg, labelBorder, '#ffffff', 1.85, 0.48);
+        spr.position.set(midX, peakY + 0.42, 0.25);
+        parentGrp.add(spr);
+      }
+    }
+
+    function rebuildBridge3D(trail, isMysteryArcade, mysteryPromptLabel) {
+      if (!bridgeDynamicGroup || !bridgeMarble) return;
+      disposeGroupChildren(bridgeDynamicGroup);
+
+      // Trail beacons & jump arcs
+      for (var i = 0; i < trail.length; i++) {
+        var val = trail[i];
+        var tx = bridgeValToX(val);
+        var isLast = (i === trail.length - 1);
+
+        var pegCol = (val === 0) ? 0xfacc15 : (val < 0 ? 0x38bdf8 : 0x34d399);
+        var pegEm  = (val === 0) ? 0xd97706 : (val < 0 ? 0x0284c7 : 0x059669);
+        var peg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.17, isLast ? 0.42 : 0.28, 16),
+          new THREE.MeshStandardMaterial({ color: pegCol, emissive: pegEm, emissiveIntensity: 0.65 })
+        );
+        peg.position.set(tx, isLast ? 0.21 : 0.14, 0);
+        bridgeDynamicGroup.add(peg);
+
+        var badge = createCircleBadgeSprite(
+          fmtPlainNum(val),
+          val < 0 ? 'rgba(8, 51, 68, 0.96)' : (val > 0 ? 'rgba(6, 78, 59, 0.96)' : 'rgba(120, 53, 15, 0.98)'),
+          val === 0 ? '#fef08a' : (val < 0 ? '#38bdf8' : '#34d399'),
+          '#ffffff',
+          isLast ? 0.78 : 0.62
+        );
+        badge.position.set(tx, isLast ? 1.15 : 0.85, 0.45);
+        bridgeDynamicGroup.add(badge);
+
+        if (i > 0) {
+          var prevVal = trail[i - 1];
+          var px = bridgeValToX(prevVal);
+          var crossesZero = (prevVal > 0 && val < 0) || (prevVal < 0 && val > 0);
+          var stepDiff = val - prevVal;
+
+          if (crossesZero) {
+            // EXPLICIT TWO-PART JUMP TO 0 AND BEYOND!
+            var toZero = -prevVal;
+            var pastZero = val;
+            addCurvedJumpArc(
+              bridgeDynamicGroup,
+              px,
+              0,
+              2.15,
+              0xfbbf24,
+              0xd97706,
+              fmtSigned(toZero) + ' to 0',
+              'rgba(120, 53, 15, 0.96)',
+              '#fbbf24'
+            );
+            addCurvedJumpArc(
+              bridgeDynamicGroup,
+              0,
+              tx,
+              2.15,
+              0xe879f9,
+              0xa21caf,
+              fmtSigned(pastZero) + ' past 0',
+              'rgba(74, 4, 78, 0.96)',
+              '#e879f9'
+            );
+          } else {
+            addCurvedJumpArc(
+              bridgeDynamicGroup,
+              px,
+              tx,
+              1.65,
+              stepDiff >= 0 ? 0x34d399 : 0x38bdf8,
+              stepDiff >= 0 ? 0x059669 : 0x0284c7,
+              (i === trail.length - 1) ? fmtSigned(stepDiff) : '',
+              'rgba(15, 23, 42, 0.92)',
+              stepDiff >= 0 ? '#34d399' : '#38bdf8'
+            );
+          }
+        }
+      }
+
+      if (isMysteryArcade) {
+        var qPlaque = createTextSprite(
+          mysteryPromptLabel || 'Next Term Past 0 = ?',
+          'rgba(59, 7, 100, 0.96)',
+          '#e879f9',
+          '#fdf4ff',
+          4.2,
+          0.84
+        );
+        qPlaque.position.set(0, 3.35, 0);
+        bridgeDynamicGroup.add(qPlaque);
+      }
+
+      var curVal = trail[trail.length - 1];
+      if (!state.brJumpAnim.active) {
+        bridgeMarble.position.set(bridgeValToX(curVal), 0.36, 0);
+      }
+    }
+
+    // =========================================================================
+    // 6. MODE 2 3D SCENE: DECIMAL & FRACTION STEPPING-STONE HOPPER (6Nc.01)
+    // =========================================================================
+    function buildHopperChamber() {
+      hopperGroup = new THREE.Group();
+      hopperGroup.visible = false;
+      scene.add(hopperGroup);
+
+      // Serene glowing pond water floor
+      var pond = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.8, 9.2, 0.24, 48),
+        new THREE.MeshStandardMaterial({ color: 0x082f49, emissive: 0x0369a1, emissiveIntensity: 0.25, roughness: 0.22, metalness: 0.5 })
+      );
+      pond.position.set(0, -0.18, 0);
+      pond.receiveShadow = true;
+      hopperGroup.add(pond);
+
+      // Luminous stepping-stone walkway rail
+      var walkway = new THREE.Mesh(
+        new THREE.BoxGeometry(13.6, 0.08, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.35 })
+      );
+      walkway.position.set(0, -0.02, 0);
+      hopperGroup.add(walkway);
+
+      // Animated 3D Glowing Hopper Crystal
+      hopperCrystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85, metalness: 0.35, roughness: 0.15 })
+      );
+      hopperCrystal.castShadow = true;
+      hopperCrystal.position.set(-5.7, 1.4, 0);
+      hopperGroup.add(hopperCrystal);
+
+      hopperDynamicGroup = new THREE.Group();
+      hopperGroup.add(hopperDynamicGroup);
+    }
+
+    function createFractionCylinder(parentGrp, xPos, yBase, zPos, filledSlices, den, isCompleteWhole) {
+      var rad = 0.44;
+      var h = 0.72;
+
+      // Outer translucent glass cylinder casing
+      var casing = new THREE.Mesh(
+        new THREE.CylinderGeometry(rad + 0.03, rad + 0.03, h, 24, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: isCompleteWhole ? 0xfacc15 : 0xbae6fd,
+          transparent: true,
+          opacity: isCompleteWhole ? 0.35 : 0.22,
+          roughness: 0.15,
+          side: THREE.DoubleSide
+        })
+      );
+      casing.position.set(xPos, yBase + h / 2, zPos);
+      parentGrp.add(casing);
+
+      // Top & bottom rim rings
+      var rimCol = isCompleteWhole ? 0xfacc15 : 0x38bdf8;
+      for (var r = 0; r < 2; r++) {
+        var rim = new THREE.Mesh(
+          new THREE.TorusGeometry(rad + 0.03, 0.026, 8, 28),
+          new THREE.MeshStandardMaterial({ color: rimCol, emissive: isCompleteWhole ? 0xd97706 : 0x0284c7, emissiveIntensity: 0.6 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(xPos, yBase + (r === 0 ? 0.02 : h - 0.02), zPos);
+        parentGrp.add(rim);
+      }
+
+      if (isCompleteWhole) {
+        // Gleaming solid golden-emerald whole pillar!
+        var solid = new THREE.Mesh(
+          new THREE.CylinderGeometry(rad * 0.94, rad * 0.94, h * 0.92, 24),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.45, roughness: 0.22 })
+        );
+        solid.position.set(xPos, yBase + h / 2, zPos);
+        solid.castShadow = true;
+        parentGrp.add(solid);
+      } else if (filledSlices > 0) {
+        // Radial 3D pie-wedge slices inside cylinder!
+        var sliceAngle = (Math.PI * 2) / den;
+        var gap = 0.06;
+        for (var s = 0; s < filledSlices; s++) {
+          var a0 = s * sliceAngle + gap / 2;
+          var a1 = (s + 1) * sliceAngle - gap / 2;
+          var shape = new THREE.Shape();
+          shape.moveTo(0, 0);
+          shape.absarc(0, 0, rad * 0.9, a0, a1, false);
+          shape.lineTo(0, 0);
+
+          var extGeo = new THREE.ExtrudeGeometry(shape, { depth: h * 0.84, bevelEnabled: false });
+          extGeo.rotateX(-Math.PI / 2);
+          var sliceMat = new THREE.MeshStandardMaterial({
+            color: 0x22d3ee,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.6,
+            roughness: 0.25,
+            metalness: 0.2
+          });
+          var sliceMesh = new THREE.Mesh(extGeo, sliceMat);
+          sliceMesh.position.set(xPos, yBase + 0.06, zPos);
+          parentGrp.add(sliceMesh);
+        }
+      }
+    }
+
+    function createDecimalPillar(parentGrp, xPos, val, isActiveStone) {
+      var clamped = Math.max(0, val);
+      var wholes = Math.floor(clamped + 0.0001);
+      var frac = Math.max(0, roundDec(clamped - wholes));
+      var unitH = 1.05;
+      var curY = 0.14;
+
+      // Solid Golden Whole Pillars for each 1.0
+      for (var w = 0; w < wholes; w++) {
+        var wholeCol = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 0.44, unitH * 0.92, 24),
+          new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0xd97706,
+            emissiveIntensity: isActiveStone ? 0.65 : 0.42,
+            metalness: 0.48,
+            roughness: 0.22
+          })
+        );
+        wholeCol.position.set(xPos, curY + unitH * 0.46, 0);
+        wholeCol.castShadow = true;
+        parentGrp.add(wholeCol);
+
+        // Radiant whole-crown divider ring
+        var ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.47, 0.035, 10, 28),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.8 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(xPos, curY + unitH * 0.93, 0);
+        parentGrp.add(ring);
+
+        curY += unitH;
+      }
+
+      // Translucent Glass Tenth-Gauge Casing on top if fractional part exists (or if value is 0)
+      if (frac > 0.001 || wholes === 0) {
+        var glassH = unitH * 0.94;
+        var glass = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.43, 0.43, glassH, 24, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.2, side: THREE.DoubleSide })
+        );
+        glass.position.set(xPos, curY + glassH / 2, 0);
+        parentGrp.add(glass);
+
+        if (frac > 0.001) {
+          var fillH = Math.max(0.08, frac * glassH);
+          var liquid = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.38, 0.38, fillH, 24),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: isActiveStone ? 0.72 : 0.48,
+              roughness: 0.2
+            })
+          );
+          liquid.position.set(xPos, curY + fillH / 2 + 0.02, 0);
+          parentGrp.add(liquid);
+        }
+        curY += glassH;
+      }
+      return curY;
+    }
+
+    function rebuildHopper3D(items, activeIdx, subMode, isMysteryArcade, mysteryRevealCount) {
+      if (!hopperDynamicGroup || !hopperCrystal) return;
+      disposeGroupChildren(hopperDynamicGroup);
+      hopperStoneX = [];
+
+      var count = items.length;
+      var spacing = 1.92;
+      var startX = -((count - 1) * spacing) / 2;
+      var activeTopY = 1.4;
+
+      for (var i = 0; i < count; i++) {
+        var x = startX + i * spacing;
+        hopperStoneX.push(x);
+        var item = items[i];
+        var hiddenMystery = isMysteryArcade && (i >= mysteryRevealCount);
+        var isReached = isMysteryArcade ? (i < mysteryRevealCount) : (i <= activeIdx);
+        var isCurrent = (!isMysteryArcade && i === activeIdx);
+
+        // Stepping Stone Base Disc
+        var discCol = hiddenMystery ? 0x6366f1 : (isCurrent ? 0xfacc15 : (isReached ? 0x0ea5e9 : 0x334155));
+        var discEm  = hiddenMystery ? 0x4338ca : (isCurrent ? 0xd97706 : (isReached ? 0x0369a1 : 0x0f172a));
+        var stone = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.76, 0.16, 24),
+          new THREE.MeshStandardMaterial({ color: discCol, emissive: discEm, emissiveIntensity: isCurrent ? 0.7 : 0.35, roughness: 0.4 })
+        );
+        stone.position.set(x, 0.06, 0);
+        stone.receiveShadow = true;
+        hopperDynamicGroup.add(stone);
+
+        var topY = 0.6;
+        if (hiddenMystery) {
+          if (i === mysteryRevealCount) {
+            var qOrb = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.36, 0),
+              new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa21caf, emissiveIntensity: 0.75 })
+            );
+            qOrb.position.set(x, 0.95, 0);
+            hopperDynamicGroup.add(qOrb);
+
+            var qTag = createTextSprite('?', 'rgba(59, 7, 100, 0.96)', '#e879f9', '#fdf4ff', 1.15, 0.6);
+            qTag.position.set(x, 1.85, 0);
+            hopperDynamicGroup.add(qTag);
+          }
+        } else if (isReached) {
+          if (subMode === 'decimal') {
+            topY = createDecimalPillar(hopperDynamicGroup, x, item.value, isCurrent);
+          } else {
+            var absN = Math.max(0, item.num);
+            var den = item.den;
+            var wholes = Math.floor(absN / den);
+            var rem = absN % den;
+            var yCur = 0.16;
+            for (var w = 0; w < wholes; w++) {
+              createFractionCylinder(hopperDynamicGroup, x, yCur, 0, den, den, true);
+              yCur += 0.8;
+            }
+            if (rem > 0 || wholes === 0) {
+              createFractionCylinder(hopperDynamicGroup, x, yCur, 0, rem, den, false);
+              yCur += 0.8;
+            }
+            topY = yCur;
+          }
+
+          var lblBg = item.isWhole ? 'rgba(120, 53, 15, 0.96)' : 'rgba(8, 51, 68, 0.95)';
+          var lblBdr = item.isWhole ? '#facc15' : '#38bdf8';
+          var valSpr = createTextSprite(item.label, lblBg, lblBdr, '#ffffff', 1.55, 0.52);
+          valSpr.position.set(x, topY + 0.52, 0);
+          hopperDynamicGroup.add(valSpr);
+
+          if (isCurrent) activeTopY = topY + 1.15;
+        } else {
+          // Unvisited future stone badge
+          var waitSpr = createTextSprite('Stone ' + (i + 1), 'rgba(15, 23, 42, 0.82)', '#475569', '#94a3b8', 1.35, 0.4);
+          waitSpr.position.set(x, 0.62, 0);
+          hopperDynamicGroup.add(waitSpr);
+        }
+
+        // Golden Whole-Number Bridge Arch whenever a step lands on or crosses a whole number!
+        if (!hiddenMystery && i > 0 && isReached) {
+          var prev = items[i - 1];
+          var crossedWhole = (Math.floor(prev.value + 0.0001) !== Math.floor(item.value + 0.0001)) || item.isWhole;
+          if (crossedWhole && Math.abs(item.value - prev.value) > 0.001) {
+            var archX = (hopperStoneX[i - 1] + x) / 2;
+            var wArch = new THREE.Mesh(
+              new THREE.TorusGeometry(0.95, 0.065, 12, 32, Math.PI),
+              new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.8 })
+            );
+            wArch.position.set(archX, 0.14, 0);
+            hopperDynamicGroup.add(wArch);
+          }
+        }
+      }
+
+      if (isMysteryArcade) {
+        hopperCrystal.visible = false;
+        var mBanner = createTextSprite(
+          subMode === 'decimal' ? 'Decimal Bridge: Next Stone = ?' : 'Fraction Cylinders: Next Stone = ?',
+          'rgba(59, 7, 100, 0.96)',
+          '#fbbf24',
+          '#fef3c7',
+          4.4,
+          0.84
+        );
+        mBanner.position.set(0, 3.6, 0);
+        hopperDynamicGroup.add(mBanner);
+      } else {
+        hopperCrystal.visible = true;
+        hopperCrystal.userData = { baseY: activeTopY };
+        if (!state.hopAnim.active && hopperStoneX[activeIdx] !== undefined) {
+          hopperCrystal.position.set(hopperStoneX[activeIdx], activeTopY, 0);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. MODE 3 3D SCENE: POSITION-TO-TERM BLOCK-TOWER ENGINE (6Nc.03)
+    // =========================================================================
+    function buildTowersChamber() {
+      towersGroup = new THREE.Group();
+      towersGroup.visible = false;
+      scene.add(towersGroup);
+
+      // Architectural stepped plinth for Positions 1–6 + Teleport Pad on right
+      var mainDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(11.6, 0.36, 3.8),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.35 })
+      );
+      mainDeck.position.set(-1.1, -0.18, 0);
+      mainDeck.receiveShadow = true;
+      towersGroup.add(mainDeck);
+
+      var deckTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(11.7, 0.06, 3.9),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 })
+      );
+      deckTrim.position.set(-1.1, -0.01, 0);
+      towersGroup.add(deckTrim);
+
+      // Circular Holographic Teleport Pad on the right (x = +6.1)
+      var telePad = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.38, 1.52, 0.36, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e1b4b, emissive: 0x4c1d95, emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.3 })
+      );
+      telePad.position.set(6.1, -0.18, 0);
+      towersGroup.add(telePad);
+
+      var teleRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.07, 12, 40),
+        new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa21caf, emissiveIntensity: 0.85 })
+      );
+      teleRim.rotation.x = Math.PI / 2;
+      teleRim.position.set(6.1, 0.03, 0);
+      towersGroup.add(teleRim);
+
+      towersDynamicGroup = new THREE.Group();
+      towersGroup.add(towersDynamicGroup);
+    }
+
+    function rebuildTowers3D(step, shift, teleportPos, isMysteryArcade, mysteryConfig) {
+      if (!towersDynamicGroup) return;
+      disposeGroupChildren(towersDynamicGroup);
+      towersHoloRings = [];
+
+      var numPos = (isMysteryArcade && mysteryConfig && mysteryConfig.showCount) ? mysteryConfig.showCount : 6;
+      var maxTermVal = Math.max(12, Math.abs(numPos * step + Math.max(0, shift)), numPos * step);
+      var unitScale = Math.min(0.28, 4.6 / maxTermVal);
+
+      for (var p = 1; p <= numPos; p++) {
+        var x = -5.6 + (p - 1) * 1.8;
+        var baseVal = p * step;
+        var termVal = baseVal + shift;
+        var baseH = Math.max(0.15, baseVal * unitScale);
+
+        // Position Floor Label
+        var posSpr = createTextSprite('Pos ' + p, 'rgba(15, 23, 42, 0.94)', '#94a3b8', '#e2e8f0', 1.35, 0.42);
+        posSpr.position.set(x, -0.58, 1.38);
+        towersDynamicGroup.add(posSpr);
+
+        if (isMysteryArcade) {
+          // Neutral violet mystery tower (NO blue/amber spoiler split!)
+          var mH = Math.max(0.2, termVal * unitScale);
+          var mMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.05, mH, 1.05),
+            new THREE.MeshStandardMaterial({ color: 0x6366f1, emissive: 0x3730a3, emissiveIntensity: 0.4, roughness: 0.3 })
+          );
+          mMesh.position.set(x, mH / 2 + 0.02, 0);
+          mMesh.castShadow = true;
+          towersDynamicGroup.add(mMesh);
+
+          var mLbl = createTextSprite(fmtPlainNum(termVal), 'rgba(59, 7, 100, 0.96)', '#c084fc', '#ffffff', 1.25, 0.48);
+          mLbl.position.set(x, mH + 0.52, 0);
+          towersDynamicGroup.add(mLbl);
+        } else {
+          // Translucent Blue Times-Table Base Tower (p × step)
+          var solidH = (shift < 0) ? Math.max(0.08, termVal * unitScale) : baseH;
+          if (termVal > 0) {
+            var blueMat = new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.36,
+              transparent: true,
+              opacity: 0.82,
+              roughness: 0.25,
+              metalness: 0.2
+            });
+            var blueMesh = new THREE.Mesh(new THREE.BoxGeometry(1.05, solidH, 1.05), blueMat);
+            blueMesh.position.set(x, solidH / 2 + 0.02, 0);
+            blueMesh.castShadow = true;
+            towersDynamicGroup.add(blueMesh);
+
+            // Subtle horizontal group dividers showing each "step" block
+            for (var g = 1; g < p; g++) {
+              var gy = g * step * unitScale + 0.02;
+              if (gy < solidH - 0.04) {
+                var divLine = new THREE.Mesh(
+                  new THREE.BoxGeometry(1.08, 0.03, 1.08),
+                  new THREE.MeshBasicMaterial({ color: 0xbae6fd })
+                );
+                divLine.position.set(x, gy, 0);
+                towersDynamicGroup.add(divLine);
+              }
+            }
+          }
+
+          var capTopY = Math.max(solidH, baseH);
+          if (shift > 0) {
+            // Glowing Amber Shift Cap Blocks (+shift) stacked ON TOP!
+            var capH = Math.max(0.24, shift * unitScale);
+            var capMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(1.1, capH, 1.1),
+              new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.25 })
+            );
+            capMesh.position.set(x, baseH + capH / 2 + 0.04, 0);
+            capMesh.castShadow = true;
+            towersDynamicGroup.add(capMesh);
+            capTopY = baseH + capH + 0.04;
+          } else if (shift < 0) {
+            // Translucent Rose/Amber Carved-Off Ghost Cap showing −|shift| removed from the blue times-table!
+            var cutH = Math.max(0.24, Math.abs(shift) * unitScale);
+            var ghostStartY = Math.max(0.02, termVal * unitScale + 0.02);
+            var ghostMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(1.08, cutH, 1.08),
+              new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xe11d48,
+                emissiveIntensity: 0.45,
+                transparent: true,
+                opacity: 0.34,
+                wireframe: false
+              })
+            );
+            ghostMesh.position.set(x, ghostStartY + cutH / 2, 0);
+            towersDynamicGroup.add(ghostMesh);
+
+            var wireFrame = new THREE.LineSegments(
+              new THREE.EdgesGeometry(new THREE.BoxGeometry(1.1, cutH, 1.1)),
+              new THREE.LineBasicMaterial({ color: 0xfda4af })
+            );
+            wireFrame.position.set(x, ghostStartY + cutH / 2, 0);
+            towersDynamicGroup.add(wireFrame);
+            capTopY = ghostStartY + cutH;
+          }
+
+          // Top Term Plaque
+          var tSpr = createTextSprite(
+            fmtPlainNum(termVal),
+            'rgba(15, 23, 42, 0.96)',
+            shift > 0 ? '#fbbf24' : (shift < 0 ? '#fb7185' : '#38bdf8'),
+            '#ffffff',
+            1.35,
+            0.52
+          );
+          tSpr.position.set(x, capTopY + 0.55, 0);
+          towersDynamicGroup.add(tSpr);
+        }
+      }
+
+      // Holographic Teleport Pillar on right (x = +6.1)
+      var teleVal = teleportPos * step + shift;
+      var beamH = 4.2;
+      var beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.85, beamH, 24, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xc084fc,
+          emissive: 0x9333ea,
+          emissiveIntensity: 0.55,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide
+        })
+      );
+      beam.position.set(6.1, beamH / 2 + 0.04, 0);
+      towersDynamicGroup.add(beam);
+
+      for (var hr = 0; hr < 3; hr++) {
+        var hRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.95, 0.045, 10, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.8 })
+        );
+        hRing.rotation.x = Math.PI / 2;
+        hRing.position.set(6.1, 0.8 + hr * 1.25, 0);
+        hRing.userData = { baseY: 0.8 + hr * 1.25, phase: hr * 2.1 };
+        towersDynamicGroup.add(hRing);
+        towersHoloRings.push(hRing);
+      }
+
+      if (isMysteryArcade) {
+        var mRulePlaque = createTextSprite(
+          (mysteryConfig && mysteryConfig.banner) ? mysteryConfig.banner : 'Find the Position-to-Term Rule!',
+          'rgba(59, 7, 100, 0.96)',
+          '#e879f9',
+          '#fdf4ff',
+          5.0,
+          0.86
+        );
+        mRulePlaque.position.set(-1.0, 5.65, 0);
+        towersDynamicGroup.add(mRulePlaque);
+
+        if (mysteryConfig && mysteryConfig.showTeleQ) {
+          var qTele = createTextSprite(
+            'Pos ' + teleportPos + ' = ?',
+            'rgba(74, 4, 78, 0.96)',
+            '#facc15',
+            '#fef9c3',
+            2.6,
+            0.72
+          );
+          qTele.position.set(6.1, 4.9, 0);
+          towersDynamicGroup.add(qTele);
+        }
+      } else {
+        // Word-Rule Banner (ZERO algebra letters!)
+        var rulePlaque = createTextSprite(
+          fmtWordRule(step, shift),
+          'rgba(15, 23, 42, 0.96)',
+          '#fbbf24',
+          '#ffffff',
+          5.2,
+          1.12,
+          'Blue Base (Pos × ' + step + ')  ·  Shift Cap (' + fmtSigned(shift) + ')',
+          '#fde68a'
+        );
+        rulePlaque.position.set(-1.1, 5.85, 0);
+        towersDynamicGroup.add(rulePlaque);
+
+        var telePlaque = createTextSprite(
+          'Pos ' + teleportPos + ' ➔ ' + fmtPlainNum(teleVal),
+          'rgba(59, 7, 100, 0.96)',
+          '#e879f9',
+          '#ffffff',
+          3.2,
+          0.95,
+          teleportPos + ' × ' + step + (shift >= 0 ? ' + ' + shift : ' − ' + Math.abs(shift)),
+          '#fde68a'
+        );
+        telePlaque.position.set(6.1, 5.0, 0);
+        towersDynamicGroup.add(telePlaque);
+      }
+    }
+
+    // =========================================================================
+    // 8. MODE 4 3D SCENE: LINEAR VS NON-LINEAR PATTERN SPOTTER
+    // =========================================================================
+    function buildLinearChamber() {
+      linearGroup = new THREE.Group();
+      linearGroup.visible = false;
+      scene.add(linearGroup);
+
+      // Obsidian split comparison arena deck
+      var deck = new THREE.Mesh(
+        new THREE.BoxGeometry(13.8, 0.36, 6.2),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.62, metalness: 0.35 })
+      );
+      deck.position.set(0, -0.18, 0);
+      deck.receiveShadow = true;
+      linearGroup.add(deck);
+
+      // Left Emerald Track Strip (z = +1.45)
+      var leftStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.06, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x059669, emissiveIntensity: 0.28 })
+      );
+      leftStrip.position.set(0, 0.02, 1.45);
+      linearGroup.add(leftStrip);
+
+      // Right Fuchsia Track Strip (z = -1.45)
+      var rightStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.06, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x4a044e, emissive: 0xa21caf, emissiveIntensity: 0.28 })
+      );
+      rightStrip.position.set(0, 0.02, -1.45);
+      linearGroup.add(rightStrip);
+
+      // Animated Test Marbles
+      linLeftMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x10b981, emissiveIntensity: 0.8 })
+      );
+      linLeftMarble.visible = false;
+      linearGroup.add(linLeftMarble);
+
+      linRightMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xf0abfc, emissive: 0xd946ef, emissiveIntensity: 0.8 })
+      );
+      linRightMarble.visible = false;
+      linearGroup.add(linRightMarble);
+
+      linearDynamicGroup = new THREE.Group();
+      linearGroup.add(linearDynamicGroup);
+    }
+
+    function rebuildLinear3D(pair, showDiffs, showLaser) {
+      if (!linearDynamicGroup) return;
+      disposeGroupChildren(linearDynamicGroup);
+      linLeftPoints = [];
+      linRightPoints = [];
+
+      var allMax = 1;
+      for (var k = 0; k < 6; k++) {
+        allMax = Math.max(allMax, pair.leftTerms[k], pair.rightTerms[k]);
+      }
+      var yScale = 4.6 / allMax;
+
+      function buildStairRow(terms, zRow, colHex, emHex, railCol, badgeBg, badgeBorder, isLinearRow) {
+        var topPts = [];
+        for (var i = 0; i < terms.length; i++) {
+          var x = -5.0 + i * 2.0;
+          var h = Math.max(0.22, terms[i] * yScale);
+          var bar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, h, 0.95),
+            new THREE.MeshStandardMaterial({ color: colHex, emissive: emHex, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.2 })
+          );
+          bar.position.set(x, h / 2 + 0.05, zRow);
+          bar.castShadow = true;
+          linearDynamicGroup.add(bar);
+
+          topPts.push(new THREE.Vector3(x, h + 0.14, zRow));
+
+          var tSpr = createTextSprite(String(terms[i]), badgeBg, badgeBorder, '#ffffff', 1.1, 0.44);
+          tSpr.position.set(x, h + 0.62, zRow);
+          linearDynamicGroup.add(tSpr);
+
+          if (showDiffs && i > 0) {
+            var diff = terms[i] - terms[i - 1];
+            var midX = x - 1.0;
+            var midY = (h + Math.max(0.22, terms[i - 1] * yScale)) / 2 + 0.88;
+            var dSpr = createTextSprite(
+              fmtSigned(diff),
+              isLinearRow ? 'rgba(6, 78, 59, 0.95)' : 'rgba(120, 53, 15, 0.95)',
+              isLinearRow ? '#34d399' : '#fbbf24',
+              isLinearRow ? '#d1fae5' : '#fef3c7',
+              1.1,
+              0.38
+            );
+            dSpr.position.set(midX, midY, zRow + (isLinearRow ? 0.55 : -0.55));
+            linearDynamicGroup.add(dSpr);
+          }
+        }
+
+        // Smooth Ramp Tube connecting all 6 tower tops!
+        var curve = new THREE.CatmullRomCurve3(topPts);
+        var rampMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 48, 0.085, 10, false),
+          new THREE.MeshStandardMaterial({ color: railCol, emissive: railCol, emissiveIntensity: 0.72 })
+        );
+        linearDynamicGroup.add(rampMesh);
+
+        // Straightness Reference Laser (line extending from Tower 1 through Tower 2 to Tower 6!)
+        if (showLaser && !isLinearRow) {
+          var p0 = topPts[0];
+          var p1 = topPts[1];
+          var slopeY = p1.y - p0.y;
+          var endLaser = new THREE.Vector3(topPts[5].x, p0.y + slopeY * 5, zRow);
+          var laserCurve = new THREE.LineCurve3(p0, endLaser);
+          var laserTube = new THREE.Mesh(
+            new THREE.TubeGeometry(laserCurve, 12, 0.045, 8, false),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
+          );
+          linearDynamicGroup.add(laserTube);
+
+          var lTag = createTextSprite('Straight Reference Laser', 'rgba(120, 53, 15, 0.92)', '#facc15', '#fef9c3', 3.0, 0.48);
+          lTag.position.set(4.5, endLaser.y - 0.55, zRow);
+          linearDynamicGroup.add(lTag);
+        }
+
+        return topPts;
+      }
+
+      linLeftPoints = buildStairRow(pair.leftTerms, 1.45, 0x10b981, 0x047857, 0x34d399, 'rgba(6, 78, 59, 0.95)', '#34d399', true);
+      linRightPoints = buildStairRow(pair.rightTerms, -1.45, 0xd946ef, 0x86198f, 0xf0abfc, 'rgba(74, 4, 78, 0.95)', '#e879f9', false);
+
+      // Track Side Headers
+      var hdrL = createTextSprite('LINEAR: Straight Ramp', 'rgba(6, 78, 59, 0.96)', '#34d399', '#d1fae5', 3.4, 0.62);
+      hdrL.position.set(-4.2, 5.2, 1.6);
+      linearDynamicGroup.add(hdrL);
+
+      var hdrR = createTextSprite('NON-LINEAR: Curved Ramp', 'rgba(74, 4, 78, 0.96)', '#e879f9', '#fae8ff', 3.7, 0.62);
+      hdrR.position.set(-4.2, 5.2, -1.6);
+      linearDynamicGroup.add(hdrR);
+    }
+
+    // =========================================================================
+    // 9. CELEBRATION BURST & ANIMATION LOOP
+    // =========================================================================
+    function triggerCelebration3D() {
+      if (!celebrationGroup) return;
+      disposeGroupChildren(celebrationGroup);
+      celebrationGroup.visible = true;
+      var cols = [0xfacc15, 0x38bdf8, 0x10b981, 0xe879f9, 0xf97316];
+      for (var i = 0; i < 24; i++) {
+        var gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.16, 0),
+          new THREE.MeshStandardMaterial({ color: cols[i % cols.length], emissive: cols[i % cols.length], emissiveIntensity: 0.75 })
+        );
+        var ang = (i / 24) * Math.PI * 2;
+        var rad = 1.8 + (i % 4) * 0.95;
+        gem.position.set(Math.cos(ang) * rad, 1.8 + (i % 5) * 0.65, Math.sin(ang) * rad);
+        gem.userData = { ang: ang, rad: rad, baseY: gem.position.y, spd: 0.8 + (i % 3) * 0.35 };
+        celebrationGroup.add(gem);
+      }
+    }
+
+    function hideCelebration3D() {
+      if (!celebrationGroup) return;
+      celebrationGroup.visible = false;
+      disposeGroupChildren(celebrationGroup);
+    }
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var dt = 0.016;
+      clockTime += dt;
+
+      // Smooth camera transition
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.09);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, 0.09);
+          orbitControls.update();
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.09);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+          if (!orbitControls && fallbackOrbit.target) {
+            fallbackOrbit.target.copy(camTargetLook);
+            syncFallbackOrbitFromCamera();
+          }
+        }
+      } else if (orbitControls) {
+        orbitControls.update();
+      }
+
+      // Mode 1: Bridge marble jump arc + auto-play sequence
+      if (bridgeGroup && bridgeGroup.visible) {
+        if (bridgeMarbleHalo) {
+          bridgeMarbleHalo.rotation.z = clockTime * 2.2;
+        }
+        if (bridgeZeroArch) {
+          bridgeZeroArch.material.emissiveIntensity = 0.72 + Math.sin(clockTime * 3.2) * 0.22;
+        }
+        if (state.brJumpAnim.active && bridgeMarble) {
+          state.brJumpAnim.progress = Math.min(1, state.brJumpAnim.progress + dt * 2.1);
+          var t = state.brJumpAnim.progress;
+          var x0 = bridgeValToX(state.brJumpAnim.fromVal);
+          var x1 = bridgeValToX(state.brJumpAnim.toVal);
+          var mx = x0 + (x1 - x0) * t;
+          var crossesZero = (state.brJumpAnim.fromVal > 0 && state.brJumpAnim.toVal < 0) ||
+                            (state.brJumpAnim.fromVal < 0 && state.brJumpAnim.toVal > 0);
+          var arcY;
+          if (crossesZero) {
+            // Double-hop visual bounce right at x = 0!
+            var zeroT = Math.abs(state.brJumpAnim.fromVal) / Math.abs(state.brJumpAnim.toVal - state.brJumpAnim.fromVal);
+            if (t < zeroT) {
+              var lt = t / Math.max(0.05, zeroT);
+              arcY = 0.36 + Math.sin(lt * Math.PI) * 1.85;
+            } else {
+              var rt = (t - zeroT) / Math.max(0.05, 1 - zeroT);
+              arcY = 0.36 + Math.sin(rt * Math.PI) * 1.85;
+            }
+          } else {
+            arcY = 0.36 + Math.sin(t * Math.PI) * 1.35;
+          }
+          bridgeMarble.position.set(mx, arcY, 0);
+          if (state.brJumpAnim.progress >= 1) {
+            state.brJumpAnim.active = false;
+            bridgeMarble.position.set(x1, 0.36, 0);
+          }
+        }
+        if (state.brPlaying && !state.challengeActive) {
+          state.brPlayTimer += dt;
+          if (state.brPlayTimer >= 0.85) {
+            state.brPlayTimer = 0;
+            var cur = state.brTrail[state.brTrail.length - 1];
+            var nxt = cur + state.brStep;
+            if (state.brTrail.length >= 6 || nxt < BRIDGE_MIN || nxt > BRIDGE_MAX) {
+              state.brPlaying = false;
+              updateBridgePlayBtn();
+            } else {
+              window.stepBridge(1);
+            }
+          }
+        }
+      }
+
+      // Mode 2: Hopper crystal bobbing & parabolic stone hops
+      if (hopperGroup && hopperGroup.visible) {
+        if (hopperCrystal && hopperCrystal.visible) {
+          hopperCrystal.rotation.y = clockTime * 2.0;
+          if (state.hopAnim.active) {
+            state.hopAnim.progress = Math.min(1, state.hopAnim.progress + dt * 2.4);
+            var ht = state.hopAnim.progress;
+            var hx0 = hopperStoneX[state.hopAnim.fromIdx] || 0;
+            var hx1 = hopperStoneX[state.hopAnim.toIdx] || 0;
+            var baseY = (hopperCrystal.userData && hopperCrystal.userData.baseY) ? hopperCrystal.userData.baseY : 1.6;
+            hopperCrystal.position.set(
+              hx0 + (hx1 - hx0) * ht,
+              baseY + Math.sin(ht * Math.PI) * 1.25,
+              0
+            );
+            if (state.hopAnim.progress >= 1) {
+              state.hopAnim.active = false;
+              hopperCrystal.position.set(hx1, baseY, 0);
+            }
+          } else {
+            var restY = (hopperCrystal.userData && hopperCrystal.userData.baseY) ? hopperCrystal.userData.baseY : 1.6;
+            hopperCrystal.position.y = restY + Math.sin(clockTime * 3.0) * 0.1;
+          }
+        }
+        if (state.hopPlaying && !state.challengeActive) {
+          state.hopPlayTimer += dt;
+          if (state.hopPlayTimer >= 0.78) {
+            state.hopPlayTimer = 0;
+            if (state.hopStepIdx >= 6) {
+              state.hopPlaying = false;
+              updateHopperPlayBtn();
+            } else {
+              window.stepHopper(1);
+            }
+          }
+        }
+      }
+
+      // Mode 3: Holographic Teleport Rings animation
+      if (towersGroup && towersGroup.visible && towersHoloRings.length > 0) {
+        for (var hr = 0; hr < towersHoloRings.length; hr++) {
+          var ring = towersHoloRings[hr];
+          ring.position.y = ring.userData.baseY + Math.sin(clockTime * 2.6 + ring.userData.phase) * 0.25;
+          var sc = 0.9 + 0.16 * Math.sin(clockTime * 3.4 + ring.userData.phase);
+          ring.scale.set(sc, sc, 1);
+        }
+      }
+
+      // Mode 4: Linear vs Non-Linear Marble Roll Test
+      if (linearGroup && linearGroup.visible && state.linRollActive) {
+        state.linRollT += dt * 0.42;
+        if (state.linRollT >= 1) {
+          state.linRollT = 1;
+          state.linRollActive = false;
+        }
+        if (linLeftPoints.length >= 2 && linRightPoints.length >= 2) {
+          var cL = new THREE.CatmullRomCurve3(linLeftPoints);
+          var cR = new THREE.CatmullRomCurve3(linRightPoints);
+          var pL = cL.getPoint(state.linRollT);
+          var pR = cR.getPoint(state.linRollT);
+          if (linLeftMarble) {
+            linLeftMarble.visible = true;
+            linLeftMarble.position.set(pL.x, pL.y + 0.24, pL.z);
+          }
+          if (linRightMarble) {
+            linRightMarble.visible = true;
+            linRightMarble.position.set(pR.x, pR.y + 0.24, pR.z);
+          }
+        }
+      }
+
+      // Celebration Gems Spin
+      if (celebrationGroup && celebrationGroup.visible) {
+        for (var g = 0; g < celebrationGroup.children.length; g++) {
+          var gem = celebrationGroup.children[g];
+          var ang = gem.userData.ang + clockTime * gem.userData.spd;
+          gem.position.set(
+            Math.cos(ang) * gem.userData.rad,
+            gem.userData.baseY + Math.sin(clockTime * 3 + g) * 0.25,
+            Math.sin(ang) * gem.userData.rad
+          );
+          gem.rotation.y = clockTime * 2.2;
+          gem.rotation.x = clockTime * 1.4;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 10. CAMERA VIEW PRESETS & CHAMBER VISIBILITY
+    // =========================================================================
+    function setChamberVisibility(chamber) {
+      if (bridgeGroup) bridgeGroup.visible = (chamber === 'bridge');
+      if (hopperGroup) hopperGroup.visible = (chamber === 'hopper');
+      if (towersGroup) towersGroup.visible = (chamber === 'towers');
+      if (linearGroup) linearGroup.visible = (chamber === 'linear');
+    }
+
+    function getActiveChamber() {
+      if (state.mode === 'challenge') {
+        var r = CHALLENGE_ROUNDS[state.challRoundIdx];
+        return r ? r.chamber : 'bridge';
+      }
+      return state.mode;
+    }
+
+    window.setCameraView = function (view) {
+      if (!camera) return;
+      playClick();
+      var ch = getActiveChamber();
+
+      var presets = {
+        bridge: {
+          iso:  { pos: [0.6, 5.6, 13.8],  look: [0, 0.9, 0] },
+          side: { pos: [0, 2.2, 16.5],    look: [0, 1.0, 0] },
+          top:  { pos: [0, 15.8, 0.9],    look: [0, 0, 0] }
+        },
+        hopper: {
+          iso:  { pos: [0.4, 5.8, 12.8],  look: [0, 1.1, 0] },
+          side: { pos: [0, 2.5, 14.8],    look: [0, 1.2, 0] },
+          top:  { pos: [0, 14.8, 0.9],    look: [0, 0, 0] }
+        },
+        towers: {
+          iso:  { pos: [1.4, 6.2, 14.6],  look: [0.4, 2.3, 0] },
+          side: { pos: [0.4, 3.0, 16.4],  look: [0.4, 2.3, 0] },
+          top:  { pos: [0.4, 16.2, 1.2],  look: [0.4, 1.2, 0] }
+        },
+        linear: {
+          iso:  { pos: [3.2, 7.2, 13.4],  look: [0, 1.6, 0] },
+          side: { pos: [0, 3.2, 16.2],    look: [0, 1.8, 0] },
+          top:  { pos: [0, 16.0, 1.0],    look: [0, 0, 0] }
+        }
+      };
+
+      var key = (view === 'reset') ? 'iso' : view;
+      var cfg = (presets[ch] || presets.bridge)[key];
+
+      camTargetPos = new THREE.Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+      camTargetLook = new THREE.Vector3(cfg.look[0], cfg.look[1], cfg.look[2]);
+      camLerpActive = true;
+
+      var map = { iso: 'camBtn3D', side: 'camBtnSide', top: 'camBtnTop' };
+      var ids = ['camBtn3D', 'camBtnSide', 'camBtnTop'];
+      for (var i = 0; i < ids.length; i++) {
+        var b = document.getElementById(ids[i]);
+        if (!b) continue;
+        var isAct = (ids[i] === map[key]);
+        b.className = isAct
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70';
+      }
+    };
+
+    // =========================================================================
+    // 11. MODE SWITCHING, ANTI-SPOILER SHIELD & LEGEND UPDATES
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      var locked = (state.challengeActive || state.mode === 'challenge');
+      document.getElementById('hudReadoutCard').classList.toggle('hidden', locked);
+      document.getElementById('hudBottomStrip').classList.toggle('hidden', locked);
+      document.getElementById('stageLegendStrip').classList.toggle('hidden', locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+      document.getElementById('hudChallengeBar').classList.toggle('hidden', !locked);
+
+      var refBtn = document.getElementById('refDrawerBtn');
+      var refPanel = document.getElementById('refDrawerPanel');
+      if (locked) {
+        state.refDrawerOpen = false;
+        if (refPanel) refPanel.classList.add('hidden');
+        if (refBtn) {
+          refBtn.disabled = true;
+          refBtn.setAttribute('aria-expanded', 'false');
+        }
+      } else if (refBtn) {
+        refBtn.disabled = false;
+      }
+    }
+
+    function updateLegendForMode(mode) {
+      var configs = {
+        bridge: [
+          ['bg-sky-400', 'Negative Bridge (−20 to −1)'],
+          ['bg-amber-400', 'Golden Zero Arch (0)'],
+          ['bg-emerald-500', 'Positive Bridge (+1 to +20)'],
+          ['bg-fuchsia-500', '2-Part Zero-Crossing Arc']
+        ],
+        hopper: [
+          ['bg-sky-400', 'Tenths / Fraction Slices'],
+          ['bg-amber-400', 'Solid Golden Whole Pillar'],
+          ['bg-yellow-300', 'Whole-Number Bridge Arch'],
+          ['bg-cyan-300', 'Glowing Hopper Crystal']
+        ],
+        towers: [
+          ['bg-sky-400', 'Blue Base (Pos × Step)'],
+          ['bg-amber-500', 'Amber +Shift Cap Blocks'],
+          ['bg-rose-500', 'Carved −Shift Ghost Cap'],
+          ['bg-fuchsia-500', 'Holographic Teleport Pad']
+        ],
+        linear: [
+          ['bg-emerald-500', 'Linear (Straight Ramp)'],
+          ['bg-fuchsia-500', 'Non-Linear (Curved Ramp)'],
+          ['bg-amber-400', 'Straight Reference Laser'],
+          ['bg-cyan-400', 'Step-to-Step Difference']
+        ]
+      };
+      var items = configs[mode] || configs.bridge;
+      for (var i = 0; i < 4; i++) {
+        var dot = document.getElementById('legDot' + (i + 1));
+        var txt = document.getElementById('legTxt' + (i + 1));
+        if (dot) dot.className = 'w-3.5 h-3.5 rounded inline-block shadow-sm ' + items[i][0];
+        if (txt) txt.textContent = items[i][1];
+      }
+    }
+
+    window.toggleRefDrawer = function () {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.refDrawerOpen = !state.refDrawerOpen;
+      document.getElementById('refDrawerPanel').classList.toggle('hidden', !state.refDrawerOpen);
+      document.getElementById('refDrawerBtn').setAttribute('aria-expanded', state.refDrawerOpen ? 'true' : 'false');
+    };
+
+    window.setMode = function (newMode) {
+      cancelSpeech();
+      playClick();
+      hideCelebration3D();
+      state.brPlaying = false;
+      state.hopPlaying = false;
+      state.linRollActive = false;
+      updateBridgePlayBtn();
+      updateHopperPlayBtn();
+
+      if (newMode !== 'challenge') {
+        // Pause timer cleanly without wiping an in-progress run so resumption has ZERO soft-lock!
+        stopChallengeTimer();
+        if (state.challengeActive && state.challInProgress) {
+          state.challBaseElapsedSec = state.challElapsedSec;
+        }
+        state.challengeActive = false;
+      }
+      state.mode = newMode;
+
+      var modeBtns = {
+        bridge: 'modeBtnBridge',
+        hopper: 'modeBtnHopper',
+        towers: 'modeBtnTowers',
+        linear: 'modeBtnLinear',
+        challenge: 'modeBtnChallenge'
+      };
+      var modePanels = {
+        bridge: 'panelBridge',
+        hopper: 'panelHopper',
+        towers: 'panelTowers',
+        linear: 'panelLinear',
+        challenge: 'panelChallenge'
+      };
+
+      var keys = ['bridge', 'hopper', 'towers', 'linear', 'challenge'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var btn = document.getElementById(modeBtns[k]);
+        var pan = document.getElementById(modePanels[k]);
+        var act = (k === newMode);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow'
+            : 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+        if (pan) pan.classList.toggle('hidden', !act);
+      }
+
+      syncAntiSpoilerUI();
+
+      if (newMode === 'bridge') {
+        setChamberVisibility('bridge');
+        updateLegendForMode('bridge');
+        updateBridgeUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'hopper') {
+        setChamberVisibility('hopper');
+        updateLegendForMode('hopper');
+        updateHopperUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'towers') {
+        setChamberVisibility('towers');
+        updateLegendForMode('towers');
+        updateTowersUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'linear') {
+        setChamberVisibility('linear');
+        updateLegendForMode('linear');
+        updateLinearUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'challenge') {
+        var shouldReset = (!state.challInProgress || state.challengeCompleted);
+        window.startChallenge(shouldReset);
+      }
+    };
+
+    // =========================================================================
+    // 12. MODE 1 LOGIC: ZERO-CROSSING NEGATIVE STEP BRIDGE (6Nc.01)
+    // =========================================================================
+    function renderBridgePresets() {
+      var wrap = document.getElementById('brPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < BRIDGE_PRESETS.length; i++) {
+        var p = BRIDGE_PRESETS[i];
+        var act = (state.brStart === p.start && state.brStep === p.step);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 border-2 border-amber-700 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectBridgePreset(' + p.start + ',' + p.step + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderBridgeStepButtons() {
+      var wrap = document.getElementById('brStepGrid');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < BRIDGE_STEPS.length; i++) {
+        var s = BRIDGE_STEPS[i];
+        var act = (state.brStep === s);
+        var cls = act
+          ? (s < 0
+            ? 'tactile-btn py-1.5 rounded-xl text-xs font-extrabold bg-sky-600 text-white border-2 border-sky-800 shadow-sm mono-num'
+            : 'tactile-btn py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white border-2 border-emerald-800 shadow-sm mono-num')
+          : 'tactile-btn py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-100 text-slate-800 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectBridgeStep(' + s + ')" class="' + cls + '">' + fmtSigned(s) + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function updateBridgePlayBtn() {
+      var btn = document.getElementById('brPlayBtn');
+      if (!btn) return;
+      btn.textContent = state.brPlaying ? '⏸ Pause Sequence' : '▶ Play Sequence';
+    }
+
+    window.selectBridgePreset = function (startVal, stepVal) {
+      playClick();
+      state.brPlaying = false;
+      state.brStart = startVal;
+      state.brStep = stepVal;
+      state.brTrail = [startVal];
+      state.brJumpAnim = { active: false, fromVal: startVal, toVal: startVal, progress: 1 };
+      updateBridgePlayBtn();
+      updateBridgeUI();
+    };
+
+    window.onBridgeStartSlide = function (val) {
+      var n = Math.max(-10, Math.min(12, parseInt(val, 10) || 0));
+      if (n !== state.brStart) {
+        state.brPlaying = false;
+        state.brStart = n;
+        state.brTrail = [n];
+        state.brJumpAnim = { active: false, fromVal: n, toVal: n, progress: 1 };
+        playClick();
+        updateBridgePlayBtn();
+        updateBridgeUI();
+      }
+    };
+
+    window.nudgeBridgeStart = function (delta) {
+      var nxt = Math.max(-10, Math.min(12, state.brStart + delta));
+      if (nxt !== state.brStart) {
+        window.onBridgeStartSlide(nxt);
+      }
+    };
+
+    window.selectBridgeStep = function (stepVal) {
+      playClick();
+      state.brPlaying = false;
+      state.brStep = stepVal;
+      state.brTrail = [state.brStart];
+      state.brJumpAnim = { active: false, fromVal: state.brStart, toVal: state.brStart, progress: 1 };
+      updateBridgePlayBtn();
+      updateBridgeUI();
+    };
+
+    window.stepBridge = function (dir) {
+      if (dir > 0) {
+        var cur = state.brTrail[state.brTrail.length - 1];
+        var nxt = cur + state.brStep;
+        if (nxt < BRIDGE_MIN || nxt > BRIDGE_MAX || state.brTrail.length >= 8) {
+          state.brPlaying = false;
+          updateBridgePlayBtn();
+          return;
+        }
+        state.brTrail.push(nxt);
+        state.brJumpAnim = { active: true, fromVal: cur, toVal: nxt, progress: 0 };
+        var crossesZero = (cur > 0 && nxt < 0) || (cur < 0 && nxt > 0);
+        if (crossesZero) playZeroCrossSfx();
+        else playStepChime();
+      } else {
+        if (state.brTrail.length <= 1) return;
+        var prevTop = state.brTrail.pop();
+        var backTo = state.brTrail[state.brTrail.length - 1];
+        state.brJumpAnim = { active: true, fromVal: prevTop, toVal: backTo, progress: 0 };
+        playClick();
+      }
+      updateBridgeUI();
+    };
+
+    window.toggleBridgePlay = function () {
+      playClick();
+      if (!state.brPlaying) {
+        var cur = state.brTrail[state.brTrail.length - 1];
+        var nxt = cur + state.brStep;
+        if (state.brTrail.length >= 6 || nxt < BRIDGE_MIN || nxt > BRIDGE_MAX) {
+          state.brTrail = [state.brStart];
+          state.brJumpAnim = { active: false, fromVal: state.brStart, toVal: state.brStart, progress: 1 };
+        }
+        state.brPlaying = true;
+        state.brPlayTimer = 0.72;
+      } else {
+        state.brPlaying = false;
+      }
+      updateBridgePlayBtn();
+      updateBridgeUI();
+    };
+
+    window.resetBridge = function () {
+      playClick();
+      state.brPlaying = false;
+      state.brTrail = [state.brStart];
+      state.brJumpAnim = { active: false, fromVal: state.brStart, toVal: state.brStart, progress: 1 };
+      updateBridgePlayBtn();
+      updateBridgeUI();
+    };
+
+    function updateBridgeUI() {
+      var cur = state.brTrail[state.brTrail.length - 1];
+      renderBridgePresets();
+      renderBridgeStepButtons();
+
+      document.getElementById('brStartSlider').value = String(state.brStart);
+      document.getElementById('brStartBadge').textContent = fmtSigned(state.brStart);
+      document.getElementById('brStepBadge').textContent = 'Step: ' + fmtSigned(state.brStep);
+      document.getElementById('brCurrentPill').textContent = 'At ' + fmtSigned(cur);
+
+      var nxt = cur + state.brStep;
+      document.getElementById('brBackBtn').disabled = (state.brTrail.length <= 1);
+      document.getElementById('brFwdBtn').disabled = (nxt < BRIDGE_MIN || nxt > BRIDGE_MAX || state.brTrail.length >= 8);
+
+      // Trail pills
+      var pillsHtml = '';
+      for (var i = 0; i < state.brTrail.length; i++) {
+        var v = state.brTrail[i];
+        var isLast = (i === state.brTrail.length - 1);
+        var cls = isLast
+          ? 'px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 ring-2 ring-yellow-200'
+          : (v < 0
+            ? 'px-2 py-0.5 rounded-lg text-xs font-bold bg-sky-500/25 text-sky-200 border border-sky-400/40'
+            : (v > 0
+              ? 'px-2 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+              : 'px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-500/30 text-amber-200 border border-amber-400/50'));
+        pillsHtml += '<span class="' + cls + '">' + fmtPlainNum(v) + '</span>';
+        if (i < state.brTrail.length - 1) {
+          pillsHtml += '<span class="text-slate-500 text-xs self-center">➔</span>';
+        }
+      }
+      document.getElementById('brTrailPills').innerHTML = pillsHtml;
+
+      // Check if last jump crossed zero
+      var splitBadge = document.getElementById('brSplitBadge');
+      var splitDetail = document.getElementById('brSplitDetail');
+      var spBan = document.getElementById('hudSpecialBanner');
+      var lastCrossedZero = false;
+
+      if (state.brTrail.length >= 2) {
+        var prev = state.brTrail[state.brTrail.length - 2];
+        var crossesZero = (prev > 0 && cur < 0) || (prev < 0 && cur > 0);
+        if (crossesZero) {
+          lastCrossedZero = true;
+          var part1 = -prev;
+          var part2 = cur;
+          splitBadge.textContent = '★ Zero-Crossing Split!';
+          splitDetail.innerHTML = '<strong>Two-Part Jump Across 0:</strong> Start at <strong>' + fmtSigned(prev) + '</strong> ➔ jump <strong>' + fmtSigned(part1) + '</strong> to reach <strong>0</strong> ➔ jump leftover <strong>' + fmtSigned(part2) + '</strong> past 0 to land cleanly on <strong>' + fmtPlainNum(cur) + '</strong>!';
+        } else if (cur === 0) {
+          splitBadge.textContent = '★ Landed Right on 0!';
+          splitDetail.innerHTML = 'The marble landed right underneath the <strong>Golden Zero Arch (0)</strong>! Press <strong>Step Forward</strong> again to cross into ' + (state.brStep < 0 ? 'negative' : 'positive') + ' numbers!';
+        } else {
+          splitBadge.textContent = 'Step ' + fmtSigned(state.brStep);
+          splitDetail.innerHTML = 'Jumped from <strong>' + fmtPlainNum(prev) + '</strong> by <strong>' + fmtSigned(state.brStep) + '</strong> to <strong>' + fmtPlainNum(cur) + '</strong>. Keep stepping to see how jumps work across 0!';
+        }
+      } else {
+        splitBadge.textContent = 'Ready to jump!';
+        splitDetail.innerHTML = 'Press <strong>Step Forward</strong> or <strong>Play Sequence</strong> to watch the 3D marble arc cleanly across the <strong>Golden Zero Arch (0)</strong>!';
+      }
+
+      document.getElementById('secretBridgeText').textContent =
+        'When a jump crosses zero, split it at 0! For example, jumping −5 from +3 takes 3 steps to reach 0, leaving 2 steps to go past 0 to −2. Because 0 sits right in the middle of the bridge, you NEVER skip it or count it twice!';
+
+      if (!state.challengeActive && state.mode === 'bridge') {
+        document.getElementById('hudModePill').textContent = '3D Zero-Crossing Bridge';
+        document.getElementById('hudObjPill').textContent = '6Nc.01';
+        document.getElementById('hudMainEquation').textContent = 'Start ' + fmtSigned(state.brStart) + ' · Step ' + fmtSigned(state.brStep);
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Watch the glowing marble split its jump cleanly at the Golden Zero Arch (0)!';
+        document.getElementById('hudStatusBadge').textContent = 'Current: ' + fmtPlainNum(cur);
+
+        if (lastCrossedZero) {
+          var prevZ = state.brTrail[state.brTrail.length - 2];
+          spBan.textContent = '★ 2-Part Zero Bridge: ' + fmtSigned(prevZ) + ' (' + fmtSigned(-prevZ) + ' to 0, then ' + fmtSigned(cur) + ') = ' + fmtPlainNum(cur);
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = 'Start Term';
+        document.getElementById('subVal1').textContent = fmtPlainNum(state.brStart);
+        document.getElementById('subLbl2').textContent = 'Constant Step';
+        document.getElementById('subVal2').textContent = fmtSigned(state.brStep);
+        document.getElementById('subLbl3').textContent = 'Current Term';
+        document.getElementById('subVal3').textContent = fmtPlainNum(cur);
+
+        rebuildBridge3D(state.brTrail, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 13. MODE 2 LOGIC: DECIMAL & FRACTION STEPPING-STONE HOPPER (6Nc.01)
+    // =========================================================================
+    window.setHopperSubMode = function (sub) {
+      playClick();
+      state.hopPlaying = false;
+      state.hopSubMode = sub;
+      state.hopStepIdx = 0;
+      state.hopAnim = { active: false, fromIdx: 0, toIdx: 0, progress: 1 };
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    function renderHopperControls() {
+      var pWrap = document.getElementById('hopPresetWrap');
+      var sWrap = document.getElementById('hopStepGrid');
+      var stWrap = document.getElementById('hopStartGrid');
+      var decBtn = document.getElementById('hopSubDecBtn');
+      var fracBtn = document.getElementById('hopSubFracBtn');
+
+      decBtn.className = (state.hopSubMode === 'decimal')
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+      fracBtn.className = (state.hopSubMode === 'fraction')
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+
+      var pHtml = '';
+      var sHtml = '';
+      var stHtml = '';
+
+      if (state.hopSubMode === 'decimal') {
+        for (var i = 0; i < DEC_PRESETS.length; i++) {
+          var dp = DEC_PRESETS[i];
+          var dAct = (Math.abs(state.hopDecStart - dp.start) < 0.001 && Math.abs(state.hopDecStep - dp.step) < 0.001);
+          var dCls = dAct
+            ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-cyan-600 text-white border-2 border-cyan-800 shadow-sm mono-num'
+            : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-cyan-50 text-slate-700 border border-slate-300 mono-num';
+          pHtml += '<button type="button" onclick="selectDecPreset(' + dp.start + ',' + dp.step + ')" class="' + dCls + '">' + dp.label + '</button>';
+        }
+        for (var j = 0; j < DEC_STEPS.length; j++) {
+          var ds = DEC_STEPS[j];
+          var dsAct = (Math.abs(state.hopDecStep - ds) < 0.001);
+          var dsCls = dsAct
+            ? 'tactile-btn py-1.5 rounded-xl text-xs font-extrabold bg-cyan-600 text-white border-2 border-cyan-800 mono-num'
+            : 'tactile-btn py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-cyan-100 text-slate-800 border border-slate-300 mono-num';
+          sHtml += '<button type="button" onclick="selectDecStep(' + ds + ')" class="' + dsCls + '">' + fmtDecStep(ds) + '</button>';
+        }
+        for (var k = 0; k < DEC_STARTS.length; k++) {
+          var dst = DEC_STARTS[k];
+          var stAct = (Math.abs(state.hopDecStart - dst) < 0.001);
+          var stCls = stAct
+            ? 'tactile-btn px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white mono-num'
+            : 'tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-300 mono-num';
+          stHtml += '<button type="button" onclick="selectDecStart(' + dst + ')" class="' + stCls + '">' + fmtDec(dst, state.hopDecStep) + '</button>';
+        }
+      } else {
+        for (var a = 0; a < FRAC_PRESETS.length; a++) {
+          var fp = FRAC_PRESETS[a];
+          var fAct = (state.hopFracStartN === fp.startN && state.hopFracStepN === fp.stepN && state.hopFracDen === fp.den);
+          var fCls = fAct
+            ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-cyan-600 text-white border-2 border-cyan-800 shadow-sm mono-num'
+            : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-cyan-50 text-slate-700 border border-slate-300 mono-num';
+          pHtml += '<button type="button" onclick="selectFracPreset(' + fp.startN + ',' + fp.stepN + ',' + fp.den + ')" class="' + fCls + '">' + fp.label + '</button>';
+        }
+        for (var b = 0; b < FRAC_STEPS.length; b++) {
+          var fs = FRAC_STEPS[b];
+          var fsAct = (state.hopFracStepN === fs.stepN && state.hopFracDen === fs.den);
+          var fsCls = fsAct
+            ? 'tactile-btn py-1.5 rounded-xl text-xs font-extrabold bg-cyan-600 text-white border-2 border-cyan-800 mono-num'
+            : 'tactile-btn py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-cyan-100 text-slate-800 border border-slate-300 mono-num';
+          sHtml += '<button type="button" onclick="selectFracStep(' + fs.stepN + ',' + fs.den + ')" class="' + fsCls + '">' + fs.label + '</button>';
+        }
+        // Start numerators matching current denominator
+        var den = state.hopFracDen;
+        var fStarts = state.hopFracStepN < 0
+          ? [den * 2, den * 2 + 1, den * 3]
+          : [0, 1, 2, den, den + 1];
+        for (var c = 0; c < fStarts.length; c++) {
+          var fn = fStarts[c];
+          var fnAct = (state.hopFracStartN === fn);
+          var fnCls = fnAct
+            ? 'tactile-btn px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white mono-num'
+            : 'tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-300 mono-num';
+          stHtml += '<button type="button" onclick="selectFracStart(' + fn + ')" class="' + fnCls + '">' + fmtFraction(fn, den) + '</button>';
+        }
+      }
+
+      if (pWrap) pWrap.innerHTML = pHtml;
+      if (sWrap) sWrap.innerHTML = sHtml;
+      if (stWrap) stWrap.innerHTML = stHtml;
+    }
+
+    function updateHopperPlayBtn() {
+      var btn = document.getElementById('hopPlayBtn');
+      if (!btn) return;
+      btn.textContent = state.hopPlaying ? '⏸ Pause Hop' : '▶ Play 7-Stone Hop';
+    }
+
+    window.selectDecPreset = function (st, step) {
+      playClick();
+      state.hopSubMode = 'decimal';
+      state.hopDecStart = st;
+      state.hopDecStep = step;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      state.hopAnim = { active: false, fromIdx: 0, toIdx: 0, progress: 1 };
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.selectDecStep = function (step) {
+      playClick();
+      state.hopDecStep = step;
+      if (step < 0 && state.hopDecStart < 1.8) state.hopDecStart = 1.8;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.selectDecStart = function (st) {
+      playClick();
+      state.hopDecStart = st;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.selectFracPreset = function (stN, stepN, den) {
+      playClick();
+      state.hopSubMode = 'fraction';
+      state.hopFracStartN = stN;
+      state.hopFracStepN = stepN;
+      state.hopFracDen = den;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      state.hopAnim = { active: false, fromIdx: 0, toIdx: 0, progress: 1 };
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.selectFracStep = function (stepN, den) {
+      playClick();
+      state.hopFracStepN = stepN;
+      state.hopFracDen = den;
+      state.hopFracStartN = (stepN < 0) ? (den * 2) : 1;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.selectFracStart = function (stN) {
+      playClick();
+      state.hopFracStartN = stN;
+      state.hopStepIdx = 0;
+      state.hopPlaying = false;
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.stepHopper = function (dir) {
+      var nextIdx = Math.max(0, Math.min(6, state.hopStepIdx + dir));
+      if (nextIdx === state.hopStepIdx) return;
+      var oldIdx = state.hopStepIdx;
+      state.hopStepIdx = nextIdx;
+      state.hopAnim = { active: true, fromIdx: oldIdx, toIdx: nextIdx, progress: 0 };
+      var items = getHopperSequence();
+      if (items[nextIdx] && items[nextIdx].isWhole) playZeroCrossSfx();
+      else playStepChime();
+      updateHopperUI();
+    };
+
+    window.toggleHopperPlay = function () {
+      playClick();
+      if (!state.hopPlaying) {
+        if (state.hopStepIdx >= 6) state.hopStepIdx = 0;
+        state.hopPlaying = true;
+        state.hopPlayTimer = 0.65;
+      } else {
+        state.hopPlaying = false;
+      }
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    window.resetHopper = function () {
+      playClick();
+      state.hopPlaying = false;
+      state.hopStepIdx = 0;
+      state.hopAnim = { active: false, fromIdx: 0, toIdx: 0, progress: 1 };
+      updateHopperPlayBtn();
+      updateHopperUI();
+    };
+
+    function updateHopperUI() {
+      var items = getHopperSequence();
+      var cur = items[state.hopStepIdx];
+      renderHopperControls();
+
+      var stepTxt = (state.hopSubMode === 'decimal')
+        ? fmtDecStep(state.hopDecStep)
+        : fmtFracStep(state.hopFracStepN, state.hopFracDen);
+      var startTxt = items[0].label;
+
+      document.getElementById('hopCurrentPill').textContent = cur.label;
+      document.getElementById('hopStepBadge').textContent = stepTxt;
+      document.getElementById('hopStartBadge').textContent = startTxt;
+      document.getElementById('hopBackBtn').disabled = (state.hopStepIdx <= 0);
+      document.getElementById('hopFwdBtn').disabled = (state.hopStepIdx >= 6);
+
+      // Trail pills
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var reached = (i <= state.hopStepIdx);
+        var isCur = (i === state.hopStepIdx);
+        var cls = isCur
+          ? 'px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 ring-2 ring-yellow-200'
+          : (reached
+            ? (it.isWhole
+              ? 'px-2 py-0.5 rounded-lg text-xs font-extrabold bg-amber-500/30 text-amber-200 border border-amber-400/50'
+              : 'px-2 py-0.5 rounded-lg text-xs font-bold bg-cyan-500/25 text-cyan-100 border border-cyan-400/40')
+            : 'px-2 py-0.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-500 border border-slate-700');
+        html += '<span class="' + cls + '">' + (reached ? it.label : '?') + '</span>';
+      }
+      document.getElementById('hopTrailPills').innerHTML = html;
+
+      var bridgeTag = document.getElementById('hopBridgeTag');
+      var bridgeDetail = document.getElementById('hopBridgeDetail');
+      var spBan = document.getElementById('hudSpecialBanner');
+
+      if (state.hopSubMode === 'decimal') {
+        if (cur.isWhole && cur.value > 0) {
+          bridgeTag.textContent = '★ Solid Whole Pillar!';
+          bridgeDetail.innerHTML = '<strong>Whole-Number Bridge:</strong> Ten tenths clicked into a solid golden whole pillar at <strong>' + cur.label + '</strong>! Remember: <strong>0.8 + 0.2 = 1.0</strong> (NEVER 0.10)!';
+        } else {
+          bridgeTag.textContent = 'Decimal Step ' + stepTxt;
+          bridgeDetail.innerHTML = 'Stone ' + (state.hopStepIdx + 1) + ' holds <strong>' + cur.label + '</strong>. Keep hopping forward to watch the tenth gauge fill up and lock into a golden whole pillar!';
+        }
+        document.getElementById('secretHopperText').textContent =
+          'Ten tenths always make 1 whole! After 0.8 and 0.9 comes 1.0 (NOT 0.10, because 0.10 is just one tenth!). Watch the blue decimal column fill to the rim and transform into a golden whole pillar!';
+      } else {
+        var den = state.hopFracDen;
+        if (cur.isWhole && cur.num > 0) {
+          bridgeTag.textContent = '★ ' + den + '/' + den + ' = Whole Pillar!';
+          bridgeDetail.innerHTML = '<strong>Full Cylinder Click!</strong> Every set of <strong>' + den + '/' + den + '</strong> slices locked into a solid golden whole pillar at <strong>' + cur.label + '</strong>!';
+        } else {
+          var wholes = Math.floor(Math.max(0, cur.num) / den);
+          var rem = Math.max(0, cur.num) % den;
+          bridgeTag.textContent = 'Mixed-Number Step ' + stepTxt;
+          bridgeDetail.innerHTML = 'Stone ' + (state.hopStepIdx + 1) + ' shows <strong>' + wholes + ' whole pillar' + (wholes === 1 ? '' : 's') + '</strong> plus <strong>' + rem + '/' + den + '</strong> glowing slices inside the top glass cylinder = <strong>' + cur.label + '</strong>!';
+        }
+        document.getElementById('secretHopperText').textContent =
+          'Count fraction steps by adding numerators while keeping the denominator the same! Whenever you collect ' + den + ' out of ' + den + ' slices, they snap into 1 complete golden whole pillar and the leftovers start a fresh mixed-number cylinder!';
+      }
+
+      if (!state.challengeActive && state.mode === 'hopper') {
+        document.getElementById('hudModePill').textContent = (state.hopSubMode === 'decimal') ? '3D Decimal Bridge Hopper' : '3D Fraction Cylinder Hopper';
+        document.getElementById('hudObjPill').textContent = '6Nc.01';
+        document.getElementById('hudMainEquation').textContent = 'Start ' + startTxt + ' · Step ' + stepTxt + ' ➔ ' + cur.label;
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Press Play or Hop Forward to watch fractional columns click into golden whole pillars!';
+        document.getElementById('hudStatusBadge').textContent = 'Stone ' + (state.hopStepIdx + 1) + ' / 7: ' + cur.label;
+
+        if (cur.isWhole && cur.value > 0) {
+          spBan.textContent = (state.hopSubMode === 'decimal')
+            ? ('★ Whole-Number Bridge Reached: ' + cur.label + ' (Ten tenths = 1 whole!)')
+            : ('★ Complete Fraction Cylinder Clicked Into Whole Pillar: ' + cur.label + '!');
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = 'Start Value';
+        document.getElementById('subVal1').textContent = startTxt;
+        document.getElementById('subLbl2').textContent = 'Constant Step';
+        document.getElementById('subVal2').textContent = stepTxt;
+        document.getElementById('subLbl3').textContent = 'Current Stone';
+        document.getElementById('subVal3').textContent = cur.label;
+
+        rebuildHopper3D(items, state.hopStepIdx, state.hopSubMode, false, 7);
+      }
+    }
+
+    // =========================================================================
+    // 14. MODE 3 LOGIC: POSITION-TO-TERM BLOCK-TOWER ENGINE (6Nc.03)
+    // =========================================================================
+    function renderTowerPresets() {
+      var wrap = document.getElementById('twPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < TOWER_PRESETS.length; i++) {
+        var p = TOWER_PRESETS[i];
+        var act = (state.twStep === p.step && state.twShift === p.shift);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-violet-600 text-white border-2 border-violet-800 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-violet-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectTowerPreset(' + p.step + ',' + p.shift + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderTeleportButtons() {
+      var wrap = document.getElementById('twTeleportGrid');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < TELEPORT_POSITIONS.length; i++) {
+        var pos = TELEPORT_POSITIONS[i];
+        var act = (state.twTeleportPos === pos);
+        var cls = act
+          ? 'tactile-btn py-2 rounded-xl text-xs font-extrabold bg-fuchsia-600 text-white border-2 border-fuchsia-800 shadow mono-num'
+          : 'tactile-btn py-2 rounded-xl text-xs font-bold bg-white hover:bg-fuchsia-50 text-slate-800 border border-violet-300 mono-num';
+        html += '<button type="button" onclick="selectTeleportPos(' + pos + ')" class="' + cls + '">Pos ' + pos + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectTowerPreset = function (step, shift) {
+      playClick();
+      state.twStep = step;
+      state.twShift = shift;
+      updateTowersUI();
+    };
+
+    window.onTowerStepSlide = function (val) {
+      var n = Math.max(2, Math.min(9, parseInt(val, 10) || 4));
+      if (n !== state.twStep) {
+        state.twStep = n;
+        playClick();
+        updateTowersUI();
+      }
+    };
+
+    window.nudgeTowerStep = function (d) {
+      var nxt = Math.max(2, Math.min(9, state.twStep + d));
+      if (nxt !== state.twStep) window.onTowerStepSlide(nxt);
+    };
+
+    window.onTowerShiftSlide = function (val) {
+      var n = Math.max(-5, Math.min(6, parseInt(val, 10) || 0));
+      if (n !== state.twShift) {
+        state.twShift = n;
+        playClick();
+        updateTowersUI();
+      }
+    };
+
+    window.nudgeTowerShift = function (d) {
+      var nxt = Math.max(-5, Math.min(6, state.twShift + d));
+      if (nxt !== state.twShift) window.onTowerShiftSlide(nxt);
+    };
+
+    window.selectTeleportPos = function (pos) {
+      state.twTeleportPos = pos;
+      playTeleportSfx();
+      updateTowersUI();
+    };
+
+    function updateTowersUI() {
+      var step = state.twStep;
+      var shift = state.twShift;
+      var tPos = state.twTeleportPos;
+      var tVal = tPos * step + shift;
+      var firstTerm = step + shift;
+      var trapVal = tPos * firstTerm;
+
+      renderTowerPresets();
+      renderTeleportButtons();
+
+      document.getElementById('twStepSlider').value = String(step);
+      document.getElementById('twShiftSlider').value = String(shift);
+      document.getElementById('twStepBadge').textContent = '× ' + step;
+      document.getElementById('twShiftBadge').textContent = (shift === 0) ? '0 (No Shift)' : fmtSigned(shift);
+      document.getElementById('twRulePill').textContent = fmtShortRule(step, shift);
+      document.getElementById('twWordRuleLine').textContent = fmtWordRule(step, shift);
+
+      var trapTag = document.getElementById('twNotTrapTag');
+      if (shift !== 0) {
+        trapTag.textContent = 'NOT ' + tPos + ' × ' + firstTerm + ' = ' + fmtPlainNum(trapVal) + '!';
+      } else {
+        trapTag.textContent = 'Pure ' + step + ' Times Table!';
+      }
+
+      var tblHtml = '';
+      for (var p = 1; p <= 6; p++) {
+        var tv = p * step + shift;
+        tblHtml += '<div class="rounded-lg bg-slate-800 border border-slate-700 py-1.5 px-1">' +
+          '<div class="text-[9px] font-bold text-slate-400">Pos ' + p + '</div>' +
+          '<div class="text-xs font-extrabold text-white">' + fmtPlainNum(tv) + '</div>' +
+          '</div>';
+      }
+      document.getElementById('twMiniTable').innerHTML = tblHtml;
+
+      var shiftOpTxt = (shift > 0) ? (' + ' + shift) : (shift < 0 ? (' − ' + Math.abs(shift)) : '');
+      document.getElementById('twTeleportBox').innerHTML =
+        '⚡ <strong>Position ' + tPos + '</strong> ➔ ' + tPos + ' × ' + step + shiftOpTxt + ' = <span class="text-amber-300 text-sm">' + fmtPlainNum(tVal) + '</span>';
+
+      document.getElementById('secretTowersText').textContent = (shift !== 0)
+        ? ('Every blue tower is the ' + step + ' times table (Position × ' + step + '), and every tower gets the SAME shift (' + fmtSigned(shift) + ') applied ONCE! That is why Position ' + tPos + ' is ' + tPos + ' × ' + step + shiftOpTxt + ' = ' + fmtPlainNum(tVal) + ', NEVER ' + tPos + ' × 1st term (' + fmtPlainNum(trapVal) + ')!')
+        : ('With Shift = 0, this sequence is the pure ' + step + ' times table! Simply multiply any position by ' + step + ': Position ' + tPos + ' = ' + tPos + ' × ' + step + ' = ' + tVal + '!');
+
+      if (!state.challengeActive && state.mode === 'towers') {
+        document.getElementById('hudModePill').textContent = '3D Position-to-Term Towers';
+        document.getElementById('hudObjPill').textContent = '6Nc.03';
+        document.getElementById('hudMainEquation').textContent = fmtWordRule(step, shift);
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Blue base = Position × Step · Amber cap = Shift · Teleport to Position 100!';
+        document.getElementById('hudStatusBadge').textContent = 'Pos ' + tPos + ' = ' + fmtPlainNum(tVal);
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        spBan.textContent = '⚡ Teleport Beam: Position ' + tPos + ' ➔ ' + tPos + ' × ' + step + shiftOpTxt + ' = ' + fmtPlainNum(tVal);
+        spBan.classList.remove('hidden');
+
+        document.getElementById('subLbl1').textContent = 'Times-Table Base';
+        document.getElementById('subVal1').textContent = 'Position × ' + step;
+        document.getElementById('subLbl2').textContent = 'Constant Shift';
+        document.getElementById('subVal2').textContent = (shift === 0) ? 'None (0)' : fmtSigned(shift);
+        document.getElementById('subLbl3').textContent = 'Pos ' + tPos + ' Term';
+        document.getElementById('subVal3').textContent = fmtPlainNum(tVal);
+
+        rebuildTowers3D(step, shift, tPos, false, null);
+      }
+    }
+
+    // =========================================================================
+    // 15. MODE 4 LOGIC: LINEAR VS NON-LINEAR PATTERN SPOTTER
+    // =========================================================================
+    function renderLinearPresets() {
+      var wrap = document.getElementById('linPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < LINEAR_PAIRS.length; i++) {
+        var act = (state.linPairIdx === i);
+        var cls = act
+          ? 'tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-emerald-600 text-white border-2 border-emerald-800 shadow-sm'
+          : 'tactile-btn text-left px-2.5 py-2 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-emerald-50 text-slate-700 border border-slate-300';
+        html += '<button type="button" onclick="selectLinearPair(' + i + ')" class="' + cls + '">' + LINEAR_PAIRS[i].label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectLinearPair = function (idx) {
+      playClick();
+      state.linPairIdx = idx;
+      state.linRollActive = false;
+      if (linLeftMarble) linLeftMarble.visible = false;
+      if (linRightMarble) linRightMarble.visible = false;
+      updateLinearUI();
+    };
+
+    window.toggleLinearDiffs = function () {
+      playClick();
+      state.linShowDiffs = !state.linShowDiffs;
+      updateLinearUI();
+    };
+
+    window.toggleLinearLaser = function () {
+      playClick();
+      state.linShowLaser = !state.linShowLaser;
+      updateLinearUI();
+    };
+
+    window.launchLinearMarbles = function () {
+      playStepChime();
+      state.linRollT = 0;
+      state.linRollActive = true;
+    };
+
+    function computeDiffs(terms) {
+      var d = [];
+      for (var i = 1; i < terms.length; i++) {
+        d.push(fmtSigned(terms[i] - terms[i - 1]));
+      }
+      return d;
+    }
+
+    function updateLinearUI() {
+      var pair = LINEAR_PAIRS[state.linPairIdx];
+      renderLinearPresets();
+
+      var diffBtn = document.getElementById('linDiffBtn');
+      diffBtn.textContent = 'Step Bridges: ' + (state.linShowDiffs ? 'ON' : 'OFF');
+      diffBtn.className = state.linShowDiffs
+        ? 'tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-emerald-600 text-white shadow border-2 border-emerald-800'
+        : 'tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-white hover:bg-emerald-50 text-slate-700 border-2 border-slate-300';
+
+      var lasBtn = document.getElementById('linLaserBtn');
+      lasBtn.textContent = 'Straight Laser: ' + (state.linShowLaser ? 'ON' : 'OFF');
+      lasBtn.className = state.linShowLaser
+        ? 'tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-amber-500 text-slate-950 shadow border-2 border-amber-700'
+        : 'tactile-btn py-2 px-2.5 rounded-xl font-display font-bold text-xs bg-white hover:bg-amber-50 text-slate-700 border-2 border-slate-300';
+
+      var lDiffs = computeDiffs(pair.leftTerms);
+      var rDiffs = computeDiffs(pair.rightTerms);
+
+      document.getElementById('linLeftTitle').textContent = 'FRONT: ' + pair.leftName;
+      document.getElementById('linLeftTerms').textContent = 'Terms: ' + pair.leftTerms.join(', ');
+      document.getElementById('linLeftDiffs').textContent = 'Differences: ' + lDiffs.join(', ') + ' (ALL EQUAL!)';
+
+      document.getElementById('linRightTitle').textContent = 'BACK: ' + pair.rightName;
+      document.getElementById('linRightTerms').textContent = 'Terms: ' + pair.rightTerms.join(', ');
+      document.getElementById('linRightDiffs').textContent = 'Differences: ' + rDiffs.join(', ') + ' (CHANGING!)';
+
+      document.getElementById('secretLinearText').textContent = pair.secret;
+
+      if (!state.challengeActive && state.mode === 'linear') {
+        document.getElementById('hudModePill').textContent = '3D Linear vs Non-Linear Spotter';
+        document.getElementById('hudObjPill').textContent = '6Nc.03';
+        document.getElementById('hudMainEquation').textContent = 'Straight Ramp (Constant) vs Curved Ramp (Changing)';
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Compare the laser-straight emerald ramp with the curving fuchsia ramp!';
+        document.getElementById('hudStatusBadge').textContent = 'Linear: ' + lDiffs[0] + ' every step';
+        document.getElementById('hudSpecialBanner').classList.add('hidden');
+
+        document.getElementById('subLbl1').textContent = 'Linear Step';
+        document.getElementById('subVal1').textContent = lDiffs[0] + ' constant';
+        document.getElementById('subLbl2').textContent = 'Non-Linear Steps';
+        document.getElementById('subVal2').textContent = rDiffs.slice(0, 3).join(', ') + '...';
+        document.getElementById('subLbl3').textContent = 'Ramp Shape';
+        document.getElementById('subVal3').textContent = 'Straight vs Curve';
+
+        rebuildLinear3D(pair, state.linShowDiffs, state.linShowLaser);
+      }
+    }
+
+    // =========================================================================
+    // 16. MODE 5 LOGIC: GUIDED 6-QUESTION 3D MASTERY CHALLENGE (ANTI-SPOILER!)
+    //     Balanced correct answer positions: [1, 2, 0, 3, 0, 1]
+    // =========================================================================
+    var CHALLENGE_ROUNDS = [
+      {
+        id: 1,
+        chamber: 'bridge',
+        bucket: 'counting',
+        tag: 'Zero-Crossing Step (6Nc.01)',
+        brTrailMystery: [5, 1],
+        brTrailReveal: [5, 1, -3],
+        mysteryLabel: '5, 1, ? (Step −4)',
+        correctIdx: 1,
+        choices: ['−2', '−3', '−4', '0'],
+        prompt: 'A sequence starts at 5 and counts back in constant steps of 4:  5,  1,  __ . What is the next term after 1?',
+        sub: 'Split the −4 jump at the Golden Zero Arch (0) so zero is never skipped or double-counted!',
+        hint: 'From 1, it takes −1 to reach 0. How many of the 4 steps are left to go past 0 into the negative numbers?',
+        explain: 'Jump 1 step back to reach 0 (1 − 1 = 0), then jump the remaining 3 steps past 0 to land cleanly on −3!'
+      },
+      {
+        id: 2,
+        chamber: 'hopper',
+        bucket: 'counting',
+        tag: 'Decimal Bridge (6Nc.01)',
+        hopSub: 'decimal',
+        decStart: 0.4,
+        decStep: 0.2,
+        revealCount: 3,
+        correctIdx: 2,
+        choices: ['0.10', '0.9', '1.0', '1.2'],
+        prompt: 'A decimal sequence adds +0.2 at every stepping stone:  0.4,  0.6,  0.8,  __ . What is the next term?',
+        sub: 'Watch out for the famous decimal trap — how many tenths make 1 whole?',
+        hint: 'Think in tenths: 8 tenths + 2 tenths = 10 tenths. Ten tenths clicks into 1 whole!',
+        explain: '0.8 + 0.2 = 1.0 (one complete golden whole pillar)! Remember: 0.10 is the same as 0.1 — far smaller than 0.8!'
+      },
+      {
+        id: 3,
+        chamber: 'hopper',
+        bucket: 'counting',
+        tag: 'Fraction Cylinders (6Nc.01)',
+        hopSub: 'fraction',
+        fracStartN: 1,
+        fracStepN: 3,
+        fracDen: 4,
+        revealCount: 3,
+        correctIdx: 0,
+        choices: ['2 1/2', '2 1/4', '2 3/4', '2'],
+        prompt: 'A fraction sequence adds +3/4 each step:  1/4,  1,  1 3/4,  __ . What is the next term in simplest form?',
+        sub: 'Fill the remaining 1/4 of the cylinder to make 2 wholes, then carry the leftover quarters!',
+        hint: 'Add 1/4 to 1 3/4 to make 2 wholes. You still have 2/4 left to add — what is 2/4 simplified?',
+        explain: '1 3/4 + 3/4 = 2 2/4 = 2 1/2! Notice how 2/4 simplifies cleanly to 1/2 (two full golden pillars plus half a cylinder)!'
+      },
+      {
+        id: 4,
+        chamber: 'towers',
+        bucket: 'rules',
+        tag: 'Find Word Rule (6Nc.03)',
+        twStep: 4,
+        twShift: 3,
+        twTele: 10,
+        twShowCount: 4,
+        twBanner: '7, 11, 15, 19 ➔ Find Rule!',
+        twShowTeleQ: false,
+        correctIdx: 3,
+        choices: ['Position × 7', 'Position × 4 − 3', 'Position × 3 + 4', 'Position × 4 + 3'],
+        prompt: 'Look at the 4 neutral 3D towers: Position 1 ➔ 7, Position 2 ➔ 11, Position 3 ➔ 15, Position 4 ➔ 19. What is the position-to-term rule?',
+        sub: 'Find the constant step first (the times-table base), then check the shift from 1 × step to the 1st term!',
+        hint: 'The sequence goes up by +4 each time, so compare it with the 4 times table (4, 8, 12, 16). How do you shift from 4 to 7?',
+        explain: 'Step is +4 (4 times table: 4, 8, 12, 16). Every tower is 3 higher than the 4 times table, so Term = Position × 4 + 3!'
+      },
+      {
+        id: 5,
+        chamber: 'towers',
+        bucket: 'predict',
+        tag: 'Teleport Prediction (6Nc.03)',
+        twStep: 6,
+        twShift: -2,
+        twTele: 20,
+        twShowCount: 4,
+        twBanner: 'Rule: Position × 6 − 2',
+        twShowTeleQ: true,
+        correctIdx: 0,
+        choices: ['118', '120', '122', '80'],
+        prompt: 'A sequence follows the word rule: Term = Position × 6 − 2  (starts 4, 10, 16, 22...). What is the 20th term?',
+        sub: 'Use the Teleport Predictor rule directly — put Position = 20 into the rule!',
+        hint: 'Multiply Position 20 by 6 first (20 × 6 = 120), then subtract the shift of 2!',
+        explain: 'Substitute Position = 20 into the rule: 20 × 6 = 120, then 120 − 2 = 118! (80 is the 20 × 4 trap!)'
+      },
+      {
+        id: 6,
+        chamber: 'towers',
+        bucket: 'predict',
+        tag: 'Trap Buster (6Nc.03)',
+        twStep: 3,
+        twShift: 2,
+        twTele: 50,
+        twShowCount: 4,
+        twBanner: '5, 8, 11, 14... ➔ Pos 50 = ?',
+        twShowTeleQ: true,
+        correctIdx: 1,
+        choices: [
+          'Multiply by 3 only: 50 × 3 = 150',
+          'Use Position × 3 + 2: 50 × 3 + 2 = 152',
+          'Multiply 1st term by 50: 50 × 5 = 250',
+          'Add 50 to the 1st term: 50 + 5 = 55'
+        ],
+        prompt: 'A sequence starts 5, 8, 11, 14... (rule: Position × 3 + 2). A pupil says the 50th term is 50 × 5 = 250. What is the TRUE 50th term?',
+        sub: 'Spot why multiplying the 1st term by 50 fails when there is a +2 shift!',
+        hint: 'Only the blue times-table base multiplies by 50 (50 × 3 = 150). The amber +2 shift cap is added ONLY ONCE!',
+        explain: 'The pupil fell into the "50 × 1st term" trap! The +2 shift cap is NOT multiplied 50 times — only the ×3 step is: 50 × 3 + 2 = 152!'
+      }
+    ];
+
+    function stopChallengeTimer() {
+      if (state.challTimerInterval) {
+        clearInterval(state.challTimerInterval);
+        state.challTimerInterval = null;
+      }
+    }
+
+    function updateChallengeTimerDisplay() {
+      var el = document.getElementById('hudChallTimer');
+      if (!el) return;
+      var sec = state.challBaseElapsedSec + Math.max(0, Math.floor((Date.now() - state.challStartTime) / 1000));
+      state.challElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    // Clean startChallenge(reset) supporting BOTH fresh replay AND seamless mode-switch resumption!
+    window.startChallenge = function (reset) {
+      var doReset = (reset !== false);
+      cancelSpeech();
+      stopChallengeTimer();
+      hideCelebration3D();
+
+      if (doReset) {
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challInProgress = true;
+        state.challRoundIdx = 0;
+        state.challScore = 0;
+        state.challStreak = 0;
+        state.challAnswered = false;
+        state.challChosenIdx = -1;
+        state.challHintOpen = false;
+        state.challResults = [];
+        state.challBaseElapsedSec = 0;
+        state.challElapsedSec = 0;
+        state.challStartTime = Date.now();
+
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        loadChallengeRound(0);
+      } else {
+        // Seamless resumption from mode switch — ZERO soft-lock!
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challStartTime = Date.now();
+
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        restoreChallengeRoundUI(state.challRoundIdx);
+        window.setCameraView('iso');
+      }
+    };
+
+    function renderChallengeDots() {
+      var wrap = document.getElementById('challDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var res = state.challResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) cls += 'bg-emerald-500';
+        else if (res === false) cls += 'bg-rose-500';
+        else if (i === state.challRoundIdx && state.challengeActive) cls += 'bg-amber-400 ring-2 ring-amber-300';
+        else cls += 'bg-slate-200';
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderChallengeRound3D(round, revealed) {
+      setChamberVisibility(round.chamber);
+      if (round.chamber === 'bridge') {
+        state.brJumpAnim.active = false;
+        rebuildBridge3D(revealed ? round.brTrailReveal : round.brTrailMystery, !revealed, round.mysteryLabel);
+      } else if (round.chamber === 'hopper') {
+        state.hopAnim.active = false;
+        var items = [];
+        if (round.hopSub === 'decimal') {
+          for (var i = 0; i < 4; i++) {
+            var v = roundDec(round.decStart + i * round.decStep);
+            items.push({ idx: i, value: v, label: fmtDec(v, round.decStep), isWhole: Math.abs(v - Math.round(v)) < 0.001 });
+          }
+        } else {
+          for (var j = 0; j < 4; j++) {
+            var n = round.fracStartN + j * round.fracStepN;
+            var d = round.fracDen;
+            items.push({ idx: j, num: n, den: d, value: n / d, label: fmtFraction(n, d), isWhole: (n % d === 0) });
+          }
+        }
+        rebuildHopper3D(items, revealed ? 3 : 2, round.hopSub, !revealed, revealed ? 4 : round.revealCount);
+      } else if (round.chamber === 'towers') {
+        rebuildTowers3D(round.twStep, round.twShift, round.twTele, !revealed, {
+          showCount: round.twShowCount,
+          banner: round.twBanner,
+          showTeleQ: round.twShowTeleQ
+        });
+      }
+    }
+
+    function renderChallengeChoices(round) {
+      var wrap = document.getElementById('challChoices');
+      if (!wrap) return;
+      var hasLong = false;
+      for (var m = 0; m < round.choices.length; m++) {
+        if (round.choices[m].length > 10) hasLong = true;
+      }
+      wrap.className = hasLong ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2.5';
+
+      var letters = ['A', 'B', 'C', 'D'];
+      var html = '';
+      for (var c = 0; c < round.choices.length; c++) {
+        var base = 'tactile-btn py-3 px-3.5 rounded-2xl font-display font-bold mono-num flex items-center gap-2.5 ' + (hasLong ? 'text-xs sm:text-sm justify-start text-left' : 'text-lg justify-center');
+        var cls = base + ' bg-slate-100 hover:bg-amber-50 border-2 border-slate-300 hover:border-amber-400 text-slate-900 shadow-sm';
+        var disAttr = '';
+        if (state.challAnswered || state.challengeCompleted) {
+          disAttr = ' disabled';
+          if (c === round.correctIdx) {
+            cls = base + ' bg-emerald-500 text-white border-2 border-emerald-700 shadow-md';
+          } else if (c === state.challChosenIdx && c !== round.correctIdx) {
+            cls = base + ' bg-rose-500 text-white border-2 border-rose-700 shadow-md';
+          } else {
+            cls = base + ' bg-slate-100 text-slate-400 border-2 border-slate-200';
+          }
+        }
+        html += '<button type="button" onclick="submitChallengeChoice(' + c + ')"' + disAttr + ' class="' + cls + '">' +
+          '<span class="px-2 py-0.5 rounded-lg bg-slate-900/10 text-xs font-extrabold shrink-0">' + letters[c] + '</span>' +
+          '<span>' + round.choices[c] + '</span>' +
+          '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function restoreChallengeRoundUI(idx) {
+      var round = CHALLENGE_ROUNDS[idx];
+      if (!round) return;
+
+      renderChallengeDots();
+      document.getElementById('challScorePill').textContent = state.challScore + ' / 6';
+      document.getElementById('challStreakPill').textContent = '🔥 ' + state.challStreak;
+      document.getElementById('hudChallRound').textContent = 'Question ' + (idx + 1) + ' / 6';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + state.challScore;
+      document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+      document.getElementById('challRoundLabel').textContent = 'Question ' + (idx + 1) + ' of 6';
+      document.getElementById('challSkillTag').textContent = round.tag;
+      document.getElementById('challPrompt').textContent = round.prompt;
+      document.getElementById('challSubPrompt').textContent = round.sub;
+
+      var hintBox = document.getElementById('challHintBox');
+      hintBox.textContent = round.hint;
+      hintBox.classList.toggle('hidden', !state.challHintOpen);
+
+      renderChallengeChoices(round);
+      renderChallengeRound3D(round, state.challAnswered);
+
+      var fbBox = document.getElementById('challFeedbackBox');
+      if (state.challAnswered) {
+        var isCorrect = (state.challChosenIdx === round.correctIdx);
+        fbBox.className = isCorrect
+          ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+          : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+        document.getElementById('challFeedbackTitle').textContent = isCorrect
+          ? '✅ Brilliant! Check the 3D proof!'
+          : '💡 Not quite — inspect the 3D proof!';
+        document.getElementById('challFeedbackText').textContent = round.explain;
+        document.getElementById('challNextBtn').textContent = (idx >= CHALLENGE_ROUNDS.length - 1)
+          ? 'View Mastery Results 🏆'
+          : 'Next Question ➔';
+        fbBox.classList.remove('hidden');
+      } else {
+        fbBox.classList.add('hidden');
+      }
+    }
+
+    function loadChallengeRound(idx) {
+      state.challRoundIdx = idx;
+      state.challAnswered = false;
+      state.challChosenIdx = -1;
+      state.challHintOpen = false;
+      syncAntiSpoilerUI();
+      restoreChallengeRoundUI(idx);
+      window.setCameraView('iso');
+    }
+
+    window.toggleChallengeHint = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      playClick();
+      state.challHintOpen = !state.challHintOpen;
+      document.getElementById('challHintBox').classList.toggle('hidden', !state.challHintOpen);
+    };
+
+    window.submitChallengeChoice = function (choiceIdx) {
+      if (state.challAnswered || !state.challengeActive || state.challengeCompleted) return;
+      state.challAnswered = true;
+      state.challChosenIdx = choiceIdx;
+
+      var round = CHALLENGE_ROUNDS[state.challRoundIdx];
+      var isCorrect = (choiceIdx === round.correctIdx);
+      state.challResults[state.challRoundIdx] = isCorrect;
+
+      if (isCorrect) {
+        state.challScore += 1;
+        state.challStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.challStreak = 0;
+        playWrongSfx();
+      }
+
+      restoreChallengeRoundUI(state.challRoundIdx);
+    };
+
+    window.nextChallengeRound = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      cancelSpeech();
+      playClick();
+      if (state.challRoundIdx + 1 < CHALLENGE_ROUNDS.length) {
+        loadChallengeRound(state.challRoundIdx + 1);
+      } else {
+        finishChallengeRun();
+      }
+    };
+
+    function finishChallengeRun() {
+      stopChallengeTimer();
+      playVictorySfx();
+      state.challengeActive = false;
+      state.challengeCompleted = true;
+      state.challInProgress = false;
+
+      syncAntiSpoilerUI();
+      var lastRound = CHALLENGE_ROUNDS[CHALLENGE_ROUNDS.length - 1];
+      if (lastRound) renderChallengeRound3D(lastRound, true);
+      triggerCelebration3D();
+
+      var score = state.challScore;
+      var trophy = score >= 5 ? '🏆' : (score >= 4 ? '🌟' : '🧭');
+      var heading = score === 6
+        ? 'Perfect 6 / 6 — Sequence Grandmaster!'
+        : (score >= 4 ? 'Great Work — Rule Engine Explorer!' : 'Good Effort — Keep Practising in 3D!');
+
+      document.getElementById('hudChallRound').textContent = 'Mastery Challenge Complete';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + score + ' / 6';
+      document.getElementById('hudChallShield').textContent = '🏆 ' + score + '/6';
+
+      document.getElementById('challTrophyIcon').textContent = trophy;
+      document.getElementById('challSummaryHeading').textContent = heading;
+      document.getElementById('challSummaryScore').textContent = 'Score: ' + score + ' / 6 · Time: ' + state.challElapsedSec + ' seconds';
+
+      var buckets = {
+        counting: { ok: 0, tot: 0, label: 'Zero, Dec & Frac' },
+        rules:    { ok: 0, tot: 0, label: 'Find Word Rules' },
+        predict:  { ok: 0, tot: 0, label: 'Predict & Traps' }
+      };
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var r = CHALLENGE_ROUNDS[i];
+        buckets[r.bucket].tot += 1;
+        if (state.challResults[i]) buckets[r.bucket].ok += 1;
+      }
+
+      var bKeys = ['counting', 'rules', 'predict'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">' +
+          '<div class="text-[10px] font-bold uppercase text-amber-300">' + b.label + '</div>' +
+          '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>' +
+          '</div>';
+      }
+      document.getElementById('challSkillBreakdown').innerHTML = bdHtml;
+
+      document.getElementById('challQuestionBox').classList.add('hidden');
+      document.getElementById('challSummaryBox').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 17. LOWER TABBED EXPLORER & ONE-CLICK 3D LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var act = (i === tabNum);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !act);
+      }
+    };
+
+    window.launchBridgeFromExplorer = function (startVal, stepVal) {
+      state.brStart = startVal;
+      state.brStep = stepVal;
+      state.brTrail = [startVal];
+      state.brJumpAnim = { active: false, fromVal: startVal, toVal: startVal, progress: 1 };
+      window.setMode('bridge');
+      window.stepBridge(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchHopperFromExplorer = function (subMode, startVal, stepVal, denVal) {
+      state.hopSubMode = subMode;
+      if (subMode === 'decimal') {
+        state.hopDecStart = startVal;
+        state.hopDecStep = stepVal;
+      } else {
+        state.hopFracStartN = startVal;
+        state.hopFracStepN = stepVal;
+        state.hopFracDen = denVal || 4;
+      }
+      state.hopStepIdx = 0;
+      window.setMode('hopper');
+      state.hopPlaying = true;
+      state.hopPlayTimer = 0.55;
+      updateHopperPlayBtn();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchTowersFromExplorer = function (step, shift, telePos) {
+      state.twStep = step;
+      state.twShift = shift;
+      state.twTeleportPos = telePos || 20;
+      window.setMode('towers');
+      playTeleportSfx();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.launchLinearFromExplorer = function (pairIdx) {
+      state.linPairIdx = pairIdx || 0;
+      state.linShowDiffs = true;
+      state.linShowLaser = true;
+      window.setMode('linear');
+      window.launchLinearMarbles();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 18. INITIALISATION
+    // =========================================================================
+    function initApp() {
+      init3DScene();
+      renderBridgePresets();
+      renderBridgeStepButtons();
+      renderHopperControls();
+      renderTowerPresets();
+      renderTeleportButtons();
+      renderLinearPresets();
+      updateLegendForMode('bridge');
+      updateBridgeUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  })();
+  </script>
+</body>
+</html>

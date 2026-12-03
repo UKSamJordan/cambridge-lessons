@@ -1,0 +1,3585 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Seed Germination, Inside-the-Seed &amp; Fair-Test Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls (with built-in pointer-capture fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 48%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Day Time-Lapse Slider */
+    input[type="range"].day-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #bae6fd 0%, #34d399 48%, #059669 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].day-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #059669;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].day-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 22%, #fefce8 0%, #d1fae5 52%, #bae6fd 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.9), 0 18px 38px -12px rgba(5, 150, 105, 0.24);
+      touch-action: none;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+    #stage-container.seed-sky {
+      background: radial-gradient(circle at 50% 20%, #fffbeb 0%, #fef3c7 48%, #d1fae5 100%);
+    }
+    #stage-container.sprout-sky {
+      background: radial-gradient(circle at 50% 18%, #f0f9ff 0%, #d1fae5 55%, #a7f3d0 100%);
+    }
+    #stage-container.lab-sky {
+      background: radial-gradient(circle at 50% 20%, #f8fafc 0%, #e2e8f0 56%, #dbeafe 100%);
+    }
+    #stage-container.bench-sky {
+      background: radial-gradient(circle at 50% 20%, #f0fdf4 0%, #e0f2fe 54%, #e2e8f0 100%);
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 430px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .mode-pill-active {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.34);
+    }
+    .mode-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm flex items-center justify-center text-2xl shrink-0" aria-hidden="true">
+          🌱
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-900 border border-emerald-200">
+              Stage 5 Science • 1.4 Seed Germination
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+              5Bp.04 • 5TWSp.02–04 • 5TWSc.04
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Seed Germination, Inside-the-Seed &amp; Fair-Test Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- 6-Question Mastery Challenge Launcher -->
+        <button id="btn-challenge-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span aria-hidden="true">🏆</span>
+          <span id="challenge-toggle-text">Mastery Challenge</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/6</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-MODE LAB SWITCHER (STRICTLY HIDDEN during Mastery Challenge to prevent spoilers) -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-mode-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky mode-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🫘</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">1. Inside a Bean Seed</div>
+          <div class="text-[11px] opacity-90 truncate">5Bp.04 Split &amp; Inspect Parts</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🌱</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">2. Day 0 ➔ 7 Time-Lapse</div>
+          <div class="text-[11px] opacity-80 truncate">Root First • Stored Food Meter</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🧪</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">3. 4-Dish Conditions</div>
+          <div class="text-[11px] opacity-80 truncate">Water • 24 °C • Dark Cupboard</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-4" type="button" data-chamber="4"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">📊</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">4. Repeat-Seeds Test</div>
+          <div class="text-[11px] opacity-80 truncate">5TWSc.04 1 Seed vs 10 Seeds</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container" class="seed-sky">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (STRICTLY HIDDEN during Mastery Challenge) -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon" aria-hidden="true">🫘</span>
+                <span id="hud-primary-text">Bean Seed Explorer • Seed Coat</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Split Open to Inspect Inside the Seed</span>
+              </div>
+            </div>
+
+            <!-- Neutral Anti-Spoiler Lock Pill (Shown ONLY during Mastery Challenge) -->
+            <div id="hud-challenge-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span aria-hidden="true">🔒</span>
+              <span id="hud-challenge-lock-text">Lab Scan Active • Inspect 3D Specimen</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">3D</button>
+              <button type="button" data-cam="side" id="cam-btn-side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Side</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-emerald-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2" aria-hidden="true">🌱</div>
+            <h3 class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Legend Strip (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-emerald-700">Tip: Drag to spin and zoom into the 3D specimen!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 6-QUESTION MASTERY CHALLENGE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: 3D DISSECTIBLE BEAN SEED EXPLORER (5Bp.04) -->
+          <div id="controls-mode-1" class="bg-white rounded-3xl p-5 border-2 border-amber-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🫘</span>
+                <span>Inside a Bean Seed</span>
+              </h2>
+              <span id="m1-state-badge" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-display font-bold text-xs border border-amber-200 shrink-0">
+                Closed Seed
+              </span>
+            </div>
+
+            <!-- Split Open / Close Toggle -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-slate-700 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-amber-300 uppercase tracking-wide">Dissection View</div>
+                <div id="m1-split-sub" class="text-xs text-slate-300 mt-0.5">Open the bean halves to reveal the baby plant!</div>
+              </div>
+              <button id="btn-m1-split" type="button"
+                class="btn-chunky px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-display font-bold text-xs sm:text-sm shrink-0 flex items-center gap-1.5">
+                <span aria-hidden="true">✂️</span>
+                <span id="m1-split-lbl">Split Open Seed</span>
+              </button>
+            </div>
+
+            <!-- 5 Strictly Separate Clickable Seed Parts -->
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Tap a Seed Part (or Click Directly on the 3D Bean!)
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" data-part="seedCoat" class="m1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs text-left">
+                  <div>Seed Coat</div>
+                  <div class="text-[10px] opacity-90 font-normal">Outer Armour</div>
+                </button>
+                <button type="button" data-part="foodStore" class="m1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div>Food Store</div>
+                  <div class="text-[10px] opacity-75 font-normal">Cotyledon Fuel</div>
+                </button>
+                <button type="button" data-part="embryoRoot" class="m1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div>Baby Root</div>
+                  <div class="text-[10px] opacity-75 font-normal">Grows First</div>
+                </button>
+                <button type="button" data-part="embryoShoot" class="m1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-left">
+                  <div>Baby Shoot</div>
+                  <div class="text-[10px] opacity-75 font-normal">Stem &amp; Leaves</div>
+                </button>
+                <button type="button" data-part="micropyle" class="m1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-left col-span-2 sm:col-span-2">
+                  <div>Water Pore (Micropyle)</div>
+                  <div class="text-[10px] opacity-75 font-normal">Tiny Gate Where Water Enters</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Selected Part Inspector Card -->
+            <div id="m1-part-card" class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="m1-part-name" class="font-display font-bold text-base text-slate-900">Seed Coat</span>
+                <span id="m1-part-role" class="px-2 py-0.5 rounded-md bg-white text-emerald-800 border border-emerald-200 font-bold text-[11px]">Protective Shield</span>
+              </div>
+              <p id="m1-part-desc" class="text-xs sm:text-sm text-slate-700 leading-snug">
+                The tough outer seed coat protects the delicate baby plant and stored food inside from damage, drying out, and germs until conditions are right to germinate.
+              </p>
+            </div>
+          </div>
+
+          <!-- MODE 2 CONTROLS: DAY 0 -> DAY 7 GERMINATION TIME-LAPSE STAGE (5Bp.04, 5TWSp.02) -->
+          <div id="controls-mode-2" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌱</span>
+                <span>Germination Time-Lapse</span>
+              </h2>
+              <span id="m2-day-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-sm border border-emerald-200 shrink-0">
+                Day 0.0 / 7
+              </span>
+            </div>
+
+            <!-- Day 0 -> Day 7 Interactive Slider + Auto-Play -->
+            <div class="rounded-2xl bg-emerald-50/80 border-2 border-emerald-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold gap-2">
+                <label for="m2-day-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">⏳</span>
+                  <span>Growth Day (0 ➔ 7)</span>
+                </label>
+                <span id="m2-stage-tag" class="px-2 py-0.5 rounded-lg bg-white text-emerald-800 border border-emerald-200 font-bold text-[11px]">Absorbing Water</span>
+              </div>
+              <input id="m2-day-slider" type="range" min="0" max="7" step="0.1" value="0" class="day-slider" />
+              <div class="grid grid-cols-5 gap-1 pt-0.5">
+                <button type="button" data-jump="0" class="m2-jump-btn px-1.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-slate-700">Day 0</button>
+                <button type="button" data-jump="1.2" class="m2-jump-btn px-1.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-slate-700">Day 1</button>
+                <button type="button" data-jump="2.8" class="m2-jump-btn px-1.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-slate-700">Day 3 Root</button>
+                <button type="button" data-jump="5.0" class="m2-jump-btn px-1.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-slate-700">Day 5 Shoot</button>
+                <button type="button" data-jump="7.0" class="m2-jump-btn px-1.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-slate-700">Day 7 Leaves</button>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button id="btn-m2-autoplay" type="button"
+                  class="col-span-2 btn-chunky py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">▶️</span>
+                  <span id="m2-autoplay-lbl">Auto-Play Day 0 ➔ 7</span>
+                </button>
+                <button id="btn-m2-reset" type="button"
+                  class="btn-chunky py-2.5 px-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-display font-bold text-xs">
+                  ↺ Day 0
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Stored Food Meter & Shrivel Monitor -->
+            <div class="rounded-2xl bg-amber-50 border-2 border-amber-200 p-3.5 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="text-amber-950 flex items-center gap-1.5">
+                  <span aria-hidden="true">🔋</span>
+                  <span>Stored Food Meter (Cotyledon)</span>
+                </span>
+                <span id="m2-food-pct" class="font-mono font-extrabold text-amber-800">100% Full</span>
+              </div>
+              <div class="w-full h-3.5 bg-white rounded-full overflow-hidden border border-amber-300 shadow-inner">
+                <div id="m2-food-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-150" style="width: 100%;"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                <span id="m2-seed-state">Seed Condition: Plump &amp; Full of Food</span>
+                <span id="m2-height-readout" class="font-mono text-emerald-800 font-bold">Root 0.0 cm • Shoot 0.0 cm</span>
+              </div>
+            </div>
+
+            <!-- Germination Order Step Tracker -->
+            <div class="grid grid-cols-5 gap-1 text-center text-[10px] font-bold">
+              <div id="m2-step-1" class="rounded-xl p-1.5 bg-sky-100 text-sky-900 border border-sky-300">1. Absorbs Water</div>
+              <div id="m2-step-2" class="rounded-xl p-1.5 bg-slate-100 text-slate-500 border border-slate-200">2. Coat Splits</div>
+              <div id="m2-step-3" class="rounded-xl p-1.5 bg-slate-100 text-slate-500 border border-slate-200">3. Root Down</div>
+              <div id="m2-step-4" class="rounded-xl p-1.5 bg-slate-100 text-slate-500 border border-slate-200">4. Shoot Up</div>
+              <div id="m2-step-5" class="rounded-xl p-1.5 bg-slate-100 text-slate-500 border border-slate-200">5. Leaves &amp; Shrivel</div>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: 4-DISH GERMINATION CONDITIONS CHAMBER (5Bp.04, 5TWSp.04) -->
+          <div id="controls-mode-3" class="hidden bg-white rounded-3xl p-5 border-2 border-sky-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🧪</span>
+                <span>4-Dish Conditions Fair Test</span>
+              </h2>
+              <span id="m3-day-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 font-display font-bold text-sm border border-sky-200 shrink-0">
+                Day 7.0 / 7
+              </span>
+            </div>
+
+            <!-- Day Slider + Auto-Play + Liftable Dark Covers -->
+            <div class="rounded-2xl bg-sky-50/75 border-2 border-sky-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <label for="m3-day-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">📅</span>
+                  <span>Fair-Test Day (0 ➔ 7)</span>
+                </label>
+                <span id="m3-phase-tag" class="px-2 py-0.5 rounded-lg bg-white text-sky-900 border border-sky-200 font-bold text-[11px]">Final Results (Day 7)</span>
+              </div>
+              <input id="m3-day-slider" type="range" min="0" max="7" step="0.1" value="7" class="day-slider" />
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button id="btn-m3-autoplay" type="button"
+                  class="btn-chunky py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">▶️</span>
+                  <span id="m3-autoplay-lbl">Replay Day 0 ➔ 7</span>
+                </button>
+                <button id="btn-m3-cupboard" type="button"
+                  class="btn-chunky py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-amber-300 font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">📦</span>
+                  <span id="m3-cupboard-lbl">Lift Dark Cupboard (B)</span>
+                </button>
+              </div>
+              <button id="btn-m3-fridge" type="button"
+                class="w-full btn-chunky py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-sky-100 font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                <span aria-hidden="true">❄️</span>
+                <span id="m3-fridge-lbl">Lift Dark Fridge Cover (Dish D • 3 °C)</span>
+              </button>
+            </div>
+
+            <!-- 4-Dish Live Germination Scoreboard -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-emerald-900">Dish A (Light)</span>
+                  <span id="m3-count-a" class="font-mono font-extrabold text-emerald-700">9/10</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Water + 24 °C + Light</div>
+                <div id="m3-note-a" class="text-[10px] font-bold text-emerald-800 mt-0.5">Green healthy seedlings</div>
+              </div>
+              <div class="rounded-2xl bg-amber-50 border border-amber-200 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-amber-900">Dish B (Dark)</span>
+                  <span id="m3-count-b" class="font-mono font-extrabold text-amber-700">9/10</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Water + 24 °C + Cupboard</div>
+                <div id="m3-note-b" class="text-[10px] font-bold text-amber-800 mt-0.5">Tall pale yellow-white!</div>
+              </div>
+              <div class="rounded-2xl bg-orange-50 border border-orange-200 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-orange-900">Dish C (Dry)</span>
+                  <span id="m3-count-c" class="font-mono font-extrabold text-rose-700">0/10</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Dry (0 mL) + 24 °C + Light</div>
+                <div class="text-[10px] font-bold text-rose-700 mt-0.5">No water ➔ Dormant</div>
+              </div>
+              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sky-900">Dish D (Cold)</span>
+                  <span id="m3-count-d" class="font-mono font-extrabold text-rose-700">0/10</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Water + 3 °C + Dark Fridge</div>
+                <div class="text-[10px] font-bold text-sky-800 mt-0.5">Too cold ➔ Dormant</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 4 CONTROLS: REPEAT-SEEDS RELIABILITY SIMULATOR (5TWSc.04) -->
+          <div id="controls-mode-4" class="hidden bg-white rounded-3xl p-5 border-2 border-indigo-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">📊</span>
+                <span>Repeat-Seeds Reliability Test</span>
+              </h2>
+              <span id="m4-trial-badge" class="px-3 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-display font-bold text-xs border border-indigo-200 shrink-0">
+                Ready to Test
+              </span>
+            </div>
+
+            <div class="rounded-2xl bg-indigo-50/75 border border-indigo-200 p-3 text-xs text-slate-700 leading-relaxed">
+              Both dishes receive the exact same <strong>Water + Warmth (24 °C)</strong>. What happens if <strong>1 seed is damaged (a dud)</strong> inside a 1-seed test versus a 10-seed repeat test?
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2">
+              <button id="btn-m4-dud-trial" type="button"
+                class="w-full btn-chunky py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2">
+                <span aria-hidden="true">🧪</span>
+                <span>Run Trial (Simulate 1 Damaged Seed)</span>
+              </button>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="btn-m4-random-trial" type="button"
+                  class="col-span-2 btn-chunky py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">🎲</span>
+                  <span>Run Random Fair Trial (10% Dud Rate)</span>
+                </button>
+                <button id="btn-m4-reset" type="button"
+                  class="btn-chunky py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-display font-bold text-xs">
+                  ↺ Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Side-by-Side Reliability Cards -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div id="m4-card-one" class="rounded-2xl bg-rose-50 border-2 border-rose-200 p-3 space-y-1">
+                <div class="font-bold text-rose-900">Left: 1 Seed Only</div>
+                <div id="m4-one-score" class="font-display text-2xl font-bold text-rose-700">—</div>
+                <div id="m4-one-verdict" class="text-[11px] font-semibold text-slate-600">Waiting to run trial</div>
+              </div>
+              <div id="m4-card-ten" class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3 space-y-1">
+                <div class="font-bold text-emerald-900">Right: 10 Repeat Seeds</div>
+                <div id="m4-ten-score" class="font-display text-2xl font-bold text-emerald-700">—</div>
+                <div id="m4-ten-verdict" class="text-[11px] font-semibold text-slate-600">Waiting to run trial</div>
+              </div>
+            </div>
+
+            <!-- Compact Trial History Strip -->
+            <div id="m4-history-box" class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+              <span class="font-bold text-slate-800">Trial Log:</span> <span id="m4-history-text">Click a trial button above to test reliability!</span>
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (STRICTLY HIDDEN during Mastery Challenge!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-emerald-50 via-white to-amber-50 rounded-3xl p-5 border-2 border-emerald-200 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-emerald-600 text-white">
+                  Science Secret
+                </span>
+                <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                  Every Seed Packs a Tiny Baby Plant &amp; Lunchbox!
+                </h3>
+              </div>
+              <button id="btn-read-secret" type="button"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center gap-1"
+                aria-label="Read Science Secret aloud">
+                <span aria-hidden="true">🗣️</span>
+                <span>Listen</span>
+              </button>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Inside its tough outer seed coat, a bean seed holds a plump food store (cotyledon) and a miniature baby root and shoot waiting for water and warmth to start growing!
+            </p>
+          </div>
+        </div>
+
+        <!-- GUIDED 6-QUESTION 3D MASTERY CHALLENGE PANEL (Replaces Sandbox Panel during Challenge!) -->
+        <div id="challenge-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="challenge-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Question 1 of 6
+              </span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+                <span aria-hidden="true">🏆</span>
+                <span>1.4 Germination Mastery Challenge</span>
+              </h2>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="challenge-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 6</div>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="challenge-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="challenge-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/85 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span aria-hidden="true">🔎</span>
+                <span>3D Lab Observation Clue</span>
+              </div>
+              <p id="challenge-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="challenge-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Shown only after submitting an answer) -->
+            <div id="challenge-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="challenge-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="challenge-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-challenge-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-challenge-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-display font-bold text-sm">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary -->
+          <div id="challenge-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl" aria-hidden="true">🏆</div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Germination Master!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">6 / 6</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-challenge-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-sm">
+                🔁 Try Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm">
+                🌱 Explore 3D Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN FOR ENTIRE DURATION OF MASTERY CHALLENGE!) -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl border-2 border-slate-200 shadow-lg overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" id="lower-tab-explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🔬 Explore 1.4 Germination
+          </button>
+          <button type="button" data-tab="compare" id="lower-tab-compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            📊 Compare Conditions &amp; Fair Test
+          </button>
+          <button type="button" data-tab="challenge" id="lower-tab-challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-semibold text-sm transition">
+            🏆 6-Question Mastery Hub
+          </button>
+        </div>
+        <span class="text-xs font-bold text-slate-500">
+          Cambridge Primary Stage 5 • 1.4 Seed Germination
+        </span>
+      </div>
+
+      <!-- TAB 1: EXPLORE -->
+      <div id="tab-panel-explore" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🫘</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Inside a Seed</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            A bean seed has a protective <strong>seed coat</strong>, a plump <strong>food store</strong> (cotyledon) for energy, a tiny <strong>water pore</strong>, and a miniature <strong>baby root and shoot</strong> ready to grow!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">🌱</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Root First, Then Shoot</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            The seed absorbs water and swells, the coat splits, and the <strong>first root grows downwards first</strong> to anchor the plant and take in water. Next, the <strong>first shoot grows upwards</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">💧</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Why the Seed Shrivels</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Until its first green leaves open in the sunlight, the growing seedling uses up all the energy in its <strong>stored food</strong> — causing the seed to shrink and <strong>shrivel</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5">
+          <div class="text-2xl" aria-hidden="true">📊</div>
+          <h3 class="font-display font-bold text-base text-slate-900">Why Use Repeat Seeds?</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Sometimes 1 seed is damaged or dead. Testing <strong>10 repeat seeds per dish</strong> ensures 1 dud seed does not give a misleading 0% result — giving reliable scientific data!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE -->
+      <div id="tab-panel-compare" class="hidden p-5 space-y-4">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 border-b-2 border-slate-200">
+                <th class="p-3 font-display font-bold">Petri Dish</th>
+                <th class="p-3 font-display font-bold">Water</th>
+                <th class="p-3 font-display font-bold">Temperature</th>
+                <th class="p-3 font-display font-bold">Light</th>
+                <th class="p-3 font-display font-bold">Day 7 Result</th>
+                <th class="p-3 font-display font-bold">What It Proves</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="bg-emerald-50/50">
+                <td class="p-3 font-bold text-emerald-900">Dish A (Control)</td>
+                <td class="p-3">Damp cotton wool</td>
+                <td class="p-3">Warm (24 °C)</td>
+                <td class="p-3">Bright light</td>
+                <td class="p-3 font-mono font-bold text-emerald-700">9/10 Green</td>
+                <td class="p-3">Water + warmth allow healthy germination and green leaves.</td>
+              </tr>
+              <tr class="bg-amber-50/50">
+                <td class="p-3 font-bold text-amber-900">Dish B (Dark Cupboard)</td>
+                <td class="p-3">Damp cotton wool</td>
+                <td class="p-3">Warm (24 °C)</td>
+                <td class="p-3">Total dark</td>
+                <td class="p-3 font-mono font-bold text-amber-700">9/10 Pale &amp; Tall</td>
+                <td class="p-3"><strong>Light is NOT needed to germinate!</strong> Light is only needed afterwards for green leaves.</td>
+              </tr>
+              <tr class="bg-orange-50/40">
+                <td class="p-3 font-bold text-orange-900">Dish C (Dry)</td>
+                <td class="p-3">Dry (0 mL)</td>
+                <td class="p-3">Warm (24 °C)</td>
+                <td class="p-3">Bright light</td>
+                <td class="p-3 font-mono font-bold text-rose-700">0/10 None</td>
+                <td class="p-3"><strong>Water is essential</strong> to soften the seed coat and wake the embryo.</td>
+              </tr>
+              <tr class="bg-sky-50/40">
+                <td class="p-3 font-bold text-sky-900">Dish D (Cold Fridge)</td>
+                <td class="p-3">Damp cotton wool</td>
+                <td class="p-3">Cold (3 °C)</td>
+                <td class="p-3">Dark fridge</td>
+                <td class="p-3 font-mono font-bold text-rose-700">0/10 None</td>
+                <td class="p-3"><strong>Warmth is essential</strong> — 3 °C is too cold for germination.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs sm:text-sm text-slate-700">
+          <strong>Fair-Test Checklist (5TWSp.04):</strong> Keep the seed species, number of repeat seeds (10), cotton wool pad thickness, and test time (7 days) the same in every dish, and recognise which variable you change when comparing two dishes (for example, Dish A vs Dish B changes ONLY light; Dish A vs Dish C changes ONLY water!).
+        </div>
+      </div>
+
+      <!-- TAB 3: CHALLENGE HUB -->
+      <div id="tab-panel-challenge" class="hidden p-6 text-center space-y-4 bg-gradient-to-br from-amber-50/70 via-white to-emerald-50/70">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200">
+          <span>🔒</span>
+          <span>Strict Anti-Spoiler 3D Challenge Mode Enabled</span>
+        </div>
+        <h3 class="font-display text-2xl font-bold text-slate-900">Ready for the 6-Question Seed Germination Mastery Challenge?</h3>
+        <p class="text-sm text-slate-600 max-w-2xl mx-auto">
+          Inspect live 3D specimens across the Dissectible Bean Seed, Day 0–7 Germination Time-Lapse, 4-Dish Conditions Chamber, and Repeat-Seeds Bench! All readouts, plaques, and study tabs lock automatically while you answer.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <div class="px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">
+            Best Score: <span id="best-score-val" class="text-amber-600">0 / 6</span>
+          </div>
+          <button id="btn-launch-challenge-lower" type="button"
+            class="btn-chunky px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-base">
+            🏆 Start 6-Question Mastery Challenge
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. BOTANICAL SEED & GERMINATION LIBRARIES (STRICT BRITISH ENGLISH)
+       ========================================================================= */
+    var SEED_PARTS = {
+      seedCoat: {
+        name: 'Seed Coat',
+        role: 'Protective Shield',
+        desc: 'The tough reddish-brown outer seed coat protects the delicate baby plant and food store inside from knocks, drying out, and germs until conditions are right to germinate.',
+        secretTitle: 'Armour Until Water Arrives!',
+        secretBody: 'When a seed absorbs water, its tough seed coat softens and splits open so the first root can push cleanly outwards!'
+      },
+      foodStore: {
+        name: 'Stored Food (Cotyledon)',
+        role: 'Built-In Lunchbox',
+        desc: 'Two plump creamy-yellow food stores fill almost the entire bean seed. They supply all the energy the baby plant needs to grow before it has green leaves to make its own food.',
+        secretTitle: 'Why Does the Seed Shrivel Later?',
+        secretBody: 'As the growing root and shoot burn through the stored food inside the cotyledons, the seed empties out and visibly shrivels!'
+      },
+      embryoRoot: {
+        name: 'Baby Root (Embryo Root)',
+        role: 'Emerges Downwards First',
+        desc: 'Curved neatly inside the seed beside the water pore, the tiny baby root is always the FIRST part to break out during germination, growing downwards to anchor the seedling and absorb water.',
+        secretTitle: 'Always Root Downwards First!',
+        secretBody: 'Even if a seed lands upside down in soil, its first root still curves downwards to drink water and grip the ground before the shoot grows upwards!'
+      },
+      embryoShoot: {
+        name: 'Baby Shoot (Embryo Shoot)',
+        role: 'Grows Upwards Second',
+        desc: 'Tucked safely above the baby root with two miniature folded leaves, the baby shoot grows upwards towards light AFTER the root has anchored the seedling.',
+        secretTitle: 'Miniature Leaves Waiting to Unfold!',
+        secretBody: 'Once the shoot reaches light and unfolds its first green leaves, the young plant can finally make its own food and no longer depends on the seed food store!'
+      },
+      micropyle: {
+        name: 'Water Pore (Micropyle)',
+        role: 'Water Entry Gate',
+        desc: 'A tiny pore right beside the pale seed scar where water enters first. Water soaking through this pore makes the dry seed swell up and wakes the sleeping embryo!',
+        secretTitle: 'The Tiny Doorway That Wakes the Seed!',
+        secretBody: 'A dry seed is dormant (resting). Water rushing in through the tiny micropyle causes the seed to swell and starts the chemical steps of germination!'
+      }
+    };
+
+    /* =========================================================================
+       2. APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      isMuted: false,
+      chamber: 1, // 1: Bean Dissection, 2: Day 0->7 Time-Lapse, 3: 4-Dish Conditions, 4: Repeat-Seeds Reliability
+      activeTab: 'explore',
+
+      // Mode 1: Dissectible Bean Seed Explorer
+      m1Split: false,
+      m1SplitLerp: 0,
+      m1Part: 'seedCoat',
+
+      // Mode 2: Hero Day 0 -> Day 7 Time-Lapse Stage
+      m2Day: 0,
+      m2AutoPlay: false,
+
+      // Mode 3: 4-Dish Germination Conditions Chamber
+      m3Day: 7.0,
+      m3AutoPlay: false,
+      m3CupboardOpen: false,
+      m3FridgeOpen: false,
+
+      // Mode 4: Repeat-Seeds Reliability Simulator
+      m4HasRun: false,
+      m4Animating: false,
+      m4AnimProgress: 0,
+      m4OneAlive: false,
+      m4TenAliveMask: [true, true, true, true, true, true, true, true, true, false],
+      m4TrialType: 'none', // 'none' | 'dud' | 'random'
+      m4TrialCount: 0,
+      m4History: [],
+
+      // Guided 6-Question Mastery Challenge
+      challengeActive: false,
+      challengeCompleted: false,
+      challengeRound: 0,
+      challengeScore: 0,
+      challengeBest: 0,
+      challengeAnswered: false,
+      challengeSelectedOpt: -1,
+      challengeResults: []
+    };
+
+    /* =========================================================================
+       3. WEB AUDIO API SFX ENGINE & SPEECH SYNTHESIS GUARD
+       ========================================================================= */
+    var audioCtx = null;
+
+    function stopSpeech() {
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      stopSpeech();
+      if (state.isMuted) return;
+      try {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-GB';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.isMuted) return;
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      function tone(freq, dur, wave, vol, delay, slideTo) {
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = wave || 'sine';
+          osc.frequency.setValueAtTime(freq, now + (delay || 0));
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + (delay || 0) + dur);
+          }
+          gain.gain.setValueAtTime(0.001, now + (delay || 0));
+          gain.gain.linearRampToValueAtTime(vol || 0.11, now + (delay || 0) + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (delay || 0) + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (delay || 0));
+          osc.stop(now + (delay || 0) + dur + 0.02);
+        } catch (e) {}
+      }
+
+      if (type === 'click') {
+        tone(560, 0.065, 'triangle', 0.09, 0, 740);
+      } else if (type === 'whoosh') {
+        tone(290, 0.22, 'sine', 0.08, 0, 560);
+      } else if (type === 'drop') {
+        tone(680, 0.10, 'sine', 0.08, 0, 420);
+        tone(520, 0.12, 'triangle', 0.07, 0.07, 790);
+      } else if (type === 'chime') {
+        tone(587.33, 0.14, 'sine', 0.10, 0);
+        tone(880.0, 0.22, 'triangle', 0.11, 0.09);
+      } else if (type === 'correct') {
+        tone(523.25, 0.13, 'triangle', 0.13, 0);
+        tone(659.25, 0.14, 'triangle', 0.13, 0.09);
+        tone(783.99, 0.22, 'triangle', 0.14, 0.18);
+      } else if (type === 'wrong') {
+        tone(280, 0.16, 'sawtooth', 0.08, 0, 210);
+        tone(210, 0.22, 'sawtooth', 0.08, 0.12, 165);
+      } else if (type === 'victory') {
+        tone(523.25, 0.12, 'triangle', 0.13, 0);
+        tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+        tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+        tone(1046.5, 0.34, 'triangle', 0.16, 0.32);
+      }
+    }
+
+    /* =========================================================================
+       4. GUIDED 6-QUESTION ANTI-SPOILER MASTERY CHALLENGE
+          Balanced correct indices across 0, 1, 2, 3: [1, 0, 3, 2, 0, 3]
+       ========================================================================= */
+    var CHALLENGE_QUESTIONS = [
+      {
+        // Q1 -> Correct: B (1) | Inside-the-Seed Parts (5Bp.04)
+        chamber: 1,
+        correct: 1,
+        setup: function () {
+          state.m1Split = true;
+          state.m1SplitLerp = 1;
+          state.m1Part = 'foodStore';
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1Split = true;
+          syncM1Visuals();
+          playSfx('chime');
+        },
+        clue: 'Inspect the opened 3D bean seed carefully. Which statement accurately describes the job of the seed coat and the plump creamy food store inside?',
+        options: [
+          'The seed coat makes green leaves underground, while the food store blocks all water from entering.',
+          'The tough seed coat protects the baby plant inside, while the food store provides energy for early growth.',
+          'The seed coat pushes downwards into soil as a root, while the food store turns into bright flower petals.',
+          'The food store traps sunlight before germination, while the seed coat makes pollen grains.'
+        ],
+        okTitle: 'Seed Dissection Expert! (5Bp.04)',
+        okBody: 'Spot on! The tough outer seed coat protects the seed, while the plump food store (cotyledon) gives the tiny baby root and shoot energy until the first green leaves grow!',
+        badTitle: 'Look Closely at the Outer Coat & Plump Interior!',
+        badBody: 'Remember: the outer seed coat protects the sleeping embryo, and the creamy cotyledon is a packed food store that fuels germination before green leaves appear.'
+      },
+      {
+        // Q2 -> Correct: A (0) | Root-First Downwards Growth (5Bp.04)
+        chamber: 2,
+        correct: 0,
+        setup: function () {
+          state.m2Day = 2.8;
+          state.m2AutoPlay = false;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Day = 3.4;
+          syncM2Visuals();
+        },
+        clue: 'Look inside the 3D cutaway cotton-wool chamber around Day 3. Which part of a germinating seed always grows out FIRST, and in which direction?',
+        options: [
+          'The first root grows downwards first to anchor the seedling and absorb water, before the shoot grows upwards.',
+          'Two broad green leaves unfold first before any root ever leaves the seed coat.',
+          'The stem shoots straight upwards first so it can drop the seed coat into the air.',
+          'Root hairs grow upwards towards the sky first to catch raindrops.'
+        ],
+        okTitle: 'Correct! Root Downwards First, Shoot Upwards Second!',
+        okBody: 'During germination, the seed absorbs water and swells, its seed coat splits, and the first root grows downwards first to anchor the young plant and take in water!',
+        badTitle: 'Check Underneath the Splitting Seed on Day 3!',
+        badBody: 'Look into the damp cotton wool: the white first root ALWAYS emerges downwards FIRST (Days 2–4), and the green shoot pushes upwards SECOND (Days 4–6)!'
+      },
+      {
+        // Q3 -> Correct: D (3) | Why the Seed Shrivels (5Bp.04)
+        chamber: 2,
+        correct: 3,
+        setup: function () {
+          state.m2Day = 6.8;
+          state.m2AutoPlay = false;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Day = 7.0;
+          syncM2Visuals();
+          playSfx('chime');
+        },
+        clue: 'Compare the swollen seed from Day 1 with the tiny wrinkled seed left on the Day 7 seedling in 3D. Why does the seed visibly shrivel as the seedling grows?',
+        options: [
+          'Because the damp cotton wool freezes the seed solid on Day 7.',
+          'Because the seed pushes all of its water back out into the air before the shoot forms.',
+          'Because bright light burns away the outer coat until nothing is left.',
+          'Because the growing root and shoot use up the seed\'s stored food until the first green leaves can make food!'
+        ],
+        okTitle: 'Brilliant! Stored Food Fuelled the Growth!',
+        okBody: 'As the root and shoot grow, they use up the stored food inside the seed. Once the food store empties, the seed shrivels — right as the new green leaves take over making food!',
+        badTitle: 'Think About Where the Seedling Got Its Energy!',
+        badBody: 'Before a seedling has green leaves, its ONLY energy comes from the seed\'s stored food. Using up that stored food is what makes the seed shrink and shrivel!'
+      },
+      {
+        // Q4 -> Correct: C (2) | Required Conditions: Water + Warmth, NOT Light (5Bp.04, 5TWSp.04)
+        chamber: 3,
+        correct: 2,
+        setup: function () {
+          state.m3Day = 7.0;
+          state.m3AutoPlay = false;
+          state.m3CupboardOpen = true;
+          state.m3FridgeOpen = true;
+          syncM3Visuals();
+        },
+        proof: function () {
+          moveCameraTo('3d');
+          playSfx('chime');
+        },
+        clue: 'Inspect all 4 Petri dishes on Day 7: Dish A (Water, 24 °C, Light = 9/10), Dish B (Water, 24 °C, Dark = 9/10), Dish C (Dry, 24 °C, Light = 0/10), Dish D (Water, 3 °C Fridge = 0/10). Which conditions are essential for seeds to germinate?',
+        options: [
+          'Bright light and cold 3 °C temperatures, with zero water.',
+          'Dry cotton wool and darkness, because water drowns every seed.',
+          'Water and warmth (plus air) — and seeds do NOT need light to germinate!',
+          'Light only — warmth and water make no difference at all.'
+        ],
+        okTitle: 'Fair-Test Master! Water + Warmth (NOT Light)!',
+        okBody: 'Both warm, damp dishes (A and B) sprouted 9/10 seedlings, while Dry (C) and Cold 3 °C (D) scored 0/10 — proving seeds need water and warmth, NOT light, to germinate!',
+        badTitle: 'Compare Dishes A & B Against Dishes C & D!',
+        badBody: 'Look at the 4 dishes: Dry Dish C (0/10) proves water is needed; Cold 3 °C Dish D (0/10) proves warmth is needed; Dark Dish B (9/10) proves light is NOT needed to germinate!'
+      },
+      {
+        // Q5 -> Correct: A (0) | Dark Cupboard (Dish B) vs Light (Dish A) Comparison (5Bp.04)
+        chamber: 3,
+        correct: 0,
+        setup: function () {
+          state.m3Day = 7.0;
+          state.m3AutoPlay = false;
+          state.m3CupboardOpen = true;
+          state.m3FridgeOpen = false;
+          syncM3Visuals();
+        },
+        proof: function () {
+          moveCameraTo('side');
+          playSfx('whoosh');
+        },
+        clue: 'With the black Dark Cupboard cover lifted off Dish B, compare Dish B\'s 9 seedlings with Dish A\'s 9 seedlings right next to them. Why did Dish B grow tall, pale yellow-white seedlings?',
+        options: [
+          'They germinated in the dark using stored food and stretched upwards searching for light, staying pale because green colour develops in light.',
+          'They did not germinate at all because seeds cannot sprout without sunshine.',
+          'The black box turned the water into ice at 3 °C so the shoots froze yellow.',
+          'Dish B had no water, so dry cotton wool dyed the seedlings pale yellow.'
+        ],
+        okTitle: 'Superb Observation! Pale & Tall in the Dark!',
+        okBody: 'Dish B proves seeds can germinate completely without light using stored food! Their shoots stretch tall searching for light and stay pale yellow-white until sunlight helps leaves turn green.',
+        badTitle: 'Look Inside Lifted Dish B Next to Green Dish A!',
+        badBody: 'Dish B still had water and 24 °C warmth, so 9/10 seeds germinated! Without light, however, seedlings stretch tall searching for light and stay pale yellow-white instead of healthy green.'
+      },
+      {
+        // Q6 -> Correct: D (3) | Repeat-Seeds Reliability (5TWSc.04)
+        chamber: 4,
+        correct: 3,
+        setup: function () {
+          state.m4HasRun = true;
+          state.m4Animating = false;
+          state.m4AnimProgress = 1;
+          state.m4TrialType = 'dud';
+          state.m4OneAlive = false;
+          state.m4TenAliveMask = [true, true, true, true, true, true, true, true, true, false];
+          syncM4Visuals();
+        },
+        proof: function () {
+          moveCameraTo('3d');
+          playSfx('chime');
+        },
+        clue: 'Inspect the 3D comparison bench where BOTH dishes got warm water (24 °C), and 1 damaged dud seed occurred in each dish. The 1-seed dish shows 0/1 (0%), while the 10-seed dish shows 9/10 (90%). Why do scientists test 10 repeat seeds per dish?',
+        options: [
+          'Because 1 single seed can never absorb water unless 9 other seeds push it.',
+          'So the 10 dishes stay colder than 3 °C during the fair test.',
+          'Because using 10 seeds guarantees that damaged seeds magically repair themselves.',
+          'So 1 damaged dud seed does not give a misleading 0% result — repeat seeds make the conclusion much more reliable!'
+        ],
+        okTitle: 'True Fair-Test Scientist! (5TWSc.04)',
+        okBody: 'Brilliant reasoning! A single damaged seed ruins a 1-seed test with a false 0% result, whereas 10 repeat seeds still clearly show 9/10 (90%) germination — giving trustworthy scientific evidence!',
+        badTitle: 'Compare the Left Dish (0%) With the Right Dish (90%)!',
+        badBody: 'Look at the damaged seed in each dish: in the 1-seed test, 1 dud makes you falsely think nothing can germinate (0%), whereas 10 repeat seeds give a reliable 9/10 (90%) result!'
+      }
+    ];
+
+    /* =========================================================================
+       5. THREE.JS SCENE, CAMERA, ORBIT CONTROLS & SEPARATE MATERIALS
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer = null, scene = null, camera = null, controls = null, clock = null;
+    var animFrameId = null, resizeObserver = null, webglReady = false;
+
+    var plinthGroup = null;
+    var groupM1 = null, groupM2 = null, groupM3 = null, groupM4 = null;
+
+    // --- MODE 1 REFS & STRICTLY SEPARATE SEED PART MATERIALS ---
+    var seedCoatMat = null, foodStoreMat = null, embryoRootMat = null, embryoShootMat = null, micropyleMat = null;
+    var m1PartMats = {};
+    var m1PartBase = {
+      seedCoat:    { color: 0x9a3412, emissive: 0x431407 },
+      foodStore:   { color: 0xfef08a, emissive: 0x713f12 },
+      embryoRoot:  { color: 0xf8fafc, emissive: 0x334155 },
+      embryoShoot: { color: 0x4ade80, emissive: 0x14532d },
+      micropyle:   { color: 0x38bdf8, emissive: 0x0369a1 }
+    };
+    var m1ClickableMeshes = [];
+    var m1BackHalf = null, m1FrontHalf = null;
+    var m1PlaqueCtx = null, m1PlaqueTex = null;
+
+    // --- MODE 2 REFS (HERO DAY 0 -> 7 GERMINATION STAGE) ---
+    var m2CoatMat = null, m2CotyledonMat = null, m2RootMat = null, m2RootHairMat = null, m2ShootMat = null, m2LeafMat = null, m2WaterDropMat = null;
+    var m2SeedAssembly = null, m2CoatL = null, m2CoatR = null, m2CotL = null, m2CotR = null;
+    var m2RootGroup = null, m2MainRoot = null, m2RootHairs = [], m2SideRoots = [];
+    var m2ShootGroup = null, m2StemLower = null, m2StemUpper = null, m2LeafL = null, m2LeafR = null;
+    var m2WaterDrops = [];
+    var m2PlaqueCtx = null, m2PlaqueTex = null;
+
+    // --- MODE 3 REFS (4-DISH CONDITIONS CHAMBER) ---
+    var m3Dishes = [];
+    var m3CupboardGroup = null, m3FridgeCoverGroup = null;
+    var m3PlaqueCtx = null, m3PlaqueTex = null;
+
+    // --- MODE 4 REFS (REPEAT-SEEDS RELIABILITY BENCH) ---
+    var m4OneSeedObj = null;
+    var m4TenSeedObjs = [];
+    var m4WaterDroplets = [];
+    var m4LeftLabelMesh = null, m4RightLabelMesh = null;
+    var m4PlaqueCtx = null, m4PlaqueTex = null;
+
+    // Smooth Camera Transition State
+    var camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0
+    };
+
+    // Built-in Pointer-Capture Orbit Fallback (if CDN OrbitControls fails)
+    var fallbackOrbit = {
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.45,
+      phi: 1.08,
+      radius: 6.0,
+      target: new THREE.Vector3(0, 1.5, 0)
+    };
+
+    // Raycaster for tapping Mode 1 seed parts directly in 3D
+    var raycaster = new THREE.Raycaster();
+    var pointerDownXY = { x: 0, y: 0 };
+
+    function getCameraPreset(view) {
+      if (state.chamber === 1) {
+        if (view === 'side') return { pos: [0, 1.85, 5.2], target: [0, 1.65, 0] };
+        if (view === 'top')  return { pos: [0, 6.2, 1.0], target: [0, 1.5, 0] };
+        return { pos: [2.4, 2.55, 4.75], target: [0, 1.65, 0] };
+      }
+      if (state.chamber === 2) {
+        if (view === 'side') return { pos: [0, 2.05, 5.8], target: [0, 1.75, 0] };
+        if (view === 'top')  return { pos: [0, 6.8, 1.2], target: [0, 1.65, 0] };
+        return { pos: [2.9, 2.85, 5.2], target: [0, 1.75, 0] };
+      }
+      if (state.chamber === 3) {
+        if (view === 'side') return { pos: [0, 1.95, 7.2], target: [0, 0.9, 0] };
+        if (view === 'top')  return { pos: [0, 7.6, 1.3], target: [0, 0.8, 0] };
+        return { pos: [2.3, 4.15, 6.5], target: [0, 0.9, 0] };
+      }
+      // Chamber 4: Repeat-Seeds Comparison Bench
+      if (view === 'side') return { pos: [0, 1.85, 6.5], target: [0, 0.85, 0] };
+      if (view === 'top')  return { pos: [0, 7.0, 1.2], target: [0, 0.8, 0] };
+      return { pos: [1.8, 3.85, 5.85], target: [0, 0.85, 0] };
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera) return;
+      var offset = new THREE.Vector3().subVectors(camera.position, fallbackOrbit.target);
+      var r = offset.length();
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(2.6, Math.min(14.5, r));
+      var cosPhi = Math.max(-1, Math.min(1, offset.y / r));
+      fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, Math.acos(cosPhi)));
+      fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+    }
+
+    function moveCameraTo(view) {
+      if (!camera) return;
+      var preset = getCameraPreset(view);
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      if (controls) {
+        camAnim.startTarget.copy(controls.target);
+      } else {
+        camAnim.startTarget.copy(fallbackOrbit.target);
+      }
+      camAnim.endTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    }
+
+    function applyFallbackCamera() {
+      if (!camera) return;
+      var sp = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + fallbackOrbit.radius * sp * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + fallbackOrbit.radius * sp * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function attachPointerCaptureFallback(domEl) {
+      syncFallbackOrbitFromCamera();
+      function releaseDrag() {
+        if (fallbackOrbit.pointerId !== null && domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      }
+
+      domEl.addEventListener('pointerdown', function (e) {
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.008));
+        applyFallbackCamera();
+      });
+
+      domEl.addEventListener('pointerup', releaseDrag);
+      domEl.addEventListener('pointercancel', releaseDrag);
+      domEl.addEventListener('lostpointercapture', releaseDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.radius = Math.max(2.6, Math.min(14.5, fallbackOrbit.radius + e.deltaY * 0.005));
+        applyFallbackCamera();
+      }, { passive: false });
+    }
+
+    /* Clean Three.js Resource Disposal */
+    function disposeMaterial(mat) {
+      if (!mat) return;
+      if (mat.map && mat.map.dispose) mat.map.dispose();
+      if (mat.dispose) mat.dispose();
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse(function (child) {
+        if (child.geometry && child.geometry.dispose) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var i = 0; i < child.material.length; i++) disposeMaterial(child.material[i]);
+          } else {
+            disposeMaterial(child.material);
+          }
+        }
+      });
+    }
+
+    function disposeScene() {
+      stopSpeech();
+      if (animFrameId !== null) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (resizeObserver) {
+        try { resizeObserver.disconnect(); } catch (e) {}
+      }
+      window.removeEventListener('resize', handleResize);
+      if (controls && controls.dispose) controls.dispose();
+      if (scene) disposeObject(scene);
+      if (renderer && renderer.dispose) renderer.dispose();
+    }
+
+    /* Clamped 3D Bench Plaque Drawing Helper (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function drawClampedPlaque(ctx, tex, borderHex, line1, line1Color, line1Size, line2, line2Color, line2Size) {
+      if (!ctx || !tex) return;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = borderHex || '#10b981';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 144);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = line1Color || '#6ee7b7';
+      ctx.font = 'bold ' + (line1Size || 34) + 'px Inter, sans-serif';
+      ctx.fillText(line1, 256, 74, 464);
+
+      ctx.fillStyle = line2Color || '#e2e8f0';
+      ctx.font = 'bold ' + (line2Size || 23) + 'px Inter, sans-serif';
+      ctx.fillText(line2, 256, 124, 464);
+
+      tex.needsUpdate = true;
+    }
+
+    function makePlaqueAssembly(parentGroup, x, y, z, width) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      var tex = new THREE.CanvasTexture(canvas);
+
+      var w = width || 2.55;
+      var h = w * 0.27;
+      var box = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h + 0.1, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 })
+      );
+      box.position.set(x, y, z);
+      box.rotation.x = -0.38;
+      box.castShadow = true;
+      parentGroup.add(box);
+
+      var face = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.16, h),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      face.position.set(x, y + 0.03, z + 0.09);
+      face.rotation.x = -0.38;
+      parentGroup.add(face);
+
+      return { canvas: canvas, ctx: ctx, tex: tex };
+    }
+
+    /* Clamped Mini Label Plate (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function makeMiniLabelMesh(textLine1, textLine2, bgHex, accentHex, planeW, planeH) {
+      var c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 112;
+      var ctx = c.getContext('2d');
+
+      function redraw(l1, l2, borderCol) {
+        ctx.fillStyle = bgHex || '#0f172a';
+        ctx.fillRect(0, 0, 256, 112);
+        ctx.strokeStyle = borderCol || accentHex || '#34d399';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 246, 102);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px Inter, sans-serif';
+        ctx.fillText(l1, 128, 48, 232);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText(l2, 128, 86, 232);
+      }
+
+      redraw(textLine1, textLine2, accentHex);
+      var tex = new THREE.CanvasTexture(c);
+      var mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(planeW || 1.22, planeH || 0.54),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      mesh.userData = { redraw: redraw, tex: tex };
+      return mesh;
+    }
+
+    /* =========================================================================
+       6. BUILD CHAMBER 1: 3D DISSECTIBLE BEAN SEED EXPLORER (5Bp.04)
+       ========================================================================= */
+    function createKidneyBeanShape(scaleVal) {
+      var s = scaleVal || 1.0;
+      var sh = new THREE.Shape();
+      // Authentic broad/kidney bean contour with inner concave notch on +X side
+      sh.moveTo(0.28 * s, 0.34 * s);
+      sh.bezierCurveTo(0.55 * s, 0.85 * s, 0.25 * s, 1.38 * s, -0.35 * s, 1.25 * s);
+      sh.bezierCurveTo(-1.12 * s, 1.08 * s, -1.25 * s, -0.95 * s, -0.38 * s, -1.25 * s);
+      sh.bezierCurveTo(0.28 * s, -1.42 * s, 0.62 * s, -0.82 * s, 0.28 * s, -0.34 * s);
+      sh.bezierCurveTo(0.10 * s, -0.12 * s, 0.10 * s, 0.12 * s, 0.28 * s, 0.34 * s);
+      return sh;
+    }
+
+    function buildChamber1() {
+      groupM1 = new THREE.Group();
+      scene.add(groupM1);
+
+      // STRICTLY SEPARATE HIGHLIGHTABLE MATERIALS FOR ALL 5 SEED PARTS!
+      seedCoatMat = new THREE.MeshStandardMaterial({
+        color: m1PartBase.seedCoat.color, emissive: m1PartBase.seedCoat.emissive,
+        emissiveIntensity: 0.12, roughness: 0.44, metalness: 0.05
+      });
+      foodStoreMat = new THREE.MeshStandardMaterial({
+        color: m1PartBase.foodStore.color, emissive: m1PartBase.foodStore.emissive,
+        emissiveIntensity: 0.14, roughness: 0.52
+      });
+      embryoRootMat = new THREE.MeshStandardMaterial({
+        color: m1PartBase.embryoRoot.color, emissive: m1PartBase.embryoRoot.emissive,
+        emissiveIntensity: 0.18, roughness: 0.38
+      });
+      embryoShootMat = new THREE.MeshStandardMaterial({
+        color: m1PartBase.embryoShoot.color, emissive: m1PartBase.embryoShoot.emissive,
+        emissiveIntensity: 0.18, roughness: 0.36
+      });
+      micropyleMat = new THREE.MeshStandardMaterial({
+        color: m1PartBase.micropyle.color, emissive: m1PartBase.micropyle.emissive,
+        emissiveIntensity: 0.34, roughness: 0.25
+      });
+
+      m1PartMats = {
+        seedCoat: seedCoatMat,
+        foodStore: foodStoreMat,
+        embryoRoot: embryoRootMat,
+        embryoShoot: embryoShootMat,
+        micropyle: micropyleMat
+      };
+
+      function registerPart(mesh, key) {
+        mesh.userData.part = key;
+        m1ClickableMeshes.push(mesh);
+        return mesh;
+      }
+
+      // Botanical Specimen Cradle Stand
+      var cradleBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.55, 1.75, 0.24, 36),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, metalness: 0.1 })
+      );
+      cradleBase.position.set(0, 0.12, 0);
+      cradleBase.receiveShadow = true;
+      groupM1.add(cradleBase);
+
+      var feltPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.38, 1.38, 0.05, 36),
+        new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.88 })
+      );
+      feltPad.position.set(0, 0.26, 0);
+      feltPad.receiveShadow = true;
+      groupM1.add(feltPad);
+
+      // Build Sculpted Kidney Bean Halves (Back Half stays centred, Front Half swings smoothly open!)
+      var outerShape = createKidneyBeanShape(1.12);
+      var innerShape = createKidneyBeanShape(0.99);
+
+      var coatHalfGeo = new THREE.ExtrudeGeometry(outerShape, {
+        depth: 0.32,
+        bevelEnabled: true,
+        bevelSegments: 5,
+        steps: 1,
+        bevelSize: 0.14,
+        bevelThickness: 0.24
+      });
+      coatHalfGeo.computeVertexNormals();
+
+      var cotyledonGeo = new THREE.ExtrudeGeometry(innerShape, {
+        depth: 0.10,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.05,
+        bevelThickness: 0.05
+      });
+      cotyledonGeo.computeVertexNormals();
+
+      // --- BACK HALF (Holds the Exposed Embryo Root & Shoot on its inner face!) ---
+      m1BackHalf = new THREE.Group();
+      m1BackHalf.position.set(0, 1.72, -0.02);
+      groupM1.add(m1BackHalf);
+
+      var backCoat = registerPart(new THREE.Mesh(coatHalfGeo, seedCoatMat), 'seedCoat');
+      backCoat.position.set(0, 0, -0.44);
+      backCoat.castShadow = true;
+      backCoat.receiveShadow = true;
+      m1BackHalf.add(backCoat);
+
+      var backFood = registerPart(new THREE.Mesh(cotyledonGeo, foodStoreMat), 'foodStore');
+      backFood.position.set(0, 0, -0.10);
+      backFood.receiveShadow = true;
+      m1BackHalf.add(backFood);
+
+      // Subtle inner cotyledon groove cushion
+      var backCushion = registerPart(new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 16), foodStoreMat), 'foodStore');
+      backCushion.scale.set(0.85, 1.25, 0.16);
+      backCushion.position.set(-0.32, 0.02, 0.02);
+      m1BackHalf.add(backCushion);
+
+      // EMBRYO ROOT (RADICLE) — Curved ivory-white baby root pointing downwards towards micropyle!
+      var rootCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.05, 0.04, 0.12),
+        new THREE.Vector3(0.18, -0.18, 0.15),
+        new THREE.Vector3(0.16, -0.48, 0.14),
+        new THREE.Vector3(0.04, -0.76, 0.11)
+      ]);
+      var embryoRootTube = registerPart(
+        new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 22, 0.105, 14, false), embryoRootMat),
+        'embryoRoot'
+      );
+      embryoRootTube.castShadow = true;
+      m1BackHalf.add(embryoRootTube);
+
+      var rootTipCone = registerPart(
+        new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.28, 14), embryoRootMat),
+        'embryoRoot'
+      );
+      rootTipCone.position.set(-0.02, -0.88, 0.10);
+      rootTipCone.rotation.z = -2.65;
+      m1BackHalf.add(rootTipCone);
+
+      // EMBRYO SHOOT (PLUMULE) — Fresh tender green baby stem + two miniature folded baby leaves!
+      var shootCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.05, 0.04, 0.12),
+        new THREE.Vector3(-0.05, 0.30, 0.16),
+        new THREE.Vector3(-0.14, 0.56, 0.16)
+      ]);
+      var embryoShootStem = registerPart(
+        new THREE.Mesh(new THREE.TubeGeometry(shootCurve, 16, 0.08, 12, false), embryoShootMat),
+        'embryoShoot'
+      );
+      embryoShootStem.castShadow = true;
+      m1BackHalf.add(embryoShootStem);
+
+      var babyLeafL = registerPart(new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), embryoShootMat), 'embryoShoot');
+      babyLeafL.scale.set(0.65, 1.55, 0.36);
+      babyLeafL.position.set(-0.27, 0.78, 0.17);
+      babyLeafL.rotation.z = 0.38;
+      m1BackHalf.add(babyLeafL);
+
+      var babyLeafR = registerPart(new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), embryoShootMat), 'embryoShoot');
+      babyLeafR.scale.set(0.65, 1.55, 0.36);
+      babyLeafR.position.set(-0.03, 0.80, 0.19);
+      babyLeafR.rotation.z = -0.30;
+      m1BackHalf.add(babyLeafR);
+
+      // MICROPYLE & HILUM WATER PORE (on the concave inner notch of the bean!)
+      var hilumBar = registerPart(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.52, 14), micropyleMat),
+        'micropyle'
+      );
+      hilumBar.position.set(0.32, 0.02, -0.02);
+      m1BackHalf.add(hilumBar);
+
+      var poreRing = registerPart(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.038, 12, 20), micropyleMat), 'micropyle');
+      poreRing.position.set(0.34, -0.34, 0.02);
+      poreRing.rotation.y = Math.PI / 2;
+      m1BackHalf.add(poreRing);
+
+      var poreCore = registerPart(new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), micropyleMat), 'micropyle');
+      poreCore.position.set(0.34, -0.34, 0.02);
+      m1BackHalf.add(poreCore);
+
+      // --- FRONT HALF (Swings cleanly aside when "Split Open" is toggled!) ---
+      m1FrontHalf = new THREE.Group();
+      m1FrontHalf.position.set(0, 1.72, 0.02);
+      groupM1.add(m1FrontHalf);
+
+      var frontCoat = registerPart(new THREE.Mesh(coatHalfGeo, seedCoatMat), 'seedCoat');
+      frontCoat.position.set(0, 0, 0.12);
+      frontCoat.castShadow = true;
+      frontCoat.receiveShadow = true;
+      m1FrontHalf.add(frontCoat);
+
+      var frontFood = registerPart(new THREE.Mesh(cotyledonGeo, foodStoreMat), 'foodStore');
+      frontFood.position.set(0, 0, -0.01);
+      m1FrontHalf.add(frontFood);
+
+      var frontCushion = registerPart(new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 16), foodStoreMat), 'foodStore');
+      frontCushion.scale.set(0.85, 1.25, 0.15);
+      frontCushion.position.set(-0.32, 0.02, -0.04);
+      m1FrontHalf.add(frontCushion);
+
+      // 3D Bench Plaque
+      var pl1 = makePlaqueAssembly(groupM1, 0, 0.35, 2.25, 2.65);
+      m1PlaqueCtx = pl1.ctx;
+      m1PlaqueTex = pl1.tex;
+    }
+
+    function updateM1Plaque() {
+      if (!m1PlaqueCtx || !m1PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#f59e0b',
+          'LAB SCAN ACTIVE', '#fbbf24', 36,
+          'INSPECT 3D BEAN SEED SPECIMEN', '#94a3b8', 22
+        );
+        return;
+      }
+      var partInfo = SEED_PARTS[state.m1Part] || SEED_PARTS.seedCoat;
+      drawClampedPlaque(
+        m1PlaqueCtx, m1PlaqueTex, '#10b981',
+        partInfo.name.toUpperCase(), '#6ee7b7', 31,
+        (state.m1Split ? 'SPLIT OPEN • ' : 'CLOSED SEED • ') + partInfo.role.toUpperCase(), '#e2e8f0', 20
+      );
+    }
+
+    function syncM1Visuals() {
+      if (!groupM1) return;
+      // Reset all 5 part materials cleanly, then highlight strictly the selected part (in Sandbox only!)
+      var keys = ['seedCoat', 'foodStore', 'embryoRoot', 'embryoShoot', 'micropyle'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var mat = m1PartMats[k];
+        if (!mat) continue;
+        var base = m1PartBase[k];
+        mat.color.setHex(base.color);
+        mat.emissive.setHex(base.emissive);
+        if (!state.challengeActive && k === state.m1Part) {
+          mat.emissiveIntensity = 0.58;
+        } else {
+          mat.emissiveIntensity = (k === 'micropyle') ? 0.30 : 0.12;
+        }
+      }
+      updateM1Plaque();
+    }
+
+    /* =========================================================================
+       7. BUILD CHAMBER 2: DAY 0 -> DAY 7 HERO GERMINATION TIME-LAPSE STAGE
+       ========================================================================= */
+    function buildChamber2() {
+      groupM2 = new THREE.Group();
+      scene.add(groupM2);
+
+      // Strictly separate materials for every germination structure!
+      m2CoatMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.48 });
+      m2CotyledonMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.56 });
+      m2RootMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0x475569, emissiveIntensity: 0.08, roughness: 0.55 });
+      m2RootHairMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+      m2ShootMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.16, roughness: 0.42 });
+      m2LeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x14532d, emissiveIntensity: 0.18, roughness: 0.38, side: THREE.DoubleSide });
+      m2WaterDropMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.48, transparent: true, opacity: 0.85, roughness: 0.15 });
+
+      // Clear Cutaway Glass Germination Chamber (Front cut open so root growth inside damp cotton wool is 100% clear!)
+      var trayBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 1.88, 0.24, 36),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.08 })
+      );
+      trayBase.position.y = 0.12;
+      trayBase.receiveShadow = true;
+      groupM2.add(trayBase);
+
+      var glassWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.62, 1.62, 1.48, 36, 1, true, Math.PI * 0.22, Math.PI * 1.56),
+        new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.34, roughness: 0.08, side: THREE.DoubleSide })
+      );
+      glassWall.position.y = 0.98;
+      groupM2.add(glassWall);
+
+      // Damp Cotton Wool Bed (Cutaway front window so students watch root hairs spread downwards!)
+      var cottonMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.78, roughness: 0.88 });
+      var cottonBed = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.52, 1.52, 1.15, 32, 1, false, Math.PI * 0.18, Math.PI * 1.64),
+        cottonMat
+      );
+      cottonBed.position.y = 0.82;
+      cottonBed.receiveShadow = true;
+      groupM2.add(cottonBed);
+
+      // Fluffy damp moisture pool disc at base of cotton wool
+      var waterPool = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.56, 1.56, 0.10, 32),
+        new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.62, roughness: 0.15 })
+      );
+      waterPool.position.y = 0.28;
+      groupM2.add(waterPool);
+
+      // HERO BROAD BEAN SEED perched cleanly at top of damp cotton wool (y = 1.48)
+      m2SeedAssembly = new THREE.Group();
+      m2SeedAssembly.position.set(0, 1.50, 0);
+      groupM2.add(m2SeedAssembly);
+
+      var heroShape = createKidneyBeanShape(0.46);
+      var heroCoatGeo = new THREE.ExtrudeGeometry(heroShape, {
+        depth: 0.14, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.07, bevelThickness: 0.11
+      });
+      var heroCotGeo = new THREE.ExtrudeGeometry(createKidneyBeanShape(0.40), {
+        depth: 0.10, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.05, bevelThickness: 0.08
+      });
+
+      m2CoatL = new THREE.Mesh(heroCoatGeo, m2CoatMat);
+      m2CoatL.rotation.z = -Math.PI * 0.42;
+      m2CoatL.position.set(0, 0.05, -0.17);
+      m2CoatL.castShadow = true;
+      m2SeedAssembly.add(m2CoatL);
+
+      m2CoatR = new THREE.Mesh(heroCoatGeo, m2CoatMat);
+      m2CoatR.rotation.z = -Math.PI * 0.42;
+      m2CoatR.position.set(0, 0.05, 0.03);
+      m2CoatR.castShadow = true;
+      m2SeedAssembly.add(m2CoatR);
+
+      // Shrivelling Stored Food Cotyledons inside
+      m2CotL = new THREE.Mesh(heroCotGeo, m2CotyledonMat);
+      m2CotL.rotation.z = -Math.PI * 0.42;
+      m2CotL.position.set(0, 0.05, -0.10);
+      m2SeedAssembly.add(m2CotL);
+
+      m2CotR = new THREE.Mesh(heroCotGeo, m2CotyledonMat);
+      m2CotR.rotation.z = -Math.PI * 0.42;
+      m2CotR.position.set(0, 0.05, 0.00);
+      m2SeedAssembly.add(m2CotR);
+
+      // FIRST ROOT GROWING DOWNWARDS FIRST (Days 1.6 -> 4.5) + ROOT HAIRS!
+      m2RootGroup = new THREE.Group();
+      m2RootGroup.position.set(0.06, 1.38, 0.05);
+      groupM2.add(m2RootGroup);
+
+      var primaryCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.06, -0.34, 0.05),
+        new THREE.Vector3(-0.04, -0.72, 0.08),
+        new THREE.Vector3(0.02, -1.08, 0.04)
+      ]);
+      m2MainRoot = new THREE.Mesh(new THREE.TubeGeometry(primaryCurve, 24, 0.055, 10, false), m2RootMat);
+      m2MainRoot.castShadow = true;
+      m2RootGroup.add(m2MainRoot);
+
+      // 2 Side Lateral Rootlets
+      m2SideRoots = [];
+      var sideConfigs = [
+        { pts: [[0.03, -0.45, 0.06], [0.26, -0.64, 0.14], [0.46, -0.84, 0.12]] },
+        { pts: [[-0.02, -0.62, 0.07], [-0.28, -0.82, 0.15], [-0.45, -1.00, 0.09]] }
+      ];
+      for (var sr = 0; sr < sideConfigs.length; sr++) {
+        var scPts = [];
+        for (var sp = 0; sp < sideConfigs[sr].pts.length; sp++) {
+          var pt = sideConfigs[sr].pts[sp];
+          scPts.push(new THREE.Vector3(pt[0], pt[1], pt[2]));
+        }
+        var srMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(scPts), 14, 0.026, 8, false), m2RootMat);
+        m2RootGroup.add(srMesh);
+        m2SideRoots.push(srMesh);
+      }
+
+      // 14 Delicate Fine Root Hairs radiating outward from the root
+      m2RootHairs = [];
+      for (var rh = 0; rh < 14; rh++) {
+        var hMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.002, 0.24, 5), m2RootHairMat);
+        var ry = -0.22 - (rh / 14) * 0.80;
+        var ang = rh * 1.45;
+        hMesh.position.set(Math.cos(ang) * 0.12, ry, 0.06 + Math.sin(ang) * 0.09);
+        hMesh.rotation.z = (Math.cos(ang) > 0 ? -1.15 : 1.15);
+        hMesh.rotation.x = Math.sin(ang) * 0.45;
+        m2RootGroup.add(hMesh);
+        m2RootHairs.push(hMesh);
+      }
+      m2RootGroup.visible = false;
+
+      // GREEN SHOOT GROWING UPWARDS SECOND (Days 3.5 -> 7.0) + FIRST GREEN LEAVES!
+      m2ShootGroup = new THREE.Group();
+      m2ShootGroup.position.set(-0.04, 1.54, 0.02);
+      groupM2.add(m2ShootGroup);
+
+      m2StemLower = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.072, 1.15, 14), m2ShootMat);
+      m2StemLower.position.y = 0.56;
+      m2StemLower.castShadow = true;
+      m2ShootGroup.add(m2StemLower);
+
+      m2StemUpper = new THREE.Group();
+      m2StemUpper.position.set(0, 1.12, 0);
+      m2ShootGroup.add(m2StemUpper);
+
+      var upperStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.054, 0.72, 12), m2ShootMat);
+      upperStalk.position.y = 0.35;
+      upperStalk.castShadow = true;
+      m2StemUpper.add(upperStalk);
+
+      // Sculpted Botanical Heart-Oval First Green Leaves
+      var leafShape = new THREE.Shape();
+      leafShape.moveTo(0, 0);
+      leafShape.bezierCurveTo(-0.32, 0.20, -0.36, 0.68, 0, 0.92);
+      leafShape.bezierCurveTo(0.36, 0.68, 0.32, 0.20, 0, 0);
+      var leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth: 0.02, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.01, bevelThickness: 0.01 });
+
+      m2LeafL = new THREE.Mesh(leafGeo, m2LeafMat);
+      m2LeafL.position.set(-0.02, 0.68, 0);
+      m2LeafL.rotation.z = 0.85;
+      m2LeafL.rotation.x = 0.25;
+      m2LeafL.castShadow = true;
+      m2StemUpper.add(m2LeafL);
+
+      m2LeafR = new THREE.Mesh(leafGeo, m2LeafMat);
+      m2LeafR.position.set(0.02, 0.68, 0);
+      m2LeafR.rotation.z = -0.85;
+      m2LeafR.rotation.x = 0.25;
+      m2LeafR.castShadow = true;
+      m2StemUpper.add(m2LeafR);
+
+      m2ShootGroup.visible = false;
+
+      // Glowing Blue Absorbing Water Droplets (Days 0 -> 2.0)
+      m2WaterDrops = [];
+      for (var wd = 0; wd < 14; wd++) {
+        var drop = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), m2WaterDropMat);
+        drop.scale.set(0.85, 1.32, 0.85);
+        drop.userData = {
+          angle: (wd / 14) * Math.PI * 2,
+          phase: wd * 0.45,
+          radius: 0.72 + (wd % 3) * 0.28
+        };
+        groupM2.add(drop);
+        m2WaterDrops.push(drop);
+      }
+
+      // 3D Bench Plaque
+      var pl2 = makePlaqueAssembly(groupM2, 0, 0.35, 2.35, 2.75);
+      m2PlaqueCtx = pl2.ctx;
+      m2PlaqueTex = pl2.tex;
+    }
+
+    function updateM2Plaque() {
+      if (!m2PlaqueCtx || !m2PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#f59e0b',
+          'GERMINATION SCAN • DAY ' + state.m2Day.toFixed(1), '#fbbf24', 32,
+          'OBSERVE ROOT, SHOOT & SEED SIZE', '#94a3b8', 21
+        );
+        return;
+      }
+      var d = state.m2Day;
+      var sub = d < 1.5 ? 'ABSORBING WATER & SWELLING'
+        : (d < 2.2 ? 'SEED COAT SPLITTING OPEN!'
+        : (d < 3.6 ? 'FIRST ROOT GROWING DOWNWARDS!'
+        : (d < 5.6 ? 'GREEN SHOOT GROWING UPWARDS!'
+        : 'LEAVES OPEN • SEED SHRIVELS!')));
+      drawClampedPlaque(
+        m2PlaqueCtx, m2PlaqueTex, '#10b981',
+        'TIME-LAPSE • DAY ' + d.toFixed(1) + ' OF 7', '#6ee7b7', 33,
+        sub, '#e2e8f0', 21
+      );
+    }
+
+    function getM2StoredFoodPct(day) {
+      if (day <= 1.2) return 100;
+      var used = (day - 1.2) / 5.8;
+      return Math.max(12, Math.round(100 - used * 88));
+    }
+
+    function syncM2Visuals() {
+      if (!groupM2) return;
+      var d = state.m2Day;
+
+      // 1. Seed Swelling (Days 0 -> 1.8) then Visible Shrivelling (Days 2.6 -> 7.0)!
+      var swell = 1.0 + Math.min(0.28, (d / 1.6) * 0.28);
+      var shrivelFrac = d > 2.5 ? Math.min(1, (d - 2.5) / 4.5) : 0;
+      var cotScale = swell * (1 - shrivelFrac * 0.56);
+      var cotThick = 1 - shrivelFrac * 0.52;
+
+      if (m2CotL && m2CotR) {
+        m2CotL.scale.set(cotScale, cotScale, cotThick);
+        m2CotR.scale.set(cotScale, cotScale, cotThick);
+        // Colour shifts from plump butter-yellow to pale tan as stored food empties
+        var cFrom = new THREE.Color(0xfef08a);
+        var cTo = new THREE.Color(0xd6b588);
+        m2CotyledonMat.color.copy(cFrom).lerp(cTo, shrivelFrac);
+      }
+
+      // 2. Seed Coat Cracking & Peeling Apart (Days 1.7 -> 4.0)
+      var splitOpen = d > 1.7 ? Math.min(1, (d - 1.7) / 2.2) : 0;
+      if (m2CoatL && m2CoatR) {
+        var coatScale = swell * (1 - shrivelFrac * 0.25);
+        m2CoatL.scale.set(coatScale, coatScale, coatScale);
+        m2CoatR.scale.set(coatScale, coatScale, coatScale);
+        m2CoatL.position.set(-splitOpen * 0.18, 0.05 - splitOpen * 0.10, -0.17 - splitOpen * 0.16);
+        m2CoatL.rotation.x = -splitOpen * 0.55;
+        m2CoatR.position.set(splitOpen * 0.18, 0.05 - splitOpen * 0.10, 0.03 + splitOpen * 0.16);
+        m2CoatR.rotation.x = splitOpen * 0.55;
+      }
+
+      // 3. First Root Emerging Downwards FIRST (Days 1.6 -> 4.5) + Root Hairs
+      if (m2RootGroup) {
+        if (d >= 1.5) {
+          var rProg = Math.min(1, (d - 1.5) / 2.6);
+          m2RootGroup.visible = true;
+          m2MainRoot.scale.set(0.65 + rProg * 0.35, Math.max(0.08, rProg), 0.65 + rProg * 0.35);
+
+          var sideProg = d >= 2.6 ? Math.min(1, (d - 2.6) / 2.0) : 0;
+          for (var sr = 0; sr < m2SideRoots.length; sr++) {
+            m2SideRoots[sr].visible = sideProg > 0.05;
+            m2SideRoots[sr].scale.set(sideProg, sideProg, sideProg);
+          }
+
+          var hairProg = d >= 2.3 ? Math.min(1, (d - 2.3) / 1.9) : 0;
+          for (var rh = 0; rh < m2RootHairs.length; rh++) {
+            var threshold = (rh / m2RootHairs.length) * 0.65;
+            var hLocal = Math.max(0, Math.min(1, (hairProg - threshold) / 0.35));
+            m2RootHairs[rh].visible = hLocal > 0.05;
+            m2RootHairs[rh].scale.set(1, Math.max(0.1, hLocal), 1);
+          }
+        } else {
+          m2RootGroup.visible = false;
+        }
+      }
+
+      // 4. Green Shoot Pushing Upwards SECOND (Days 3.5 -> 7.0) + Unfolding First Green Leaves
+      if (m2ShootGroup) {
+        if (d >= 3.4) {
+          var sProg = Math.min(1, (d - 3.4) / 3.4);
+          m2ShootGroup.visible = true;
+          m2ShootGroup.scale.set(0.6 + sProg * 0.4, Math.max(0.06, sProg), 0.6 + sProg * 0.4);
+          // Classic hooked seedling bend early on, then straightens upwards!
+          if (m2StemUpper) {
+            var hook = Math.max(0, 1 - sProg * 1.45);
+            m2StemUpper.rotation.z = hook * 0.85;
+          }
+          var leafProg = d >= 5.2 ? Math.min(1, (d - 5.2) / 1.7) : 0;
+          if (m2LeafL && m2LeafR) {
+            m2LeafL.visible = leafProg > 0.05;
+            m2LeafR.visible = leafProg > 0.05;
+            m2LeafL.scale.set(leafProg, leafProg, 1);
+            m2LeafR.scale.set(leafProg, leafProg, 1);
+            // Leaves unfold from closed bud to wide flat green blades!
+            m2LeafL.rotation.z = 0.25 + leafProg * 0.78;
+            m2LeafR.rotation.z = -0.25 - leafProg * 0.78;
+          }
+        } else {
+          m2ShootGroup.visible = false;
+        }
+      }
+
+      updateM2Plaque();
+    }
+
+    /* =========================================================================
+       8. BUILD CHAMBER 3: 4-DISH GERMINATION CONDITIONS CHAMBER (5Bp.04, 5TWSp.04)
+       ========================================================================= */
+    function buildChamber3() {
+      groupM3 = new THREE.Group();
+      scene.add(groupM3);
+
+      // Clean White Fair-Test Lab Tray
+      var tray = new THREE.Mesh(
+        new THREE.BoxGeometry(7.25, 0.22, 2.95),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, metalness: 0.05 })
+      );
+      tray.position.set(0, 0.11, 0);
+      tray.receiveShadow = true;
+      tray.castShadow = true;
+      groupM3.add(tray);
+
+      var dishConfigs = [
+        { id: 'A', x: -2.55, title: 'DISH A • LIGHT', sub: 'Water • 24 °C',    border: '#10b981', wet: true,  warm: true,  light: true,  germCount: 9 },
+        { id: 'B', x: -0.85, title: 'DISH B • DARK',  sub: 'Water • 24 °C',    border: '#f59e0b', wet: true,  warm: true,  light: false, germCount: 9 },
+        { id: 'C', x:  0.85, title: 'DISH C • DRY',   sub: '0 mL • 24 °C',     border: '#f97316', wet: false, warm: true,  light: true,  germCount: 0 },
+        { id: 'D', x:  2.55, title: 'DISH D • COLD',  sub: 'Water • 3 °C Dark', border: '#38bdf8', wet: true,  warm: false, light: false, germCount: 0 }
+      ];
+
+      var glassRimMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.42, roughness: 0.08, side: THREE.DoubleSide
+      });
+      var seedMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.58 });
+      var rootMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.65 });
+      var greenShootMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.18, roughness: 0.45 });
+      var paleShootMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.15, roughness: 0.45 });
+
+      m3Dishes = [];
+
+      for (var i = 0; i < dishConfigs.length; i++) {
+        var cfg = dishConfigs[i];
+        var dGroup = new THREE.Group();
+        dGroup.position.set(cfg.x, 0.22, 0);
+        groupM3.add(dGroup);
+
+        // Cold 3 °C Fridge Chiller Pad under Dish D
+        if (!cfg.warm) {
+          var icePad = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.76, 0.79, 0.12, 24),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.2 })
+          );
+          icePad.position.y = 0.06;
+          dGroup.add(icePad);
+        }
+
+        // Glass Petri Dish Base + Rim
+        var dishBase = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.05, 28), glassRimMat);
+        dishBase.position.y = cfg.warm ? 0.03 : 0.14;
+        dGroup.add(dishBase);
+
+        var dishWall = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.24, 28, 1, true), glassRimMat);
+        dishWall.position.y = cfg.warm ? 0.14 : 0.25;
+        dGroup.add(dishWall);
+
+        // Cotton Wool Pad (Damp icy-white vs Dry cream)
+        var cottonY = cfg.warm ? 0.09 : 0.20;
+        var cotton = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.66, 0.66, 0.09, 24),
+          new THREE.MeshStandardMaterial({
+            color: cfg.wet ? 0xe0f2fe : 0xfef3c7,
+            roughness: cfg.wet ? 0.62 : 0.96
+          })
+        );
+        cotton.position.y = cottonY;
+        cotton.receiveShadow = true;
+        dGroup.add(cotton);
+
+        // 10 Seeds per Petri Dish (9 germinate in A & B, 1 dormant seed; 0/10 in C & D!)
+        var seedsArr = [];
+        for (var s = 0; s < 10; s++) {
+          var sx, sz;
+          if (s < 8) {
+            var sa = (s / 8) * Math.PI * 2;
+            sx = Math.cos(sa) * 0.44;
+            sz = Math.sin(sa) * 0.44;
+          } else {
+            sx = s === 8 ? -0.15 : 0.15;
+            sz = s === 8 ? -0.06 : 0.08;
+          }
+
+          var sHolder = new THREE.Group();
+          sHolder.position.set(sx, cottonY + 0.08, sz);
+
+          var seedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), seedMat);
+          seedMesh.scale.set(1.3, 0.75, 0.95);
+          seedMesh.rotation.y = s * 0.8;
+          sHolder.add(seedMesh);
+
+          // Root emerging downwards/outwards first
+          var rootMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.005, 0.24, 6), rootMat);
+          rootMesh.position.set(0.05, -0.04, 0);
+          rootMesh.rotation.z = 0.78;
+          rootMesh.visible = false;
+          sHolder.add(rootMesh);
+
+          // Shoot rising upwards second: healthy green in Light (A), taller pale yellow-white in Dark Cupboard (B)
+          var shootGrp = new THREE.Group();
+          var shootMat = cfg.light ? greenShootMat : paleShootMat;
+          var stemS = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.56, 6), shootMat);
+          stemS.position.y = 0.28;
+          shootGrp.add(stemS);
+
+          var leafL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), shootMat);
+          leafL.scale.set(1.4, 0.35, 0.8);
+          leafL.position.set(-0.07, 0.57, 0);
+          leafL.rotation.z = 0.35;
+          var leafR = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), shootMat);
+          leafR.scale.set(1.4, 0.35, 0.8);
+          leafR.position.set(0.07, 0.57, 0);
+          leafR.rotation.z = -0.35;
+          shootGrp.add(leafL, leafR);
+
+          shootGrp.visible = false;
+          sHolder.add(shootGrp);
+
+          dGroup.add(sHolder);
+          seedsArr.push({
+            seedMesh: seedMesh,
+            rootMesh: rootMesh,
+            shootGrp: shootGrp,
+            willGerminate: s < cfg.germCount,
+            dayOffset: (s % 3) * 0.20
+          });
+        }
+
+        // Front Mini Label Plaque for each Dish (auto-masked during Mastery Challenge!)
+        var lbl = makeMiniLabelMesh(cfg.title, cfg.sub, '#0f172a', cfg.border, 1.24, 0.54);
+        lbl.position.set(0, 0.25, 1.12);
+        lbl.rotation.x = -0.58;
+        dGroup.add(lbl);
+
+        m3Dishes.push({
+          cfg: cfg,
+          seeds: seedsArr,
+          labelMesh: lbl
+        });
+      }
+
+      // Liftable BLACK LIGHTPROOF CUPBOARD COVER over Dish B
+      m3CupboardGroup = new THREE.Group();
+      m3CupboardGroup.position.set(-0.85, 0.22, 0);
+      var darkBoxMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, side: THREE.DoubleSide });
+      var cTop = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.56), darkBoxMat);
+      cTop.position.y = 1.32;
+      var cFront = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.28, 0.06), darkBoxMat);
+      cFront.position.set(0, 0.66, 0.75);
+      var cBack = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.28, 0.06), darkBoxMat);
+      cBack.position.set(0, 0.66, -0.75);
+      var cLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.28, 1.56), darkBoxMat);
+      cLeft.position.set(-0.75, 0.66, 0);
+      var cRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.28, 1.56), darkBoxMat);
+      cRight.position.set(0.75, 0.66, 0);
+      var cHandle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.036, 8, 18, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 })
+      );
+      cHandle.position.set(0, 1.36, 0);
+      m3CupboardGroup.add(cTop, cFront, cBack, cLeft, cRight, cHandle);
+      groupM3.add(m3CupboardGroup);
+
+      // Liftable DARK-BLUE 3 °C FRIDGE COVER over Dish D
+      m3FridgeCoverGroup = new THREE.Group();
+      m3FridgeCoverGroup.position.set(2.55, 0.22, 0);
+      var fridgeMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide });
+      var fTop = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.56), fridgeMat);
+      fTop.position.y = 1.22;
+      var fFront = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.18, 0.06), fridgeMat);
+      fFront.position.set(0, 0.61, 0.75);
+      var fBack = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.18, 0.06), fridgeMat);
+      fBack.position.set(0, 0.61, -0.75);
+      var fLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.18, 1.56), fridgeMat);
+      fLeft.position.set(-0.75, 0.61, 0);
+      var fRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.18, 1.56), fridgeMat);
+      fRight.position.set(0.75, 0.61, 0);
+      var fHandle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.036, 8, 18, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.3 })
+      );
+      fHandle.position.set(0, 1.26, 0);
+      m3FridgeCoverGroup.add(fTop, fFront, fBack, fLeft, fRight, fHandle);
+      groupM3.add(m3FridgeCoverGroup);
+
+      // Warm Overhead Sun Lamp Orb & Beam (illuminating Light Dishes A & C)
+      var sunOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 16, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      sunOrb.position.set(-0.85, 3.45, -0.5);
+      groupM3.add(sunOrb);
+
+      var sunBeam = new THREE.Mesh(
+        new THREE.ConeGeometry(3.2, 3.0, 24, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false })
+      );
+      sunBeam.position.set(-0.85, 1.95, -0.5);
+      groupM3.add(sunBeam);
+
+      // 3D Bench Plaque
+      var pl3 = makePlaqueAssembly(groupM3, 0, 0.36, 2.38, 2.85);
+      m3PlaqueCtx = pl3.ctx;
+      m3PlaqueTex = pl3.tex;
+    }
+
+    function updateM3Plaque() {
+      if (!m3PlaqueCtx || !m3PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#f59e0b',
+          'CONDITIONS SCAN • DAY ' + Math.round(state.m3Day), '#fbbf24', 32,
+          'COMPARE DISHES A, B, C & D', '#94a3b8', 22
+        );
+      } else {
+        var phaseTxt = state.m3Day < 1.5 ? 'SEEDS ABSORBING WATER'
+          : (state.m3Day < 3.6 ? 'ROOTS GROWING DOWNWARDS FIRST!'
+          : 'A:9/10 GREEN • B:9/10 PALE • C:0 • D:0');
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#0ea5e9',
+          '4-DISH FAIR TEST • DAY ' + state.m3Day.toFixed(1), '#7dd3fc', 31,
+          phaseTxt, '#e2e8f0', 20
+        );
+      }
+
+      for (var i = 0; i < m3Dishes.length; i++) {
+        var d = m3Dishes[i];
+        var l = d.labelMesh;
+        if (!l || !l.userData) continue;
+        if (state.challengeActive) {
+          l.userData.redraw('DISH ' + d.cfg.id, d.cfg.sub, '#f59e0b');
+        } else {
+          l.userData.redraw(d.cfg.title, d.cfg.sub, d.cfg.border);
+        }
+        l.userData.tex.needsUpdate = true;
+      }
+    }
+
+    function syncM3Visuals() {
+      if (!groupM3) return;
+      var day = state.m3Day;
+
+      for (var i = 0; i < m3Dishes.length; i++) {
+        var dish = m3Dishes[i];
+        var isDarkDish = !dish.cfg.light;
+        for (var s = 0; s < dish.seeds.length; s++) {
+          var item = dish.seeds[s];
+          if (!item.willGerminate) {
+            item.seedMesh.scale.set(1.3, 0.75, 0.95);
+            item.rootMesh.visible = false;
+            item.shootGrp.visible = false;
+            continue;
+          }
+
+          var effDay = Math.max(0, day - item.dayOffset);
+          var swell = 1 + Math.min(0.28, effDay * 0.16);
+          item.seedMesh.scale.set(1.3 * swell, 0.75 * swell, 0.95 * swell);
+
+          if (effDay >= 1.5) {
+            var rootProg = Math.min(1, (effDay - 1.5) / 1.8);
+            item.rootMesh.visible = true;
+            item.rootMesh.scale.set(1, Math.max(0.1, rootProg), 1);
+          } else {
+            item.rootMesh.visible = false;
+          }
+
+          if (effDay >= 3.5) {
+            var shootProg = Math.min(1, (effDay - 3.5) / 3.2);
+            var heightBoost = isDarkDish ? 1.44 : 1.0;
+            item.shootGrp.visible = true;
+            item.shootGrp.scale.set(0.7 + shootProg * 0.3, Math.max(0.08, shootProg * heightBoost), 0.7 + shootProg * 0.3);
+          } else {
+            item.shootGrp.visible = false;
+          }
+        }
+      }
+      updateM3Plaque();
+    }
+
+    /* =========================================================================
+       9. BUILD CHAMBER 4: REPEAT-SEEDS RELIABILITY BENCH (5TWSc.04)
+       ========================================================================= */
+    function createBenchSeedUnit(parentGroup, x, y, z, rotY) {
+      var holder = new THREE.Group();
+      holder.position.set(x, y, z);
+
+      // Strictly separate per-seed coat material so damaged seed can visibly turn dull cracked grey!
+      var sMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.52 });
+      var seedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), sMat);
+      seedMesh.scale.set(1.32, 0.76, 0.95);
+      seedMesh.rotation.y = rotY || 0;
+      seedMesh.castShadow = true;
+      holder.add(seedMesh);
+
+      // Damaged Dud Warning Ring (shown ONLY when revealed as a damaged dud seed!)
+      var dudRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.19, 0.024, 8, 22),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      dudRing.rotation.x = Math.PI / 2;
+      dudRing.position.y = -0.02;
+      dudRing.visible = false;
+      holder.add(dudRing);
+
+      // White Root
+      var rootMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.008, 0.32, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.62 })
+      );
+      rootMesh.position.set(0.08, -0.04, 0);
+      rootMesh.rotation.z = 0.85;
+      rootMesh.visible = false;
+      holder.add(rootMesh);
+
+      // Green Seedling Shoot
+      var shootGrp = new THREE.Group();
+      var shMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.16, roughness: 0.42 });
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.78, 8), shMat);
+      stem.position.y = 0.39;
+      stem.castShadow = true;
+      shootGrp.add(stem);
+
+      var lfL = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), shMat);
+      lfL.scale.set(1.45, 0.34, 0.82);
+      lfL.position.set(-0.11, 0.79, 0);
+      lfL.rotation.z = 0.36;
+      var lfR = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), shMat);
+      lfR.scale.set(1.45, 0.34, 0.82);
+      lfR.position.set(0.11, 0.79, 0);
+      lfR.rotation.z = -0.36;
+      shootGrp.add(lfL, lfR);
+
+      shootGrp.visible = false;
+      holder.add(shootGrp);
+
+      parentGroup.add(holder);
+      return {
+        holder: holder,
+        seedMesh: seedMesh,
+        seedMat: sMat,
+        dudRing: dudRing,
+        rootMesh: rootMesh,
+        shootGrp: shootGrp
+      };
+    }
+
+    function buildChamber4() {
+      groupM4 = new THREE.Group();
+      scene.add(groupM4);
+
+      // Clean Comparison Lab Bench
+      var bench = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 0.24, 3.0),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, metalness: 0.06 })
+      );
+      bench.position.set(0, 0.12, 0);
+      bench.receiveShadow = true;
+      bench.castShadow = true;
+      groupM4.add(bench);
+
+      // Divider strip between 1-Seed Dish and 10-Seed Dish
+      var divider = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.10, 2.7),
+        new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.35 })
+      );
+      divider.position.set(0, 0.26, 0);
+      groupM4.add(divider);
+
+      var glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.42, roughness: 0.08, side: THREE.DoubleSide
+      });
+      var dampCottonMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.65 });
+
+      // --- LEFT STATION: 1 SEED ONLY (x = -1.78) ---
+      var leftGrp = new THREE.Group();
+      leftGrp.position.set(-1.78, 0.24, 0);
+      groupM4.add(leftGrp);
+
+      var dishBaseL = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.06, 36), glassMat);
+      dishBaseL.position.y = 0.03;
+      leftGrp.add(dishBaseL);
+      var dishWallL = new THREE.Mesh(new THREE.CylinderGeometry(1.20, 1.20, 0.30, 36, 1, true), glassMat);
+      dishWallL.position.y = 0.17;
+      leftGrp.add(dishWallL);
+      var cottonL = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.10, 32), dampCottonMat);
+      cottonL.position.y = 0.11;
+      cottonL.receiveShadow = true;
+      leftGrp.add(cottonL);
+
+      m4OneSeedObj = createBenchSeedUnit(leftGrp, 0, 0.22, 0, 0.35);
+
+      m4LeftLabelMesh = makeMiniLabelMesh('1 SEED TEST', 'WATER + 24 °C', '#0f172a', '#f43f5e', 1.65, 0.68);
+      m4LeftLabelMesh.position.set(0, 0.34, 1.48);
+      m4LeftLabelMesh.rotation.x = -0.52;
+      leftGrp.add(m4LeftLabelMesh);
+
+      // --- RIGHT STATION: 10 REPEAT SEEDS (x = 1.78) ---
+      var rightGrp = new THREE.Group();
+      rightGrp.position.set(1.78, 0.24, 0);
+      groupM4.add(rightGrp);
+
+      var dishBaseR = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.06, 36), glassMat);
+      dishBaseR.position.y = 0.03;
+      rightGrp.add(dishBaseR);
+      var dishWallR = new THREE.Mesh(new THREE.CylinderGeometry(1.20, 1.20, 0.30, 36, 1, true), glassMat);
+      dishWallR.position.y = 0.17;
+      rightGrp.add(dishWallR);
+      var cottonR = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.10, 32), dampCottonMat);
+      cottonR.position.y = 0.11;
+      cottonR.receiveShadow = true;
+      rightGrp.add(cottonR);
+
+      m4TenSeedObjs = [];
+      for (var s = 0; s < 10; s++) {
+        var sx, sz;
+        if (s < 8) {
+          var a = (s / 8) * Math.PI * 2;
+          sx = Math.cos(a) * 0.72;
+          sz = Math.sin(a) * 0.72;
+        } else {
+          sx = s === 8 ? -0.26 : 0.26;
+          sz = s === 8 ? -0.10 : 0.12;
+        }
+        m4TenSeedObjs.push(createBenchSeedUnit(rightGrp, sx, 0.22, sz, s * 0.65));
+      }
+
+      m4RightLabelMesh = makeMiniLabelMesh('10 REPEAT SEEDS', 'WATER + 24 °C', '#0f172a', '#10b981', 1.65, 0.68);
+      m4RightLabelMesh.position.set(0, 0.34, 1.48);
+      m4RightLabelMesh.rotation.x = -0.52;
+      rightGrp.add(m4RightLabelMesh);
+
+      // Animated Watering Droplets (fall during start of trial!)
+      m4WaterDroplets = [];
+      var wMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4, transparent: true, opacity: 0.85 });
+      for (var d = 0; d < 12; d++) {
+        var dr = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), wMat);
+        dr.scale.set(0.8, 1.4, 0.8);
+        dr.visible = false;
+        dr.userData = {
+          side: d < 6 ? -1.78 : 1.78,
+          ox: (Math.random() - 0.5) * 1.1,
+          oz: (Math.random() - 0.5) * 1.1,
+          phase: (d % 6) / 6
+        };
+        groupM4.add(dr);
+        m4WaterDroplets.push(dr);
+      }
+
+      // 3D Bench Plaque
+      var pl4 = makePlaqueAssembly(groupM4, 0, 0.36, 2.42, 2.85);
+      m4PlaqueCtx = pl4.ctx;
+      m4PlaqueTex = pl4.tex;
+    }
+
+    function updateM4Plaque() {
+      if (!m4PlaqueCtx || !m4PlaqueTex) return;
+      var tenCount = 0;
+      for (var i = 0; i < state.m4TenAliveMask.length; i++) {
+        if (state.m4TenAliveMask[i]) tenCount++;
+      }
+      var oneCount = state.m4OneAlive ? 1 : 0;
+
+      if (state.challengeActive) {
+        drawClampedPlaque(
+          m4PlaqueCtx, m4PlaqueTex, '#f59e0b',
+          'RELIABILITY BENCH SCAN', '#fbbf24', 32,
+          'COMPARE 1-SEED VS 10-SEED DISH', '#94a3b8', 21
+        );
+        if (m4LeftLabelMesh && m4LeftLabelMesh.userData) {
+          m4LeftLabelMesh.userData.redraw('1 SEED DISH', 'WATER + 24 °C', '#f59e0b');
+          m4LeftLabelMesh.userData.tex.needsUpdate = true;
+        }
+        if (m4RightLabelMesh && m4RightLabelMesh.userData) {
+          m4RightLabelMesh.userData.redraw('10 SEEDS DISH', 'WATER + 24 °C', '#f59e0b');
+          m4RightLabelMesh.userData.tex.needsUpdate = true;
+        }
+        return;
+      }
+
+      if (!state.m4HasRun) {
+        drawClampedPlaque(
+          m4PlaqueCtx, m4PlaqueTex, '#6366f1',
+          'REPEAT-SEEDS FAIR TEST', '#a5b4fc', 32,
+          'CLICK RUN TRIAL TO COMPARE', '#e2e8f0', 22
+        );
+        if (m4LeftLabelMesh && m4LeftLabelMesh.userData) {
+          m4LeftLabelMesh.userData.redraw('1 SEED ONLY', 'READY (24 °C)', '#f43f5e');
+          m4LeftLabelMesh.userData.tex.needsUpdate = true;
+        }
+        if (m4RightLabelMesh && m4RightLabelMesh.userData) {
+          m4RightLabelMesh.userData.redraw('10 REPEAT SEEDS', 'READY (24 °C)', '#10b981');
+          m4RightLabelMesh.userData.tex.needsUpdate = true;
+        }
+      } else {
+        var pDone = state.m4AnimProgress >= 0.98;
+        drawClampedPlaque(
+          m4PlaqueCtx, m4PlaqueTex, '#10b981',
+          pDone ? ('1-SEED: ' + (oneCount * 100) + '%  VS  10-SEED: ' + (tenCount * 10) + '%') : 'RUNNING GERMINATION TRIAL...', '#6ee7b7', 28,
+          pDone ? '10 REPEAT SEEDS = RELIABLE DATA!' : 'WATCHING ROOTS & SHOOTS GROW', '#e2e8f0', 21
+        );
+        if (m4LeftLabelMesh && m4LeftLabelMesh.userData) {
+          m4LeftLabelMesh.userData.redraw('1 SEED: ' + oneCount + '/1', pDone ? ((oneCount * 100) + '% RESULT') : 'TESTING...', oneCount === 0 ? '#f43f5e' : '#10b981');
+          m4LeftLabelMesh.userData.tex.needsUpdate = true;
+        }
+        if (m4RightLabelMesh && m4RightLabelMesh.userData) {
+          m4RightLabelMesh.userData.redraw('10 SEEDS: ' + tenCount + '/10', pDone ? ((tenCount * 10) + '% RELIABLE!') : 'TESTING...', '#10b981');
+          m4RightLabelMesh.userData.tex.needsUpdate = true;
+        }
+      }
+    }
+
+    function applyBenchSeedState(unit, alive, prog, showDudMark) {
+      if (!unit) return;
+      if (!state.m4HasRun) {
+        unit.seedMat.color.setHex(0x9a3412);
+        unit.seedMesh.scale.set(1.32, 0.76, 0.95);
+        unit.dudRing.visible = false;
+        unit.rootMesh.visible = false;
+        unit.shootGrp.visible = false;
+        return;
+      }
+
+      if (!alive) {
+        // Damaged / Dud Seed stays ungerminated with cracked dull grey-brown coat + red indicator ring!
+        unit.seedMat.color.setHex(0x64748b);
+        unit.seedMesh.scale.set(1.22, 0.68, 0.88);
+        unit.dudRing.visible = showDudMark && prog > 0.35;
+        unit.rootMesh.visible = false;
+        unit.shootGrp.visible = false;
+        return;
+      }
+
+      unit.seedMat.color.setHex(0x9a3412);
+      unit.dudRing.visible = false;
+      var swell = 1 + Math.min(0.22, prog * 0.4);
+      unit.seedMesh.scale.set(1.32 * swell, 0.76 * swell, 0.95 * swell);
+
+      if (prog >= 0.22) {
+        var rP = Math.min(1, (prog - 0.22) / 0.35);
+        unit.rootMesh.visible = true;
+        unit.rootMesh.scale.set(1, Math.max(0.1, rP), 1);
+      } else {
+        unit.rootMesh.visible = false;
+      }
+
+      if (prog >= 0.45) {
+        var sP = Math.min(1, (prog - 0.45) / 0.55);
+        unit.shootGrp.visible = true;
+        unit.shootGrp.scale.set(0.65 + sP * 0.35, Math.max(0.08, sP), 0.65 + sP * 0.35);
+      } else {
+        unit.shootGrp.visible = false;
+      }
+    }
+
+    function syncM4Visuals() {
+      if (!groupM4) return;
+      var prog = state.m4HasRun ? state.m4AnimProgress : 0;
+      applyBenchSeedState(m4OneSeedObj, state.m4OneAlive, prog, true);
+      for (var i = 0; i < m4TenSeedObjs.length; i++) {
+        applyBenchSeedState(m4TenSeedObjs[i], state.m4TenAliveMask[i], prog, true);
+      }
+      updateM4Plaque();
+    }
+
+    function runM4Trial(modeType) {
+      stopSpeech();
+      playSfx('drop');
+      state.m4HasRun = true;
+      state.m4Animating = true;
+      state.m4AnimProgress = 0;
+      state.m4TrialType = modeType;
+      state.m4TrialCount += 1;
+
+      if (modeType === 'dud') {
+        // Guaranteed 1-damaged-seed demonstration: Left 0/1 (0%), Right 9/10 (90%)!
+        state.m4OneAlive = false;
+        var dudIdx = (state.m4TrialCount - 1) % 10;
+        var mask = [];
+        for (var i = 0; i < 10; i++) mask.push(i !== dudIdx);
+        state.m4TenAliveMask = mask;
+      } else {
+        // Realistic 10% damaged-seed chance independently per seed!
+        state.m4OneAlive = Math.random() >= 0.25; // slightly higher visible dud rate so students experience variability quickly!
+        var maskR = [];
+        var duds = 0;
+        for (var j = 0; j < 10; j++) {
+          var ok = Math.random() >= 0.12;
+          if (!ok) duds++;
+          maskR.push(ok);
+        }
+        if (duds === 0 && Math.random() < 0.6) {
+          maskR[Math.floor(Math.random() * 10)] = false;
+        }
+        state.m4TenAliveMask = maskR;
+      }
+
+      var tenCount = 0;
+      for (var k = 0; k < state.m4TenAliveMask.length; k++) if (state.m4TenAliveMask[k]) tenCount++;
+      var onePct = state.m4OneAlive ? 100 : 0;
+      var tenPct = tenCount * 10;
+      state.m4History.unshift('#' + state.m4TrialCount + ': 1-Seed ' + onePct + '% vs 10-Seed ' + tenPct + '%');
+      if (state.m4History.length > 4) state.m4History.pop();
+
+      syncM4Visuals();
+      updateUI();
+    }
+
+    /* =========================================================================
+       10. THREE.JS INIT, RESIZE, RAYCASTING & ANIMATION LOOP
+       ========================================================================= */
+    function setChamberVisibility() {
+      if (groupM1) groupM1.visible = (state.chamber === 1);
+      if (groupM2) groupM2.visible = (state.chamber === 2);
+      if (groupM3) groupM3.visible = (state.chamber === 3);
+      if (groupM4) groupM4.visible = (state.chamber === 4);
+      updateStageSky();
+    }
+
+    function updateStageSky() {
+      if (!stageEl) return;
+      stageEl.classList.remove('seed-sky', 'sprout-sky', 'lab-sky', 'bench-sky');
+      if (state.chamber === 1) stageEl.classList.add('seed-sky');
+      else if (state.chamber === 2) stageEl.classList.add('sprout-sky');
+      else if (state.chamber === 3) stageEl.classList.add('lab-sky');
+      else stageEl.classList.add('bench-sky');
+    }
+
+    function handleStageClick(e) {
+      if (state.chamber !== 1 || state.challengeActive || !camera || !renderer) return;
+      var dx = e.clientX - pointerDownXY.x;
+      var dy = e.clientY - pointerDownXY.y;
+      if (Math.sqrt(dx * dx + dy * dy) > 7) return;
+
+      var rect = renderer.domElement.getBoundingClientRect();
+      var mouse = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(mouse, camera);
+      var hits = raycaster.intersectObjects(m1ClickableMeshes, false);
+      for (var i = 0; i < hits.length; i++) {
+        if (hits[i].object.visible && hits[i].object.userData && hits[i].object.userData.part) {
+          state.m1Part = hits[i].object.userData.part;
+          playSfx('click');
+          syncM1Visuals();
+          updateUI();
+          break;
+        }
+      }
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') throw new Error('THREE not loaded');
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth || 640, stageEl.clientHeight || 520);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        clock = new THREE.Clock();
+
+        camera = new THREE.PerspectiveCamera(42, (stageEl.clientWidth || 640) / (stageEl.clientHeight || 520), 0.1, 100);
+        camera.position.set(2.4, 2.55, 4.75);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.6;
+          controls.maxDistance = 14.5;
+          controls.maxPolarAngle = Math.PI * 0.48;
+          controls.target.set(0, 1.65, 0);
+          controls.addEventListener('start', function () {
+            camAnim.active = false;
+          });
+          renderer.domElement.addEventListener('pointercancel', function () {
+            if (controls) controls.update();
+          });
+          renderer.domElement.addEventListener('lostpointercapture', function () {
+            if (controls) controls.update();
+          });
+        } else {
+          fallbackOrbit.target.set(0, 1.65, 0);
+          attachPointerCaptureFallback(renderer.domElement);
+        }
+
+        // Pointer tap tracking for 3D Seed Part Picking
+        renderer.domElement.addEventListener('pointerdown', function (e) {
+          pointerDownXY.x = e.clientX;
+          pointerDownXY.y = e.clientY;
+        });
+        renderer.domElement.addEventListener('pointerup', handleStageClick);
+
+        // Warm Botanical Studio Lighting
+        var hemi = new THREE.HemisphereLight(0xfefce8, 0xa7f3d0, 0.96);
+        hemi.position.set(0, 12, 0);
+        scene.add(hemi);
+
+        var sun = new THREE.DirectionalLight(0xfffbeb, 1.12);
+        sun.position.set(6, 11, 7);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 28;
+        sun.shadow.camera.left = -7;
+        sun.shadow.camera.right = 7;
+        sun.shadow.camera.top = 7;
+        sun.shadow.camera.bottom = -7;
+        scene.add(sun);
+
+        var rim = new THREE.DirectionalLight(0xbae6fd, 0.48);
+        rim.position.set(-6, 5, -5);
+        scene.add(rim);
+
+        // Shared Circular Lab Plinth
+        plinthGroup = new THREE.Group();
+        scene.add(plinthGroup);
+
+        var benchTop = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.6, 5.85, 0.34, 48),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.06 })
+        );
+        benchTop.position.y = -0.18;
+        benchTop.receiveShadow = true;
+        plinthGroup.add(benchTop);
+
+        var benchTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(5.66, 0.06, 12, 64),
+          new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35, metalness: 0.25 })
+        );
+        benchTrim.rotation.x = Math.PI / 2;
+        benchTrim.position.y = -0.01;
+        plinthGroup.add(benchTrim);
+
+        // Build all 4 Interactive 3D Chambers
+        buildChamber1();
+        buildChamber2();
+        buildChamber3();
+        buildChamber4();
+
+        setChamberVisibility();
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+        syncM4Visuals();
+        webglReady = true;
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('beforeunload', disposeScene);
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(function () { handleResize(); });
+          resizeObserver.observe(stageEl);
+        }
+
+        animate();
+      } catch (err) {
+        console.warn('WebGL fallback triggered:', err);
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var elapsed = clock.elapsedTime;
+
+      // Smooth Camera Preset Lerp
+      if (camAnim.active) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.8);
+        var ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (controls) {
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        } else {
+          fallbackOrbit.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camAnim.t >= 1) {
+          camAnim.active = false;
+          if (!controls) syncFallbackOrbitFromCamera();
+        }
+      }
+
+      // --- ANIMATE CHAMBER 1: Smooth Bean Split & Active Part Pulse ---
+      if (state.chamber === 1) {
+        var targetSplit = state.m1Split ? 1 : 0;
+        state.m1SplitLerp += (targetSplit - state.m1SplitLerp) * Math.min(1, dt * 6.5);
+        var sp = state.m1SplitLerp;
+
+        if (m1BackHalf && m1FrontHalf) {
+          m1BackHalf.position.x = -sp * 0.65;
+          m1BackHalf.rotation.y = sp * 0.18;
+
+          // Front half swings smoothly aside to the right like an open locket!
+          m1FrontHalf.position.x = sp * 1.18;
+          m1FrontHalf.position.z = 0.02 + Math.sin(sp * Math.PI) * 0.35 - sp * 0.14;
+          m1FrontHalf.rotation.y = -sp * 2.48;
+        }
+
+        if (!state.challengeActive && m1PartMats[state.m1Part]) {
+          m1PartMats[state.m1Part].emissiveIntensity = 0.42 + Math.sin(elapsed * 4.5) * 0.18;
+        }
+      }
+
+      // --- ANIMATE CHAMBER 2: Day 0 -> 7 Auto-Play & Glowing Absorbed Water Droplets ---
+      if (state.chamber === 2) {
+        if (state.m2AutoPlay) {
+          state.m2Day = Math.min(7, state.m2Day + dt * 0.95);
+          syncM2Visuals();
+          updateMode2Readouts();
+          if (state.m2Day >= 7) {
+            state.m2AutoPlay = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+
+        // Animated blue water droplets flowing into the swelling seed during Days 0 -> 2.4!
+        var showWater = state.m2Day <= 2.4;
+        for (var wd = 0; wd < m2WaterDrops.length; wd++) {
+          var drop = m2WaterDrops[wd];
+          drop.visible = showWater;
+          if (!showWater) continue;
+          var cyc = (elapsed * 0.72 + drop.userData.phase) % 1;
+          var rNow = drop.userData.radius * (1 - cyc * 0.85);
+          drop.position.set(
+            Math.cos(drop.userData.angle + cyc * 0.8) * rNow,
+            0.78 + cyc * 0.74,
+            Math.sin(drop.userData.angle + cyc * 0.8) * rNow
+          );
+          var scD = Math.sin(cyc * Math.PI) * 1.05;
+          drop.scale.set(0.85 * scD, 1.3 * scD, 0.85 * scD);
+        }
+      }
+
+      // --- ANIMATE CHAMBER 3: 4-Dish Auto-Play & Smooth Cover Lifts ---
+      if (state.chamber === 3) {
+        if (state.m3AutoPlay) {
+          state.m3Day = Math.min(7, state.m3Day + dt * 1.15);
+          syncM3Visuals();
+          updateMode3Readouts();
+          if (state.m3Day >= 7) {
+            state.m3AutoPlay = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+        if (m3CupboardGroup) {
+          var tY = state.m3CupboardOpen ? 2.28 : 0.22;
+          var tTilt = state.m3CupboardOpen ? -0.32 : 0;
+          m3CupboardGroup.position.y += (tY - m3CupboardGroup.position.y) * Math.min(1, dt * 8);
+          m3CupboardGroup.rotation.x += (tTilt - m3CupboardGroup.rotation.x) * Math.min(1, dt * 8);
+        }
+        if (m3FridgeCoverGroup) {
+          var fY = state.m3FridgeOpen ? 2.22 : 0.22;
+          var fTilt = state.m3FridgeOpen ? -0.30 : 0;
+          m3FridgeCoverGroup.position.y += (fY - m3FridgeCoverGroup.position.y) * Math.min(1, dt * 8);
+          m3FridgeCoverGroup.rotation.x += (fTilt - m3FridgeCoverGroup.rotation.x) * Math.min(1, dt * 8);
+        }
+      }
+
+      // --- ANIMATE CHAMBER 4: Repeat-Seeds Growth Trial & Water Sprinkling ---
+      if (state.chamber === 4) {
+        if (state.m4Animating) {
+          state.m4AnimProgress = Math.min(1, state.m4AnimProgress + dt * 0.48);
+          syncM4Visuals();
+          if (state.m4AnimProgress >= 1) {
+            state.m4Animating = false;
+            playSfx('chime');
+            updateUI();
+          }
+        }
+
+        // Falling water droplets during early phase of trial animation
+        var raining = state.m4Animating && state.m4AnimProgress < 0.38;
+        for (var rd = 0; rd < m4WaterDroplets.length; rd++) {
+          var dr = m4WaterDroplets[rd];
+          dr.visible = raining;
+          if (!raining) continue;
+          var rCyc = (elapsed * 2.2 + dr.userData.phase) % 1;
+          dr.position.set(
+            dr.userData.side + dr.userData.ox,
+            2.1 - rCyc * 1.68,
+            dr.userData.oz
+          );
+        }
+      }
+
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       11. UI SYNCHRONISATION & ANTI-SPOILER ENGINE
+       ========================================================================= */
+    function setText(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function updateMode2Readouts() {
+      var d = state.m2Day;
+      var sl = document.getElementById('m2-day-slider');
+      if (sl) sl.value = d.toFixed(1);
+      setText('m2-day-badge', 'Day ' + d.toFixed(1) + ' / 7');
+
+      var stageTag = d < 1.5 ? '1. Absorbing Water & Swelling'
+        : (d < 2.2 ? '2. Seed Coat Splits'
+        : (d < 3.6 ? '3. First Root Grows Downwards'
+        : (d < 5.5 ? '4. Green Shoot Grows Upwards'
+        : '5. First Leaves & Shrivelled Seed')));
+      setText('m2-stage-tag', stageTag);
+
+      var foodPct = getM2StoredFoodPct(d);
+      setText('m2-food-pct', foodPct + '% Remaining');
+      var fBar = document.getElementById('m2-food-bar');
+      if (fBar) {
+        fBar.style.width = foodPct + '%';
+        fBar.className = 'h-full transition-all duration-150 ' + (
+          foodPct > 60 ? 'bg-gradient-to-r from-emerald-400 to-emerald-600'
+          : (foodPct > 30 ? 'bg-gradient-to-r from-amber-400 to-amber-500'
+          : 'bg-gradient-to-r from-orange-500 to-rose-500')
+        );
+      }
+
+      var seedCond = foodPct > 75 ? 'Seed Condition: Plump & Swollen'
+        : (foodPct > 40 ? 'Seed Condition: Shrinking Slowly'
+        : 'Seed Condition: Visibly Shrivelled!');
+      setText('m2-seed-state', seedCond);
+
+      var rootCm = d >= 1.5 ? Math.min(5.4, (d - 1.5) * 1.45) : 0;
+      var shootCm = d >= 3.4 ? Math.min(7.8, (d - 3.4) * 2.15) : 0;
+      setText('m2-height-readout', 'Root ' + rootCm.toFixed(1) + ' cm • Shoot ' + shootCm.toFixed(1) + ' cm');
+
+      // Highlight 5 Germination Order Steps
+      var stepThresholds = [0, 1.7, 2.0, 3.5, 5.4];
+      for (var s = 1; s <= 5; s++) {
+        var el = document.getElementById('m2-step-' + s);
+        if (!el) continue;
+        var reached = d >= stepThresholds[s - 1];
+        el.className = reached
+          ? 'rounded-xl p-1.5 bg-emerald-100 text-emerald-900 border border-emerald-400'
+          : 'rounded-xl p-1.5 bg-slate-100 text-slate-500 border border-slate-200';
+      }
+    }
+
+    function updateMode3Readouts() {
+      var d = state.m3Day;
+      var sl = document.getElementById('m3-day-slider');
+      if (sl) sl.value = d.toFixed(1);
+      setText('m3-day-badge', 'Day ' + d.toFixed(1) + ' / 7');
+
+      var ph = d < 1.5 ? 'Seeds Swelling'
+        : (d < 3.6 ? 'Roots Emerging Downwards!'
+        : (d < 6.8 ? 'Shoots Growing Upwards!' : 'Final Results (Day 7)'));
+      setText('m3-phase-tag', ph);
+
+      var countAB = 0;
+      if (d >= 1.6) {
+        countAB = Math.min(9, Math.floor((d - 1.4) * 5.2) + 2);
+        if (d >= 3.0) countAB = 9;
+      }
+      setText('m3-count-a', countAB + '/10');
+      setText('m3-count-b', countAB + '/10');
+      setText('m3-count-c', '0/10');
+      setText('m3-count-d', '0/10');
+
+      setText('m3-note-a', d >= 4.0 ? 'Green healthy seedlings' : (d >= 1.6 ? 'White roots emerging' : 'Swelling in water'));
+      setText('m3-note-b', d >= 4.0 ? 'Tall pale yellow-white!' : (d >= 1.6 ? 'Rooting in the dark!' : 'Swelling in dark'));
+    }
+
+    function updateSandboxHUD() {
+      var legendEl = document.getElementById('legend-items');
+
+      if (state.chamber === 1) {
+        var pInfo = SEED_PARTS[state.m1Part] || SEED_PARTS.seedCoat;
+        setText('hud-primary-icon', '🫘');
+        setText('hud-primary-text', 'Inside a Bean Seed • ' + pInfo.name);
+        setText('hud-secondary-text', state.m1Split ? 'Seed Split Open • Tap Any Inner Part' : 'Closed Seed • Click Split Open!');
+
+        setText('m1-state-badge', state.m1Split ? 'Split Open' : 'Closed Seed');
+        setText('m1-split-lbl', state.m1Split ? 'Close Bean Seed' : 'Split Open Seed');
+        setText('m1-split-sub', state.m1Split ? 'Inspect the food store, baby root & baby shoot!' : 'Open the bean halves to reveal the baby plant!');
+
+        setText('m1-part-name', pInfo.name);
+        setText('m1-part-role', pInfo.role);
+        setText('m1-part-desc', pInfo.desc);
+
+        var pBtns = document.querySelectorAll('.m1-part-btn');
+        for (var i = 0; i < pBtns.length; i++) {
+          var isA = pBtns[i].getAttribute('data-part') === state.m1Part;
+          var spanCls = pBtns[i].getAttribute('data-part') === 'micropyle' ? ' col-span-2 sm:col-span-2' : '';
+          pBtns[i].className = 'm1-part-btn btn-chunky py-2.5 px-2.5 rounded-xl border-2 font-bold text-xs text-left' + spanCls + ' ' +
+            (isA ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-emerald-50');
+        }
+
+        setText('secret-title', pInfo.secretTitle);
+        setText('secret-body', pInfo.secretBody);
+
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-800"></span>Seed Coat</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-yellow-300 border border-amber-400"></span>Food Store</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Baby Root &amp; Shoot</span>';
+        }
+      } else if (state.chamber === 2) {
+        setText('hud-primary-icon', '🌱');
+        setText('hud-primary-text', 'Time-Lapse Stage • Day ' + state.m2Day.toFixed(1));
+        setText('hud-secondary-text', 'Stored Food: ' + getM2StoredFoodPct(state.m2Day) + '% Remaining');
+        setText('m2-autoplay-lbl', state.m2AutoPlay ? 'Pause Time-Lapse' : 'Auto-Play Day 0 ➔ 7');
+        updateMode2Readouts();
+
+        if (state.m2Day < 1.8) {
+          setText('secret-title', 'Step 1: Absorbing Water Wakes the Seed!');
+          setText('secret-body', 'Watch the glowing blue water droplets enter the seed! Water makes the dry seed swell up and softens the tough seed coat so germination can begin.');
+        } else if (state.m2Day < 3.8) {
+          setText('secret-title', 'Step 2: First Root Grows Downwards FIRST!');
+          setText('secret-body', 'Look into the cutaway damp cotton wool: the white first root always emerges downwards FIRST, growing fine root hairs to anchor the seedling and absorb water!');
+        } else if (state.m2Day < 5.6) {
+          setText('secret-title', 'Step 3: Green Shoot Pushes Upwards SECOND!');
+          setText('secret-body', 'Once the root grips the damp cotton wool, the green shoot curves upwards towards the light — fuelled entirely by the seed\'s emptying food store!');
+        } else {
+          setText('secret-title', 'Step 4: First Leaves Open & the Seed Shrivels!');
+          setText('secret-body', 'Notice the Stored Food Meter dropping towards 12% and the seed shrivelling! The seedling used up its stored food, and now its first green leaves can make food in sunlight!');
+        }
+
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Water Absorbed (Days 0–1)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-200 border border-slate-300"></span>Root Down First (Days 2–4)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Shoot &amp; Leaves (Days 4–7)</span>';
+        }
+      } else if (state.chamber === 3) {
+        setText('hud-primary-icon', '🧪');
+        setText('hud-primary-text', '4-Dish Conditions Fair Test • Day ' + state.m3Day.toFixed(1));
+        setText('hud-secondary-text', state.m3CupboardOpen ? 'Dish B Cupboard Lifted • Look Inside!' : 'Compare Water, 24 °C & Light');
+        setText('m3-autoplay-lbl', state.m3AutoPlay ? 'Pause Fair Test' : 'Replay Day 0 ➔ 7');
+        setText('m3-cupboard-lbl', state.m3CupboardOpen ? 'Close Dark Cupboard (B)' : 'Lift Dark Cupboard (B)');
+        setText('m3-fridge-lbl', state.m3FridgeOpen ? 'Close Dark Fridge Cover (Dish D • 3 °C)' : 'Lift Dark Fridge Cover (Dish D • 3 °C)');
+        updateMode3Readouts();
+
+        if (state.m3CupboardOpen) {
+          setText('secret-title', 'Light Is NOT Needed for Germination!');
+          setText('secret-body', 'Look inside Dish B! 9/10 tall, pale yellow-white seedlings still germinated in total darkness because seeds only need water and warmth (24 °C) to germinate — light is only needed later for healthy green leaves!');
+        } else {
+          setText('secret-title', 'Lift the Dark Cupboard Cover on Dish B!');
+          setText('secret-body', 'Many people guess seeds need sunlight to germinate. Click "Lift Dark Cupboard (B)" to discover a surprising fair-test result inside the pitch-black cupboard!');
+        }
+
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>A: Light (9/10 Green)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>B: Dark Cupboard (9/10 Pale)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>C: Dry (0/10) &amp; D: 3 °C Fridge (0/10)</span>';
+        }
+      } else {
+        var tenCount = 0;
+        for (var t = 0; t < state.m4TenAliveMask.length; t++) if (state.m4TenAliveMask[t]) tenCount++;
+        var oneCount = state.m4OneAlive ? 1 : 0;
+
+        setText('hud-primary-icon', '📊');
+        setText('hud-primary-text', 'Repeat-Seeds Reliability Bench');
+        setText('hud-secondary-text', state.m4HasRun ? ('1-Seed: ' + (oneCount * 100) + '% vs 10-Seed: ' + (tenCount * 10) + '%') : '1 Seed vs 10 Repeat Seeds');
+        setText('m4-trial-badge', state.m4HasRun ? ('Trial #' + state.m4TrialCount) : 'Ready to Test');
+
+        if (!state.m4HasRun) {
+          setText('m4-one-score', '—');
+          setText('m4-one-verdict', 'Waiting to run trial');
+          setText('m4-ten-score', '—');
+          setText('m4-ten-verdict', 'Waiting to run trial');
+        } else {
+          setText('m4-one-score', oneCount + '/1 (' + (oneCount * 100) + '%)');
+          setText('m4-one-verdict', oneCount === 0 ? 'Misleading! 1 dud ruined the test!' : 'Got lucky — still risky with 1 seed!');
+          setText('m4-ten-score', tenCount + '/10 (' + (tenCount * 10) + '%)');
+          setText('m4-ten-verdict', 'Reliable! Healthy repeats show true rate!');
+        }
+
+        if (state.m4History.length > 0) {
+          setText('m4-history-text', state.m4History.join('  •  '));
+        } else {
+          setText('m4-history-text', 'Click a trial button above to test reliability!');
+        }
+
+        setText('secret-title', 'Why Scientists Use 10 Repeat Seeds per Dish! (5TWSc.04)');
+        setText('secret-body', 'Even in perfect warm damp conditions, an occasional seed may be damaged (a dud). In a 1-seed test, 1 dud gives a misleading 0% result — whereas 10 repeat seeds still prove a reliable 9/10 (90%)!');
+
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Red Ring = Damaged Dud Seed</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Green Shoot = Healthy Germinated Seed</span>';
+        }
+      }
+    }
+
+    function updateAntiSpoilerVisibility() {
+      var locked = state.challengeActive;
+
+      document.getElementById('chamber-switcher').classList.toggle('hidden', locked);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', locked);
+      document.getElementById('hud-challenge-lock').classList.toggle('hidden', !locked);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', locked);
+      document.getElementById('sandbox-panel').classList.toggle('hidden', locked);
+      document.getElementById('challenge-panel').classList.toggle('hidden', !locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+
+      setText('challenge-toggle-text', locked ? 'Exit Challenge' : 'Mastery Challenge');
+
+      // Mask or restore all 3D bench & dish plaques cleanly!
+      updateM1Plaque();
+      updateM2Plaque();
+      updateM3Plaque();
+      updateM4Plaque();
+    }
+
+    function updateUI() {
+      setText('mute-icon', state.isMuted ? '🔇' : '🔊');
+      setText('mute-label', state.isMuted ? 'Muted' : 'Sound On');
+
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        var cNum = parseInt(chBtns[i].getAttribute('data-chamber'), 10);
+        var active = cNum === state.chamber;
+        chBtns[i].classList.toggle('mode-pill-active', active);
+        chBtns[i].classList.toggle('mode-pill-idle', !active);
+      }
+
+      document.getElementById('controls-mode-1').classList.toggle('hidden', state.chamber !== 1);
+      document.getElementById('controls-mode-2').classList.toggle('hidden', state.chamber !== 2);
+      document.getElementById('controls-mode-3').classList.toggle('hidden', state.chamber !== 3);
+      document.getElementById('controls-mode-4').classList.toggle('hidden', state.chamber !== 4);
+
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      updateSandboxHUD();
+      updateAntiSpoilerVisibility();
+    }
+
+    /* =========================================================================
+       12. GUIDED 6-QUESTION MASTERY CHALLENGE ENGINE (ZERO SOFT-LOCK RESUMPTION!)
+       ========================================================================= */
+    function startChallenge(reset) {
+      stopSpeech();
+      playSfx('click');
+      state.m2AutoPlay = false;
+      state.m3AutoPlay = false;
+      state.m4Animating = false;
+
+      var shouldReset = reset === true || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length;
+      if (shouldReset) {
+        state.challengeCompleted = false;
+        state.challengeRound = 0;
+        state.challengeScore = 0;
+        state.challengeAnswered = false;
+        state.challengeSelectedOpt = -1;
+        state.challengeResults = [];
+      }
+
+      state.challengeActive = true;
+      setText('hud-challenge-lock-text', 'Lab Scan Active • Inspect 3D Specimen');
+      document.getElementById('challenge-question-box').classList.remove('hidden');
+      document.getElementById('challenge-summary').classList.add('hidden');
+
+      if (!shouldReset && state.challengeAnswered) {
+        // Resuming cleanly on an already-answered round: restore 3D scene & keep Next button enabled!
+        var qRes = CHALLENGE_QUESTIONS[state.challengeRound];
+        state.chamber = qRes.chamber;
+        setChamberVisibility();
+        qRes.setup();
+        if (qRes.proof) qRes.proof();
+        moveCameraTo('3d');
+        renderChallengeRound(false);
+      } else {
+        loadChallengeRound(state.challengeRound);
+      }
+      updateUI();
+    }
+
+    function exitChallenge() {
+      stopSpeech();
+      playSfx('click');
+      state.challengeActive = false;
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      syncM4Visuals();
+      updateUI();
+      moveCameraTo('3d');
+    }
+
+    function loadChallengeRound(idx) {
+      if (state.challengeCompleted) return;
+      state.challengeRound = idx;
+      state.challengeAnswered = false;
+      state.challengeSelectedOpt = -1;
+
+      var qObj = CHALLENGE_QUESTIONS[idx];
+      state.chamber = qObj.chamber;
+      setChamberVisibility();
+      qObj.setup();
+      moveCameraTo('3d');
+      renderChallengeRound(true);
+    }
+
+    function renderChallengeRound(resetFeedback) {
+      var idx = state.challengeRound;
+      if (state.challengeCompleted || idx >= CHALLENGE_QUESTIONS.length) {
+        showChallengeSummary();
+        return;
+      }
+      var qObj = CHALLENGE_QUESTIONS[idx];
+
+      setText('challenge-round-badge', 'Question ' + (idx + 1) + ' of 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-clue-text', qObj.clue);
+
+      var dotsEl = document.getElementById('challenge-dots');
+      var dotsHtml = '';
+      for (var d = 0; d < 6; d++) {
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (d < state.challengeResults.length) {
+          cls += state.challengeResults[d] ? 'bg-emerald-500' : 'bg-rose-400';
+        } else if (d === idx) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dotsHtml += '<div class="' + cls + '"></div>';
+      }
+      dotsEl.innerHTML = dotsHtml;
+
+      var optWrap = document.getElementById('challenge-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < qObj.options.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.challengeAnswered || state.challengeCompleted;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.challengeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === qObj.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else if (optIdx === state.challengeSelectedOpt) {
+            baseCls += 'bg-rose-50 text-rose-900 border-rose-400';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + qObj.options[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitChallengeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('challenge-feedback');
+      var nextBtn = document.getElementById('btn-challenge-next');
+      if (resetFeedback || !state.challengeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.challengeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('challenge-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? qObj.okTitle : qObj.badTitle));
+        setText('challenge-feedback-body', wasRight ? qObj.okBody : qObj.badBody);
+        nextBtn.classList.remove('hidden');
+        setText('btn-challenge-next', idx === 5 ? 'View Final Score 🏆' : 'Next Question ➔');
+      }
+    }
+
+    function submitChallengeAnswer(optIdx) {
+      if (state.challengeAnswered || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length) return;
+      state.challengeAnswered = true;
+      state.challengeSelectedOpt = optIdx;
+
+      var qObj = CHALLENGE_QUESTIONS[state.challengeRound];
+      var isRight = optIdx === qObj.correct;
+      if (isRight) {
+        state.challengeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.challengeResults[state.challengeRound] = isRight;
+      if (state.challengeScore > state.challengeBest) {
+        state.challengeBest = state.challengeScore;
+      }
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      if (qObj.proof) qObj.proof();
+      renderChallengeRound(false);
+    }
+
+    function showChallengeSummary() {
+      if (!state.challengeCompleted) {
+        state.challengeCompleted = true;
+        playSfx('victory');
+      }
+      document.getElementById('challenge-question-box').classList.add('hidden');
+      document.getElementById('challenge-summary').classList.remove('hidden');
+
+      setText('summary-score', state.challengeScore + ' / 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-round-badge', 'Complete • 6 of 6');
+      setText('hud-challenge-lock-text', 'Challenge Complete • Review Score');
+
+      var trophy = '🏆', rank = '', msg = '';
+      if (state.challengeScore === 6) {
+        trophy = '🏆';
+        rank = 'Grand Germination Champion!';
+        msg = 'A spotless 6/6! You mastered seed dissection, root-first downwards growth, why seeds shrivel, water & warmth without light, and repeat-seed reliability!';
+      } else if (state.challengeScore >= 4) {
+        trophy = '🥇';
+        rank = 'Senior Seed Scientist!';
+        msg = 'Superb fair-test thinking! Replay once more to aim for a clean 6/6 score.';
+      } else {
+        trophy = '🌱';
+        rank = 'Junior Germination Explorer!';
+        msg = 'Great start! Jump back into the 3D Lab to split open the bean seed, slide the Day 0–7 time-lapse, and lift Dish B\'s dark cupboard, then try again!';
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    /* =========================================================================
+       13. EVENT BINDINGS
+       ========================================================================= */
+    function bindEvents() {
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.isMuted = !state.isMuted;
+        stopSpeech();
+        if (!state.isMuted) playSfx('click');
+        updateUI();
+      });
+
+      // Header Mastery Challenge Toggle (resumes cleanly if paused mid-challenge, or starts fresh if completed!)
+      document.getElementById('btn-challenge-toggle').addEventListener('click', function () {
+        if (state.challengeActive) exitChallenge();
+        else startChallenge(false);
+      });
+
+      // 4-Mode Chamber Switcher
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        chBtns[i].addEventListener('click', function () {
+          if (state.challengeActive) return;
+          stopSpeech();
+          playSfx('click');
+          state.chamber = parseInt(this.getAttribute('data-chamber'), 10);
+          state.m2AutoPlay = false;
+          state.m3AutoPlay = false;
+          setChamberVisibility();
+          moveCameraTo('3d');
+          updateUI();
+        });
+      }
+
+      // Camera View Buttons (3D / Side / Top / Reset)
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var c = 0; c < camBtns.length; c++) {
+        camBtns[c].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          var resolved = view === 'reset' ? '3d' : view;
+          for (var c2 = 0; c2 < camBtns.length; c2++) {
+            var active = camBtns[c2].getAttribute('data-cam') === resolved;
+            camBtns[c2].className = active
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          moveCameraTo(resolved);
+        });
+      }
+
+      // Read Science Secret Aloud
+      document.getElementById('btn-read-secret').addEventListener('click', function () {
+        if (state.isMuted) return;
+        var ttl = document.getElementById('secret-title').textContent;
+        var bdy = document.getElementById('secret-body').textContent;
+        speakText(ttl + '. ' + bdy);
+      });
+
+      // --- MODE 1 EVENTS ---
+      document.getElementById('btn-m1-split').addEventListener('click', function () {
+        stopSpeech();
+        playSfx('whoosh');
+        state.m1Split = !state.m1Split;
+        syncM1Visuals();
+        updateUI();
+      });
+
+      var pBtns = document.querySelectorAll('.m1-part-btn');
+      for (var pi = 0; pi < pBtns.length; pi++) {
+        pBtns[pi].addEventListener('click', function () {
+          stopSpeech();
+          playSfx('click');
+          var partKey = this.getAttribute('data-part');
+          state.m1Part = partKey;
+          if ((partKey === 'foodStore' || partKey === 'embryoRoot' || partKey === 'embryoShoot') && !state.m1Split) {
+            state.m1Split = true;
+            playSfx('whoosh');
+          }
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      // --- MODE 2 EVENTS ---
+      document.getElementById('m2-day-slider').addEventListener('input', function () {
+        state.m2AutoPlay = false;
+        state.m2Day = parseFloat(this.value) || 0;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      var jBtns = document.querySelectorAll('.m2-jump-btn');
+      for (var ji = 0; ji < jBtns.length; ji++) {
+        jBtns[ji].addEventListener('click', function () {
+          playSfx('click');
+          state.m2AutoPlay = false;
+          state.m2Day = parseFloat(this.getAttribute('data-jump')) || 0;
+          syncM2Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m2-autoplay').addEventListener('click', function () {
+        playSfx('click');
+        if (state.m2AutoPlay) {
+          state.m2AutoPlay = false;
+        } else {
+          if (state.m2Day >= 6.9) state.m2Day = 0;
+          state.m2AutoPlay = true;
+        }
+        updateUI();
+      });
+
+      document.getElementById('btn-m2-reset').addEventListener('click', function () {
+        playSfx('click');
+        state.m2AutoPlay = false;
+        state.m2Day = 0;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      // --- MODE 3 EVENTS ---
+      document.getElementById('m3-day-slider').addEventListener('input', function () {
+        state.m3AutoPlay = false;
+        state.m3Day = parseFloat(this.value) || 0;
+        syncM3Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-autoplay').addEventListener('click', function () {
+        playSfx('click');
+        if (state.m3AutoPlay) {
+          state.m3AutoPlay = false;
+        } else {
+          if (state.m3Day >= 6.9) state.m3Day = 0;
+          state.m3AutoPlay = true;
+        }
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-cupboard').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m3CupboardOpen = !state.m3CupboardOpen;
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-fridge').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m3FridgeOpen = !state.m3FridgeOpen;
+        updateUI();
+      });
+
+      // --- MODE 4 EVENTS ---
+      document.getElementById('btn-m4-dud-trial').addEventListener('click', function () {
+        runM4Trial('dud');
+      });
+
+      document.getElementById('btn-m4-random-trial').addEventListener('click', function () {
+        runM4Trial('random');
+      });
+
+      document.getElementById('btn-m4-reset').addEventListener('click', function () {
+        playSfx('click');
+        state.m4HasRun = false;
+        state.m4Animating = false;
+        state.m4AnimProgress = 0;
+        state.m4TrialType = 'none';
+        syncM4Visuals();
+        updateUI();
+      });
+
+      // --- LOWER EXPLORER TABS ---
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          playSfx('click');
+          var tName = this.getAttribute('data-tab');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // --- MASTERY CHALLENGE LAUNCH & NAVIGATION ---
+      document.getElementById('btn-launch-challenge-lower').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-exit').addEventListener('click', exitChallenge);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitChallenge);
+      document.getElementById('btn-challenge-replay').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.challengeRound + 1 < CHALLENGE_QUESTIONS.length) {
+          loadChallengeRound(state.challengeRound + 1);
+          updateUI();
+        } else {
+          state.challengeRound = CHALLENGE_QUESTIONS.length;
+          showChallengeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       14. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
