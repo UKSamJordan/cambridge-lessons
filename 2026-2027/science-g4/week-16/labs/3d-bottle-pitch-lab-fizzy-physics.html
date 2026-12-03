@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fizzy Physics: 3D Bottle Pitch Lab</title>
+    <!-- Tailwind CSS for responsive layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Kid-friendly, projector-legible fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --hit-color: #06b6d4;
+            --blow-color: #f97316;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #0f172a;
+            user-select: none;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        /* Tactile bouncy buttons for kids & smartboards */
+        .btn-3d {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.15s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(3px) scale(0.97);
+        }
+        .btn-hit {
+            background: linear-gradient(180deg, #22d3ee 0%, #0891b2 100%);
+            box-shadow: 0 5px 0 #0e7490, 0 8px 20px rgba(6, 182, 212, 0.35);
+        }
+        .btn-hit:active {
+            box-shadow: 0 2px 0 #0e7490, 0 3px 10px rgba(6, 182, 212, 0.35);
+        }
+        .btn-blow {
+            background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+            box-shadow: 0 5px 0 #c2410c, 0 8px 20px rgba(249, 115, 22, 0.35);
+        }
+        .btn-blow:active {
+            box-shadow: 0 2px 0 #c2410c, 0 3px 10px rgba(249, 115, 22, 0.35);
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+        /* Custom playful range slider */
+        input[type="range"].water-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: linear-gradient(90deg, #1e293b 0%, #0ea5e9 100%);
+            height: 12px;
+            border-radius: 999px;
+            outline: none;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        input[type="range"].water-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid #0284c7;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].water-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Vertical mini sliders for 6-bottle mode */
+        .mini-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #334155 0%, #38bdf8 100%);
+            outline: none;
+        }
+        .mini-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            border: 3px solid #0284c7;
+            cursor: pointer;
+        }
+        /* Floating pulse badge */
+        @keyframes softPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        .pulse-badge {
+            animation: softPulse 2.2s infinite ease-in-out;
+        }
+        /* Custom scrollbar for small screens */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Top Navigation & Mode Switcher -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Brand / Title -->
+            <div class="glass-panel rounded-2xl px-3 sm:px-4 py-2 flex items-center gap-2.5 pointer-events-auto">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-rose-500 to-red-700 flex items-center justify-center shadow-lg border border-white/20 text-xl">
+                    🍾
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-base sm:text-xl leading-tight tracking-wide text-white">
+                        Fizzy Physics <span class="text-cyan-400">Pitch Lab</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-300 hidden sm:block">Drag to rotate 3D view • Tap or Click bottles to play!</p>
+                </div>
+            </div>
+
+            <!-- Mode Tabs: Single Bottle vs Multi-Bottle Band -->
+            <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+                <button id="btn-mode-single" class="font-display font-semibold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl bg-indigo-500 text-white shadow transition-all">
+                    🔬 1-Bottle Lab
+                </button>
+                <button id="btn-mode-multi" class="font-display font-semibold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-all">
+                    🎵 6-Bottle Band
+                </button>
+                <button id="btn-mode-explain" class="font-display font-semibold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-all">
+                    🔍 Why? Zoom-In
+                </button>
+            </div>
+
+            <!-- Utility Toggles -->
+            <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+                <button id="btn-xray" title="See inside the bottle clearly" class="font-display text-xs sm:text-sm px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-cyan-200 transition-all flex items-center gap-1.5">
+                    <span>👁️</span><span class="hidden md:inline">X-Ray View</span>
+                </button>
+                <button id="btn-reset-cam" title="Reset Camera Angle" class="font-display text-xs sm:text-sm px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-all">
+                    🎥 <span class="hidden md:inline">Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Live Science & Vibration Monitor (Top-Right Floating Card) -->
+    <aside id="science-hud" class="fixed top-16 sm:top-20 right-2 sm:right-4 z-20 w-56 sm:w-72 glass-panel rounded-2xl p-3 sm:p-4 pointer-events-auto transition-all">
+        <div class="flex items-center justify-between mb-2">
+            <span class="font-display font-semibold text-xs sm:text-sm uppercase tracking-wider text-slate-300">Sound Wave &amp; Pitch</span>
+            <span id="hud-mode-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-200">Ready</span>
+        </div>
+
+        <!-- Live Oscilloscope Canvas -->
+        <div class="relative w-full h-16 sm:h-20 bg-slate-950/80 rounded-xl border border-white/10 overflow-hidden mb-2.5">
+            <canvas id="wave-canvas" class="w-full h-full block"></canvas>
+            <div id="wave-label" class="absolute bottom-1 right-2 text-[10px] font-mono text-slate-400">--- Hz</div>
+        </div>
+
+        <!-- Pitch / Note / Water Readout -->
+        <div class="grid grid-cols-3 gap-1.5 text-center mb-2.5">
+            <div class="bg-slate-800/80 rounded-xl py-1.5 px-1 border border-white/5">
+                <div class="text-[10px] text-slate-400 uppercase">Note</div>
+                <div id="hud-note" class="font-display font-bold text-base sm:text-lg text-white">--</div>
+            </div>
+            <div class="bg-slate-800/80 rounded-xl py-1.5 px-1 border border-white/5">
+                <div class="text-[10px] text-slate-400 uppercase">Pitch</div>
+                <div id="hud-pitch-level" class="font-display font-bold text-sm sm:text-base text-amber-300">--</div>
+            </div>
+            <div class="bg-slate-800/80 rounded-xl py-1.5 px-1 border border-white/5">
+                <div class="text-[10px] text-slate-400 uppercase">Water</div>
+                <div id="hud-water" class="font-display font-bold text-base sm:text-lg text-sky-400">40%</div>
+            </div>
+        </div>
+
+        <!-- Kid-Friendly "What's Vibrating?" Science Box -->
+        <div id="hud-explainer" class="rounded-xl p-2.5 bg-slate-800/90 border border-white/10 text-xs leading-snug text-slate-200">
+            <div class="font-display font-bold text-sm text-cyan-300 mb-0.5">👇 Try Hitting or Blowing!</div>
+            <p class="text-[11px] sm:text-xs text-slate-300">Watch closely to see <b>what vibrates</b> inside the bottle and how the pitch changes!</p>
+        </div>
+    </aside>
+
+    <!-- Bottom Controls Dock -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-5xl mx-auto pointer-events-auto">
+
+            <!-- SINGLE BOTTLE CONTROLS -->
+            <div id="controls-single" class="glass-panel rounded-3xl p-3 sm:p-4 flex flex-col gap-3">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-3">
+                    <!-- Big Action Buttons -->
+                    <div class="flex items-center gap-2.5 w-full md:w-auto justify-center">
+                        <button id="btn-single-hit" class="btn-3d btn-hit flex-1 md:flex-none font-display font-bold text-base sm:text-lg px-5 sm:px-7 py-3 rounded-2xl text-white flex items-center justify-center gap-2">
+                            <span class="text-xl sm:text-2xl">🥁</span>
+                            <div class="text-left leading-tight">
+                                <div>HIT BOTTLE</div>
+                                <div class="text-[10px] font-sans font-normal text-cyan-100 opacity-90">Vibrates Glass + Water</div>
+                            </div>
+                        </button>
+                        <button id="btn-single-blow" class="btn-3d btn-blow flex-1 md:flex-none font-display font-bold text-base sm:text-lg px-5 sm:px-7 py-3 rounded-2xl text-white flex items-center justify-center gap-2">
+                            <span class="text-xl sm:text-2xl">💨</span>
+                            <div class="text-left leading-tight">
+                                <div>BLOW TOP</div>
+                                <div class="text-[10px] font-sans font-normal text-orange-100 opacity-90">Vibrates Air Column</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Water Pouring Slider -->
+                    <div class="flex-1 w-full bg-slate-900/60 rounded-2xl p-2.5 sm:p-3 border border-white/10">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="single-water-slider" class="font-display font-semibold text-sm text-sky-300 flex items-center gap-1.5">
+                                💧 Water Level: <span id="single-water-pct" class="text-white bg-sky-600/60 px-2 py-0.5 rounded-lg">40%</span>
+                            </label>
+                            <div class="flex gap-1">
+                                <button class="preset-fill text-[11px] font-semibold px-2 py-1 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0">Empty</button>
+                                <button class="preset-fill text-[11px] font-semibold px-2 py-1 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.25">¼</button>
+                                <button class="preset-fill text-[11px] font-semibold px-2 py-1 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.50">½</button>
+                                <button class="preset-fill text-[11px] font-semibold px-2 py-1 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.80">Full</button>
+                            </div>
+                        </div>
+                        <input id="single-water-slider" type="range" min="0" max="85" value="40" class="water-slider w-full">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1 px-0.5">
+                            <span>Empty (Lots of Air)</span>
+                            <span>Half Full</span>
+                            <span>Nearly Full (Tiny Air Space)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MULTI-BOTTLE (6-BOTTLE BAND) CONTROLS -->
+            <div id="controls-multi" class="hidden glass-panel rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5">
+                <!-- Top Row: Tool Switch + Classroom Demo Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <!-- Active Click Mode -->
+                    <div class="flex items-center gap-1.5 bg-slate-900/70 p-1 rounded-2xl border border-white/10">
+                        <button id="btn-multi-tool-hit" class="font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl bg-cyan-500 text-white shadow transition flex items-center gap-1.5">
+                            🥁 Click to HIT
+                        </button>
+                        <button id="btn-multi-tool-blow" class="font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                            💨 Click to BLOW
+                        </button>
+                    </div>
+
+                    <!-- Classroom Magic Demo Buttons -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="btn-demo-stairs" class="btn-3d font-display font-semibold text-xs sm:text-sm px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white shadow">
+                            📶 Staircase Levels
+                        </button>
+                        <button id="btn-demo-compare" class="btn-3d font-display font-semibold text-xs sm:text-sm px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-orange-500 text-white shadow pulse-badge">
+                            ⚡ Compare Hit vs. Blow!
+                        </button>
+                        <button id="btn-demo-song" class="btn-3d font-display font-semibold text-xs sm:text-sm px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white shadow">
+                            🎶 Twinkle Twinkle
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bottom Row: 6 Bottle Individual Water Adjusters + Quick Trigger -->
+                <div id="multi-sliders-row" class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+                    <!-- Dynamically populated by JS -->
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- NEW TAB: "WHY? ZOOM-IN" INTERACTIVE MICROSCOPE EXPLAINER -->
+    <section id="explain-view" class="hidden fixed inset-0 z-10 bg-slate-950/95 backdrop-blur-md overflow-y-auto pt-20 sm:pt-24 pb-8 px-3 sm:px-6">
+        <div class="max-w-6xl mx-auto flex flex-col gap-4">
+
+            <!-- Top Interactive Control Bar for the Microscope View -->
+            <div class="glass-panel rounded-3xl p-3 sm:p-4 flex flex-col lg:flex-row items-center justify-between gap-3 border-indigo-400/30">
+                <div class="flex items-center gap-3 w-full lg:w-auto">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-2xl shrink-0">
+                        🔬
+                    </div>
+                    <div>
+                        <h2 class="font-display font-bold text-lg sm:text-xl text-white leading-tight">
+                            Inside the Bottle: <span class="text-cyan-400">Hit</span> vs. <span class="text-orange-400">Blow</span>
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-300">Slide the water level and watch how the <b class="text-white">vibrations go in OPPOSITE directions!</b></p>
+                    </div>
+                </div>
+
+                <!-- Shared Water Level Control -->
+                <div class="flex-1 w-full lg:max-w-md bg-slate-900/75 rounded-2xl p-2.5 border border-white/10">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="font-display font-semibold text-xs sm:text-sm text-sky-300">
+                            💧 Water Level: <span id="explain-water-pct" class="text-white bg-sky-600/70 px-2 py-0.5 rounded-lg">45%</span>
+                        </span>
+                        <div class="flex gap-1">
+                            <button class="explain-preset text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.10">Almost Empty</button>
+                            <button class="explain-preset text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.45">Half</button>
+                            <button class="explain-preset text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-white/10 hover:bg-sky-500/40 transition" data-fill="0.80">Nearly Full</button>
+                        </div>
+                    </div>
+                    <input id="explain-water-slider" type="range" min="5" max="82" value="45" class="water-slider w-full">
+                </div>
+
+                <!-- Action Buttons: Slow-Mo & Compare Both -->
+                <div class="flex items-center gap-2 w-full lg:w-auto justify-center">
+                    <button id="btn-explain-slowmo" class="btn-3d font-display font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 transition">
+                        🐢 Slow-Mo: OFF
+                    </button>
+                    <button id="btn-explain-compare" class="btn-3d font-display font-bold text-xs sm:text-sm px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-orange-500 text-white shadow-lg">
+                        ⚡ Test Both!
+                    </button>
+                </div>
+            </div>
+
+            <!-- Side-by-Side Microscope Cards -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                <!-- LEFT CARD: HITTING (GLASS + WATER VIBRATE) -->
+                <div class="glass-panel rounded-3xl p-4 sm:p-5 border-2 border-cyan-500/35 flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                                1. When You HIT the Bottle
+                            </span>
+                            <h3 class="font-display font-bold text-xl sm:text-2xl text-cyan-300 mt-1">
+                                🥁 Glass + Water Vibrate!
+                            </h3>
+                        </div>
+                        <button id="btn-explain-hit" class="btn-3d btn-hit font-display font-bold text-sm px-4 py-2.5 rounded-2xl text-white shrink-0">
+                            🥁 Hit &amp; Watch
+                        </button>
+                    </div>
+
+                    <!-- Zoom-In Animated Microscope Canvas (Hit) -->
+                    <div class="relative w-full h-56 sm:h-64 bg-slate-950 rounded-2xl border border-cyan-500/30 overflow-hidden">
+                        <canvas id="zoom-hit-canvas" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2 left-2 bg-slate-900/85 backdrop-blur px-2.5 py-1 rounded-xl border border-cyan-400/30 text-[11px] font-bold text-cyan-200">
+                            🔎 Zoom-In: Glass Wall &amp; Water Weight
+                        </div>
+                        <div id="explain-hit-readout" class="absolute top-2 right-2 bg-slate-900/85 backdrop-blur px-2.5 py-1 rounded-xl border border-cyan-400/30 text-xs font-display font-bold text-white">
+                            460 Hz (A#4)
+                        </div>
+                    </div>
+
+                    <!-- Live Cause & Effect Meters -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-white/10">
+                            <div class="text-[11px] text-slate-400 uppercase font-semibold">Bottle Weight (Mass)</div>
+                            <div id="explain-hit-mass" class="font-display font-bold text-base text-sky-300 mt-0.5">⚖️ Medium Weight</div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                                <div id="explain-hit-mass-bar" class="h-full bg-sky-400 rounded-full transition-all duration-150" style="width: 50%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-white/10">
+                            <div class="text-[11px] text-slate-400 uppercase font-semibold">Shake Speed → Pitch</div>
+                            <div id="explain-hit-speed" class="font-display font-bold text-base text-cyan-300 mt-0.5">〰️ Medium Pitch</div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                                <div id="explain-hit-speed-bar" class="h-full bg-cyan-400 rounded-full transition-all duration-150" style="width: 50%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real-World Kid Example -->
+                    <div class="bg-cyan-950/40 rounded-2xl p-3 border border-cyan-400/25 flex items-start gap-3">
+                        <div class="text-3xl shrink-0">🎹</div>
+                        <div class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            <div class="font-display font-bold text-cyan-300 text-sm sm:text-base mb-0.5">Real-World Example: Xylophone &amp; Bells!</div>
+                            <p>Think of pushing a <b class="text-white">heavy person vs. a light person</b> on a swing, or tapping a <b class="text-white">big heavy bell vs. a tiny bell</b>. Adding water makes the glass <b>heavier</b>, so it shakes <b>slower = LOWER pitch!</b></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT CARD: BLOWING (AIR COLUMN VIBRATES) -->
+                <div class="glass-panel rounded-3xl p-4 sm:p-5 border-2 border-orange-500/35 flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/30">
+                                2. When You BLOW Across the Top
+                            </span>
+                            <h3 class="font-display font-bold text-xl sm:text-2xl text-orange-300 mt-1">
+                                💨 The Air Column Vibrates!
+                            </h3>
+                        </div>
+                        <button id="btn-explain-blow" class="btn-3d btn-blow font-display font-bold text-sm px-4 py-2.5 rounded-2xl text-white shrink-0">
+                            💨 Blow &amp; Watch
+                        </button>
+                    </div>
+
+                    <!-- Zoom-In Animated Microscope Canvas (Blow) -->
+                    <div class="relative w-full h-56 sm:h-64 bg-slate-950 rounded-2xl border border-orange-500/30 overflow-hidden">
+                        <canvas id="zoom-blow-canvas" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2 left-2 bg-slate-900/85 backdrop-blur px-2.5 py-1 rounded-xl border border-orange-400/30 text-[11px] font-bold text-orange-200">
+                            🔎 Zoom-In: Bouncing Air Molecules
+                        </div>
+                        <div id="explain-blow-readout" class="absolute top-2 right-2 bg-slate-900/85 backdrop-blur px-2.5 py-1 rounded-xl border border-orange-400/30 text-xs font-display font-bold text-white">
+                            295 Hz (D4)
+                        </div>
+                    </div>
+
+                    <!-- Live Cause & Effect Meters -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-white/10">
+                            <div class="text-[11px] text-slate-400 uppercase font-semibold">Air Space Size</div>
+                            <div id="explain-blow-space" class="font-display font-bold text-base text-amber-300 mt-0.5">📏 Medium Air Tunnel</div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                                <div id="explain-blow-space-bar" class="h-full bg-amber-400 rounded-full transition-all duration-150" style="width: 55%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-white/10">
+                            <div class="text-[11px] text-slate-400 uppercase font-semibold">Air Bounce Speed → Pitch</div>
+                            <div id="explain-blow-speed" class="font-display font-bold text-base text-orange-300 mt-0.5">⚡ Medium Pitch</div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                                <div id="explain-blow-speed-bar" class="h-full bg-orange-400 rounded-full transition-all duration-150" style="width: 45%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real-World Kid Example -->
+                    <div class="bg-orange-950/40 rounded-2xl p-3 border border-orange-400/25 flex items-start gap-3">
+                        <div class="text-3xl shrink-0">🪈</div>
+                        <div class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            <div class="font-display font-bold text-orange-300 text-sm sm:text-base mb-0.5">Real-World Example: Panpipes, Flutes &amp; Recorders!</div>
+                            <p>The water just acts like a <b class="text-white">floor</b>! More water makes a <b class="text-white">shorter air pipe</b>—just like the short tubes on panpipes. Air bounces back and forth <b>faster = HIGHER pitch!</b></p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Bottom Classroom "Golden Rule" Summary Banner -->
+            <div class="glass-panel rounded-3xl p-3.5 sm:p-4 border border-white/15 bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-orange-950/60">
+                <div class="flex flex-col md:flex-row items-center justify-around gap-3 text-center">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🥁</span>
+                        <span class="font-display text-sm sm:text-base text-slate-100">
+                            <b class="text-cyan-300">HIT:</b> More Water → Heavier Glass → Slower Shake → <b class="text-cyan-300 underline">LOWER Pitch ⬇️</b>
+                        </span>
+                    </div>
+                    <div class="hidden md:block w-px h-6 bg-white/20"></div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">💨</span>
+                        <span class="font-display text-sm sm:text-base text-slate-100">
+                            <b class="text-orange-300">BLOW:</b> More Water → Shorter Air Space → Faster Bounce → <b class="text-orange-300 underline">HIGHER Pitch ⬆️</b>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Non-intrusive Toast Banner for Classroom Demos -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div id="toast-text" class="glass-panel rounded-full px-5 py-2 font-display font-bold text-sm sm:text-base text-amber-300 border-amber-400/40 shadow-xl">
+            Playing Demo...
+        </div>
+    </div>
+
+    <script>
+    /**
+     * =========================================================================
+     * FIZZY PHYSICS: 3D BOTTLE PITCH LAB
+     * =========================================================================
+     * Interactive 3D Three.js + Web Audio API simulation for teaching acoustics:
+     * - Hitting (tapping) a glass bottle vibrates the GLASS + WATER mass.
+     *   More water -> More mass -> Slower vibration -> LOWER pitch.
+     * - Blowing across the top creates a Helmholtz resonator vibrating the AIR COLUMN.
+     *   More water -> Shorter air column -> Faster vibration -> HIGHER pitch.
+     */
+
+    // -------------------------------------------------------------------------
+    // 1. GLOBAL STATE & CONFIGURATION
+    // -------------------------------------------------------------------------
+    const STATE = {
+        mode: 'single',         // 'single' | 'multi'
+        multiTool: 'hit',       // 'hit' | 'blow'
+        xrayMode: false,
+        singleFill: 0.40,       // 0.0 to 0.85
+        multiFills: [0.05, 0.20, 0.36, 0.52, 0.68, 0.82],
+        isDemoPlaying: false,
+        demoTimeouts: [],
+        // Live wave display state
+        waveFreq: 440,
+        waveAmp: 0,
+        waveType: 'hit',        // 'hit' | 'blow'
+        wavePhase: 0
+    };
+
+    // Dedicated state for the "Why? Zoom-In" explainer tab
+    const EXPLAIN = {
+        fill: 0.45,
+        slowMo: false,
+        hitEnergy: 0.45,
+        blowEnergy: 0.45,
+        hitPhase: 0,
+        blowPhase: 0
+    };
+
+    // Note names for frequency-to-note conversion
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+    // Bottle geometry constants (in Three.js world units)
+    const BOTTLE_HEIGHT = 4.6;
+    const WATER_MIN_Y = 0.14;   // Inner glass floor
+    const WATER_MAX_Y = 3.65;   // Top of shoulder before narrow neck
+    const BOTTLE_MOUTH_Y = 4.6;
+
+    // -------------------------------------------------------------------------
+    // 2. PHYSICS & ACOUSTICS ENGINE (WEB AUDIO API)
+    // -------------------------------------------------------------------------
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    /**
+     * Calculate accurate, kid-clear acoustic frequencies for a soda bottle.
+     * @param {number} fill - Water fill fraction from 0.0 (empty) to 0.85 (nearly full)
+     * @param {string} type - 'hit' or 'blow'
+     */
+    function calculatePitch(fill, type) {
+        const clamped = Math.max(0, Math.min(0.88, fill));
+        if (type === 'hit') {
+            // Mass-loaded glass+water resonance:
+            // Empty (0.0) -> ~880 Hz (A5, bright high clink)
+            // Full  (0.85) -> ~360 Hz (F4, lower clunk)
+            return 880 / Math.sqrt(1 + clamped * 5.8);
+        } else {
+            // Helmholtz air-column resonance:
+            // Empty (0.0) -> ~215 Hz (A3, deep hollow jug tone)
+            // Full  (0.85) -> ~640 Hz (E5, high flute-like whistle)
+            const airFraction = Math.max(0.11, 1 - clamped * 1.04);
+            return 215 / Math.sqrt(airFraction);
+        }
+    }
+
+    /**
+     * Convert frequency in Hz to closest musical note (e.g., "A4")
+     */
+    function freqToNote(freq) {
+        const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+        const note = NOTE_NAMES[((midi % 12) + 12) % 12];
+        const octave = Math.floor(midi / 12) - 1;
+        return `${note}${octave}`;
+    }
+
+    /**
+     * Synthesise realistic Glass Clink (Hit) or Breathy Bottle Whistle (Blow)
+     */
+    function playBottleSound(freq, type) {
+        try {
+            initAudio();
+            const now = audioCtx.currentTime;
+
+            if (type === 'hit') {
+                // 1. Primary glass resonant tone
+                const osc1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq, now);
+
+                gain1.gain.setValueAtTime(0.001, now);
+                gain1.gain.linearRampToValueAtTime(0.45, now + 0.004);
+                gain1.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
+
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.9);
+
+                // 2. Characteristic glass overtone (inharmonic ~2.75x)
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 2.75, now);
+
+                gain2.gain.setValueAtTime(0.001, now);
+                gain2.gain.linearRampToValueAtTime(0.14, now + 0.002);
+                gain2.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start(now);
+                osc2.stop(now + 0.2);
+
+                // 3. Crisp wooden mallet tap transient
+                const clickOsc = audioCtx.createOscillator();
+                const clickGain = audioCtx.createGain();
+                clickOsc.type = 'square';
+                clickOsc.frequency.setValueAtTime(1800, now);
+                clickOsc.frequency.exponentialRampToValueAtTime(300, now + 0.018);
+
+                clickGain.gain.setValueAtTime(0.12, now);
+                clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+
+                clickOsc.connect(clickGain);
+                clickGain.connect(audioCtx.destination);
+                clickOsc.start(now);
+                clickOsc.stop(now + 0.025);
+
+            } else {
+                // BLOW: Helmholtz resonant flute-like tone + breathy air noise
+                const duration = 0.85;
+
+                // 1. Pure resonant air column sine wave with gentle vibrato
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq * 0.985, now);
+                osc.frequency.linearRampToValueAtTime(freq, now + 0.08);
+
+                // Subtle breath vibrato
+                const lfo = audioCtx.createOscillator();
+                const lfoGain = audioCtx.createGain();
+                lfo.frequency.value = 5.5;
+                lfoGain.gain.value = freq * 0.008;
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+                lfo.start(now);
+                lfo.stop(now + duration + 0.1);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.36, now + 0.09);
+                gain.gain.setValueAtTime(0.32, now + duration * 0.65);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.05);
+
+                // 2. Bandpass-filtered white noise for realistic blowing air rush
+                const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+                const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(freq * 1.15, now);
+                filter.Q.setValueAtTime(6.0, now);
+
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(0.001, now);
+                noiseGain.gain.linearRampToValueAtTime(0.18, now + 0.07);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);
+                noise.start(now);
+                noise.stop(now + duration);
+            }
+        } catch (err) {
+            console.warn('Audio playback skipped:', err);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. PROCEDURAL TEXTURES (NO EXTERNAL IMAGES)
+    // -------------------------------------------------------------------------
+    function createWoodTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // Warm oak lab desk base
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle wood grain lines
+        for (let i = 0; i < 160; i++) {
+            const y = Math.random() * 512;
+            const h = 1 + Math.random() * 4;
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(40, 22, 10, 0.25)' : 'rgba(135, 90, 52, 0.22)';
+            ctx.fillRect(0, y, 512, h);
+        }
+        // Plank seams
+        ctx.strokeStyle = 'rgba(25, 12, 5, 0.4)';
+        ctx.lineWidth = 3;
+        for (let y = 128; y < 512; y += 128) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(512, y);
+            ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 2);
+        return tex;
+    }
+
+    function createBottleLabelTexture(bottleNumber = null) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+
+        // Iconic Soda Red band
+        const grad = ctx.createLinearGradient(0, 0, 512, 0);
+        grad.addColorStop(0, '#b91c1c');
+        grad.addColorStop(0.5, '#ef4444');
+        grad.addColorStop(1, '#b91c1c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 180);
+
+        // Crisp white top/bottom stripes
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillRect(0, 10, 512, 8);
+        ctx.fillRect(0, 162, 512, 8);
+
+        // Playful wave ribbon
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        for (let x = 0; x <= 512; x += 8) {
+            const y = 90 + Math.sin(x * 0.03) * 28;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Text
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const text = bottleNumber ? `FIZZ #${bottleNumber}` : 'FIZZ LAB';
+        ctx.fillText(text, 256, 86);
+
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('ACOUSTIC COLA', 256, 134);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        return tex;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. CONTOURED SODA BOTTLE PROFILE MATHS
+    // -------------------------------------------------------------------------
+    /**
+     * Returns outer radius of a classic contoured glass bottle at height y (0..4.6)
+     */
+    function getBottleOuterRadius(y) {
+        if (y <= 0.05) return 0.62;
+        if (y < 0.45) {
+            // Rounded bottom foot
+            return 0.62 + Math.sin(((y - 0.05) / 0.4) * Math.PI * 0.5) * 0.14;
+        }
+        if (y < 1.75) {
+            // Classic slight waist curve
+            const t = (y - 0.45) / 1.3;
+            return 0.76 - Math.sin(t * Math.PI) * 0.09;
+        }
+        if (y < 2.65) {
+            // Iconic upper bulge
+            const t = (y - 1.75) / 0.9;
+            return 0.76 + Math.sin(t * Math.PI) * 0.07;
+        }
+        if (y < 3.75) {
+            // Tapered shoulder into neck
+            const t = (y - 2.65) / 1.1;
+            const smooth = t * t * (3 - 2 * t);
+            return 0.76 * (1 - smooth) + 0.25 * smooth;
+        }
+        if (y < 4.42) {
+            // Neck
+            return 0.25 + (y - 3.75) * 0.015;
+        }
+        // Bottle lip ring
+        const lipT = (y - 4.42) / 0.18;
+        return 0.26 + Math.sin(lipT * Math.PI) * 0.065;
+    }
+
+    function getBottleInnerRadius(y) {
+        return Math.max(0.16, getBottleOuterRadius(y) - 0.075);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. 3D BOTTLE CLASS (GLASS + WATER + AIR MOLECULES + RIPPLES + MALLET)
+    // -------------------------------------------------------------------------
+    class InteractiveBottle {
+        constructor(index, positionX, fillLevel, showNumber = false) {
+            this.index = index;
+            this.fill = fillLevel;
+            this.targetFill = fillLevel;
+            this.baseX = positionX;
+
+            // Animation timers
+            this.hitEnergy = 0;         // 0..1 decays after hit
+            this.blowEnergy = 0;        // 0..1 decays after blow
+            this.activeFreq = 440;
+            this.malletSwing = 0;       // 0..1 animation progress
+            this.pourTimer = 0;         // >0 when water is actively increasing
+
+            this.group = new THREE.Group();
+            this.group.position.set(positionX, 0, 0);
+
+            // Sub-group that wobbles when struck
+            this.bottleBodyGroup = new THREE.Group();
+            this.group.add(this.bottleBodyGroup);
+
+            this._buildGlassShell();
+            this._buildLabel(showNumber ? index + 1 : null);
+            this._buildWaterMesh();
+            this._buildAirParticles();
+            this._buildVibrationRings();
+            this._buildBreathStream();
+            this._buildMallet();
+            this._buildPourStream();
+
+            this.setWaterLevel(fillLevel, false);
+        }
+
+        _buildGlassShell() {
+            const points = [];
+            const steps = 42;
+            points.push(new THREE.Vector2(0.0, 0.0));
+            for (let i = 0; i <= steps; i++) {
+                const y = (i / steps) * BOTTLE_HEIGHT;
+                points.push(new THREE.Vector2(getBottleOuterRadius(y), y));
+            }
+            // Inner lip rim
+            points.push(new THREE.Vector2(getBottleInnerRadius(BOTTLE_HEIGHT), BOTTLE_HEIGHT));
+            points.push(new THREE.Vector2(getBottleInnerRadius(BOTTLE_HEIGHT - 0.25), BOTTLE_HEIGHT - 0.25));
+
+            const geo = new THREE.LatheGeometry(points, 36);
+            this.glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0xdff6ff,
+                transparent: true,
+                opacity: 0.34,
+                roughness: 0.08,
+                metalness: 0.05,
+                reflectivity: 0.9,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+
+            this.glassMesh = new THREE.Mesh(geo, this.glassMat);
+            this.glassMesh.castShadow = true;
+            this.glassMesh.userData = { bottleIndex: this.index };
+            this.bottleBodyGroup.add(this.glassMesh);
+
+            // Subtle solid glass base disc for visual weight
+            const baseGeo = new THREE.CylinderGeometry(0.62, 0.60, 0.14, 32);
+            const baseMat = new THREE.MeshPhongMaterial({
+                color: 0xa5f3fc,
+                transparent: true,
+                opacity: 0.45,
+                shininess: 100
+            });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = 0.07;
+            baseMesh.userData = { bottleIndex: this.index };
+            this.bottleBodyGroup.add(baseMesh);
+
+            // Invisible thicker hit-box cylinder for super easy kid clicking/tapping
+            const hitGeo = new THREE.CylinderGeometry(0.85, 0.85, BOTTLE_HEIGHT + 0.3, 12);
+            const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+            this.hitCollider = new THREE.Mesh(hitGeo, hitMat);
+            this.hitCollider.position.y = BOTTLE_HEIGHT / 2;
+            this.hitCollider.userData = { bottleIndex: this.index };
+            this.group.add(this.hitCollider);
+        }
+
+        _buildLabel(bottleNum) {
+            // Contoured sleeve label wrapping mid-section (y: 1.55 to 2.45)
+            const pts = [];
+            for (let i = 0; i <= 10; i++) {
+                const y = 1.55 + (i / 10) * 0.88;
+                pts.push(new THREE.Vector2(getBottleOuterRadius(y) + 0.012, y));
+            }
+            const labelGeo = new THREE.LatheGeometry(pts, 36);
+            this.labelMat = new THREE.MeshPhongMaterial({
+                map: createBottleLabelTexture(bottleNum),
+                transparent: true,
+                opacity: 0.92,
+                shininess: 40,
+                side: THREE.DoubleSide
+            });
+            this.labelMesh = new THREE.Mesh(labelGeo, this.labelMat);
+            // Rotate so text faces front camera
+            this.labelMesh.rotation.y = -Math.PI * 0.5;
+            this.bottleBodyGroup.add(this.labelMesh);
+        }
+
+        _buildWaterMesh() {
+            this.waterMat = new THREE.MeshPhongMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x024466,
+                emissiveIntensity: 0.25,
+                transparent: true,
+                opacity: 0.78,
+                shininess: 120,
+                specular: 0xbae6fd,
+                side: THREE.DoubleSide
+            });
+
+            this.waterMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.waterMat);
+            this.bottleBodyGroup.add(this.waterMesh);
+
+            // Water surface meniscus disc (ripples when hit!)
+            const surfGeo = new THREE.CircleGeometry(0.7, 32);
+            surfGeo.rotateX(-Math.PI / 2);
+            this.waterSurfaceMat = new THREE.MeshPhongMaterial({
+                color: 0x7dd3fc,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.35,
+                transparent: true,
+                opacity: 0.88,
+                shininess: 140,
+                side: THREE.DoubleSide
+            });
+            this.waterSurface = new THREE.Mesh(surfGeo, this.waterSurfaceMat);
+            this.bottleBodyGroup.add(this.waterSurface);
+
+            // Playful floating micro-bubbles inside water
+            this.bubbles = [];
+            const bubGeo = new THREE.SphereGeometry(0.032, 8, 8);
+            const bubMat = new THREE.MeshBasicMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.65
+            });
+            for (let i = 0; i < 14; i++) {
+                const b = new THREE.Mesh(bubGeo, bubMat);
+                const angle = Math.random() * Math.PI * 2;
+                const rad = Math.random() * 0.48;
+                b.userData = {
+                    angle,
+                    rad,
+                    speed: 0.4 + Math.random() * 0.6,
+                    relY: Math.random()
+                };
+                this.bottleBodyGroup.add(b);
+                this.bubbles.push(b);
+            }
+        }
+
+        _buildAirParticles() {
+            // Glowing air molecules inside the empty air column above the water!
+            // They bounce up and down when you BLOW across the top.
+            this.airGroup = new THREE.Group();
+            this.group.add(this.airGroup);
+            this.airParticles = [];
+
+            const pGeo = new THREE.SphereGeometry(0.055, 10, 10);
+            for (let i = 0; i < 34; i++) {
+                const pMat = new THREE.MeshBasicMaterial({
+                    color: 0xfdba74,
+                    transparent: true,
+                    opacity: 0.25
+                });
+                const p = new THREE.Mesh(pGeo, pMat);
+                p.userData = {
+                    fracY: (i + 0.5) / 34,
+                    angle: i * 2.39996, // Golden angle distribution
+                    radFrac: 0.15 + ((i * 7) % 10) * 0.068
+                };
+                this.airGroup.add(p);
+                this.airParticles.push(p);
+            }
+
+            // Standing-wave glowing air column aura cylinder
+            const auraGeo = new THREE.CylinderGeometry(0.22, 0.52, 1, 20, 1, true);
+            this.airAuraMat = new THREE.MeshBasicMaterial({
+                color: 0xf97316,
+                transparent: true,
+                opacity: 0.0,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            this.airAura = new THREE.Mesh(auraGeo, this.airAuraMat);
+            this.group.add(this.airAura);
+        }
+
+        _buildVibrationRings() {
+            // Expanding cyan sound rings radiating from the water/glass body when HIT
+            this.hitRings = [];
+            const ringGeo = new THREE.TorusGeometry(0.85, 0.035, 10, 36);
+            ringGeo.rotateX(Math.PI / 2);
+
+            for (let i = 0; i < 4; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0x22d3ee,
+                    transparent: true,
+                    opacity: 0,
+                    depthWrite: false
+                });
+                const ring = new THREE.Mesh(ringGeo, mat);
+                ring.userData = { phaseOffset: i * 0.25 };
+                this.group.add(ring);
+                this.hitRings.push(ring);
+            }
+        }
+
+        _buildBreathStream() {
+            // Swirling wind puffs across the top lip of the bottle when BLOWN
+            this.breathGroup = new THREE.Group();
+            this.breathGroup.position.set(0, BOTTLE_MOUTH_Y + 0.18, 0);
+            this.group.add(this.breathGroup);
+
+            this.breathPuffs = [];
+            const puffGeo = new THREE.SphereGeometry(0.08, 10, 10);
+            for (let i = 0; i < 12; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0xfed7aa,
+                    transparent: true,
+                    opacity: 0
+                });
+                const puff = new THREE.Mesh(puffGeo, mat);
+                puff.userData = { offset: i / 12 };
+                this.breathGroup.add(puff);
+                this.breathPuffs.push(puff);
+            }
+
+            // Expanding orange sound rings rising from the mouth when BLOWN
+            this.blowRings = [];
+            const bRingGeo = new THREE.TorusGeometry(0.32, 0.03, 10, 32);
+            bRingGeo.rotateX(Math.PI / 2);
+            for (let i = 0; i < 3; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0xf97316,
+                    transparent: true,
+                    opacity: 0,
+                    depthWrite: false
+                });
+                const ring = new THREE.Mesh(bRingGeo, mat);
+                ring.userData = { phaseOffset: i * 0.33 };
+                this.group.add(ring);
+                this.blowRings.push(ring);
+            }
+        }
+
+        _buildMallet() {
+            // Fun 3D wooden xylophone mallet that swings in to tap the bottle!
+            this.malletPivot = new THREE.Group();
+            this.malletPivot.position.set(1.75, 1.4, 0.25);
+            this.group.add(this.malletPivot);
+
+            // Handle
+            const handleGeo = new THREE.CylinderGeometry(0.04, 0.05, 1.3, 12);
+            handleGeo.rotateZ(Math.PI / 2);
+            const handleMat = new THREE.MeshPhongMaterial({ color: 0xd97706, shininess: 30 });
+            const handle = new THREE.Mesh(handleGeo, handleMat);
+            handle.position.set(-0.45, 0, 0);
+            this.malletPivot.add(handle);
+
+            // Rubber/Wood striker ball
+            const headGeo = new THREE.SphereGeometry(0.18, 16, 16);
+            const headMat = new THREE.MeshPhongMaterial({ color: 0x06b6d4, shininess: 90 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.set(-1.05, 0, 0);
+            this.malletPivot.add(head);
+
+            this.malletPivot.visible = false;
+        }
+
+        _buildPourStream() {
+            // Sparkling water stream pouring into the top when user increases water level
+            const streamGeo = new THREE.CylinderGeometry(0.055, 0.04, 1.8, 12);
+            this.pourMat = new THREE.MeshPhongMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.4,
+                transparent: true,
+                opacity: 0.85
+            });
+            this.pourMesh = new THREE.Mesh(streamGeo, this.pourMat);
+            this.pourMesh.position.set(0, BOTTLE_MOUTH_Y + 0.65, 0);
+            this.pourMesh.visible = false;
+            this.group.add(this.pourMesh);
+        }
+
+        /**
+         * Rebuild water lathe mesh to snugly fit the bottle's exact curved interior
+         */
+        setWaterLevel(fill, animatePour = false) {
+            const prevFill = this.fill;
+            this.fill = Math.max(0, Math.min(0.86, fill));
+
+            if (animatePour && this.fill > prevFill + 0.004) {
+                this.pourTimer = 0.28;
+            }
+
+            const waterTopY = WATER_MIN_Y + this.fill * (WATER_MAX_Y - WATER_MIN_Y);
+            this.waterTopY = waterTopY;
+
+            if (this.fill <= 0.008) {
+                this.waterMesh.visible = false;
+                this.waterSurface.visible = false;
+                this.bubbles.forEach(b => b.visible = false);
+            } else {
+                this.waterMesh.visible = true;
+                this.waterSurface.visible = true;
+
+                // Build contoured inner water lathe
+                const pts = [new THREE.Vector2(0.0, WATER_MIN_Y)];
+                const steps = Math.max(6, Math.round(this.fill * 26));
+                for (let i = 0; i <= steps; i++) {
+                    const y = WATER_MIN_Y + (i / steps) * (waterTopY - WATER_MIN_Y);
+                    pts.push(new THREE.Vector2(getBottleInnerRadius(y), y));
+                }
+                pts.push(new THREE.Vector2(0.0, waterTopY));
+
+                if (this.waterMesh.geometry) this.waterMesh.geometry.dispose();
+                this.waterMesh.geometry = new THREE.LatheGeometry(pts, 32);
+
+                // Position water meniscus disc
+                const topRad = getBottleInnerRadius(waterTopY);
+                this.waterSurface.position.y = waterTopY + 0.005;
+                this.waterSurface.scale.set(topRad / 0.7, 1, topRad / 0.7);
+            }
+
+            // Update air column aura placement
+            const airHeight = Math.max(0.4, BOTTLE_MOUTH_Y - waterTopY);
+            this.airAura.scale.set(1, airHeight, 1);
+            this.airAura.position.y = waterTopY + airHeight / 2;
+        }
+
+        setXRay(enabled) {
+            this.glassMat.opacity = enabled ? 0.16 : 0.34;
+            this.labelMat.opacity = enabled ? 0.22 : 0.92;
+            this.waterMat.opacity = enabled ? 0.58 : 0.78;
+        }
+
+        triggerHit() {
+            const freq = calculatePitch(this.fill, 'hit');
+            this.activeFreq = freq;
+            this.hitEnergy = 1.0;
+            this.blowEnergy = 0;
+            this.malletSwing = 1.0;
+            this.malletPivot.visible = true;
+
+            playBottleSound(freq, 'hit');
+            updateScienceHUD(this.fill, freq, 'hit', this.index);
+        }
+
+        triggerBlow() {
+            const freq = calculatePitch(this.fill, 'blow');
+            this.activeFreq = freq;
+            this.blowEnergy = 1.0;
+            this.hitEnergy = 0;
+
+            playBottleSound(freq, 'blow');
+            updateScienceHUD(this.fill, freq, 'blow', this.index);
+        }
+
+        update(dt, elapsed) {
+            // 1. Floating water bubbles
+            if (this.fill > 0.03) {
+                const span = this.waterTopY - WATER_MIN_Y;
+                this.bubbles.forEach(b => {
+                    b.visible = true;
+                    b.userData.relY += dt * b.userData.speed * (0.35 + this.hitEnergy * 1.4);
+                    if (b.userData.relY > 1) b.userData.relY = 0;
+                    const y = WATER_MIN_Y + 0.08 + b.userData.relY * Math.max(0.05, span - 0.14);
+                    const maxR = Math.max(0.08, getBottleInnerRadius(y) - 0.1);
+                    const r = Math.min(b.userData.rad, maxR);
+                    const wobble = Math.sin(elapsed * 4 + b.userData.angle) * 0.025;
+                    b.position.set(
+                        Math.cos(b.userData.angle) * r + wobble,
+                        y,
+                        Math.sin(b.userData.angle) * r
+                    );
+                });
+            }
+
+            // 2. Pouring water stream visual
+            if (this.pourTimer > 0) {
+                this.pourTimer -= dt;
+                this.pourMesh.visible = true;
+                const streamLen = Math.max(0.5, (BOTTLE_MOUTH_Y + 1.4) - this.waterTopY);
+                this.pourMesh.scale.set(1 + Math.sin(elapsed * 40) * 0.12, streamLen / 1.8, 1 + Math.cos(elapsed * 40) * 0.12);
+                this.pourMesh.position.y = this.waterTopY + streamLen / 2;
+            } else {
+                this.pourMesh.visible = false;
+            }
+
+            // 3. HIT (GLASS + WATER VIBRATION) ANIMATION
+            if (this.hitEnergy > 0.005) {
+                this.hitEnergy = Math.max(0, this.hitEnergy - dt * 1.15);
+
+                // Visual frequency scales with actual pitch!
+                const vibSpeed = 24 + (this.activeFreq / 880) * 34;
+                const osc = Math.sin(elapsed * vibSpeed);
+                const amp = this.hitEnergy * 0.055;
+
+                // Bottle & water physically shimmer and flex
+                this.bottleBodyGroup.scale.set(1 + osc * amp, 1 - osc * amp * 0.4, 1 - osc * amp);
+                this.bottleBodyGroup.rotation.z = osc * this.hitEnergy * 0.045;
+
+                // Glow water cyan to show IT is vibrating
+                this.waterMat.emissive.setHex(0x06b6d4);
+                this.waterMat.emissiveIntensity = 0.25 + this.hitEnergy * 0.9;
+                this.waterSurface.position.y = this.waterTopY + 0.005 + osc * this.hitEnergy * 0.04;
+
+                // Expanding cyan vibration rings around the water/glass body
+                const ringCenterY = Math.max(0.6, this.waterTopY * 0.55);
+                this.hitRings.forEach(ring => {
+                    const p = ((1 - this.hitEnergy) * 2.2 + ring.userData.phaseOffset) % 1;
+                    const scale = 1.0 + p * 1.35;
+                    ring.scale.set(scale, scale, 1);
+                    ring.position.y = ringCenterY + (ring.userData.phaseOffset - 0.35) * 0.9;
+                    ring.material.opacity = (1 - p) * this.hitEnergy * 0.85;
+                });
+            } else {
+                this.bottleBodyGroup.scale.set(1, 1, 1);
+                this.bottleBodyGroup.rotation.z = 0;
+                this.waterMat.emissive.setHex(0x024466);
+                this.waterMat.emissiveIntensity = 0.22;
+                this.hitRings.forEach(r => r.material.opacity = 0);
+            }
+
+            // Mallet swing animation
+            if (this.malletSwing > 0) {
+                this.malletSwing = Math.max(0, this.malletSwing - dt * 3.0);
+                // Quick strike forward then bounce back
+                const t = 1 - this.malletSwing;
+                let angle = 0;
+                if (t < 0.22) {
+                    angle = -(t / 0.22) * 0.45; // Swing into bottle
+                } else {
+                    angle = -0.45 + ((t - 0.22) / 0.78) * 0.95; // Rebound away
+                }
+                this.malletPivot.rotation.z = angle;
+                if (this.malletSwing <= 0) {
+                    this.malletPivot.visible = false;
+                }
+            }
+
+            // 4. BLOW (AIR COLUMN VIBRATION) ANIMATION
+            const airBottom = this.waterTopY + 0.12;
+            const airTop = BOTTLE_MOUTH_Y - 0.1;
+            const airSpan = Math.max(0.25, airTop - airBottom);
+
+            // Air molecules gently drift at rest, and BOUNCE rapidly when blown!
+            const airVibSpeed = 16 + (this.activeFreq / 650) * 32;
+            this.airParticles.forEach((p, idx) => {
+                const baseY = airBottom + p.userData.fracY * airSpan;
+                let bounceY = Math.sin(elapsed * 2 + idx) * 0.02;
+
+                if (this.blowEnergy > 0.01) {
+                    // Standing wave: strongest vertical oscillation near mouth, node near water
+                    const standingAmp = Math.sin(p.userData.fracY * Math.PI * 0.5);
+                    bounceY = Math.sin(elapsed * airVibSpeed + p.userData.fracY * 2.5) * standingAmp * this.blowEnergy * 0.22;
+                    p.material.color.setHex(0xf97316);
+                    p.material.opacity = 0.35 + this.blowEnergy * 0.65;
+                    const s = 1 + this.blowEnergy * 0.65;
+                    p.scale.set(s, s, s);
+                } else {
+                    p.material.color.setHex(0xe2e8f0);
+                    p.material.opacity = STATE.xrayMode ? 0.38 : 0.14;
+                    p.scale.set(0.8, 0.8, 0.8);
+                }
+
+                const y = Math.min(BOTTLE_MOUTH_Y, Math.max(airBottom, baseY + bounceY));
+                const maxR = Math.max(0.08, getBottleInnerRadius(y) - 0.08);
+                const r = p.userData.radFrac * maxR;
+                const spin = p.userData.angle + elapsed * (0.4 + this.blowEnergy * 3.5);
+                p.position.set(Math.cos(spin) * r, y, Math.sin(spin) * r);
+            });
+
+            if (this.blowEnergy > 0.005) {
+                this.blowEnergy = Math.max(0, this.blowEnergy - dt * 1.05);
+
+                // Pulsing orange air column aura
+                this.airAuraMat.opacity = this.blowEnergy * (0.22 + 0.12 * Math.sin(elapsed * airVibSpeed));
+
+                // Horizontal breath stream sweeping across bottle mouth
+                this.breathPuffs.forEach(puff => {
+                    const prog = (elapsed * 2.8 + puff.userData.offset) % 1;
+                    puff.position.x = -0.95 + prog * 1.9;
+                    puff.position.y = Math.sin(prog * Math.PI * 2) * 0.09;
+                    puff.position.z = Math.cos(prog * Math.PI * 3) * 0.06;
+                    const s = Math.sin(prog * Math.PI) * 1.25;
+                    puff.scale.set(s * 1.5, s * 0.7, s * 0.7);
+                    puff.material.opacity = Math.sin(prog * Math.PI) * this.blowEnergy * 0.75;
+                });
+
+                // Rising orange sound rings from the mouth
+                this.blowRings.forEach(ring => {
+                    const p = ((1 - this.blowEnergy) * 2.2 + ring.userData.phaseOffset) % 1;
+                    const scale = 0.8 + p * 2.2;
+                    ring.scale.set(scale, scale, 1);
+                    ring.position.y = BOTTLE_MOUTH_Y + 0.15 + p * 1.5;
+                    ring.material.opacity = (1 - p) * this.blowEnergy * 0.85;
+                });
+            } else {
+                this.airAuraMat.opacity = 0;
+                this.breathPuffs.forEach(p => p.material.opacity = 0);
+                this.blowRings.forEach(r => r.material.opacity = 0);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. THREE.JS SCENE, LIGHTING, & CAMERA ORBIT
+    // -------------------------------------------------------------------------
+    let scene, camera, renderer;
+    let singleBottle = null;
+    let multiBottles = [];
+    let singleGroup, multiGroup;
+
+    // Camera spherical orbit coordinates
+    const camOrbit = {
+        theta: 0.15,        // horizontal angle
+        phi: 1.32,          // vertical angle
+        radius: 8.2,
+        targetRadius: 8.2,
+        targetY: 2.2,
+        currentY: 2.2,
+        isDragging: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function initThreeScene() {
+        const container = document.getElementById('canvas-container');
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.028);
+
+        camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Warm classroom/studio 3-point lighting
+        const ambient = new THREE.AmbientLight(0xdbeafe, 0.72);
+        scene.add(ambient);
+
+        const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
+        keyLight.position.set(6, 12, 9);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.camera.left = -10;
+        keyLight.shadow.camera.right = 10;
+        keyLight.shadow.camera.top = 10;
+        keyLight.shadow.camera.bottom = -4;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.PointLight(0x38bdf8, 1.1, 25);
+        rimLight.position.set(-7, 6, -6);
+        scene.add(rimLight);
+
+        const warmFill = new THREE.PointLight(0xfb923c, 0.65, 22);
+        warmFill.position.set(7, 4, -5);
+        scene.add(warmFill);
+
+        // Wooden Science Desk Tabletop
+        const tableGeo = new THREE.BoxGeometry(22, 0.6, 10);
+        const tableMat = new THREE.MeshStandardMaterial({
+            map: createWoodTexture(),
+            roughness: 0.65,
+            metalness: 0.05
+        });
+        const table = new THREE.Mesh(tableGeo, tableMat);
+        table.position.y = -0.3;
+        table.receiveShadow = true;
+        scene.add(table);
+
+        // Subtle glowing lab backdrop grid
+        const grid = new THREE.GridHelper(30, 30, 0x1e3a8a, 0x1e293b);
+        grid.position.y = -0.59;
+        scene.add(grid);
+
+        // Build Single Bottle Group
+        singleGroup = new THREE.Group();
+        singleBottle = new InteractiveBottle(0, 0, STATE.singleFill, false);
+        singleGroup.add(singleBottle.group);
+        scene.add(singleGroup);
+
+        // Build 6-Bottle Band Group
+        multiGroup = new THREE.Group();
+        const spacing = 2.05;
+        const startX = -((STATE.multiFills.length - 1) * spacing) / 2;
+        STATE.multiFills.forEach((fill, idx) => {
+            const b = new InteractiveBottle(idx, startX + idx * spacing, fill, true);
+            multiBottles.push(b);
+            multiGroup.add(b.group);
+        });
+        multiGroup.visible = false;
+        scene.add(multiGroup);
+
+        setupPointerEvents(renderer.domElement);
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeWaveCanvas();
+        resizeExplainCanvases();
+        adjustCameraForMode();
+    }
+
+    function adjustCameraForMode() {
+        const aspect = window.innerWidth / window.innerHeight;
+        if (STATE.mode === 'single') {
+            camOrbit.targetRadius = aspect < 0.9 ? 10.5 : 8.2;
+            camOrbit.targetY = 2.2;
+        } else {
+            // Pull back further on narrow screens so all 6 bottles fit comfortably
+            camOrbit.targetRadius = aspect < 0.8 ? 19.5 : (aspect < 1.25 ? 16.0 : 13.5);
+            camOrbit.targetY = 2.1;
+        }
+    }
+
+    function setupPointerEvents(domEl) {
+        const onDown = (clientX, clientY) => {
+            camOrbit.isDragging = true;
+            camOrbit.downX = clientX;
+            camOrbit.downY = clientY;
+            camOrbit.lastX = clientX;
+            camOrbit.lastY = clientY;
+        };
+
+        const onMove = (clientX, clientY) => {
+            if (!camOrbit.isDragging) return;
+            const dx = clientX - camOrbit.lastX;
+            const dy = clientY - camOrbit.lastY;
+            camOrbit.lastX = clientX;
+            camOrbit.lastY = clientY;
+
+            camOrbit.theta -= dx * 0.007;
+            camOrbit.phi = Math.max(0.45, Math.min(1.52, camOrbit.phi - dy * 0.006));
+        };
+
+        const onUp = (clientX, clientY) => {
+            if (!camOrbit.isDragging) return;
+            camOrbit.isDragging = false;
+            const dist = Math.hypot(clientX - camOrbit.downX, clientY - camOrbit.downY);
+            if (dist < 8) {
+                handleCanvasTap(clientX, clientY);
+            }
+        };
+
+        // Mouse events
+        domEl.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', e => onUp(e.clientX, e.clientY));
+
+        // Wheel zoom
+        domEl.addEventListener('wheel', e => {
+            e.preventDefault();
+            camOrbit.targetRadius = Math.max(5.0, Math.min(24.0, camOrbit.targetRadius + e.deltaY * 0.008));
+        }, { passive: false });
+
+        // Touch events
+        domEl.addEventListener('touchstart', e => {
+            if (e.touches.length === 1) {
+                onDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        domEl.addEventListener('touchmove', e => {
+            if (e.touches.length === 1) {
+                onMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        domEl.addEventListener('touchend', e => {
+            if (e.changedTouches.length > 0) {
+                onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+            }
+        });
+    }
+
+    function handleCanvasTap(clientX, clientY) {
+        pointer.x = (clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const targets = STATE.mode === 'single'
+            ? [singleBottle.hitCollider]
+            : multiBottles.map(b => b.hitCollider);
+
+        const hits = raycaster.intersectObjects(targets, false);
+        if (hits.length > 0) {
+            const hitObj = hits[0];
+            const idx = hitObj.object.userData.bottleIndex;
+
+            if (STATE.mode === 'single') {
+                // Smart interaction: tap near the mouth -> Blow! Tap the body -> Hit!
+                if (hitObj.point.y > 3.7) {
+                    singleBottle.triggerBlow();
+                } else {
+                    singleBottle.triggerHit();
+                }
+            } else {
+                const bottle = multiBottles[idx];
+                if (STATE.multiTool === 'hit') bottle.triggerHit();
+                else bottle.triggerBlow();
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. LIVE OSCILLOSCOPE WAVE CANVAS & SCIENCE HUD
+    // -------------------------------------------------------------------------
+    let waveCanvas, waveCtx;
+
+    function resizeWaveCanvas() {
+        waveCanvas = document.getElementById('wave-canvas');
+        if (!waveCanvas) return;
+        const rect = waveCanvas.parentElement.getBoundingClientRect();
+        waveCanvas.width = rect.width * window.devicePixelRatio;
+        waveCanvas.height = rect.height * window.devicePixelRatio;
+        waveCtx = waveCanvas.getContext('2d');
+        waveCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+
+    function drawWaveVisualiser(dt) {
+        if (!waveCtx || !waveCanvas) return;
+        const w = waveCanvas.width / window.devicePixelRatio;
+        const h = waveCanvas.height / window.devicePixelRatio;
+
+        waveCtx.clearRect(0, 0, w, h);
+
+        // Centre baseline
+        waveCtx.strokeStyle = 'rgba(255,255,255,0.12)';
+        waveCtx.lineWidth = 1;
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, h / 2);
+        waveCtx.lineTo(w, h / 2);
+        waveCtx.stroke();
+
+        // Decay amplitude smoothly
+        STATE.waveAmp = Math.max(0.04, STATE.waveAmp * Math.pow(0.22, dt));
+        STATE.wavePhase += dt * (4 + (STATE.waveFreq / 100));
+
+        // Higher frequency = more cycles squeezed across the screen!
+        const cycles = 1.6 + ((STATE.waveFreq - 200) / 700) * 6.5;
+        const strokeCol = STATE.waveType === 'hit' ? '#22d3ee' : '#fb923c';
+
+        waveCtx.strokeStyle = strokeCol;
+        waveCtx.lineWidth = 3;
+        waveCtx.shadowColor = strokeCol;
+        waveCtx.shadowBlur = 8;
+        waveCtx.beginPath();
+
+        for (let x = 0; x <= w; x += 2) {
+            const t = x / w;
+            // Taper edges smoothly
+            const env = Math.sin(t * Math.PI);
+            const y = h / 2 + Math.sin(t * Math.PI * 2 * cycles - STATE.wavePhase) * (h * 0.38) * STATE.waveAmp * env;
+            if (x === 0) waveCtx.moveTo(x, y);
+            else waveCtx.lineTo(x, y);
+        }
+        waveCtx.stroke();
+        waveCtx.shadowBlur = 0;
+    }
+
+    function updateScienceHUD(fill, freq, type, bottleIdx) {
+        STATE.waveFreq = freq;
+        STATE.waveAmp = 1.0;
+        STATE.waveType = type;
+
+        const pct = Math.round(fill * 100);
+        const note = freqToNote(freq);
+
+        document.getElementById('wave-label').textContent = `${Math.round(freq)} Hz`;
+        document.getElementById('hud-note').textContent = note;
+        document.getElementById('hud-water').textContent = `${pct}%`;
+
+        // Pitch label
+        let pitchLabel = 'Medium';
+        if (freq > 620) pitchLabel = 'Very High!';
+        else if (freq > 470) pitchLabel = 'High';
+        else if (freq < 290) pitchLabel = 'Very Low!';
+        else if (freq < 380) pitchLabel = 'Low';
+        document.getElementById('hud-pitch-level').textContent = pitchLabel;
+
+        const badge = document.getElementById('hud-mode-badge');
+        const explainer = document.getElementById('hud-explainer');
+
+        if (type === 'hit') {
+            badge.textContent = '🥁 HIT';
+            badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/30 text-cyan-300 border border-cyan-400/40';
+            explainer.innerHTML = `
+                <div class="font-display font-bold text-sm text-cyan-300 mb-0.5">💧 Glass + Water Vibrate!</div>
+                <p class="text-[11px] sm:text-xs text-slate-200">
+                    ${pct > 50
+                        ? '<b>More water</b> makes the bottle heavier, so it vibrates <b>slower = LOWER pitch</b>!'
+                        : '<b>Less water</b> makes the bottle lighter, so it vibrates <b>faster = HIGHER pitch</b>!'}
+                </p>
+            `;
+        } else {
+            badge.textContent = '💨 BLOW';
+            badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/30 text-orange-300 border border-orange-400/40';
+            explainer.innerHTML = `
+                <div class="font-display font-bold text-sm text-orange-300 mb-0.5">💨 Air Column Vibrates!</div>
+                <p class="text-[11px] sm:text-xs text-slate-200">
+                    ${pct > 50
+                        ? '<b>More water</b> leaves a <b>shorter air space</b>, so air bounces <b>faster = HIGHER pitch</b>!'
+                        : '<b>Less water</b> leaves a <b>bigger air space</b>, so air bounces <b>slower = LOWER pitch</b>!'}
+                </p>
+            `;
+        }
+    }
+
+    function showToast(msg, duration = 2200) {
+        const banner = document.getElementById('toast-banner');
+        const text = document.getElementById('toast-text');
+        text.textContent = msg;
+        banner.style.opacity = '1';
+        clearTimeout(banner._timer);
+        banner._timer = setTimeout(() => {
+            banner.style.opacity = '0';
+        }, duration);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. UI WIRING & CLASSROOM DEMOS
+    // -------------------------------------------------------------------------
+    function stopAnyDemo() {
+        STATE.demoTimeouts.forEach(t => clearTimeout(t));
+        STATE.demoTimeouts = [];
+        STATE.isDemoPlaying = false;
+    }
+
+    function buildMultiSlidersUI() {
+        const container = document.getElementById('multi-sliders-row');
+        container.innerHTML = '';
+
+        STATE.multiFills.forEach((fill, idx) => {
+            const card = document.createElement('div');
+            card.className = 'bg-slate-900/70 rounded-xl p-2 border border-white/10 flex flex-col gap-1';
+
+            const pct = Math.round(fill * 100);
+            card.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <button class="play-mini-btn font-display font-bold text-xs px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" data-idx="${idx}">
+                        #${idx + 1} ▶
+                    </button>
+                    <span id="multi-pct-${idx}" class="text-[11px] font-bold text-sky-300">${pct}%</span>
+                </div>
+                <input type="range" min="0" max="85" value="${pct}" data-idx="${idx}" class="mini-slider w-full">
+            `;
+            container.appendChild(card);
+        });
+
+        // Attach slider & quick-play listeners
+        container.querySelectorAll('.mini-slider').forEach(slider => {
+            slider.addEventListener('input', e => {
+                const idx = parseInt(e.target.dataset.idx, 10);
+                const val = parseInt(e.target.value, 10) / 100;
+                STATE.multiFills[idx] = val;
+                document.getElementById(`multi-pct-${idx}`).textContent = `${Math.round(val * 100)}%`;
+                multiBottles[idx].setWaterLevel(val, true);
+            });
+        });
+
+        container.querySelectorAll('.play-mini-btn').forEach(btn => {
+            btn.addEventListener('click', e => {
+                const idx = parseInt(e.currentTarget.dataset.idx, 10);
+                if (STATE.multiTool === 'hit') multiBottles[idx].triggerHit();
+                else multiBottles[idx].triggerBlow();
+            });
+        });
+    }
+
+    function syncMultiSlidersFromState() {
+        STATE.multiFills.forEach((fill, idx) => {
+            const pct = Math.round(fill * 100);
+            const slider = document.querySelector(`.mini-slider[data-idx="${idx}"]`);
+            if (slider) slider.value = pct;
+            const label = document.getElementById(`multi-pct-${idx}`);
+            if (label) label.textContent = `${pct}%`;
+            multiBottles[idx].setWaterLevel(fill, true);
+        });
+    }
+
+    function setupUI() {
+        // Mode Switcher
+        const btnSingle = document.getElementById('btn-mode-single');
+        const btnMulti = document.getElementById('btn-mode-multi');
+        const btnExplain = document.getElementById('btn-mode-explain');
+        const ctrlSingle = document.getElementById('controls-single');
+        const ctrlMulti = document.getElementById('controls-multi');
+        const scienceHud = document.getElementById('science-hud');
+        const explainView = document.getElementById('explain-view');
+
+        const activeTabClass = 'font-display font-semibold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl bg-indigo-500 text-white shadow transition-all';
+        const inactiveTabClass = 'font-display font-semibold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-all';
+
+        btnSingle.addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.mode = 'single';
+            singleGroup.visible = true;
+            multiGroup.visible = false;
+            ctrlSingle.classList.remove('hidden');
+            ctrlMulti.classList.add('hidden');
+            scienceHud.classList.remove('hidden');
+            explainView.classList.add('hidden');
+            btnSingle.className = activeTabClass;
+            btnMulti.className = inactiveTabClass;
+            btnExplain.className = inactiveTabClass;
+            adjustCameraForMode();
+        });
+
+        btnMulti.addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.mode = 'multi';
+            singleGroup.visible = false;
+            multiGroup.visible = true;
+            ctrlSingle.classList.add('hidden');
+            ctrlMulti.classList.remove('hidden');
+            scienceHud.classList.remove('hidden');
+            explainView.classList.add('hidden');
+            btnMulti.className = activeTabClass;
+            btnSingle.className = inactiveTabClass;
+            btnExplain.className = inactiveTabClass;
+            adjustCameraForMode();
+        });
+
+        btnExplain.addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.mode = 'explain';
+            ctrlSingle.classList.add('hidden');
+            ctrlMulti.classList.add('hidden');
+            scienceHud.classList.add('hidden');
+            explainView.classList.remove('hidden');
+            btnExplain.className = activeTabClass;
+            btnSingle.className = inactiveTabClass;
+            btnMulti.className = inactiveTabClass;
+            EXPLAIN.hitEnergy = 0.6;
+            EXPLAIN.blowEnergy = 0.6;
+            updateExplainReadouts();
+            // Resize canvases on next frame after display becomes visible
+            requestAnimationFrame(() => resizeExplainCanvases());
+        });
+
+        // Wire up "Why? Zoom-In" controls
+        setupExplainUI();
+
+        // X-Ray View Toggle
+        const btnXray = document.getElementById('btn-xray');
+        btnXray.addEventListener('click', () => {
+            STATE.xrayMode = !STATE.xrayMode;
+            singleBottle.setXRay(STATE.xrayMode);
+            multiBottles.forEach(b => b.setXRay(STATE.xrayMode));
+            btnXray.classList.toggle('bg-cyan-500/40', STATE.xrayMode);
+            btnXray.classList.toggle('border', STATE.xrayMode);
+            btnXray.classList.toggle('border-cyan-400', STATE.xrayMode);
+            showToast(STATE.xrayMode ? '👁️ X-Ray Vision ON: See the Air & Water Clearly!' : '👁️ Normal Glass View');
+        });
+
+        // Reset Camera
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            camOrbit.theta = 0.15;
+            camOrbit.phi = 1.32;
+            adjustCameraForMode();
+        });
+
+        // Single Bottle Actions
+        document.getElementById('btn-single-hit').addEventListener('click', () => {
+            singleBottle.triggerHit();
+        });
+        document.getElementById('btn-single-blow').addEventListener('click', () => {
+            singleBottle.triggerBlow();
+        });
+
+        // Single Water Slider
+        const singleSlider = document.getElementById('single-water-slider');
+        const singlePct = document.getElementById('single-water-pct');
+        singleSlider.addEventListener('input', e => {
+            const val = parseInt(e.target.value, 10) / 100;
+            STATE.singleFill = val;
+            singlePct.textContent = `${Math.round(val * 100)}%`;
+            document.getElementById('hud-water').textContent = `${Math.round(val * 100)}%`;
+            singleBottle.setWaterLevel(val, true);
+        });
+
+        // Preset Fill Buttons
+        document.querySelectorAll('.preset-fill').forEach(btn => {
+            btn.addEventListener('click', e => {
+                const fill = parseFloat(e.currentTarget.dataset.fill);
+                STATE.singleFill = fill;
+                singleSlider.value = Math.round(fill * 100);
+                singlePct.textContent = `${Math.round(fill * 100)}%`;
+                document.getElementById('hud-water').textContent = `${Math.round(fill * 100)}%`;
+                singleBottle.setWaterLevel(fill, true);
+            });
+        });
+
+        // Multi-Bottle Tool Switch (Hit vs Blow)
+        const btnToolHit = document.getElementById('btn-multi-tool-hit');
+        const btnToolBlow = document.getElementById('btn-multi-tool-blow');
+
+        const setMultiTool = (tool) => {
+            STATE.multiTool = tool;
+            if (tool === 'hit') {
+                btnToolHit.className = 'font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl bg-cyan-500 text-white shadow transition flex items-center gap-1.5';
+                btnToolBlow.className = 'font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl text-slate-300 hover:text-white transition flex items-center gap-1.5';
+            } else {
+                btnToolBlow.className = 'font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl bg-orange-500 text-white shadow transition flex items-center gap-1.5';
+                btnToolHit.className = 'font-display font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl text-slate-300 hover:text-white transition flex items-center gap-1.5';
+            }
+        };
+        btnToolHit.addEventListener('click', () => setMultiTool('hit'));
+        btnToolBlow.addEventListener('click', () => setMultiTool('blow'));
+
+        // Classroom Demo: Staircase Water Levels
+        document.getElementById('btn-demo-stairs').addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.multiFills = [0.05, 0.20, 0.36, 0.52, 0.68, 0.82];
+            syncMultiSlidersFromState();
+            showToast('📶 Staircase Ready! From Empty (#1) to Full (#6)');
+        });
+
+        // Classroom Demo: Compare Hit vs Blow (THE BIG REVEAL!)
+        document.getElementById('btn-demo-compare').addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.isDemoPlaying = true;
+            STATE.multiFills = [0.05, 0.20, 0.36, 0.52, 0.68, 0.82];
+            syncMultiSlidersFromState();
+
+            showToast('🥁 First: HITTING #1 to #6 (Pitch goes DOWN!)', 2600);
+            setMultiTool('hit');
+
+            for (let i = 0; i < 6; i++) {
+                STATE.demoTimeouts.push(setTimeout(() => {
+                    multiBottles[i].triggerHit();
+                }, 400 + i * 420));
+            }
+
+            STATE.demoTimeouts.push(setTimeout(() => {
+                showToast('💨 Now: BLOWING #1 to #6 (Pitch goes UP!)', 2800);
+                setMultiTool('blow');
+            }, 3200));
+
+            for (let i = 0; i < 6; i++) {
+                STATE.demoTimeouts.push(setTimeout(() => {
+                    multiBottles[i].triggerBlow();
+                }, 3700 + i * 480));
+            }
+
+            STATE.demoTimeouts.push(setTimeout(() => {
+                STATE.isDemoPlaying = false;
+            }, 6800));
+        });
+
+        // Classroom Demo: Play "Twinkle Twinkle Little Star"
+        document.getElementById('btn-demo-song').addEventListener('click', () => {
+            stopAnyDemo();
+            STATE.isDemoPlaying = true;
+            // Tune bottles to C, D, E, F, G, A-ish relative steps for current tool
+            if (STATE.multiTool === 'hit') {
+                // Higher water = lower pitch, so bottle 0 is lowest note (most water) -> bottle 5 highest
+                STATE.multiFills = [0.80, 0.65, 0.50, 0.41, 0.26, 0.14];
+            } else {
+                // Blowing: higher water = higher pitch, so bottle 0 is lowest note (least water) -> bottle 5 highest
+                STATE.multiFills = [0.10, 0.26, 0.42, 0.50, 0.65, 0.76];
+            }
+            syncMultiSlidersFromState();
+            showToast(`🎶 Playing Twinkle Twinkle (${STATE.multiTool === 'hit' ? 'Hitting' : 'Blowing'})!`, 3000);
+
+            // Melody indices: C C G G A A G - F F E E D D C
+            const notes = [
+                { b: 0, t: 0 }, { b: 0, t: 420 },
+                { b: 4, t: 840 }, { b: 4, t: 1260 },
+                { b: 5, t: 1680 }, { b: 5, t: 2100 },
+                { b: 4, t: 2520 },
+                { b: 3, t: 3300 }, { b: 3, t: 3720 },
+                { b: 2, t: 4140 }, { b: 2, t: 4560 },
+                { b: 1, t: 4980 }, { b: 1, t: 5400 },
+                { b: 0, t: 5820 }
+            ];
+
+            notes.forEach(n => {
+                STATE.demoTimeouts.push(setTimeout(() => {
+                    if (STATE.multiTool === 'hit') multiBottles[n.b].triggerHit();
+                    else multiBottles[n.b].triggerBlow();
+                }, 300 + n.t));
+            });
+        });
+
+        // Keyboard shortcuts (1-6 play bottles, H/B hits/blows in single mode)
+        window.addEventListener('keydown', e => {
+            if (STATE.mode === 'multi' && e.key >= '1' && e.key <= '6') {
+                const idx = parseInt(e.key, 10) - 1;
+                if (STATE.multiTool === 'hit') multiBottles[idx].triggerHit();
+                else multiBottles[idx].triggerBlow();
+            } else if (STATE.mode === 'single') {
+                if (e.key.toLowerCase() === 'h') singleBottle.triggerHit();
+                if (e.key.toLowerCase() === 'b') singleBottle.triggerBlow();
+            }
+        });
+
+        buildMultiSlidersUI();
+    }
+
+    // -------------------------------------------------------------------------
+    // 8B. "WHY? ZOOM-IN" MICROSCOPE VISUALISER & INTERACTIONS
+    // -------------------------------------------------------------------------
+    let zoomHitCanvas, zoomHitCtx, zoomBlowCanvas, zoomBlowCtx;
+
+    function resizeExplainCanvases() {
+        zoomHitCanvas = document.getElementById('zoom-hit-canvas');
+        zoomBlowCanvas = document.getElementById('zoom-blow-canvas');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (zoomHitCanvas && zoomHitCanvas.parentElement.clientWidth > 0) {
+            const rect = zoomHitCanvas.parentElement.getBoundingClientRect();
+            zoomHitCanvas.width = rect.width * dpr;
+            zoomHitCanvas.height = rect.height * dpr;
+            zoomHitCtx = zoomHitCanvas.getContext('2d');
+            zoomHitCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        if (zoomBlowCanvas && zoomBlowCanvas.parentElement.clientWidth > 0) {
+            const rect = zoomBlowCanvas.parentElement.getBoundingClientRect();
+            zoomBlowCanvas.width = rect.width * dpr;
+            zoomBlowCanvas.height = rect.height * dpr;
+            zoomBlowCtx = zoomBlowCanvas.getContext('2d');
+            zoomBlowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+    }
+
+    function updateExplainReadouts() {
+        const fill = EXPLAIN.fill;
+        const pct = Math.round(fill * 100);
+        const hitFreq = calculatePitch(fill, 'hit');
+        const blowFreq = calculatePitch(fill, 'blow');
+
+        document.getElementById('explain-water-pct').textContent = `${pct}%`;
+        document.getElementById('explain-hit-readout').textContent = `${Math.round(hitFreq)} Hz (${freqToNote(hitFreq)})`;
+        document.getElementById('explain-blow-readout').textContent = `${Math.round(blowFreq)} Hz (${freqToNote(blowFreq)})`;
+
+        // Hit meters: more water = heavier mass = slower vibration = lower pitch
+        const massPct = Math.round(15 + fill * 85);
+        const hitSpeedPct = Math.round(((hitFreq - 340) / (880 - 340)) * 100);
+        document.getElementById('explain-hit-mass-bar').style.width = `${Math.min(100, Math.max(10, massPct))}%`;
+        document.getElementById('explain-hit-speed-bar').style.width = `${Math.min(100, Math.max(10, hitSpeedPct))}%`;
+
+        document.getElementById('explain-hit-mass').textContent =
+            pct < 30 ? '🪶 Very Light (Easy to Shake!)' : (pct > 60 ? '🏋️ Very Heavy (Hard to Shake!)' : '⚖️ Medium Weight');
+        document.getElementById('explain-hit-speed').textContent =
+            pct < 30 ? '⚡ Fast Shake → HIGH Pitch' : (pct > 60 ? '🐢 Slow Shake → LOW Pitch' : '〰️ Medium Pitch');
+
+        // Blow meters: more water = shorter air space = faster bounce = higher pitch
+        const airSpacePct = Math.round((1 - fill) * 100);
+        const blowSpeedPct = Math.round(((blowFreq - 210) / (650 - 210)) * 100);
+        document.getElementById('explain-blow-space-bar').style.width = `${Math.min(100, Math.max(12, airSpacePct))}%`;
+        document.getElementById('explain-blow-speed-bar').style.width = `${Math.min(100, Math.max(10, blowSpeedPct))}%`;
+
+        document.getElementById('explain-blow-space').textContent =
+            pct < 30 ? '📏 Huge Air Tunnel' : (pct > 60 ? '🤏 Tiny Air Space' : '📏 Medium Air Tunnel');
+        document.getElementById('explain-blow-speed').textContent =
+            pct < 30 ? '🐢 Slow Bounce → LOW Pitch' : (pct > 60 ? '⚡ Fast Bounce → HIGH Pitch' : '〰️ Medium Pitch');
+    }
+
+    function setupExplainUI() {
+        const slider = document.getElementById('explain-water-slider');
+        slider.addEventListener('input', e => {
+            EXPLAIN.fill = parseInt(e.target.value, 10) / 100;
+            EXPLAIN.hitEnergy = Math.max(EXPLAIN.hitEnergy, 0.55);
+            EXPLAIN.blowEnergy = Math.max(EXPLAIN.blowEnergy, 0.55);
+            updateExplainReadouts();
+        });
+
+        document.querySelectorAll('.explain-preset').forEach(btn => {
+            btn.addEventListener('click', e => {
+                const fill = parseFloat(e.currentTarget.dataset.fill);
+                EXPLAIN.fill = fill;
+                slider.value = Math.round(fill * 100);
+                EXPLAIN.hitEnergy = 0.8;
+                EXPLAIN.blowEnergy = 0.8;
+                updateExplainReadouts();
+            });
+        });
+
+        document.getElementById('btn-explain-hit').addEventListener('click', () => {
+            const freq = calculatePitch(EXPLAIN.fill, 'hit');
+            EXPLAIN.hitEnergy = 1.0;
+            playBottleSound(freq, 'hit');
+        });
+
+        document.getElementById('btn-explain-blow').addEventListener('click', () => {
+            const freq = calculatePitch(EXPLAIN.fill, 'blow');
+            EXPLAIN.blowEnergy = 1.0;
+            playBottleSound(freq, 'blow');
+        });
+
+        document.getElementById('btn-explain-compare').addEventListener('click', () => {
+            stopAnyDemo();
+            const hitFreq = calculatePitch(EXPLAIN.fill, 'hit');
+            const blowFreq = calculatePitch(EXPLAIN.fill, 'blow');
+            EXPLAIN.hitEnergy = 1.0;
+            playBottleSound(hitFreq, 'hit');
+            showToast(`🥁 HIT: ${Math.round(hitFreq)} Hz (${freqToNote(hitFreq)})`, 1100);
+
+            STATE.demoTimeouts.push(setTimeout(() => {
+                EXPLAIN.blowEnergy = 1.0;
+                playBottleSound(blowFreq, 'blow');
+                showToast(`💨 BLOW: ${Math.round(blowFreq)} Hz (${freqToNote(blowFreq)})`, 1400);
+            }, 1150));
+        });
+
+        const slowBtn = document.getElementById('btn-explain-slowmo');
+        slowBtn.addEventListener('click', () => {
+            EXPLAIN.slowMo = !EXPLAIN.slowMo;
+            slowBtn.textContent = EXPLAIN.slowMo ? '🐢 Slow-Mo: ON' : '🐢 Slow-Mo: OFF';
+            slowBtn.classList.toggle('bg-amber-500/30', EXPLAIN.slowMo);
+            slowBtn.classList.toggle('border-amber-400', EXPLAIN.slowMo);
+            slowBtn.classList.toggle('text-amber-200', EXPLAIN.slowMo);
+        });
+    }
+
+    /**
+     * Draws both side-by-side magnified microscope animations for the Explain tab
+     */
+    function drawExplainCanvases(dt) {
+        const timeScale = EXPLAIN.slowMo ? 0.25 : 1.0;
+        const fill = EXPLAIN.fill;
+        const hitFreq = calculatePitch(fill, 'hit');
+        const blowFreq = calculatePitch(fill, 'blow');
+
+        // Gently keep a baseline idle vibration so kids can always see the speed difference
+        EXPLAIN.hitEnergy = Math.max(0.45, EXPLAIN.hitEnergy - dt * 0.45);
+        EXPLAIN.blowEnergy = Math.max(0.45, EXPLAIN.blowEnergy - dt * 0.45);
+
+        // Visual angular speeds directly proportional to acoustic frequency!
+        EXPLAIN.hitPhase += dt * timeScale * (hitFreq / 38);
+        EXPLAIN.blowPhase += dt * timeScale * (blowFreq / 38);
+
+        // --- 1. DRAW HIT MICROSCOPE CANVAS (GLASS + WATER SHAKING) ---
+        if (zoomHitCtx && zoomHitCanvas) {
+            const w = zoomHitCanvas.width / Math.min(window.devicePixelRatio || 1, 2);
+            const h = zoomHitCanvas.height / Math.min(window.devicePixelRatio || 1, 2);
+            const ctx = zoomHitCtx;
+            ctx.clearRect(0, 0, w, h);
+
+            // Subtle microscope grid
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+            ctx.lineWidth = 1;
+            for (let x = 20; x < w; x += 28) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 20; y < h; y += 28) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            const cx = w * 0.48;
+            const bBottom = h - 18;
+            const bTop = 44;
+            const bHeight = bBottom - bTop;
+            const bWidth = Math.min(130, w * 0.34);
+            const waterH = fill * (bHeight * 0.78);
+            const waterTopY = bBottom - waterH;
+
+            const shake = Math.sin(EXPLAIN.hitPhase) * (6 + EXPLAIN.hitEnergy * 8);
+
+            // Expanding cyan sound waves from the glass walls
+            for (let i = 0; i < 3; i++) {
+                const waveP = ((EXPLAIN.hitPhase * 0.14) + i * 0.33) % 1;
+                const rad = bWidth * 0.55 + waveP * 85;
+                ctx.strokeStyle = `rgba(34, 211, 238, ${(1 - waveP) * EXPLAIN.hitEnergy * 0.65})`;
+                ctx.lineWidth = 3;
+                // Left arc
+                ctx.beginPath();
+                ctx.arc(cx - bWidth * 0.35, bBottom - bHeight * 0.38, rad * 0.55, Math.PI * 0.7, Math.PI * 1.3);
+                ctx.stroke();
+                // Right arc
+                ctx.beginPath();
+                ctx.arc(cx + bWidth * 0.35, bBottom - bHeight * 0.38, rad * 0.55, -Math.PI * 0.3, Math.PI * 0.3);
+                ctx.stroke();
+            }
+
+            // Draw water mass inside bottle flexing with glass
+            const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, bBottom);
+            waterGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+            waterGrad.addColorStop(1, 'rgba(2, 132, 199, 0.92)');
+            ctx.fillStyle = waterGrad;
+            ctx.beginPath();
+            ctx.moveTo(cx - bWidth / 2 + shake * 0.5, bBottom);
+            ctx.quadraticCurveTo(cx - bWidth / 2 + shake * 1.1, (waterTopY + bBottom) / 2, cx - bWidth / 2 + shake * 0.7, waterTopY);
+            ctx.quadraticCurveTo(cx, waterTopY + Math.sin(EXPLAIN.hitPhase * 1.5) * 4, cx + bWidth / 2 - shake * 0.7, waterTopY);
+            ctx.quadraticCurveTo(cx + bWidth / 2 - shake * 1.1, (waterTopY + bBottom) / 2, cx + bWidth / 2 - shake * 0.5, bBottom);
+            ctx.closePath();
+            ctx.fill();
+
+            // Heavy water molecules vibrating side-to-side
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+            const rows = Math.max(1, Math.floor(waterH / 22));
+            for (let r = 0; r < rows; r++) {
+                const py = bBottom - 12 - r * 20;
+                for (let c = -2; c <= 2; c++) {
+                    const px = cx + c * (bWidth * 0.17) + shake * 0.75;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Glass bottle walls bending/vibrating!
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = 4.5;
+            ctx.shadowColor = '#06b6d4';
+            ctx.shadowBlur = 10 * EXPLAIN.hitEnergy;
+            ctx.beginPath();
+            // Left wall
+            ctx.moveTo(cx - bWidth * 0.22, bTop);
+            ctx.lineTo(cx - bWidth * 0.22, bTop + 26);
+            ctx.quadraticCurveTo(cx - bWidth / 2 + shake * 1.2, bTop + bHeight * 0.55, cx - bWidth / 2 + shake * 0.4, bBottom);
+            // Bottom
+            ctx.lineTo(cx + bWidth / 2 - shake * 0.4, bBottom);
+            // Right wall
+            ctx.quadraticCurveTo(cx + bWidth / 2 - shake * 1.2, bTop + bHeight * 0.55, cx + bWidth * 0.22, bTop + 26);
+            ctx.lineTo(cx + bWidth * 0.22, bTop);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Mallet tapping the side
+            const malletX = cx + bWidth * 0.5 + 16 + Math.abs(Math.sin(EXPLAIN.hitPhase * 0.5)) * 12;
+            const malletY = bBottom - bHeight * 0.35;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(malletX + 42, malletY - 12);
+            ctx.lineTo(malletX, malletY);
+            ctx.stroke();
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            ctx.arc(malletX, malletY, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Callout label inside canvas
+            ctx.fillStyle = '#a5f3fc';
+            ctx.font = 'bold 12px Fredoka, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('← Walls + Water', cx + bWidth * 0.55 + 8, malletY + 26);
+            ctx.fillText('   shake together!', cx + bWidth * 0.55 + 8, malletY + 41);
+        }
+
+        // --- 2. DRAW BLOW MICROSCOPE CANVAS (AIR COLUMN SPRING BOUNCING) ---
+        if (zoomBlowCtx && zoomBlowCanvas) {
+            const w = zoomBlowCanvas.width / Math.min(window.devicePixelRatio || 1, 2);
+            const h = zoomBlowCanvas.height / Math.min(window.devicePixelRatio || 1, 2);
+            const ctx = zoomBlowCtx;
+            ctx.clearRect(0, 0, w, h);
+
+            // Subtle microscope grid
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.08)';
+            ctx.lineWidth = 1;
+            for (let x = 20; x < w; x += 28) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 20; y < h; y += 28) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            const cx = w * 0.48;
+            const bBottom = h - 18;
+            const bTop = 44;
+            const bHeight = bBottom - bTop;
+            const bWidth = Math.min(130, w * 0.34);
+            const waterH = fill * (bHeight * 0.78);
+            const waterTopY = bBottom - waterH;
+            const airHeight = waterTopY - bTop;
+
+            // Still water acting as a solid "floor"
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.52)';
+            ctx.fillRect(cx - bWidth / 2, waterTopY, bWidth, waterH);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx - bWidth / 2, waterTopY);
+            ctx.lineTo(cx + bWidth / 2, waterTopY);
+            ctx.stroke();
+
+            // Glowing orange air column background pulse
+            const pulse = 0.14 + 0.12 * Math.sin(EXPLAIN.blowPhase);
+            ctx.fillStyle = `rgba(249, 115, 22, ${pulse * EXPLAIN.blowEnergy})`;
+            ctx.fillRect(cx - bWidth / 2 + 4, bTop + 26, bWidth - 8, Math.max(8, airHeight - 26));
+
+            // Coiled "Air Spring" visualisation down the centre!
+            const springOsc = Math.sin(EXPLAIN.blowPhase) * (8 + EXPLAIN.blowEnergy * 8);
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const coils = 8;
+            for (let i = 0; i <= coils; i++) {
+                const t = i / coils;
+                // Anchor bottom at water floor, oscillate top near mouth
+                const y = waterTopY - t * Math.max(24, airHeight - 10) + t * springOsc;
+                const x = cx + (i === 0 || i === coils ? 0 : (i % 2 === 0 ? -16 : 16));
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Bouncing glowing air molecules inside the air space
+            const molCount = 24;
+            for (let i = 0; i < molCount; i++) {
+                const frac = (i + 0.5) / molCount;
+                const baseY = waterTopY - 8 - frac * Math.max(16, airHeight - 16);
+                const bounce = Math.sin(EXPLAIN.blowPhase + frac * 1.4) * frac * (7 + EXPLAIN.blowEnergy * 10);
+                const y = Math.min(waterTopY - 5, Math.max(bTop + 6, baseY + bounce));
+                const spread = y < bTop + 28 ? bWidth * 0.14 : bWidth * 0.38;
+                const x = cx + Math.sin(i * 2.4 + EXPLAIN.blowPhase * 0.2) * spread;
+
+                ctx.fillStyle = '#fdba74';
+                ctx.shadowColor = '#f97316';
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+
+            // Static bottle glass outline (glass barely moves when blowing!)
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - bWidth * 0.22, bTop);
+            ctx.lineTo(cx - bWidth * 0.22, bTop + 26);
+            ctx.lineTo(cx - bWidth / 2, bTop + 42);
+            ctx.lineTo(cx - bWidth / 2, bBottom);
+            ctx.lineTo(cx + bWidth / 2, bBottom);
+            ctx.lineTo(cx + bWidth / 2, bTop + 42);
+            ctx.lineTo(cx + bWidth * 0.22, bTop + 26);
+            ctx.lineTo(cx + bWidth * 0.22, bTop);
+            ctx.stroke();
+
+            // Blowing wind arrow sweeping across top mouth
+            ctx.strokeStyle = '#fed7aa';
+            ctx.lineWidth = 3;
+            const windShift = (EXPLAIN.blowPhase * 6) % 28;
+            for (let j = 0; j < 2; j++) {
+                const wy = bTop - 10 - j * 8;
+                ctx.beginPath();
+                ctx.moveTo(cx - 55 + windShift * 0.5, wy);
+                ctx.lineTo(cx + 35 + windShift * 0.5, wy);
+                ctx.stroke();
+            }
+
+            // Dynamic Air Column Length Ruler on the right side!
+            const rx = cx + bWidth * 0.5 + 18;
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(rx, bTop);
+            ctx.lineTo(rx, waterTopY);
+            ctx.moveTo(rx - 6, bTop); ctx.lineTo(rx + 6, bTop);
+            ctx.moveTo(rx - 6, waterTopY); ctx.lineTo(rx + 6, waterTopY);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fed7aa';
+            ctx.font = 'bold 12px Fredoka, sans-serif';
+            ctx.textAlign = 'left';
+            const midAirY = bTop + airHeight / 2;
+            ctx.fillText('Air Space', rx + 8, midAirY - 4);
+            ctx.fillText(fill > 0.6 ? '(SHORT!)' : (fill < 0.3 ? '(LONG!)' : '(Medium)'), rx + 8, midAirY + 12);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. MAIN ANIMATION LOOP
+    // -------------------------------------------------------------------------
+    let clock = null;
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const elapsed = clock.getElapsedTime();
+
+        // Smooth camera interpolation
+        camOrbit.radius += (camOrbit.targetRadius - camOrbit.radius) * Math.min(1, dt * 6);
+        camOrbit.currentY += (camOrbit.targetY - camOrbit.currentY) * Math.min(1, dt * 6);
+
+        camera.position.x = camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta);
+        camera.position.y = camOrbit.currentY + camOrbit.radius * Math.cos(camOrbit.phi);
+        camera.position.z = camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta);
+        camera.lookAt(0, camOrbit.currentY, 0);
+
+        // Update active bottles
+        if (STATE.mode === 'single' && singleBottle) {
+            singleBottle.update(dt, elapsed);
+        } else if (STATE.mode === 'multi') {
+            multiBottles.forEach(b => b.update(dt, elapsed));
+        } else if (STATE.mode === 'explain') {
+            drawExplainCanvases(dt);
+        }
+
+        // Update live sound wave oscilloscope
+        drawWaveVisualiser(dt);
+
+        renderer.render(scene, camera);
+    }
+
+    // Start everything cleanly after window load
+    window.onload = function() {
+        clock = new THREE.Clock();
+        initThreeScene();
+        setupUI();
+        resizeWaveCanvas();
+        adjustCameraForMode();
+        animate();
+    };
+    </script>
+</body>
+</html>
