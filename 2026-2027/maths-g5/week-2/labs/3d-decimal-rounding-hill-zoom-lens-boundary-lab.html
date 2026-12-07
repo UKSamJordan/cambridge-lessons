@@ -1,0 +1,3862 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Decimal Rounding Hill, Zoom Lens &amp; Boundary Lab — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #ecfeff 0%, #f8fafc 46%, #eef2ff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 22%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].lab-slider.hill-slider {
+      background: linear-gradient(90deg, #0ea5e9 0%, #f59e0b 50%, #10b981 100%);
+    }
+    input[type="range"].lab-slider.zoom-slider {
+      background: linear-gradient(90deg, #0284c7 0%, #f59e0b 50%, #059669 100%);
+    }
+    input[type="range"].lab-slider.bounds-slider {
+      background: linear-gradient(90deg, #f43f5e 0%, #10b981 26%, #34d399 74%, #f43f5e 100%);
+    }
+    input[type="range"].lab-slider.stadium-slider {
+      background: linear-gradient(90deg, #06b6d4 0%, #8b5cf6 50%, #10b981 100%);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.zoom-slider::-webkit-slider-thumb { border-color: #0284c7; }
+    input[type="range"].lab-slider.bounds-slider::-webkit-slider-thumb { border-color: #059669; }
+    input[type="range"].lab-slider.stadium-slider::-webkit-slider-thumb { border-color: #7c3aed; }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 4px solid #d97706;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider.zoom-slider::-moz-range-thumb { border-color: #0284c7; }
+    input[type="range"].lab-slider.bounds-slider::-moz-range-thumb { border-color: #059669; }
+    input[type="range"].lab-slider.stadium-slider::-moz-range-thumb { border-color: #7c3aed; }
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-gold {
+      animation: goldPulse 2.1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-amber-400/50 shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-amber-700 text-sm">1.2</span>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Decimal Rounding Hill, Zoom Lens &amp; Boundary Lab
+          </h1>
+          <p class="text-xs text-amber-300 font-medium">
+            Cambridge Stage 6 Maths (1.2 Rounding Decimal Numbers · 6Np.04) · Week 2 Interactive 3D Lab
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Reference Drawer & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnWhole" type="button" onclick="setMode('whole')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow">
+            1. Whole Mountain
+          </button>
+          <button id="modeBtnTenth" type="button" onclick="setMode('tenth')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            2. Tenth Zoom
+          </button>
+          <button id="modeBtnBounds" type="button" onclick="setMode('bounds')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            3. Boundary Fence
+          </button>
+          <button id="modeBtnShowdown" type="button" onclick="setMode('showdown')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            4. Twin Showdown
+          </button>
+          <button id="modeBtnChallenge" type="button" onclick="setMode('challenge')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            5. Mastery (6)
+          </button>
+        </div>
+
+        <button id="refDrawerBtn" type="button" onclick="toggleRefDrawer()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 flex items-center gap-1" aria-expanded="false">
+          <span>📘</span>
+          <span>Reference</span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Quick Reference Drawer (Strictly hidden during Mastery Challenge!) -->
+    <div id="refDrawerPanel" class="hidden bg-slate-900/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-800/90 border border-sky-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-sky-300 text-sm">1. Nearest Whole Number</div>
+          <p class="text-slate-200 leading-relaxed">
+            Look <strong>ONLY at the tenths digit</strong> (first digit after the decimal point). <strong>0–4 rolls left</strong> (down); <strong>5–9 rolls right</strong> (up). Never double-round: <strong>4.48 ➔ 4</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-amber-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-amber-300 text-sm">2. Nearest Tenth &amp; .95–.99 Rollover</div>
+          <p class="text-slate-200 leading-relaxed">
+            Look at the <strong>hundredths digit</strong> (0–4 down, 5–9 up). On rollovers like <strong>7.96 ➔ 8.0</strong>, 9 tenths + 1 tenth = 10 tenths (+1 One) — always keep the <strong>.0</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-emerald-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-emerald-300 text-sm">3. Min &amp; Max 2 d.p. Boundaries</div>
+          <p class="text-slate-200 leading-relaxed">
+            For nearest whole <strong>7</strong>: valid 2 d.p. zone is <strong>6.50 to 7.49</strong>. For nearest tenth <strong>6.4</strong>: valid 2 d.p. zone is <strong>6.35 to 6.44</strong> (6.45 tips up to 6.5!).
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-violet-400/35 p-3 space-y-1">
+          <div class="font-display font-bold text-violet-300 text-sm">4. Whole vs Tenth Precision</div>
+          <p class="text-slate-200 leading-relaxed">
+            The same 2 d.p. number rounds differently depending on target precision! <strong>12.48 s</strong> rounds to <strong>12 s</strong> (nearest whole) AND <strong>12.5 s</strong> (nearest tenth) — both are right!
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[490px] sm:min-h-[560px]">
+          <canvas id="labCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-20">
+            <div class="text-4xl mb-3">⛰️</div>
+            <h2 class="text-xl font-bold mb-2 text-amber-300">3D Rounding Stage Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still explore Whole-Number Rounding, Tenth Zoom Rollovers, Min/Max Boundaries, Precision Showdowns, and the 6-Question Mastery Challenge using the controls!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-amber-400/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-sky-500/25 text-sky-200 border border-sky-400/40">
+                  3D Whole-Number Rounding Mountain
+                </span>
+                <span id="hudObjPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 mono-num">
+                  6Np.04
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                4.48 ➔ 4 (Nearest Whole)
+              </div>
+            </div>
+
+            <div id="hudSpecialBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/60 text-xs font-bold text-amber-200 shadow-lg">
+              ★ Rounding Lab Active!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT CHALLENGE SPOILER-FREE STATUS BAR -->
+          <div id="hudChallengeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudChallRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Question 1 / 6
+              </span>
+              <span id="hudChallScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudChallTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudChallShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60">
+              3D
+            </button>
+            <button id="camBtnSide" type="button" onclick="setCameraView('side')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Side
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 hover:text-cyan-200 border border-cyan-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: STAGE METRICS (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Release the marble past the Golden Summit Flag!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-amber-400/40 text-xs font-bold text-amber-300 mono-num">
+                Summit: 4.50
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Card Stage Readout -->
+            <div class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-2 py-1">
+                <div id="subLbl1" class="text-[10px] font-bold uppercase text-amber-300">2 d.p. Marble</div>
+                <div id="subVal1" class="text-sm sm:text-base font-extrabold text-white">4.48</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLbl2" class="text-[10px] font-bold uppercase text-emerald-300">Deciding Digit</div>
+                <div id="subVal2" class="text-sm sm:text-base font-extrabold text-white">Tenths: 4</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLbl3" class="text-[10px] font-bold uppercase text-cyan-300">Rounded Whole</div>
+                <div id="subVal3" class="text-sm sm:text-base font-extrabold text-cyan-200">4</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span id="legDot1" class="w-3.5 h-3.5 rounded bg-sky-500 inline-block shadow-sm"></span> <span id="legTxt1">Left Slope (0–4 Down)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot2" class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legTxt2">Golden Summit Flag (.50)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot3" class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legTxt3">Right Slope (5–9 Up)</span></div>
+          <div class="flex items-center gap-1.5"><span id="legDot4" class="w-3.5 h-3.5 rounded bg-yellow-300 inline-block shadow-sm"></span> <span id="legTxt4">Tenths Scanner Beam</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANELS -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: 3D WHOLE-NUMBER ROUNDING MOUNTAIN ================= -->
+        <section id="panelWhole" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Whole-Number Rounding Mountain</h2>
+              <p class="text-xs text-slate-500">Place any 2 d.p. marble on the ridge, scan its tenths digit, and release it!</p>
+            </div>
+            <span id="wholeResultPill" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 border border-sky-300 font-display font-bold text-sm mono-num">
+              4.48 ➔ 4
+            </span>
+          </div>
+
+          <!-- Quick Presets + Base Stepper -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">1. Quick 2 d.p. Presets</span>
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-slate-500">Base:</span>
+                <button type="button" onclick="nudgeWholeBase(-1)" class="tactile-btn w-6 h-6 rounded-lg bg-slate-100 hover:bg-sky-100 border border-slate-300 text-xs font-bold text-slate-800" aria-label="Decrease base whole number">−</button>
+                <span id="wholeBaseBadge" class="text-xs font-display font-bold text-slate-800 px-1.5 mono-num">4–5</span>
+                <button type="button" onclick="nudgeWholeBase(1)" class="tactile-btn w-6 h-6 rounded-lg bg-slate-100 hover:bg-sky-100 border border-slate-300 text-xs font-bold text-slate-800" aria-label="Increase base whole number">+</button>
+              </div>
+            </div>
+            <div id="wholePresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Slider & Marble Release -->
+          <div class="rounded-2xl bg-sky-50/85 border border-sky-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="wholeSlider" id="wholeSliderLbl" class="text-xs font-extrabold uppercase tracking-wider text-sky-900">
+                  Slide Marble (4.00 to 4.99)
+                </label>
+                <span id="wholeMarbleBadge" class="text-base font-display font-bold text-indigo-700 mono-num">4.48</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeWholeOffset(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-sky-100 border-2 border-sky-300 font-display font-bold text-base text-slate-800" aria-label="Decrease hundredth">−</button>
+                <input id="wholeSlider" type="range" min="0" max="99" value="48" oninput="onWholeSlide(this.value)" class="w-full lab-slider hill-slider" />
+                <button type="button" onclick="nudgeWholeOffset(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-sky-100 border-2 border-sky-300 font-display font-bold text-base text-slate-800" aria-label="Increase hundredth">+</button>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 mono-num">
+                <span id="wholeMinTick">4.00</span>
+                <span id="wholeMidTick" class="text-amber-700 font-extrabold">🚩 Summit: 4.50</span>
+                <span id="wholeMaxTick">5.00</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="releaseWholeMarble()" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                ▶ Release Marble!
+              </button>
+              <button type="button" onclick="launchDoubleRoundTrap()" class="tactile-btn pulse-gold py-2.5 px-3 rounded-xl font-display font-bold text-xs bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white border-2 border-rose-800 shadow">
+                🚫 Bust Trap (4.48 ➔ 4, NOT 5!)
+              </button>
+            </div>
+          </div>
+
+          <!-- Tenths-Digit Spotlight Scanner Readout -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">🔍 Tenths-Digit Spotlight Scanner</span>
+              <span id="wholeDirTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40">⬅ Rolls DOWN to 4</span>
+            </div>
+            <div id="wholeScannerDigits" class="flex items-center justify-center gap-1.5 py-1 text-2xl font-display font-bold"></div>
+            <div id="wholeDetailText" class="text-xs font-medium text-slate-200 leading-relaxed"></div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 border border-sky-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-sky-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretWholeText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-sky-100 border border-sky-300 text-[11px] font-bold text-sky-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretWholeText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: 3D MAGNIFIED TENTH-SCALE TRACK & ROLLOVER GATE ================= -->
+        <section id="panelTenth" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Magnified Tenth-Scale Track</h2>
+              <p class="text-xs text-slate-500">Zoom 10× onto hundredths &amp; activate the .95–.99 Rollover Carry Gate!</p>
+            </div>
+            <span id="tenthResultPill" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-sm mono-num">
+              7.96 ➔ 8.0
+            </span>
+          </div>
+
+          <!-- Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Zoom Presets (Including .95–.99 Rollovers!)
+            </div>
+            <div id="tenthPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Hundredths Zoom Slider & Rollover Trigger -->
+          <div class="rounded-2xl bg-amber-50/85 border border-amber-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="tenthSlider" id="tenthSliderLbl" class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  Place Marble on Zoom Track (7.90 to 7.99)
+                </label>
+                <span id="tenthMarbleBadge" class="text-base font-display font-bold text-indigo-700 mono-num">7.96</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeTenthOffset(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Decrease hundredth">−</button>
+                <input id="tenthSlider" type="range" min="0" max="9" value="6" oninput="onTenthSlide(this.value)" class="w-full lab-slider zoom-slider" />
+                <button type="button" onclick="nudgeTenthOffset(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-amber-100 border-2 border-amber-300 font-display font-bold text-base text-slate-800" aria-label="Increase hundredth">+</button>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 mono-num">
+                <span id="tenthMinTick">7.90</span>
+                <span id="tenthMidTick" class="text-amber-700 font-extrabold">🚩 Summit: 7.95</span>
+                <span id="tenthMaxTick">8.00</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="releaseTenthMarble()" class="tactile-btn py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-cyan-600 hover:bg-cyan-700 text-white border-2 border-cyan-800 shadow">
+                ▶ Release on Zoom Track!
+              </button>
+              <button type="button" onclick="launchRolloverGateDemo()" class="tactile-btn pulse-gold py-2.5 px-3 rounded-xl font-display font-bold text-xs bg-gradient-to-r from-amber-500 to-emerald-600 hover:from-amber-400 hover:to-emerald-500 text-white border-2 border-amber-700 shadow">
+                🌟 .96 Rollover Gate (7.96 ➔ 8.0)
+              </button>
+            </div>
+          </div>
+
+          <!-- Rollover Gate & Hundredths Readout -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">🔬 10× Hundredths Lens Scanner</span>
+              <span id="tenthGateBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/25 text-amber-200 border border-amber-400/50">⚡ ROLLOVER CARRY ACTIVE!</span>
+            </div>
+            <div id="tenthScannerDigits" class="flex items-center justify-center gap-1.5 py-1 text-2xl font-display font-bold"></div>
+            <div id="tenthDetailText" class="text-xs font-medium text-slate-200 leading-relaxed"></div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretTenthText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretTenthText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 3D MIN/MAX BOUNDARY FENCE & SEARCHLIGHT ZONE ================= -->
+        <section id="panelBounds" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Min/Max Boundary Fence Lab</h2>
+              <p class="text-xs text-slate-500">Test the exact 2 d.p. emerald searchlight zone — watch the gate flash green vs crimson!</p>
+            </div>
+            <span id="boundsZonePill" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-sm mono-num">
+              6.35–6.44
+            </span>
+          </div>
+
+          <!-- Nearest Whole vs Nearest Tenth Target Toggle -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+            <button id="boundsTypeWholeBtn" type="button" onclick="setBoundsType('whole')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white">
+              Nearest Whole Target
+            </button>
+            <button id="boundsTypeTenthBtn" type="button" onclick="setBoundsType('tenth')" class="tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow">
+              Nearest Tenth Target
+            </button>
+          </div>
+
+          <!-- Target Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Pick a Rounded Target
+            </div>
+            <div id="boundsTargetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Probe Marble Slider & Edge-Test Quick Buttons -->
+          <div class="rounded-2xl bg-emerald-50/85 border border-emerald-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="boundsSlider" id="boundsSliderLbl" class="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                  Drag 2 d.p. Probe Marble
+                </label>
+                <span id="boundsProbeBadge" class="text-base font-display font-bold text-emerald-700 mono-num">6.44 ✅</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeBoundsProbe(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 font-display font-bold text-base text-slate-800" aria-label="Decrease probe by 0.01">−</button>
+                <input id="boundsSlider" type="range" min="0" max="16" value="12" oninput="onBoundsSlide(this.value)" class="w-full lab-slider bounds-slider" />
+                <button type="button" onclick="nudgeBoundsProbe(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 font-display font-bold text-base text-slate-800" aria-label="Increase probe by 0.01">+</button>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 mono-num">
+                <span id="boundsLeftTick" class="text-rose-600">6.32 ❌</span>
+                <span id="boundsCenterTick" class="text-emerald-700 font-extrabold">★ 6.40</span>
+                <span id="boundsRightTick" class="text-rose-600">6.48 ❌</span>
+              </div>
+            </div>
+
+            <!-- One-Tap Boundary Edge Testers -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button id="boundsTestBelowBtn" type="button" onclick="jumpBoundsEdge('belowMin')" class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 mono-num">
+                6.34 ❌
+              </button>
+              <button id="boundsTestMinBtn" type="button" onclick="jumpBoundsEdge('min')" class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 mono-num">
+                MIN 6.35 ✅
+              </button>
+              <button id="boundsTestMaxBtn" type="button" onclick="jumpBoundsEdge('max')" class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 mono-num">
+                MAX 6.44 ✅
+              </button>
+              <button id="boundsTestAboveBtn" type="button" onclick="jumpBoundsEdge('aboveMax')" class="tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 mono-num">
+                6.45 ❌
+              </button>
+            </div>
+          </div>
+
+          <!-- Gate Status Readout -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Searchlight Gate Verdict</span>
+              <span id="boundsGateVerdict" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">✅ INSIDE VALID ZONE</span>
+            </div>
+            <div id="boundsSummaryLine" class="text-sm sm:text-base font-display font-bold text-white">
+              6.44 rounds to 6.4 (Match!)
+            </div>
+            <div id="boundsDetailText" class="text-xs font-medium text-slate-200 leading-relaxed"></div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretBoundsText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-[11px] font-bold text-emerald-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretBoundsText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 4: 3D PRECISION SHOWDOWN (WHOLE vs TENTH TWIN TRACKS) ================= -->
+        <section id="panelShowdown" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Precision Showdown: Twin Tracks</h2>
+              <p class="text-xs text-slate-500">Round the SAME 2 d.p. race time to Whole &amp; Tenth simultaneously!</p>
+            </div>
+            <span id="showTimePill" class="px-3 py-1 rounded-xl bg-violet-100 text-violet-900 border border-violet-300 font-display font-bold text-sm mono-num">
+              12.48 s
+            </span>
+          </div>
+
+          <!-- Race Time Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Pick a 2 d.p. Race Time
+            </div>
+            <div id="showPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Fine-Tune Slider + Launch Twin Roll -->
+          <div class="rounded-2xl bg-violet-50/85 border border-violet-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="showSlider" id="showSliderLbl" class="text-xs font-extrabold uppercase tracking-wider text-violet-900">
+                  Fine-Tune Race Time (12.00 s to 12.99 s)
+                </label>
+                <span id="showMarbleBadge" class="text-base font-display font-bold text-violet-700 mono-num">12.48 s</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nudgeShowOffset(-1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-violet-100 border-2 border-violet-300 font-display font-bold text-base text-slate-800" aria-label="Decrease race time">−</button>
+                <input id="showSlider" type="range" min="0" max="99" value="48" oninput="onShowSlide(this.value)" class="w-full lab-slider stadium-slider" />
+                <button type="button" onclick="nudgeShowOffset(1)" class="tactile-btn w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-violet-100 border-2 border-violet-300 font-display font-bold text-base text-slate-800" aria-label="Increase race time">+</button>
+              </div>
+            </div>
+
+            <button type="button" onclick="launchTwinRoll()" class="tactile-btn pulse-gold w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white border-2 border-violet-800 shadow-lg">
+              🏁 Launch Simultaneous Twin Roll!
+            </button>
+          </div>
+
+          <!-- Twin Scoreboard Comparison -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2.5 mono-num">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-xl bg-sky-500/15 border border-sky-400/45 p-2.5 space-y-1">
+                <div class="text-[10px] font-extrabold uppercase text-sky-300">Track A · Nearest Whole</div>
+                <div id="showTrackARes" class="text-xl font-display font-bold text-white">12 s</div>
+                <div id="showTrackANote" class="text-[11px] text-sky-200 leading-snug">Tenths digit = 4 (rolls LEFT)</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/45 p-2.5 space-y-1">
+                <div class="text-[10px] font-extrabold uppercase text-emerald-300">Track B · Nearest Tenth</div>
+                <div id="showTrackBRes" class="text-xl font-display font-bold text-white">12.5 s</div>
+                <div id="showTrackBNote" class="text-[11px] text-emerald-200 leading-snug">Hundredths = 8 (rolls RIGHT)</div>
+              </div>
+            </div>
+            <div id="showDetailText" class="text-xs font-medium text-amber-100 leading-relaxed"></div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-900">
+                <span>💡</span>
+                <span>Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretShowText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-violet-100 border border-violet-300 text-[11px] font-bold text-violet-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretShowText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 5: GUIDED 6-QUESTION 3D MASTERY CHALLENGE (ANTI-SPOILER!) ================= -->
+        <section id="panelChallenge" class="hidden bg-white rounded-3xl p-5 shadow-xl border-2 border-fuchsia-300 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">6-Question 3D Mastery Challenge</h2>
+              <p class="text-xs text-slate-500">Prove your 6Np.04 decimal rounding mastery with Spoiler-Shield active!</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="challScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs mono-num">0 / 6</span>
+              <span id="challStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-xs mono-num">🔥 0</span>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots (Always visible so Q6 dot #6 glows emerald green upon completion!) -->
+          <div id="challDots" class="flex items-center gap-1.5" aria-label="Challenge progress"></div>
+
+          <!-- Active Question Container -->
+          <div id="challQuestionBox" class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="challRoundLabel" class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-700">Question 1 of 6</span>
+              <span id="challSkillTag" class="px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Whole-Number Trap (6Np.04)</span>
+            </div>
+
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <p id="challPrompt" class="text-sm font-bold text-slate-900 leading-snug"></p>
+                <button type="button" onclick="speakChallengePrompt()" class="tactile-btn shrink-0 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-xs font-bold text-slate-700" aria-label="Read question aloud">🔊</button>
+              </div>
+              <p id="challSubPrompt" class="text-xs text-slate-600 font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- 4 Multiple Choice Buttons -->
+            <div id="challChoices" class="grid grid-cols-2 gap-2.5"></div>
+
+            <!-- Spoiler-Free Hint Toggle -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button id="challHintBtn" type="button" onclick="toggleChallengeHint()" class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                💡 Strategy Hint
+              </button>
+              <span class="text-[11px] font-bold text-slate-500">
+                🔒 Readouts, Explorer &amp; Reference locked
+              </span>
+            </div>
+
+            <div id="challHintBox" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900 leading-relaxed"></div>
+
+            <!-- Post-Submit Feedback & Next Question -->
+            <div id="challFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="challFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="challFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="challNextBtn" type="button" onclick="nextChallengeRound()" class="tactile-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm shadow">
+                  Next Question ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mastery Celebration Summary Card -->
+          <div id="challSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 border border-amber-400/50 text-center space-y-3">
+            <div id="challTrophyIcon" class="text-5xl">🏆</div>
+            <div id="challMasteryBadgePill" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 text-xs font-extrabold uppercase tracking-wider">
+              🏅 6Np.04 Rounding Mastery Badge Unlocked!
+            </div>
+            <h3 id="challSummaryHeading" class="text-2xl font-display font-bold text-amber-300">Mastery Challenge Complete!</h3>
+            <p id="challSummaryScore" class="text-sm font-semibold text-cyan-200"></p>
+            <div id="challSkillBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs pt-2"></div>
+            <div class="flex gap-2 justify-center pt-2 flex-wrap">
+              <button type="button" onclick="startChallenge(true)" class="tactile-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-sm shadow-lg">
+                Play Again
+              </button>
+              <button type="button" onclick="setMode('whole')" class="tactile-btn px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-display font-bold text-sm">
+                Back to 3D Lab
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================= LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING MASTERY CHALLENGE!) ================= -->
+    <section id="lowerExplorerSection" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧭</span>
+          <h2 class="font-display font-bold text-base sm:text-lg">1.2 Decimal Rounding Lab Explorer</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Explorer Tabs">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+            Explore 3D Demos
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Compare Rules
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            Trap Buster
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE 3D DEMOS -->
+      <div id="expTabPanel1" class="p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl bg-sky-50/75 border border-sky-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Bust 4.48 Double-Rounding</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                See why <strong>4.48</strong> sits left of the <strong>4.50</strong> summit and rolls cleanly to <strong>4</strong> — never round to 4.5 first!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('wholeTrap')" class="tactile-btn w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+              Test 4.48 on Mountain ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50/75 border border-amber-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Double-Carry 9.98 ➔ 10.0</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Zoom onto <strong>9.90–9.99</strong> and watch <strong>9.98</strong> fire the Rollover Carry Gate into <strong>10.0</strong> (keeping the .0)!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('tenthDouble')" class="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              Trigger 9.98 Carry Gate ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Probe 9.0 Boundary Fence</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Slide across <strong>8.95–9.04</strong> inside the emerald searchlight zone and see <strong>9.04 ✅</strong> vs <strong>9.05 ❌</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('boundsNine')" class="tactile-btn w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Inspect 9.0 Searchlight ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-violet-50/75 border border-violet-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">Twin-Track 12.48 s Race</h3>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Roll <strong>12.48 s</strong> on BOTH stadium tracks at once: Track A lands on <strong>12 s</strong> while Track B lands on <strong>12.5 s</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('showdownRace')" class="tactile-btn w-full py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Launch Twin Roll ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE RULES -->
+      <div id="expTabPanel2" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">1. Which Digit Decides?</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                For the <strong>nearest whole number</strong>, inspect ONLY the <strong>tenths digit</strong>. For the <strong>nearest tenth (1 d.p.)</strong>, inspect ONLY the <strong>hundredths digit</strong>. Always look just ONE column right of your target place!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('showdownRace')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+              Compare Both in 3D ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">2. Why Keep Trailing .0?</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                Although <strong>8</strong> and <strong>8.0</strong> have the same numeric value, writing <strong>8.0</strong> tells a mathematician or scientist that the measurement was rounded to the <strong>nearest tenth (1 d.p.)</strong>, not the nearest whole number!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('tenthRollover')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              Watch 7.96 ➔ 8.0 ➔
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-slate-900 text-sm">3. Whole vs Tenth Boundary Width</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                A nearest-whole zone spans <strong>100</strong> two-decimal-place numbers (e.g. <strong>6.50 to 7.49</strong>). A nearest-tenth zone is 10× narrower — just <strong>10</strong> two-decimal-place numbers (e.g. <strong>6.35 to 6.44</strong>)!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('boundsWhole')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Measure Zone 7 in 3D ➔
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TRAP BUSTER -->
+      <div id="expTabPanel3" class="hidden p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Trap 1: Double-Rounding (4.48 ➔ 4.5 ➔ 5)</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                A pupil rounds <strong>4.48</strong> to <strong>4.5</strong> first, then rounds <strong>4.5</strong> up to <strong>5</strong>. Wrong! On the <strong>4.00–5.00</strong> ridge, 4.48 is clearly left of 4.50, so it rounds directly to <strong>4</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('wholeTrap')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Bust 4.48 Trap in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Trap 2: Writing 7.96 ➔ 7.10 or Dropping .0</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Adding 1 tenth to 9 tenths gives <strong>10 tenths = 1 whole</strong>, NOT ".10"! Carry +1 to the Ones column and keep the zero in the tenths column: <strong>7.96 ➔ 8.0</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('tenthRollover')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              Prove 7.96 ➔ 8.0 in 3D
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Trap 3: Picking 6.45 as Max for 6.4</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                <strong>6.45</strong> sits right on the Golden Summit Flag and rolls <strong>UP to 6.5</strong>! The greatest 2 d.p. number that still rolls down to <strong>6.4</strong> is <strong>6.44</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('boundsTenth')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Test 6.44 vs 6.45 Gate
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-extrabold uppercase">Trap 4: Rounding .50 Down Instead of Up</span>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                At the exact midpoint <strong>6.50</strong>, the tenths digit is <strong>5</strong>. By universal rounding convention, <strong>5 or more rolls UP</strong> — so <strong>6.50 ➔ 7</strong>!
+              </p>
+            </div>
+            <button type="button" onclick="launchFromExplorer('wholeMidpoint')" class="tactile-btn self-start px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+              Roll 6.50 From Summit
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, PRESETS & APPLICATION STATE (ZERO RESERVED MOCK DECIMALS!)
+    // =========================================================================
+    var WHOLE_PRESETS = [
+      { base: 4, offset: 48, label: '4.48' },
+      { base: 6, offset: 50, label: '6.50' },
+      { base: 2, offset: 34, label: '2.34' },
+      { base: 8, offset: 72, label: '8.72' },
+      { base: 5, offset: 49, label: '5.49' }
+    ];
+
+    var TENTH_PRESETS = [
+      { baseInt: 320, offset: 6, label: '3.26' },
+      { baseInt: 560, offset: 5, label: '5.65' },
+      { baseInt: 790, offset: 6, label: '7.96' },
+      { baseInt: 990, offset: 8, label: '9.98' },
+      { baseInt: 400, offset: 4, label: '4.04' }
+    ];
+
+    var BOUNDS_WHOLE_TARGETS = [
+      { targetInt: 700,  label: '7' },
+      { targetInt: 400,  label: '4' },
+      { targetInt: 1000, label: '10' },
+      { targetInt: 1300, label: '13' }
+    ];
+
+    var BOUNDS_TENTH_TARGETS = [
+      { targetInt: 640, label: '6.4' },
+      { targetInt: 900, label: '9.0' },
+      { targetInt: 320, label: '3.2' },
+      { targetInt: 570, label: '5.7' }
+    ];
+
+    var SHOWDOWN_PRESETS = [
+      { baseWhole: 12, offset: 48, label: '12.48 s' },
+      { baseWhole: 9,  offset: 96, label: '9.96 s' },
+      { baseWhole: 5,  offset: 52, label: '5.52 s' },
+      { baseWhole: 8,  offset: 4,  label: '8.04 s' }
+    ];
+
+    var state = {
+      mode: 'whole', // 'whole' | 'tenth' | 'bounds' | 'showdown' | 'challenge'
+      challengeActive: false,
+      challengeCompleted: false,
+      challInProgress: false,
+      isMuted: false,
+      refDrawerOpen: false,
+      explorerTab: 1,
+
+      // Mode 1: Whole-Number Rounding Mountain
+      wholeBase: 4,        // 1..13
+      wholeOffset: 48,     // 0..99
+      wholeTrapActive: false,
+      wholeRoll: { active: false, uCur: 0.48, roundedUp: false, speed: 0, settled: false },
+
+      // Mode 2: Magnified Tenth-Scale Track & .95-.99 Rollover Gate
+      tenthBaseInt: 790,   // hundredths of lower tenth (e.g. 790 = 7.90)
+      tenthOffset: 6,      // 0..9 hundredths
+      tenthRoll: { active: false, uCur: 0.6, roundedUp: true, speed: 0, settled: false },
+      tenthCarryPulse: 0,
+
+      // Mode 3: Min/Max Boundary Fence & Searchlight Zone
+      boundsType: 'tenth', // 'whole' | 'tenth'
+      boundsTargetInt: 640,// 640 = 6.4 or 700 = 7
+      boundsProbeInt: 644, // current 2 d.p. probe in hundredths
+
+      // Mode 4: Precision Showdown (Whole vs Tenth Twin Tracks)
+      showBaseWhole: 12,   // whole seconds (e.g. 12)
+      showOffset: 48,      // 0..99 hundredths
+      showRollA: { active: false, uCur: 0.48, roundedUp: false, speed: 0, settled: false },
+      showRollB: { active: false, uCur: 0.80, roundedUp: true,  speed: 0, settled: false },
+
+      // Mode 5: Guided 6-Question 3D Mastery Challenge
+      challRoundIdx: 0,
+      challScore: 0,
+      challStreak: 0,
+      challAnswered: false,
+      challChosenIdx: -1,
+      challHintOpen: false,
+      challStartTime: 0,
+      challElapsedSec: 0,
+      challBaseElapsedSec: 0,
+      challResults: [],
+      challTimerInterval: null
+    };
+
+    // =========================================================================
+    // 2. PURE MATHS & DECIMAL FORMATTING HELPERS
+    // =========================================================================
+    function fmtFixed2(hundredthsInt) {
+      return (hundredthsInt / 100).toFixed(2);
+    }
+
+    function fmtFixed1(hundredthsInt) {
+      return (hundredthsInt / 100).toFixed(1);
+    }
+
+    function getWholeInfo(base, offset) {
+      var valInt = base * 100 + offset;
+      var tenthsDigit = Math.floor(offset / 10) % 10;
+      var hundDigit = offset % 10;
+      var up = (offset >= 50);
+      var rounded = up ? (base + 1) : base;
+      return {
+        valInt: valInt,
+        valStr: fmtFixed2(valInt),
+        lowerLabel: String(base),
+        upperLabel: String(base + 1),
+        midLabel: fmtFixed2(base * 100 + 50),
+        roundedLabel: String(rounded),
+        tenthsDigit: tenthsDigit,
+        hundDigit: hundDigit,
+        up: up
+      };
+    }
+
+    function getTenthInfo(baseInt, offset) {
+      var valInt = baseInt + offset;
+      var ones = Math.floor(baseInt / 100);
+      var tenthsDigit = Math.floor((baseInt % 100) / 10);
+      var hundDigit = offset % 10;
+      var up = (offset >= 5);
+      var upperInt = baseInt + 10;
+      var roundedInt = up ? upperInt : baseInt;
+      var isRolloverTrack = (tenthsDigit === 9);
+      var isRolloverTrigger = (isRolloverTrack && up);
+      return {
+        valInt: valInt,
+        valStr: fmtFixed2(valInt),
+        ones: ones,
+        tenthsDigit: tenthsDigit,
+        hundDigit: hundDigit,
+        lowerLabel: fmtFixed1(baseInt),
+        upperLabel: fmtFixed1(upperInt),
+        midLabel: fmtFixed2(baseInt + 5),
+        roundedLabel: fmtFixed1(roundedInt),
+        up: up,
+        isRolloverTrack: isRolloverTrack,
+        isRolloverTrigger: isRolloverTrigger
+      };
+    }
+
+    function getBoundsMeta(type, targetInt) {
+      if (type === 'whole') {
+        var minInt = targetInt - 50;   // e.g. 650 (6.50)
+        var maxInt = targetInt + 49;   // e.g. 749 (7.49)
+        var spanMin = targetInt - 80;  // e.g. 620 (6.20)
+        var spanMax = targetInt + 80;  // e.g. 780 (7.80)
+        return {
+          targetLabel: String(Math.round(targetInt / 100)),
+          minInt: minInt,
+          maxInt: maxInt,
+          belowMinInt: minInt - 1,     // 6.49
+          aboveMaxInt: maxInt + 1,     // 7.50
+          spanMin: spanMin,
+          spanMax: spanMax
+        };
+      } else {
+        var minT = targetInt - 5;      // e.g. 635 (6.35)
+        var maxT = targetInt + 4;      // e.g. 644 (6.44)
+        var spanMinT = targetInt - 8;  // e.g. 632 (6.32)
+        var spanMaxT = targetInt + 8;  // e.g. 648 (6.48)
+        return {
+          targetLabel: fmtFixed1(targetInt),
+          minInt: minT,
+          maxInt: maxT,
+          belowMinInt: minT - 1,       // 6.34
+          aboveMaxInt: maxT + 1,       // 6.45
+          spanMin: spanMinT,
+          spanMax: spanMaxT
+        };
+      }
+    }
+
+    function roundHundredthsToTarget(valInt, type) {
+      if (type === 'whole') {
+        var baseW = Math.floor(valInt / 100);
+        var remW = valInt % 100;
+        return String(remW >= 50 ? (baseW + 1) : baseW);
+      } else {
+        var baseT = Math.floor(valInt / 10) * 10;
+        var remT = valInt % 10;
+        return fmtFixed1(remT >= 5 ? (baseT + 10) : baseT);
+      }
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API OFFLINE SOUND EFFECTS & SPEECH SYNTHESIS
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { audioCtx = new AC(); } catch (ignore) {}
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (ignore) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.1, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (ignore) {}
+    }
+
+    function playClick() {
+      playTone(540, 0.055, 'triangle', 0.075, 0);
+    }
+
+    function playRollLaunchSfx(isUp) {
+      if (isUp) {
+        playTone(440, 0.09, 'triangle', 0.09, 0);
+        playTone(660, 0.14, 'sine', 0.1, 0.06);
+      } else {
+        playTone(620, 0.09, 'triangle', 0.09, 0);
+        playTone(420, 0.14, 'sine', 0.1, 0.06);
+      }
+    }
+
+    function playRollDoneSfx(isUp) {
+      if (isUp) {
+        playTone(523.25, 0.11, 'triangle', 0.1, 0);
+        playTone(783.99, 0.22, 'sine', 0.12, 0.08);
+      } else {
+        playTone(523.25, 0.11, 'triangle', 0.1, 0);
+        playTone(392.0, 0.22, 'sine', 0.12, 0.08);
+      }
+    }
+
+    function playRolloverCarrySfx() {
+      playTone(523.25, 0.1, 'triangle', 0.1, 0);
+      playTone(659.25, 0.1, 'triangle', 0.1, 0.07);
+      playTone(783.99, 0.12, 'sine', 0.11, 0.14);
+      playTone(1046.5, 0.26, 'sine', 0.13, 0.22);
+    }
+
+    function playGateSfx(inside) {
+      if (inside) {
+        playTone(659.25, 0.08, 'sine', 0.085, 0);
+        playTone(880, 0.12, 'triangle', 0.09, 0.05);
+      } else {
+        playTone(260, 0.12, 'sawtooth', 0.065, 0);
+        playTone(210, 0.15, 'triangle', 0.075, 0.07);
+      }
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.15, 'triangle', 0.13, 0);
+      playTone(659.25, 0.15, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.15, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    function cancelSpeech() {
+      if (typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (ignore) {}
+      }
+    }
+
+    function speakText(txt) {
+      if (state.isMuted || typeof window.speechSynthesis === 'undefined') return;
+      cancelSpeech();
+      try {
+        var u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'en-GB';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (ignore) {}
+    }
+
+    window.speakTextById = function (id) {
+      var el = document.getElementById(id);
+      if (el && el.textContent) speakText(el.textContent);
+    };
+
+    window.speakChallengePrompt = function () {
+      var p = document.getElementById('challPrompt');
+      var s = document.getElementById('challSubPrompt');
+      if (p) speakText(p.textContent + '. ' + (s ? s.textContent : ''));
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      if (state.isMuted) cancelSpeech();
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? 'Muted' : 'SFX On';
+      document.getElementById('muteBtn').setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 4. THREE.JS r128 3D ENGINE, CLEAN DISPOSAL & SAFE PLAQUES (WITH maxWidth!)
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+    var clockTime = 0;
+
+    // 4 Top-Level 3D Chamber Groups
+    var wholeGroup = null;
+    var wholeDynamicGroup = null;
+    var wholeMarble = null;
+    var wholeMarbleHalo = null;
+    var wholeScannerCone = null;
+    var wholeFlagPennant = null;
+
+    var tenthGroup = null;
+    var tenthDynamicGroup = null;
+    var tenthMarble = null;
+    var tenthMarbleHalo = null;
+    var tenthFlagPennant = null;
+    var tenthLensRing = null;
+    var tenthCarryGateGroup = null;
+    var tenthCarrySpinRing = null;
+
+    var boundsGroup = null;
+    var boundsDynamicGroup = null;
+    var boundsProbeMarble = null;
+    var boundsProbeArch = null;
+    var boundsProbeHalo = null;
+
+    var showdownGroup = null;
+    var showdownDynamicGroup = null;
+    var showMarbleA = null;
+    var showMarbleB = null;
+    var showFlagA = null;
+    var showFlagB = null;
+
+    var celebrationGroup = null;
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual pointer orbit (with pointercancel, lostpointercapture & syncFallbackOrbitFromCamera!)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.08,
+      phi: 1.08,
+      radius: 14.8,
+      target: null
+    };
+
+    function disposeGroupChildren(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        var child = grp.children[0];
+        grp.remove(child);
+        if (child.children && child.children.length > 0) {
+          disposeGroupChildren(child);
+        }
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var m = 0; m < child.material.length; m++) {
+              if (child.material[m].map) child.material[m].map.dispose();
+              child.material[m].dispose();
+            }
+          } else {
+            if (child.material.map) child.material.map.dispose();
+            child.material.dispose();
+          }
+        }
+      }
+    }
+
+    // MANDATORY QA HYGIENE: Explicit maxWidth on EVERY ctx.fillText call!
+    function drawPlaqueCanvas(ctx, w, h, line1, line2, bgColor, borderColor, textColor, subColor) {
+      ctx.clearRect(0, 0, w, h);
+      var pad = 10;
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#fbbf24';
+      ctx.stroke();
+
+      var safeMaxW = w - 44;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (line2) {
+        var f1 = line1.length > 26 ? 24 : (line1.length > 16 ? 31 : 38);
+        ctx.font = 'bold ' + f1 + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h * 0.37, safeMaxW);
+
+        var f2 = line2.length > 28 ? 19 : 23;
+        ctx.font = 'bold ' + f2 + 'px Inter, sans-serif';
+        ctx.fillStyle = subColor || '#fde68a';
+        ctx.fillText(line2, w / 2, h * 0.72, safeMaxW);
+      } else {
+        var fSingle = line1.length > 26 ? 24 : (line1.length > 15 ? 31 : 40);
+        ctx.font = 'bold ' + fSingle + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h / 2 + 2, safeMaxW);
+      }
+    }
+
+    function createTextSprite(line1, bgColor, borderColor, textColor, scaleW, scaleH, line2, subColor) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = line2 ? 140 : 104;
+      var ctx = canvas.getContext('2d');
+      drawPlaqueCanvas(ctx, canvas.width, canvas.height, String(line1), line2 ? String(line2) : '', bgColor, borderColor, textColor, subColor);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 2.8, scaleH || (line2 ? 0.82 : 0.58), 1);
+      return sprite;
+    }
+
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('labCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 220);
+        camera.position.set(0.4, 5.6, 14.8);
+        renderer.setSize(w, h, false);
+
+        // Luminous Studio Lighting
+        var hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x1e1b4b, 1.15);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.18);
+        dirLight.position.set(9, 17, 12);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var amberRim = new THREE.PointLight(0xf59e0b, 1.15, 38);
+        amberRim.position.set(-9, 6, 7);
+        scene.add(amberRim);
+
+        var cyanRim = new THREE.PointLight(0x38bdf8, 1.15, 38);
+        cyanRim.position.set(9, 5, 7);
+        scene.add(cyanRim);
+
+        var emeraldRim = new THREE.PointLight(0x10b981, 0.85, 34);
+        emeraldRim.position.set(0, 7, -9);
+        scene.add(emeraldRim);
+
+        // Build all 4 3D Chambers + Celebration Layer
+        buildWholeChamber();
+        buildTenthChamber();
+        buildBoundsChamber();
+        buildShowdownChamber();
+
+        celebrationGroup = new THREE.Group();
+        celebrationGroup.visible = false;
+        scene.add(celebrationGroup);
+
+        camTargetPos = new THREE.Vector3(0.4, 5.6, 14.8);
+        camTargetLook = new THREE.Vector3(0, 1.9, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 5.5;
+          orbitControls.maxDistance = 32;
+          orbitControls.maxPolarAngle = Math.PI * 0.48;
+          orbitControls.target.set(0, 1.9, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function releaseFallbackPointer(el) {
+      fallbackOrbit.active = false;
+      if (el && el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+        try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+      }
+      fallbackOrbit.pointerId = null;
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(0, 1.9, 0);
+      el.addEventListener('pointerdown', function (e) {
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.18, Math.min(1.46, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function () { releaseFallbackPointer(el); });
+      el.addEventListener('pointercancel', function () { releaseFallbackPointer(el); });
+      el.addEventListener('lostpointercapture', function () { releaseFallbackPointer(el); });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.radius = Math.max(5.5, Math.min(30, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      syncFallbackOrbitFromCamera();
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var dx = camera.position.x - fallbackOrbit.target.x;
+      var dy = camera.position.y - fallbackOrbit.target.y;
+      var dz = camera.position.z - fallbackOrbit.target.z;
+      var r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(5.5, Math.min(30, r));
+      fallbackOrbit.phi = Math.max(0.18, Math.min(1.48, Math.acos(Math.max(-1, Math.min(1, dy / r)))));
+      fallbackOrbit.theta = Math.atan2(dx, dz);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // Shared curved ridge mathematics
+    function ridgeUToX(u, spanW) {
+      return (u - 0.5) * (spanW || 11.2);
+    }
+
+    function ridgeUToY(u, peakH) {
+      var clamped = Math.max(0, Math.min(1, u));
+      return 0.44 + (peakH || 3.1) * Math.pow(Math.sin(Math.PI * clamped), 1.32);
+    }
+
+    // =========================================================================
+    // 5. CHAMBER 1: 3D WHOLE-NUMBER ROUNDING MOUNTAIN
+    // =========================================================================
+    function buildWholeChamber() {
+      wholeGroup = new THREE.Group();
+      scene.add(wholeGroup);
+
+      // Mountain Plinth Floor
+      var floor = new THREE.Mesh(
+        new THREE.BoxGeometry(14.4, 0.38, 4.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.35 })
+      );
+      floor.position.set(0, -0.19, 0);
+      floor.receiveShadow = true;
+      wholeGroup.add(floor);
+
+      // Glowing Floor Trim
+      var trim = new THREE.Mesh(
+        new THREE.BoxGeometry(14.5, 0.06, 4.7),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+      );
+      trim.position.set(0, 0.02, 0);
+      wholeGroup.add(trim);
+
+      // Sculpted 44-Segment Curved 3D Mountain Ridge (separate material per segment!)
+      var segs = 44;
+      for (var i = 0; i < segs; i++) {
+        var u1 = i / segs;
+        var u2 = (i + 1) / segs;
+        var uMid = (u1 + u2) / 2;
+        var x1 = ridgeUToX(u1, 11.2);
+        var y1 = ridgeUToY(u1, 3.15);
+        var x2 = ridgeUToX(u2, 11.2);
+        var y2 = ridgeUToY(u2, 3.15);
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var ang = Math.atan2(dy, dx);
+
+        var isSummit = (Math.abs(uMid - 0.5) < 0.042);
+        var isRight = (uMid >= 0.5);
+        var sCol = isSummit ? 0xfacc15 : (isRight ? 0x10b981 : 0x0ea5e9);
+        var sEm = isSummit ? 0xd97706 : (isRight ? 0x047857 : 0x0369a1);
+
+        var plank = new THREE.Mesh(
+          new THREE.BoxGeometry(len + 0.04, 0.22, 1.9),
+          new THREE.MeshStandardMaterial({ color: sCol, emissive: sEm, emissiveIntensity: isSummit ? 0.72 : 0.28, roughness: 0.32, metalness: 0.25 })
+        );
+        plank.position.set((x1 + x2) / 2, (y1 + y2) / 2 - 0.11, 0);
+        plank.rotation.z = ang;
+        plank.receiveShadow = true;
+        wholeGroup.add(plank);
+
+        if (i % 4 === 2) {
+          var hRib = Math.max(0.22, (y1 + y2) / 2 - 0.16);
+          var rib = new THREE.Mesh(
+            new THREE.BoxGeometry(0.15, hRib, 1.55),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.35 })
+          );
+          rib.position.set((x1 + x2) / 2, hRib / 2, 0);
+          wholeGroup.add(rib);
+        }
+      }
+
+      // Golden Summit Flagpole & Pennant at u = 0.5
+      var sumY = ridgeUToY(0.5, 3.15);
+      var pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.75, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.2 })
+      );
+      pole.position.set(0, sumY + 0.86, -0.58);
+      wholeGroup.add(pole);
+
+      wholeFlagPennant = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 0.48, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.88, roughness: 0.25 })
+      );
+      wholeFlagPennant.position.set(0.58, sumY + 1.46, -0.58);
+      wholeGroup.add(wholeFlagPennant);
+
+      // Left & Right Glowing Landing Cradles
+      var leftCradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 })
+      );
+      leftCradle.rotation.x = Math.PI / 2;
+      leftCradle.position.set(ridgeUToX(0, 11.2), 0.38, 0);
+      wholeGroup.add(leftCradle);
+
+      var rightCradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.8 })
+      );
+      rightCradle.rotation.x = Math.PI / 2;
+      rightCradle.position.set(ridgeUToX(1, 11.2), 0.38, 0);
+      wholeGroup.add(rightCradle);
+
+      // Animated Golden Marble + Orbital Halo + Tenths Spotlight Scanner Cone
+      wholeMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.88, metalness: 0.25, roughness: 0.14 })
+      );
+      wholeMarble.castShadow = true;
+      wholeGroup.add(wholeMarble);
+
+      wholeMarbleHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.5, 0.045, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+      );
+      wholeMarbleHalo.rotation.x = Math.PI / 2;
+      wholeMarble.add(wholeMarbleHalo);
+
+      wholeScannerCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.62, 1.55, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      wholeScannerCone.position.set(0, 1.05, 0);
+      wholeMarble.add(wholeScannerCone);
+
+      wholeDynamicGroup = new THREE.Group();
+      wholeGroup.add(wholeDynamicGroup);
+    }
+
+    function positionWholeMarbleAtU(u) {
+      if (!wholeMarble) return;
+      var x = ridgeUToX(u, 11.2);
+      var y = ridgeUToY(u, 3.15) + 0.35;
+      wholeMarble.position.set(x, y, 0);
+    }
+
+    function rebuildWhole3D(base, offset, trapActive, isMystery, mysteryBanner) {
+      if (!webglReady || !wholeDynamicGroup) return;
+      disposeGroupChildren(wholeDynamicGroup);
+
+      var info = getWholeInfo(base, offset);
+      if (wholeScannerCone) wholeScannerCone.visible = !isMystery;
+
+      // 11 Tenths Tick Marks along the Mountain (N.00 .. N.50 .. (N+1).00)
+      for (var t = 0; t <= 10; t++) {
+        var u = t / 10;
+        var tx = ridgeUToX(u, 11.2);
+        var ty = ridgeUToY(u, 3.15);
+        var isMid = (t === 5);
+        var isEnd = (t === 0 || t === 10);
+
+        var tick = new THREE.Mesh(
+          new THREE.BoxGeometry(isMid ? 0.11 : 0.055, 0.08, isEnd || isMid ? 1.95 : 1.15),
+          new THREE.MeshBasicMaterial({ color: isMid ? 0xfef08a : (t < 5 ? 0x7dd3fc : 0x6ee7b7) })
+        );
+        tick.position.set(tx, ty + 0.03, 0);
+        wholeDynamicGroup.add(tick);
+
+        if (t === 0 || t === 2 || t === 5 || t === 8 || t === 10) {
+          var tickLabel = (isMystery && (t === 0 || t === 10)) ? '?' : fmtFixed2(base * 100 + t * 10);
+          var lbl = createTextSprite(
+            tickLabel,
+            isMid ? 'rgba(120, 53, 15, 0.96)' : 'rgba(15, 23, 42, 0.92)',
+            isMid ? '#fde047' : (t < 5 ? '#38bdf8' : '#34d399'),
+            '#ffffff',
+            1.42,
+            0.44
+          );
+          lbl.position.set(tx, ty - 0.54, 1.42);
+          wholeDynamicGroup.add(lbl);
+        }
+      }
+
+      // Left & Right Valley Whole Plaques (Strictly masked to '?' when isMystery === true!)
+      var leftSpr = createTextSprite(
+        isMystery ? '?' : info.lowerLabel,
+        'rgba(8, 51, 68, 0.96)',
+        '#38bdf8',
+        '#ffffff',
+        2.05,
+        0.74,
+        isMystery ? 'Lower Whole' : 'Rounds DOWN',
+        '#7dd3fc'
+      );
+      leftSpr.position.set(ridgeUToX(0, 11.2) - 0.2, 1.6, 0);
+      wholeDynamicGroup.add(leftSpr);
+
+      var rightSpr = createTextSprite(
+        isMystery ? '?' : info.upperLabel,
+        'rgba(6, 78, 59, 0.96)',
+        '#34d399',
+        '#ffffff',
+        2.05,
+        0.74,
+        isMystery ? 'Upper Whole' : 'Rounds UP',
+        '#6ee7b7'
+      );
+      rightSpr.position.set(ridgeUToX(1, 11.2) + 0.2, 1.6, 0);
+      wholeDynamicGroup.add(rightSpr);
+
+      // Golden Summit Flag Plaque
+      var sumSpr = createTextSprite(
+        'SUMMIT: ' + info.midLabel,
+        'rgba(120, 53, 15, 0.96)',
+        '#fde047',
+        '#fef9c3',
+        2.75,
+        0.74,
+        isMystery ? 'Midpoint Ridge' : 'Tenths 5–9 ➔ Roll RIGHT!',
+        '#fde68a'
+      );
+      sumSpr.position.set(0, ridgeUToY(0.5, 3.15) + 2.15, 0);
+      wholeDynamicGroup.add(sumSpr);
+
+      // Double-Rounding Trap Barrier at 4.50 when Trap Buster Demo is Active!
+      if (trapActive && !isMystery) {
+        var barrier = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 1.35, 2.05),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.78, transparent: true, opacity: 0.65 })
+        );
+        barrier.position.set(0, ridgeUToY(0.5, 3.15) + 0.68, 0);
+        wholeDynamicGroup.add(barrier);
+
+        var trapSpr = createTextSprite(
+          '🚫 TRAP BUSTED: 4.48 < 4.50!',
+          'rgba(136, 19, 55, 0.96)',
+          '#fb7185',
+          '#ffffff',
+          4.4,
+          0.78,
+          'Tenths digit = 4 ➔ Rolls LEFT to 4 (NEVER 4.5 ➔ 5!)',
+          '#fecdd3'
+        );
+        trapSpr.position.set(0, 5.95, 0);
+        wholeDynamicGroup.add(trapSpr);
+      }
+
+      var uNow = Math.max(0, Math.min(1, offset / 100));
+      if (!state.wholeRoll.active) {
+        positionWholeMarbleAtU(uNow);
+      }
+
+      // Floating Marble Scanner Label (Sandbox only)
+      if (!isMystery && !trapActive) {
+        var mLbl = createTextSprite(
+          info.valStr + ' (Tenths: ' + info.tenthsDigit + ')',
+          info.up ? 'rgba(6, 78, 59, 0.95)' : 'rgba(8, 51, 68, 0.95)',
+          info.up ? '#34d399' : '#38bdf8',
+          '#ffffff',
+          2.65,
+          0.52
+        );
+        mLbl.position.set(ridgeUToX(uNow, 11.2), ridgeUToY(uNow, 3.15) + 1.48, 0.75);
+        wholeDynamicGroup.add(mLbl);
+      }
+
+      if (mysteryBanner) {
+        var mSpr = createTextSprite(mysteryBanner, 'rgba(46, 16, 101, 0.96)', '#e879f9', '#ffffff', 4.6, 0.76);
+        mSpr.position.set(0, 5.95, 0);
+        wholeDynamicGroup.add(mSpr);
+      }
+    }
+
+    // =========================================================================
+    // 6. CHAMBER 2: 3D MAGNIFIED TENTH-SCALE TRACK & .95-.99 ROLLOVER GATE
+    // =========================================================================
+    function buildTenthChamber() {
+      tenthGroup = new THREE.Group();
+      tenthGroup.visible = false;
+      scene.add(tenthGroup);
+
+      // Dark Laboratory Floor
+      var floor = new THREE.Mesh(
+        new THREE.BoxGeometry(14.4, 0.38, 4.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52, metalness: 0.38 })
+      );
+      floor.position.set(0, -0.19, 0);
+      floor.receiveShadow = true;
+      tenthGroup.add(floor);
+
+      // Giant 3D Optical Zoom Lens Ring Framing the Magnified Tenth Track
+      tenthLensRing = new THREE.Mesh(
+        new THREE.TorusGeometry(6.2, 0.14, 16, 64),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.62, metalness: 0.7, roughness: 0.2 })
+      );
+      tenthLensRing.position.set(0, 2.0, -1.55);
+      tenthGroup.add(tenthLensRing);
+
+      var lensAccent = new THREE.Mesh(
+        new THREE.TorusGeometry(6.48, 0.055, 12, 64),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.65 })
+      );
+      lensAccent.position.set(0, 2.0, -1.55);
+      tenthGroup.add(lensAccent);
+
+      // High-Precision 40-Segment Curved Hundredths Ridge
+      var segs = 40;
+      for (var i = 0; i < segs; i++) {
+        var u1 = i / segs;
+        var u2 = (i + 1) / segs;
+        var uMid = (u1 + u2) / 2;
+        var x1 = ridgeUToX(u1, 11.0);
+        var y1 = ridgeUToY(u1, 2.95);
+        var x2 = ridgeUToX(u2, 11.0);
+        var y2 = ridgeUToY(u2, 2.95);
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var ang = Math.atan2(dy, dx);
+
+        var isSummit = (Math.abs(uMid - 0.5) < 0.045);
+        var isRight = (uMid >= 0.5);
+        var sCol = isSummit ? 0xfacc15 : (isRight ? 0x10b981 : 0x0284c7);
+        var sEm = isSummit ? 0xd97706 : (isRight ? 0x059669 : 0x0369a1);
+
+        var plank = new THREE.Mesh(
+          new THREE.BoxGeometry(len + 0.04, 0.2, 1.85),
+          new THREE.MeshStandardMaterial({ color: sCol, emissive: sEm, emissiveIntensity: isSummit ? 0.75 : 0.32, roughness: 0.3, metalness: 0.28 })
+        );
+        plank.position.set((x1 + x2) / 2, (y1 + y2) / 2 - 0.1, 0);
+        plank.rotation.z = ang;
+        plank.receiveShadow = true;
+        tenthGroup.add(plank);
+      }
+
+      // Golden Summit Flag at .x5
+      var sumY = ridgeUToY(0.5, 2.95);
+      var pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.65, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.75, metalness: 0.8, roughness: 0.2 })
+      );
+      pole.position.set(0, sumY + 0.82, -0.55);
+      tenthGroup.add(pole);
+
+      tenthFlagPennant = new THREE.Mesh(
+        new THREE.BoxGeometry(1.12, 0.45, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.88, roughness: 0.25 })
+      );
+      tenthFlagPennant.position.set(0.56, sumY + 1.4, -0.55);
+      tenthGroup.add(tenthFlagPennant);
+
+      // Left & Right Landing Cradles
+      var leftCr = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 })
+      );
+      leftCr.rotation.x = Math.PI / 2;
+      leftCr.position.set(ridgeUToX(0, 11.0), 0.38, 0);
+      tenthGroup.add(leftCr);
+
+      var rightCr = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.09, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.8 })
+      );
+      rightCr.rotation.x = Math.PI / 2;
+      rightCr.position.set(ridgeUToX(1, 11.0), 0.38, 0);
+      tenthGroup.add(rightCr);
+
+      // Glowing 3D Rollover Carry Gate positioned at the Right Valley (x = +5.5)
+      tenthCarryGateGroup = new THREE.Group();
+      tenthCarryGateGroup.position.set(ridgeUToX(1, 11.0), 0.45, 0);
+      tenthCarryGateGroup.visible = false;
+
+      var outerGate = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.12, 16, 48, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.65, roughness: 0.2 })
+      );
+      outerGate.rotation.y = Math.PI / 2;
+      tenthCarryGateGroup.add(outerGate);
+
+      tenthCarrySpinRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.055, 12, 40),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.95 })
+      );
+      tenthCarrySpinRing.rotation.y = Math.PI / 2;
+      tenthCarrySpinRing.position.set(0, 0.95, 0);
+      tenthCarryGateGroup.add(tenthCarrySpinRing);
+
+      tenthGroup.add(tenthCarryGateGroup);
+
+      // Precision Sapphire-Gold Marble + Halo
+      tenthMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0284c7, emissiveIntensity: 0.85, metalness: 0.3, roughness: 0.12 })
+      );
+      tenthMarble.castShadow = true;
+      tenthGroup.add(tenthMarble);
+
+      tenthMarbleHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.49, 0.045, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+      );
+      tenthMarbleHalo.rotation.x = Math.PI / 2;
+      tenthMarble.add(tenthMarbleHalo);
+
+      tenthDynamicGroup = new THREE.Group();
+      tenthGroup.add(tenthDynamicGroup);
+    }
+
+    function positionTenthMarbleAtU(u) {
+      if (!tenthMarble) return;
+      var x = ridgeUToX(u, 11.0);
+      var y = ridgeUToY(u, 2.95) + 0.34;
+      tenthMarble.position.set(x, y, 0);
+    }
+
+    function rebuildTenth3D(baseInt, offset, isMystery, mysteryBanner) {
+      if (!webglReady || !tenthDynamicGroup) return;
+      disposeGroupChildren(tenthDynamicGroup);
+
+      var info = getTenthInfo(baseInt, offset);
+
+      // Show Glowing Rollover Carry Gate whenever on a .90–.99 track!
+      if (tenthCarryGateGroup) {
+        tenthCarryGateGroup.visible = info.isRolloverTrack;
+      }
+
+      // 11 High-Precision Hundredths Ticks (T.x0 .. T.x5 .. Next Tenth)
+      for (var t = 0; t <= 10; t++) {
+        var u = t / 10;
+        var tx = ridgeUToX(u, 11.0);
+        var ty = ridgeUToY(u, 2.95);
+        var isMid = (t === 5);
+        var isEnd = (t === 0 || t === 10);
+
+        var tick = new THREE.Mesh(
+          new THREE.BoxGeometry(isMid ? 0.11 : 0.06, 0.09, isEnd || isMid ? 1.92 : 1.35),
+          new THREE.MeshBasicMaterial({ color: isMid ? 0xfef08a : (t < 5 ? 0x7dd3fc : 0x6ee7b7) })
+        );
+        tick.position.set(tx, ty + 0.03, 0);
+        tenthDynamicGroup.add(tick);
+
+        // CRITICAL ANTI-SPOILER: Mask t === 0 and t === 10 tick labels to '?' when isMystery === true!
+        if (t === 0 || t === 2 || t === 4 || t === 5 || t === 6 || t === 8 || t === 10) {
+          var tText = (isMystery && (t === 0 || t === 10)) ? '?' : fmtFixed2(baseInt + t);
+          var lbl = createTextSprite(
+            tText,
+            isMid ? 'rgba(120, 53, 15, 0.96)' : 'rgba(15, 23, 42, 0.92)',
+            isMid ? '#fde047' : (t < 5 ? '#38bdf8' : '#34d399'),
+            '#ffffff',
+            1.28,
+            0.41
+          );
+          lbl.position.set(tx, ty - 0.52, 1.38);
+          tenthDynamicGroup.add(lbl);
+        }
+      }
+
+      // Left & Right Valley Tenth Plaques (STRICTLY masked to '?' when isMystery === true so 8.0 is NEVER spoiled!)
+      var leftSpr = createTextSprite(
+        isMystery ? '?' : info.lowerLabel,
+        'rgba(8, 51, 68, 0.96)',
+        '#38bdf8',
+        '#ffffff',
+        2.05,
+        0.74,
+        isMystery ? 'Lower Tenth' : 'Rounds DOWN',
+        '#7dd3fc'
+      );
+      leftSpr.position.set(ridgeUToX(0, 11.0) - 0.25, 1.62, 0);
+      tenthDynamicGroup.add(leftSpr);
+
+      var rightSpr = createTextSprite(
+        isMystery ? '?' : info.upperLabel,
+        info.isRolloverTrack ? 'rgba(120, 53, 15, 0.96)' : 'rgba(6, 78, 59, 0.96)',
+        info.isRolloverTrack ? '#fde047' : '#34d399',
+        '#ffffff',
+        2.15,
+        0.76,
+        isMystery ? 'Upper Tenth' : (info.isRolloverTrack ? 'KEEP .0 ROLLOVER!' : 'Rounds UP'),
+        info.isRolloverTrack ? '#fef08a' : '#6ee7b7'
+      );
+      rightSpr.position.set(ridgeUToX(1, 11.0) + 0.25, info.isRolloverTrack ? 2.62 : 1.62, 0);
+      tenthDynamicGroup.add(rightSpr);
+
+      // Golden Summit Flag Plaque
+      var sumSpr = createTextSprite(
+        'SUMMIT: ' + info.midLabel,
+        'rgba(120, 53, 15, 0.96)',
+        '#fde047',
+        '#fef9c3',
+        2.7,
+        0.74,
+        isMystery ? 'Midpoint Ridge' : 'Hundredths 5–9 ➔ Roll RIGHT!',
+        '#fde68a'
+      );
+      sumSpr.position.set(0, ridgeUToY(0.5, 2.95) + 2.08, 0);
+      tenthDynamicGroup.add(sumSpr);
+
+      // Rollover Carry Gate Overhead Explanation Plaque (Masked during Mystery Challenge!)
+      if (info.isRolloverTrack && !isMystery) {
+        var gateSpr = createTextSprite(
+          '⚡ ROLLOVER CARRY GATE',
+          'rgba(6, 78, 59, 0.96)',
+          '#fde047',
+          '#fef08a',
+          4.5,
+          0.78,
+          '9 tenths + 1 tenth = 10 tenths ➔ +1 One & keep .0 (' + info.upperLabel + ')',
+          '#a7f3d0'
+        );
+        gateSpr.position.set(0, 5.85, 0);
+        tenthDynamicGroup.add(gateSpr);
+      }
+
+      var uNow = Math.max(0, Math.min(1, offset / 10));
+      if (!state.tenthRoll.active) {
+        positionTenthMarbleAtU(uNow);
+      }
+
+      if (mysteryBanner) {
+        var mSpr = createTextSprite(mysteryBanner, 'rgba(46, 16, 101, 0.96)', '#e879f9', '#ffffff', 4.6, 0.76);
+        mSpr.position.set(0, 5.85, 0);
+        tenthDynamicGroup.add(mSpr);
+      }
+    }
+
+    // =========================================================================
+    // 7. CHAMBER 3: 3D MIN/MAX BOUNDARY FENCE & SEARCHLIGHT ZONE
+    // =========================================================================
+    function boundsValToX(valInt, spanMin, spanMax) {
+      var frac = (valInt - spanMin) / Math.max(1, (spanMax - spanMin));
+      return (frac - 0.5) * 12.2;
+    }
+
+    function buildBoundsChamber() {
+      boundsGroup = new THREE.Group();
+      boundsGroup.visible = false;
+      scene.add(boundsGroup);
+
+      // Stadium Boundary Runway Deck
+      var deck = new THREE.Mesh(
+        new THREE.BoxGeometry(14.0, 0.42, 4.4),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48, metalness: 0.42 })
+      );
+      deck.position.set(0, -0.21, 0);
+      deck.receiveShadow = true;
+      boundsGroup.add(deck);
+
+      // Front & Back Runway Side Rails
+      var zRails = [-2.05, 2.05];
+      for (var i = 0; i < zRails.length; i++) {
+        var rail = new THREE.Mesh(
+          new THREE.BoxGeometry(13.8, 0.12, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x0f172a, emissiveIntensity: 0.25, metalness: 0.65, roughness: 0.3 })
+        );
+        rail.position.set(0, 0.06, zRails[i]);
+        boundsGroup.add(rail);
+      }
+
+      // Dynamic Probe Marble + Arch Scanner (separate materials!)
+      boundsProbeMarble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.15 })
+      );
+      boundsProbeMarble.position.set(0, 0.44, 0);
+      boundsProbeMarble.castShadow = true;
+      boundsGroup.add(boundsProbeMarble);
+
+      boundsProbeHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.05, 12, 32),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      boundsProbeHalo.rotation.x = Math.PI / 2;
+      boundsProbeHalo.position.set(0, 0.1, 0);
+      boundsGroup.add(boundsProbeHalo);
+
+      boundsProbeArch = new THREE.Mesh(
+        new THREE.TorusGeometry(1.15, 0.09, 14, 40, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.2 })
+      );
+      boundsProbeArch.rotation.y = Math.PI / 2;
+      boundsProbeArch.position.set(0, 0.06, 0);
+      boundsGroup.add(boundsProbeArch);
+
+      boundsDynamicGroup = new THREE.Group();
+      boundsGroup.add(boundsDynamicGroup);
+    }
+
+    function rebuildBounds3D(type, targetInt, probeInt, isMystery, mysteryBanner) {
+      if (!webglReady || !boundsDynamicGroup) return;
+      disposeGroupChildren(boundsDynamicGroup);
+
+      var meta = getBoundsMeta(type, targetInt);
+      var inside = (probeInt >= meta.minInt && probeInt <= meta.maxInt);
+
+      // Update Probe Marble & Scanner Gate Arch Position and Colour (Neutral violet-gold in Mystery mode!)
+      var probeX = boundsValToX(probeInt, meta.spanMin, meta.spanMax);
+      if (boundsProbeMarble) {
+        boundsProbeMarble.position.set(probeX, 0.44, 0);
+        var pCol = isMystery ? 0xfacc15 : (inside ? 0x34d399 : 0xf43f5e);
+        var pEm  = isMystery ? 0xd97706 : (inside ? 0x059669 : 0xe11d48);
+        boundsProbeMarble.material.color.setHex(pCol);
+        boundsProbeMarble.material.emissive.setHex(pEm);
+      }
+      if (boundsProbeHalo) {
+        boundsProbeHalo.position.set(probeX, 0.1, 0);
+        boundsProbeHalo.material.color.setHex(isMystery ? 0xfde047 : (inside ? 0x34d399 : 0xfb7185));
+      }
+      if (boundsProbeArch) {
+        boundsProbeArch.position.set(probeX, 0.06, 0);
+        boundsProbeArch.material.color.setHex(isMystery ? 0xc084fc : (inside ? 0x34d399 : 0xf43f5e));
+        boundsProbeArch.material.emissive.setHex(isMystery ? 0x9333ea : (inside ? 0x10b981 : 0xe11d48));
+      }
+
+      // Calibrated Runway Ticks (17 ticks across the span)
+      var stepInt = (type === 'whole') ? 10 : 1; // 0.10 steps for whole, 0.01 steps for tenth
+      for (var v = meta.spanMin; v <= meta.spanMax; v += stepInt) {
+        var tx = boundsValToX(v, meta.spanMin, meta.spanMax);
+        var isCenter = (v === targetInt);
+        var isTickIn = (v >= meta.minInt && v <= meta.maxInt);
+        var tCol = isMystery
+          ? (isCenter ? 0xfacc15 : 0x64748b)
+          : (isCenter ? 0xfacc15 : (isTickIn ? 0x34d399 : 0xf43f5e));
+
+        var strip = new THREE.Mesh(
+          new THREE.BoxGeometry(isCenter ? 0.12 : 0.055, 0.06, isCenter ? 3.5 : 2.6),
+          new THREE.MeshBasicMaterial({ color: tCol })
+        );
+        strip.position.set(tx, 0.04, 0);
+        boundsDynamicGroup.add(strip);
+
+        // Label key ticks (In Mystery mode ONLY show centre target & outer range endpoints so MIN/MAX aren't given away!)
+        var showLbl = isMystery
+          ? (v === targetInt || v === meta.spanMin || v === meta.spanMax)
+          : (v === targetInt || v === meta.spanMin || v === meta.spanMax || v === meta.minInt || v === meta.maxInt || v === meta.aboveMaxInt);
+
+        if (showLbl) {
+          var lBg = isCenter ? 'rgba(120, 53, 15, 0.96)' : (isMystery ? 'rgba(30, 41, 59, 0.94)' : (isTickIn ? 'rgba(6, 78, 59, 0.94)' : 'rgba(136, 19, 55, 0.94)'));
+          var lBr = isCenter ? '#fde047' : (isMystery ? '#94a3b8' : (isTickIn ? '#34d399' : '#fb7185'));
+          var tSpr = createTextSprite(fmtFixed2(v), lBg, lBr, '#ffffff', 1.32, 0.42);
+          tSpr.position.set(tx, -0.45, 2.35);
+          boundsDynamicGroup.add(tSpr);
+        }
+      }
+
+      // Centre Target Beacon Pillar
+      var centerX = boundsValToX(targetInt, meta.spanMin, meta.spanMax);
+      var starSpr = createTextSprite(
+        'TARGET: ' + meta.targetLabel,
+        'rgba(120, 53, 15, 0.96)',
+        '#fde047',
+        '#fef9c3',
+        2.5,
+        0.64,
+        type === 'whole' ? 'Nearest Whole' : 'Nearest Tenth (1 d.p.)',
+        '#fde68a'
+      );
+      starSpr.position.set(centerX, 3.65, -1.35);
+      boundsDynamicGroup.add(starSpr);
+
+      if (!isMystery) {
+        // GLOWING EMERALD SEARCHLIGHT ZONE FLOOR & TWIN FENCES AT MIN AND MAX!
+        var minX = boundsValToX(meta.minInt, meta.spanMin, meta.spanMax);
+        var maxX = boundsValToX(meta.maxInt, meta.spanMin, meta.spanMax);
+        var zoneW = Math.max(0.5, maxX - minX);
+        var zoneMidX = (minX + maxX) / 2;
+
+        // Emerald Floor Carpet
+        var carpet = new THREE.Mesh(
+          new THREE.BoxGeometry(zoneW, 0.08, 3.15),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.65, transparent: true, opacity: 0.52 })
+        );
+        carpet.position.set(zoneMidX, 0.05, 0);
+        boundsDynamicGroup.add(carpet);
+
+        // Volumetric Emerald Searchlight Curtain
+        var curtain = new THREE.Mesh(
+          new THREE.BoxGeometry(zoneW, 2.55, 0.08),
+          new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.16 })
+        );
+        curtain.position.set(zoneMidX, 1.34, -1.45);
+        boundsDynamicGroup.add(curtain);
+
+        // Left & Right Crimson Outside Zone Strips
+        var leftOutW = Math.max(0.3, minX - (-6.1));
+        var leftOut = new THREE.Mesh(
+          new THREE.BoxGeometry(leftOutW, 0.07, 3.0),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.45, transparent: true, opacity: 0.35 })
+        );
+        leftOut.position.set(-6.1 + leftOutW / 2, 0.04, 0);
+        boundsDynamicGroup.add(leftOut);
+
+        var rightOutW = Math.max(0.3, 6.1 - maxX);
+        var rightOut = new THREE.Mesh(
+          new THREE.BoxGeometry(rightOutW, 0.07, 3.0),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.45, transparent: true, opacity: 0.35 })
+        );
+        rightOut.position.set(maxX + rightOutW / 2, 0.04, 0);
+        boundsDynamicGroup.add(rightOut);
+
+        // Twin Illuminated Emerald Fence Gates (MIN and MAX!)
+        var fences = [
+          { x: minX, title: 'MIN: ' + fmtFixed2(meta.minInt), sub: 'Smallest Valid ✅' },
+          { x: maxX, title: 'MAX: ' + fmtFixed2(meta.maxInt), sub: 'Greatest Valid ✅' }
+        ];
+        for (var f = 0; f < fences.length; f++) {
+          var fx = fences[f].x;
+          var postZ = [-1.52, 1.52];
+          for (var pz = 0; pz < postZ.length; pz++) {
+            var post = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.085, 0.11, 2.55, 14),
+              new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.2 })
+            );
+            post.position.set(fx, 1.28, postZ[pz]);
+            boundsDynamicGroup.add(post);
+
+            var beacon = new THREE.Mesh(
+              new THREE.SphereGeometry(0.16, 14, 14),
+              new THREE.MeshBasicMaterial({ color: 0xa7f3d0 })
+            );
+            beacon.position.set(fx, 2.6, postZ[pz]);
+            boundsDynamicGroup.add(beacon);
+          }
+
+          var beam = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.08, 3.05),
+            new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+          );
+          beam.position.set(fx, 2.52, 0);
+          boundsDynamicGroup.add(beam);
+
+          var fSpr = createTextSprite(fences[f].title, 'rgba(6, 78, 59, 0.96)', '#34d399', '#ffffff', 2.25, 0.68, fences[f].sub, '#a7f3d0');
+          fSpr.position.set(fx, 3.12, 0);
+          boundsDynamicGroup.add(fSpr);
+        }
+
+        // Probe Status Floating Tag above Probe Arch
+        var pTag = createTextSprite(
+          fmtFixed2(probeInt) + (inside ? ' ✅ VALID!' : ' ❌ OUTSIDE!'),
+          inside ? 'rgba(6, 78, 59, 0.96)' : 'rgba(136, 19, 55, 0.96)',
+          inside ? '#34d399' : '#fb7185',
+          '#ffffff',
+          2.6,
+          0.56
+        );
+        pTag.position.set(probeX, 1.88, 0.45);
+        boundsDynamicGroup.add(pTag);
+      } else {
+        // Mystery Mode: Neutral '?' markers on left & right of runway so boundaries are NEVER spoiled!
+        var qLeft = createTextSprite('MIN = ?', 'rgba(46, 16, 101, 0.95)', '#c084fc', '#ffffff', 1.85, 0.56);
+        qLeft.position.set(-3.6, 1.85, 0);
+        boundsDynamicGroup.add(qLeft);
+
+        var qRight = createTextSprite('MAX = ?', 'rgba(46, 16, 101, 0.95)', '#c084fc', '#ffffff', 1.85, 0.56);
+        qRight.position.set(3.6, 1.85, 0);
+        boundsDynamicGroup.add(qRight);
+      }
+
+      if (mysteryBanner) {
+        var mSpr = createTextSprite(mysteryBanner, 'rgba(46, 16, 101, 0.96)', '#e879f9', '#ffffff', 4.8, 0.78);
+        mSpr.position.set(0, 4.95, 0);
+        boundsDynamicGroup.add(mSpr);
+      }
+    }
+
+    // =========================================================================
+    // 8. CHAMBER 4: 3D PRECISION SHOWDOWN — WHOLE vs TENTH TWIN TRACKS
+    // =========================================================================
+    function buildShowdownRidge(targetGrp, zPos, leftHex, leftEm, rightHex, rightEm) {
+      var segs = 36;
+      for (var i = 0; i < segs; i++) {
+        var u1 = i / segs;
+        var u2 = (i + 1) / segs;
+        var uMid = (u1 + u2) / 2;
+        var x1 = ridgeUToX(u1, 10.6);
+        var y1 = ridgeUToY(u1, 2.55);
+        var x2 = ridgeUToX(u2, 10.6);
+        var y2 = ridgeUToY(u2, 2.55);
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var ang = Math.atan2(dy, dx);
+
+        var isSum = (Math.abs(uMid - 0.5) < 0.048);
+        var isRight = (uMid >= 0.5);
+        var cHex = isSum ? 0xfacc15 : (isRight ? rightHex : leftHex);
+        var eHex = isSum ? 0xd97706 : (isRight ? rightEm : leftEm);
+
+        var seg = new THREE.Mesh(
+          new THREE.BoxGeometry(len + 0.04, 0.18, 1.35),
+          new THREE.MeshStandardMaterial({ color: cHex, emissive: eHex, emissiveIntensity: isSum ? 0.72 : 0.3, roughness: 0.32, metalness: 0.25 })
+        );
+        seg.position.set((x1 + x2) / 2, (y1 + y2) / 2 - 0.09, zPos);
+        seg.rotation.z = ang;
+        seg.receiveShadow = true;
+        targetGrp.add(seg);
+      }
+
+      // Summit Pole & Flag
+      var sY = ridgeUToY(0.5, 2.55);
+      var pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 1.35, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.65, metalness: 0.75 })
+      );
+      pole.position.set(0, sY + 0.66, zPos - 0.45);
+      targetGrp.add(pole);
+
+      var flag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.36, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
+      );
+      flag.position.set(0.46, sY + 1.12, zPos - 0.45);
+      targetGrp.add(flag);
+      return flag;
+    }
+
+    function buildShowdownChamber() {
+      showdownGroup = new THREE.Group();
+      showdownGroup.visible = false;
+      scene.add(showdownGroup);
+
+      // Twin-Lane Stadium Plinth
+      var floor = new THREE.Mesh(
+        new THREE.BoxGeometry(14.2, 0.38, 6.8),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.36 })
+      );
+      floor.position.set(0, -0.19, 0);
+      floor.receiveShadow = true;
+      showdownGroup.add(floor);
+
+      // Centre Divider Strip between Track A & Track B
+      var divider = new THREE.Mesh(
+        new THREE.BoxGeometry(13.6, 0.08, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.6 })
+      );
+      divider.position.set(0, 0.04, 0);
+      showdownGroup.add(divider);
+
+      // Track A (Front Lane z = +1.75): Nearest Whole
+      showFlagA = buildShowdownRidge(showdownGroup, 1.75, 0x0ea5e9, 0x0369a1, 0x10b981, 0x047857);
+
+      // Track B (Back Lane z = -1.75): Nearest Tenth
+      showFlagB = buildShowdownRidge(showdownGroup, -1.75, 0x8b5cf6, 0x6d28d9, 0x10b981, 0x059669);
+
+      // Twin Marbles (strictly separate materials!)
+      showMarbleA = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 22, 22),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.88, metalness: 0.25, roughness: 0.14 })
+      );
+      showMarbleA.castShadow = true;
+      showdownGroup.add(showMarbleA);
+
+      showMarbleB = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 22, 22),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.88, metalness: 0.25, roughness: 0.14 })
+      );
+      showMarbleB.castShadow = true;
+      showdownGroup.add(showMarbleB);
+
+      showdownDynamicGroup = new THREE.Group();
+      showdownGroup.add(showdownDynamicGroup);
+    }
+
+    function positionShowdownMarbles(uA, uB) {
+      if (showMarbleA) {
+        showMarbleA.position.set(ridgeUToX(uA, 10.6), ridgeUToY(uA, 2.55) + 0.32, 1.75);
+      }
+      if (showMarbleB) {
+        showMarbleB.position.set(ridgeUToX(uB, 10.6), ridgeUToY(uB, 2.55) + 0.32, -1.75);
+      }
+    }
+
+    function rebuildShowdown3D(baseWhole, offset) {
+      if (!webglReady || !showdownDynamicGroup) return;
+      disposeGroupChildren(showdownDynamicGroup);
+
+      var valInt = baseWhole * 100 + offset;
+      var wInfo = getWholeInfo(baseWhole, offset);
+      var tenthBaseInt = Math.floor(valInt / 10) * 10;
+      var tenthOff = valInt % 10;
+      var tInfo = getTenthInfo(tenthBaseInt, tenthOff);
+
+      // Overhead Stadium Scoreboard Plaque
+      var board = createTextSprite(
+        'RACE TIME: ' + wInfo.valStr + ' s',
+        'rgba(15, 23, 42, 0.96)',
+        '#fde047',
+        '#ffffff',
+        5.0,
+        0.86,
+        'Track A (Whole) ➔ ' + wInfo.roundedLabel + ' s   |   Track B (Tenth) ➔ ' + tInfo.roundedLabel + ' s',
+        '#a7f3d0'
+      );
+      board.position.set(0, 5.25, 0);
+      showdownDynamicGroup.add(board);
+
+      // Track A (Front Lane, z = +1.75) Plaques
+      var aLeft = createTextSprite(wInfo.lowerLabel + ' s', 'rgba(8, 51, 68, 0.95)', '#38bdf8', '#ffffff', 1.65, 0.56);
+      aLeft.position.set(ridgeUToX(0, 10.6) - 0.3, 1.35, 1.75);
+      showdownDynamicGroup.add(aLeft);
+
+      var aRight = createTextSprite(wInfo.upperLabel + ' s', 'rgba(6, 78, 59, 0.95)', '#34d399', '#ffffff', 1.65, 0.56);
+      aRight.position.set(ridgeUToX(1, 10.6) + 0.3, 1.35, 1.75);
+      showdownDynamicGroup.add(aRight);
+
+      var aMid = createTextSprite('TRACK A: WHOLE', 'rgba(8, 51, 68, 0.95)', '#38bdf8', '#e0f2fe', 2.45, 0.66, 'Summit: ' + wInfo.midLabel + ' s', '#fde68a');
+      aMid.position.set(0, ridgeUToY(0.5, 2.55) + 1.65, 1.75);
+      showdownDynamicGroup.add(aMid);
+
+      // Track B (Back Lane, z = -1.75) Plaques
+      var bLeft = createTextSprite(tInfo.lowerLabel + ' s', 'rgba(46, 16, 101, 0.95)', '#a78bfa', '#ffffff', 1.75, 0.56);
+      bLeft.position.set(ridgeUToX(0, 10.6) - 0.3, 1.35, -1.75);
+      showdownDynamicGroup.add(bLeft);
+
+      var bRight = createTextSprite(tInfo.upperLabel + ' s', 'rgba(6, 78, 59, 0.95)', '#34d399', '#ffffff', 1.75, 0.56);
+      bRight.position.set(ridgeUToX(1, 10.6) + 0.3, 1.35, -1.75);
+      showdownDynamicGroup.add(bRight);
+
+      var bMid = createTextSprite('TRACK B: TENTH (1 d.p.)', 'rgba(46, 16, 101, 0.95)', '#a78bfa', '#ede9fe', 2.75, 0.66, 'Summit: ' + tInfo.midLabel + ' s', '#fde68a');
+      bMid.position.set(0, ridgeUToY(0.5, 2.55) + 1.65, -1.75);
+      showdownDynamicGroup.add(bMid);
+
+      if (!state.showRollA.active && !state.showRollB.active) {
+        positionShowdownMarbles(offset / 100, tenthOff / 10);
+      }
+    }
+
+    // =========================================================================
+    // 9. CELEBRATION 3D GEMS & MAIN ANIMATION LOOP
+    // =========================================================================
+    function triggerCelebration3D() {
+      if (!webglReady || !celebrationGroup) return;
+      disposeGroupChildren(celebrationGroup);
+      var cols = [0xfacc15, 0x34d399, 0x38bdf8, 0xf472b6, 0xa78bfa];
+      for (var i = 0; i < 20; i++) {
+        var mat = new THREE.MeshStandardMaterial({
+          color: cols[i % cols.length],
+          emissive: cols[i % cols.length],
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+          metalness: 0.35
+        });
+        var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mat);
+        gem.userData = {
+          ang: (i / 20) * Math.PI * 2,
+          rad: 3.4 + (i % 4) * 0.9,
+          baseY: 2.2 + (i % 5) * 0.65,
+          spd: 0.65 + (i % 3) * 0.25
+        };
+        celebrationGroup.add(gem);
+      }
+      celebrationGroup.visible = true;
+    }
+
+    function hideCelebration3D() {
+      if (!celebrationGroup) return;
+      celebrationGroup.visible = false;
+      disposeGroupChildren(celebrationGroup);
+    }
+
+    var lastFrameTime = performance.now();
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var now = performance.now();
+      var dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      clockTime += dt;
+
+      // Smooth Camera Preset Transitions
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        var factor = Math.min(1, dt * 6.0);
+        camera.position.lerp(camTargetPos, factor);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, factor);
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, factor);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camera.position.copy(camTargetPos);
+          if (orbitControls) orbitControls.target.copy(camTargetLook);
+          else if (fallbackOrbit.target) {
+            fallbackOrbit.target.copy(camTargetLook);
+            camera.lookAt(fallbackOrbit.target);
+            syncFallbackOrbitFromCamera();
+          }
+          camLerpActive = false;
+        }
+      }
+      if (orbitControls) orbitControls.update();
+
+      // Chamber 1: Whole-Number Mountain Animation
+      if (wholeGroup && wholeGroup.visible) {
+        if (wholeFlagPennant) wholeFlagPennant.rotation.y = Math.sin(clockTime * 3.8) * 0.16;
+        if (wholeMarbleHalo) wholeMarbleHalo.rotation.z = clockTime * 2.2;
+        if (wholeScannerCone) wholeScannerCone.rotation.y = clockTime * 1.5;
+
+        if (state.wholeRoll.active) {
+          var wr = state.wholeRoll;
+          wr.speed = Math.min(1.85, wr.speed + dt * 2.4);
+          var wDir = wr.roundedUp ? 1 : -1;
+          wr.uCur += wDir * wr.speed * dt;
+          if ((wr.roundedUp && wr.uCur >= 1) || (!wr.roundedUp && wr.uCur <= 0)) {
+            wr.uCur = wr.roundedUp ? 1 : 0;
+            wr.active = false;
+            wr.settled = true;
+            playRollDoneSfx(wr.roundedUp);
+          }
+          positionWholeMarbleAtU(wr.uCur);
+        }
+      }
+
+      // Chamber 2: Tenth-Scale Zoom Track & Rollover Gate Animation
+      if (tenthGroup && tenthGroup.visible) {
+        if (tenthFlagPennant) tenthFlagPennant.rotation.y = Math.sin(clockTime * 4.0) * 0.16;
+        if (tenthMarbleHalo) tenthMarbleHalo.rotation.z = clockTime * 2.4;
+        if (tenthCarrySpinRing && tenthCarryGateGroup && tenthCarryGateGroup.visible) {
+          tenthCarrySpinRing.rotation.x = clockTime * 2.2;
+          var gateScale = 1 + Math.sin(clockTime * 4.2) * 0.06;
+          tenthCarrySpinRing.scale.set(gateScale, gateScale, gateScale);
+        }
+
+        if (state.tenthRoll.active) {
+          var tr = state.tenthRoll;
+          tr.speed = Math.min(1.9, tr.speed + dt * 2.45);
+          var tDir = tr.roundedUp ? 1 : -1;
+          tr.uCur += tDir * tr.speed * dt;
+          if ((tr.roundedUp && tr.uCur >= 1) || (!tr.roundedUp && tr.uCur <= 0)) {
+            tr.uCur = tr.roundedUp ? 1 : 0;
+            tr.active = false;
+            tr.settled = true;
+            var curInfo = getTenthInfo(state.tenthBaseInt, state.tenthOffset);
+            if (curInfo.isRolloverTrigger && tr.roundedUp && !state.challengeActive) {
+              playRolloverCarrySfx();
+            } else {
+              playRollDoneSfx(tr.roundedUp);
+            }
+          }
+          positionTenthMarbleAtU(tr.uCur);
+        }
+      }
+
+      // Chamber 3: Boundary Fence Pulse
+      if (boundsGroup && boundsGroup.visible) {
+        if (boundsProbeHalo) {
+          var hs = 1 + Math.sin(clockTime * 4.5) * 0.08;
+          boundsProbeHalo.scale.set(hs, hs, hs);
+        }
+      }
+
+      // Chamber 4: Precision Showdown Twin Roll Animation
+      if (showdownGroup && showdownGroup.visible) {
+        if (showFlagA) showFlagA.rotation.y = Math.sin(clockTime * 3.8) * 0.16;
+        if (showFlagB) showFlagB.rotation.y = Math.sin(clockTime * 4.2 + 1) * 0.16;
+
+        var moved = false;
+        if (state.showRollA.active) {
+          var rA = state.showRollA;
+          rA.speed = Math.min(1.85, rA.speed + dt * 2.35);
+          rA.uCur += (rA.roundedUp ? 1 : -1) * rA.speed * dt;
+          if ((rA.roundedUp && rA.uCur >= 1) || (!rA.roundedUp && rA.uCur <= 0)) {
+            rA.uCur = rA.roundedUp ? 1 : 0;
+            rA.active = false;
+            rA.settled = true;
+            playRollDoneSfx(rA.roundedUp);
+          }
+          moved = true;
+        }
+        if (state.showRollB.active) {
+          var rB = state.showRollB;
+          rB.speed = Math.min(1.85, rB.speed + dt * 2.35);
+          rB.uCur += (rB.roundedUp ? 1 : -1) * rB.speed * dt;
+          if ((rB.roundedUp && rB.uCur >= 1) || (!rB.roundedUp && rB.uCur <= 0)) {
+            rB.uCur = rB.roundedUp ? 1 : 0;
+            rB.active = false;
+            rB.settled = true;
+            playRollDoneSfx(rB.roundedUp);
+          }
+          moved = true;
+        }
+        if (moved) {
+          positionShowdownMarbles(state.showRollA.uCur, state.showRollB.uCur);
+        }
+      }
+
+      // Celebration Gems Spin
+      if (celebrationGroup && celebrationGroup.visible) {
+        for (var g = 0; g < celebrationGroup.children.length; g++) {
+          var gem = celebrationGroup.children[g];
+          var ang = gem.userData.ang + clockTime * gem.userData.spd;
+          gem.position.set(
+            Math.cos(ang) * gem.userData.rad,
+            gem.userData.baseY + Math.sin(clockTime * 3 + g) * 0.25,
+            Math.sin(ang) * gem.userData.rad
+          );
+          gem.rotation.y = clockTime * 2.2;
+          gem.rotation.x = clockTime * 1.4;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 10. CAMERA VIEW PRESETS & CHAMBER VISIBILITY
+    // =========================================================================
+    function setChamberVisibility(chamber) {
+      if (wholeGroup) wholeGroup.visible = (chamber === 'whole');
+      if (tenthGroup) tenthGroup.visible = (chamber === 'tenth');
+      if (boundsGroup) boundsGroup.visible = (chamber === 'bounds');
+      if (showdownGroup) showdownGroup.visible = (chamber === 'showdown');
+    }
+
+    function getActiveChamber() {
+      if (state.mode === 'challenge') {
+        var r = CHALLENGE_ROUNDS[state.challRoundIdx];
+        return r ? r.chamber : 'whole';
+      }
+      return state.mode;
+    }
+
+    window.setCameraView = function (view) {
+      if (!camera) return;
+      playClick();
+      var ch = getActiveChamber();
+
+      var presets = {
+        whole: {
+          iso:  { pos: [0.4, 5.6, 14.8],  look: [0, 1.9, 0] },
+          side: { pos: [0, 2.8, 16.4],    look: [0, 2.0, 0] },
+          top:  { pos: [0, 16.5, 1.2],    look: [0, 0.8, 0] }
+        },
+        tenth: {
+          iso:  { pos: [0.3, 5.4, 14.8],  look: [0, 1.85, 0] },
+          side: { pos: [0, 2.7, 16.4],    look: [0, 1.95, 0] },
+          top:  { pos: [0, 16.2, 1.2],    look: [0, 0.8, 0] }
+        },
+        bounds: {
+          iso:  { pos: [0.2, 5.8, 14.2],  look: [0, 1.25, 0] },
+          side: { pos: [0, 2.6, 15.8],    look: [0, 1.3, 0] },
+          top:  { pos: [0, 16.4, 1.2],    look: [0, 0, 0] }
+        },
+        showdown: {
+          iso:  { pos: [1.4, 7.6, 16.2],  look: [0, 1.5, 0] },
+          side: { pos: [0, 3.6, 17.8],    look: [0, 1.6, 0] },
+          top:  { pos: [0, 18.2, 1.4],    look: [0, 0, 0] }
+        }
+      };
+
+      var key = (view === 'reset') ? 'iso' : view;
+      var cfg = (presets[ch] || presets.whole)[key];
+
+      camTargetPos = new THREE.Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+      camTargetLook = new THREE.Vector3(cfg.look[0], cfg.look[1], cfg.look[2]);
+      camLerpActive = true;
+
+      var map = { iso: 'camBtn3D', side: 'camBtnSide', top: 'camBtnTop' };
+      var ids = ['camBtn3D', 'camBtnSide', 'camBtnTop'];
+      for (var i = 0; i < ids.length; i++) {
+        var b = document.getElementById(ids[i]);
+        if (!b) continue;
+        var isAct = (ids[i] === map[key]);
+        b.className = isAct
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70';
+      }
+    };
+
+    // =========================================================================
+    // 11. MODE SWITCHING, ANTI-SPOILER SHIELD & LEGEND UPDATES
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      var locked = (state.challengeActive || state.mode === 'challenge');
+      document.getElementById('hudReadoutCard').classList.toggle('hidden', locked);
+      document.getElementById('hudBottomStrip').classList.toggle('hidden', locked);
+      document.getElementById('stageLegendStrip').classList.toggle('hidden', locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+      document.getElementById('hudChallengeBar').classList.toggle('hidden', !locked);
+
+      var refBtn = document.getElementById('refDrawerBtn');
+      var refPanel = document.getElementById('refDrawerPanel');
+      if (locked) {
+        state.refDrawerOpen = false;
+        if (refPanel) refPanel.classList.add('hidden');
+        if (refBtn) {
+          refBtn.disabled = true;
+          refBtn.setAttribute('aria-expanded', 'false');
+        }
+      } else if (refBtn) {
+        refBtn.disabled = false;
+      }
+    }
+
+    function updateLegendForMode(mode) {
+      var configs = {
+        whole: [
+          ['bg-sky-500',     'Left Slope (0–4 Down)'],
+          ['bg-amber-400',   'Golden Summit Flag (.50)'],
+          ['bg-emerald-500', 'Right Slope (5–9 Up)'],
+          ['bg-yellow-300',  'Tenths Scanner Beam']
+        ],
+        tenth: [
+          ['bg-sky-500',     '10× Zoom Optical Lens'],
+          ['bg-amber-400',   'Summit Flag (.x5)'],
+          ['bg-emerald-500', 'Rollover Carry Gate (.0)'],
+          ['bg-cyan-300',    'Hundredths Marble']
+        ],
+        bounds: [
+          ['bg-emerald-500', 'Emerald Valid 2 d.p. Zone'],
+          ['bg-amber-400',   'Rounded Target Beacon'],
+          ['bg-rose-500',    'Crimson Outside Zone'],
+          ['bg-teal-300',    'Live Probe Scanner Gate']
+        ],
+        showdown: [
+          ['bg-sky-500',     'Track A · Nearest Whole'],
+          ['bg-violet-500',  'Track B · Nearest Tenth'],
+          ['bg-amber-400',   'Twin Golden Summits'],
+          ['bg-emerald-500', 'Roll-Up Victory Lanes']
+        ]
+      };
+      var items = configs[mode] || configs.whole;
+      for (var i = 0; i < 4; i++) {
+        var dot = document.getElementById('legDot' + (i + 1));
+        var txt = document.getElementById('legTxt' + (i + 1));
+        if (dot) dot.className = 'w-3.5 h-3.5 rounded inline-block shadow-sm ' + items[i][0];
+        if (txt) txt.textContent = items[i][1];
+      }
+    }
+
+    window.toggleRefDrawer = function () {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.refDrawerOpen = !state.refDrawerOpen;
+      document.getElementById('refDrawerPanel').classList.toggle('hidden', !state.refDrawerOpen);
+      document.getElementById('refDrawerBtn').setAttribute('aria-expanded', state.refDrawerOpen ? 'true' : 'false');
+    };
+
+    window.setMode = function (newMode) {
+      if (newMode === 'challenge' && state.challengeActive && state.challInProgress) return;
+      cancelSpeech();
+      playClick();
+      hideCelebration3D();
+      state.wholeRoll.active = false;
+      state.tenthRoll.active = false;
+      state.showRollA.active = false;
+      state.showRollB.active = false;
+
+      if (newMode !== 'challenge') {
+        stopChallengeTimer();
+        if (state.challengeActive && state.challInProgress) {
+          state.challBaseElapsedSec = state.challElapsedSec;
+        }
+        state.challengeActive = false;
+      }
+      state.mode = newMode;
+
+      var modeBtns = {
+        whole: 'modeBtnWhole',
+        tenth: 'modeBtnTenth',
+        bounds: 'modeBtnBounds',
+        showdown: 'modeBtnShowdown',
+        challenge: 'modeBtnChallenge'
+      };
+      var modePanels = {
+        whole: 'panelWhole',
+        tenth: 'panelTenth',
+        bounds: 'panelBounds',
+        showdown: 'panelShowdown',
+        challenge: 'panelChallenge'
+      };
+
+      var keys = ['whole', 'tenth', 'bounds', 'showdown', 'challenge'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var btn = document.getElementById(modeBtns[k]);
+        var pan = document.getElementById(modePanels[k]);
+        var act = (k === newMode);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow'
+            : 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+        if (pan) pan.classList.toggle('hidden', !act);
+      }
+
+      syncAntiSpoilerUI();
+
+      if (newMode === 'whole') {
+        setChamberVisibility('whole');
+        updateLegendForMode('whole');
+        updateWholeUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'tenth') {
+        setChamberVisibility('tenth');
+        updateLegendForMode('tenth');
+        updateTenthUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'bounds') {
+        setChamberVisibility('bounds');
+        updateLegendForMode('bounds');
+        updateBoundsUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'showdown') {
+        setChamberVisibility('showdown');
+        updateLegendForMode('showdown');
+        updateShowdownUI();
+        window.setCameraView('iso');
+      } else if (newMode === 'challenge') {
+        var shouldReset = (!state.challInProgress || state.challengeCompleted);
+        window.startChallenge(shouldReset);
+      }
+    };
+
+    // =========================================================================
+    // 12. MODE 1 LOGIC: 3D WHOLE-NUMBER ROUNDING MOUNTAIN
+    // =========================================================================
+    function renderWholePresets() {
+      var wrap = document.getElementById('wholePresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < WHOLE_PRESETS.length; i++) {
+        var p = WHOLE_PRESETS[i];
+        var act = (state.wholeBase === p.base && state.wholeOffset === p.offset);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-sky-600 text-white border-2 border-sky-800 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-sky-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectWholePreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectWholePreset = function (idx) {
+      var p = WHOLE_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.wholeBase = p.base;
+      state.wholeOffset = p.offset;
+      state.wholeTrapActive = false;
+      state.wholeRoll.active = false;
+      updateWholeUI();
+    };
+
+    window.nudgeWholeBase = function (delta) {
+      var nxt = Math.max(1, Math.min(13, state.wholeBase + delta));
+      if (nxt !== state.wholeBase) {
+        playClick();
+        state.wholeBase = nxt;
+        state.wholeTrapActive = false;
+        state.wholeRoll.active = false;
+        updateWholeUI();
+      }
+    };
+
+    window.onWholeSlide = function (val) {
+      var n = Math.max(0, Math.min(99, parseInt(val, 10) || 0));
+      state.wholeOffset = n;
+      state.wholeTrapActive = false;
+      state.wholeRoll.active = false;
+      playClick();
+      updateWholeUI();
+    };
+
+    window.nudgeWholeOffset = function (delta) {
+      var nxt = Math.max(0, Math.min(99, state.wholeOffset + delta));
+      if (nxt !== state.wholeOffset) window.onWholeSlide(nxt);
+    };
+
+    window.releaseWholeMarble = function () {
+      var info = getWholeInfo(state.wholeBase, state.wholeOffset);
+      var uStart = state.wholeOffset / 100;
+      state.wholeRoll = {
+        active: true,
+        uCur: uStart,
+        roundedUp: info.up,
+        speed: 0.44,
+        settled: false
+      };
+      playRollLaunchSfx(info.up);
+      updateWholeUI();
+    };
+
+    window.launchDoubleRoundTrap = function () {
+      state.wholeBase = 4;
+      state.wholeOffset = 48;
+      state.wholeTrapActive = true;
+      window.releaseWholeMarble();
+    };
+
+    function updateWholeUI() {
+      var info = getWholeInfo(state.wholeBase, state.wholeOffset);
+      renderWholePresets();
+
+      document.getElementById('wholeResultPill').textContent = info.valStr + ' ➔ ' + info.roundedLabel;
+      document.getElementById('wholeBaseBadge').textContent = info.lowerLabel + '–' + info.upperLabel;
+      document.getElementById('wholeSliderLbl').textContent = 'Slide Marble (' + fmtFixed2(state.wholeBase * 100) + ' to ' + fmtFixed2(state.wholeBase * 100 + 99) + ')';
+      document.getElementById('wholeMarbleBadge').textContent = info.valStr;
+      document.getElementById('wholeSlider').value = String(state.wholeOffset);
+      document.getElementById('wholeMinTick').textContent = fmtFixed2(state.wholeBase * 100);
+      document.getElementById('wholeMidTick').textContent = '🚩 Summit: ' + info.midLabel;
+      document.getElementById('wholeMaxTick').textContent = fmtFixed2((state.wholeBase + 1) * 100);
+
+      var dirTag = document.getElementById('wholeDirTag');
+      dirTag.textContent = info.up ? ('➡ Rolls UP to ' + info.upperLabel) : ('⬅ Rolls DOWN to ' + info.lowerLabel);
+      dirTag.className = info.up
+        ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+        : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40';
+
+      // Spotlight Scanner Digits HTML (tenths glowing amber-gold, hundredths dimmed/crossed in trap mode!)
+      document.getElementById('wholeScannerDigits').innerHTML =
+        '<span class="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-600 text-white">' + state.wholeBase + '</span>' +
+        '<span class="text-amber-300">.</span>' +
+        '<span class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 border-2 border-yellow-200 shadow-lg">' + info.tenthsDigit + '</span>' +
+        '<span class="px-2.5 py-1 rounded-xl bg-slate-800/60 border border-slate-700 text-slate-400 ' + (state.wholeTrapActive ? 'line-through decoration-rose-500 decoration-2' : '') + '">' + info.hundDigit + '</span>';
+
+      var detail = document.getElementById('wholeDetailText');
+      if (state.wholeTrapActive) {
+        detail.innerHTML = '<strong>🚫 Double-Rounding Trap Busted!</strong> Look ONLY at the highlighted tenths digit of <strong>4.48</strong>: it is <strong>4</strong>! Never round 4.48 to 4.5 first — 4.48 sits strictly LEFT of the <strong>4.50</strong> summit and rolls cleanly to <strong>4</strong>!';
+      } else {
+        detail.innerHTML = 'The tenths-digit scanner highlights <strong>' + info.tenthsDigit + '</strong> (and ignores the ' + info.hundDigit + ' hundredths). Because <strong>' + info.valStr + '</strong> sits ' + (info.up ? 'AT OR RIGHT of the <strong>' + info.midLabel + '</strong> summit' : 'strictly LEFT of the <strong>' + info.midLabel + '</strong> summit') + ', it rolls to <strong>' + info.roundedLabel + '</strong>!';
+      }
+
+      document.getElementById('secretWholeText').textContent =
+        'To round any 2-decimal-place number to the nearest whole number, scan ONLY the tenths digit (the 1st digit after the decimal point). 0–4 rolls down; 5–9 rolls up! Ignoring the hundredths digit protects you from the double-rounding trap!';
+
+      if (!state.challengeActive && state.mode === 'whole') {
+        document.getElementById('hudModePill').textContent = '3D Whole-Number Rounding Mountain';
+        document.getElementById('hudObjPill').textContent = '6Np.04';
+        document.getElementById('hudMainEquation').textContent = info.valStr + ' ➔ ' + info.roundedLabel + ' (Nearest Whole)';
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Slide the marble along the ridge and press Release Marble!';
+        document.getElementById('hudStatusBadge').textContent = 'Summit: ' + info.midLabel;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (state.wholeTrapActive) {
+          spBan.textContent = '🚫 Trap Busted: 4.48 sits LEFT of 4.50 ➔ rounds to 4 (NOT 5!)';
+          spBan.classList.remove('hidden');
+        } else if (state.wholeOffset === 50) {
+          spBan.textContent = '🚩 Exact Midpoint Summit (' + info.valStr + '): 5 or more always rolls UP to ' + info.upperLabel + '!';
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = '2 d.p. Marble';
+        document.getElementById('subVal1').textContent = info.valStr;
+        document.getElementById('subLbl2').textContent = 'Tenths Scanner';
+        document.getElementById('subVal2').textContent = 'Digit: ' + info.tenthsDigit;
+        document.getElementById('subLbl3').textContent = 'Rounded Whole';
+        document.getElementById('subVal3').textContent = info.roundedLabel;
+
+        rebuildWhole3D(state.wholeBase, state.wholeOffset, state.wholeTrapActive, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 13. MODE 2 LOGIC: 3D MAGNIFIED TENTH-SCALE TRACK & .95-.99 ROLLOVER GATE
+    // =========================================================================
+    function renderTenthPresets() {
+      var wrap = document.getElementById('tenthPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < TENTH_PRESETS.length; i++) {
+        var p = TENTH_PRESETS[i];
+        var act = (state.tenthBaseInt === p.baseInt && state.tenthOffset === p.offset);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 border-2 border-amber-700 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectTenthPreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectTenthPreset = function (idx) {
+      var p = TENTH_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.tenthBaseInt = p.baseInt;
+      state.tenthOffset = p.offset;
+      state.tenthRoll.active = false;
+      updateTenthUI();
+    };
+
+    window.onTenthSlide = function (val) {
+      var n = Math.max(0, Math.min(9, parseInt(val, 10) || 0));
+      state.tenthOffset = n;
+      state.tenthRoll.active = false;
+      playClick();
+      updateTenthUI();
+    };
+
+    window.nudgeTenthOffset = function (delta) {
+      var nxt = Math.max(0, Math.min(9, state.tenthOffset + delta));
+      if (nxt !== state.tenthOffset) window.onTenthSlide(nxt);
+    };
+
+    window.releaseTenthMarble = function () {
+      var info = getTenthInfo(state.tenthBaseInt, state.tenthOffset);
+      state.tenthRoll = {
+        active: true,
+        uCur: state.tenthOffset / 10,
+        roundedUp: info.up,
+        speed: 0.45,
+        settled: false
+      };
+      playRollLaunchSfx(info.up);
+      updateTenthUI();
+    };
+
+    window.launchRolloverGateDemo = function () {
+      state.tenthBaseInt = 790;
+      state.tenthOffset = 6;
+      window.releaseTenthMarble();
+    };
+
+    function updateTenthUI() {
+      var info = getTenthInfo(state.tenthBaseInt, state.tenthOffset);
+      renderTenthPresets();
+
+      document.getElementById('tenthResultPill').textContent = info.valStr + ' ➔ ' + info.roundedLabel;
+      document.getElementById('tenthSliderLbl').textContent = 'Place Marble (' + fmtFixed2(state.tenthBaseInt) + ' to ' + fmtFixed2(state.tenthBaseInt + 9) + ')';
+      document.getElementById('tenthMarbleBadge').textContent = info.valStr;
+      document.getElementById('tenthSlider').value = String(state.tenthOffset);
+      document.getElementById('tenthMinTick').textContent = fmtFixed2(state.tenthBaseInt);
+      document.getElementById('tenthMidTick').textContent = '🚩 Summit: ' + info.midLabel;
+      document.getElementById('tenthMaxTick').textContent = fmtFixed2(state.tenthBaseInt + 10);
+
+      var gateBadge = document.getElementById('tenthGateBadge');
+      if (info.isRolloverTrigger) {
+        gateBadge.textContent = '⚡ ROLLOVER CARRY GATE TRIGGERED!';
+        gateBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/30 text-amber-200 border border-amber-400/60';
+      } else if (info.isRolloverTrack) {
+        gateBadge.textContent = 'Gate Ready (Slide to .95–.99!)';
+        gateBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40';
+      } else {
+        gateBadge.textContent = info.up ? ('➡ Rolls UP to ' + info.upperLabel) : ('⬅ Rolls DOWN to ' + info.lowerLabel);
+        gateBadge.className = info.up
+          ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+          : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/40';
+      }
+
+      document.getElementById('tenthScannerDigits').innerHTML =
+        '<span class="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-600 text-white">' + info.ones + '</span>' +
+        '<span class="text-amber-300">.</span>' +
+        '<span class="px-2.5 py-1 rounded-xl bg-cyan-500/25 border border-cyan-400 text-cyan-200">' + info.tenthsDigit + '</span>' +
+        '<span class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 border-2 border-yellow-200 shadow-lg">' + info.hundDigit + '</span>';
+
+      var detail = document.getElementById('tenthDetailText');
+      if (info.isRolloverTrigger) {
+        detail.innerHTML = '<strong>🌟 Rollover Carry Gate Fired!</strong> Hundredths digit is <strong>' + info.hundDigit + '</strong> (5 or more), adding 1 tenth to 9 tenths = <strong>10 tenths ➔ +1 One &amp; keep .0</strong>! So <strong>' + info.valStr + ' ➔ ' + info.roundedLabel + '</strong> (NEVER write ' + info.ones + '.10!).';
+      } else {
+        detail.innerHTML = 'Inspect the highlighted hundredths digit: <strong>' + info.hundDigit + '</strong>. Since <strong>' + info.valStr + '</strong> sits ' + (info.up ? 'AT OR RIGHT of the <strong>' + info.midLabel + '</strong> summit' : 'strictly LEFT of the <strong>' + info.midLabel + '</strong> summit') + ', it rounds to <strong>' + info.roundedLabel + '</strong>!';
+      }
+
+      document.getElementById('secretTenthText').textContent =
+        'When rounding a 2 d.p. number to the nearest tenth (1 d.p.), look at the hundredths digit! On .95–.99 rollovers, 9 tenths + 1 tenth = 10 tenths, which carries +1 into the Ones column and leaves .0 in the tenths column — ALWAYS keep the .0!';
+
+      if (!state.challengeActive && state.mode === 'tenth') {
+        document.getElementById('hudModePill').textContent = '3D Magnified Tenth-Scale Track';
+        document.getElementById('hudObjPill').textContent = '6Np.04';
+        document.getElementById('hudMainEquation').textContent = info.valStr + ' ➔ ' + info.roundedLabel + ' (Nearest Tenth)';
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Watch the 10× Optical Zoom Lens and .95–.99 Rollover Carry Gate!';
+        document.getElementById('hudStatusBadge').textContent = 'Summit: ' + info.midLabel;
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (info.isRolloverTrigger) {
+          spBan.textContent = '⚡ Rollover Carry: 9 tenths + 1 tenth = 10 tenths ➔ ' + info.roundedLabel + ' (Keep .0!)';
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = 'Zoom Marble';
+        document.getElementById('subVal1').textContent = info.valStr;
+        document.getElementById('subLbl2').textContent = 'Hundredths Digit';
+        document.getElementById('subVal2').textContent = 'Digit: ' + info.hundDigit;
+        document.getElementById('subLbl3').textContent = 'Nearest Tenth';
+        document.getElementById('subVal3').textContent = info.roundedLabel;
+
+        rebuildTenth3D(state.tenthBaseInt, state.tenthOffset, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 14. MODE 3 LOGIC: 3D MIN/MAX BOUNDARY FENCE & SEARCHLIGHT ZONE
+    // =========================================================================
+    function renderBoundsTargets() {
+      var wrap = document.getElementById('boundsTargetWrap');
+      if (!wrap) return;
+      var list = (state.boundsType === 'whole') ? BOUNDS_WHOLE_TARGETS : BOUNDS_TENTH_TARGETS;
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i];
+        var act = (state.boundsTargetInt === t.targetInt);
+        var cls = act
+          ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white border-2 border-emerald-800 shadow-sm mono-num'
+          : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-emerald-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectBoundsTarget(' + t.targetInt + ')" class="' + cls + '">Target ' + t.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.setBoundsType = function (type) {
+      playClick();
+      state.boundsType = type;
+      if (type === 'whole') {
+        state.boundsTargetInt = 700;
+        state.boundsProbeInt = 749;
+      } else {
+        state.boundsTargetInt = 640;
+        state.boundsProbeInt = 644;
+      }
+      updateBoundsUI();
+    };
+
+    window.selectBoundsTarget = function (targetInt) {
+      playClick();
+      state.boundsTargetInt = targetInt;
+      var meta = getBoundsMeta(state.boundsType, targetInt);
+      state.boundsProbeInt = meta.maxInt;
+      updateBoundsUI();
+    };
+
+    window.onBoundsSlide = function (sliderVal) {
+      var meta = getBoundsMeta(state.boundsType, state.boundsTargetInt);
+      var off = parseInt(sliderVal, 10) || 0;
+      var nxt = Math.max(meta.spanMin, Math.min(meta.spanMax, meta.spanMin + off));
+      var wasIn = (state.boundsProbeInt >= meta.minInt && state.boundsProbeInt <= meta.maxInt);
+      var nowIn = (nxt >= meta.minInt && nxt <= meta.maxInt);
+      state.boundsProbeInt = nxt;
+      if (wasIn !== nowIn) {
+        playGateSfx(nowIn);
+      } else {
+        playClick();
+      }
+      updateBoundsUI();
+    };
+
+    window.nudgeBoundsProbe = function (delta) {
+      var meta = getBoundsMeta(state.boundsType, state.boundsTargetInt);
+      var nxt = Math.max(meta.spanMin, Math.min(meta.spanMax, state.boundsProbeInt + delta));
+      if (nxt !== state.boundsProbeInt) {
+        window.onBoundsSlide(nxt - meta.spanMin);
+      }
+    };
+
+    window.jumpBoundsEdge = function (edge) {
+      var meta = getBoundsMeta(state.boundsType, state.boundsTargetInt);
+      var targetProbe = meta.maxInt;
+      if (edge === 'belowMin') targetProbe = meta.belowMinInt;
+      else if (edge === 'min') targetProbe = meta.minInt;
+      else if (edge === 'max') targetProbe = meta.maxInt;
+      else if (edge === 'aboveMax') targetProbe = meta.aboveMaxInt;
+      state.boundsProbeInt = targetProbe;
+      var inside = (targetProbe >= meta.minInt && targetProbe <= meta.maxInt);
+      playGateSfx(inside);
+      updateBoundsUI();
+    };
+
+    function updateBoundsUI() {
+      var isWhole = (state.boundsType === 'whole');
+      var meta = getBoundsMeta(state.boundsType, state.boundsTargetInt);
+      var inside = (state.boundsProbeInt >= meta.minInt && state.boundsProbeInt <= meta.maxInt);
+      var actualRound = roundHundredthsToTarget(state.boundsProbeInt, state.boundsType);
+      var probeStr = fmtFixed2(state.boundsProbeInt);
+
+      var wBtn = document.getElementById('boundsTypeWholeBtn');
+      var tBtn = document.getElementById('boundsTypeTenthBtn');
+      wBtn.className = isWhole
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+      tBtn.className = !isWhole
+        ? 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow'
+        : 'tactile-btn py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm text-slate-700 hover:bg-white';
+
+      renderBoundsTargets();
+
+      document.getElementById('boundsZonePill').textContent = fmtFixed2(meta.minInt) + '–' + fmtFixed2(meta.maxInt);
+
+      var slider = document.getElementById('boundsSlider');
+      slider.min = '0';
+      slider.max = String(meta.spanMax - meta.spanMin);
+      slider.value = String(state.boundsProbeInt - meta.spanMin);
+
+      document.getElementById('boundsProbeBadge').textContent = probeStr + (inside ? ' ✅' : ' ❌');
+      document.getElementById('boundsProbeBadge').className = 'text-base font-display font-bold mono-num ' + (inside ? 'text-emerald-700' : 'text-rose-600');
+
+      document.getElementById('boundsLeftTick').textContent = fmtFixed2(meta.spanMin) + ' ❌';
+      document.getElementById('boundsCenterTick').textContent = '★ ' + fmtFixed2(state.boundsTargetInt);
+      document.getElementById('boundsRightTick').textContent = fmtFixed2(meta.spanMax) + ' ❌';
+
+      document.getElementById('boundsTestBelowBtn').textContent = fmtFixed2(meta.belowMinInt) + ' ❌';
+      document.getElementById('boundsTestMinBtn').textContent = 'MIN ' + fmtFixed2(meta.minInt) + ' ✅';
+      document.getElementById('boundsTestMaxBtn').textContent = 'MAX ' + fmtFixed2(meta.maxInt) + ' ✅';
+      document.getElementById('boundsTestAboveBtn').textContent = fmtFixed2(meta.aboveMaxInt) + ' ❌';
+
+      var verdict = document.getElementById('boundsGateVerdict');
+      verdict.textContent = inside ? '✅ GATE GREEN — VALID!' : '❌ GATE CRIMSON — OUTSIDE!';
+      verdict.className = inside
+        ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
+        : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/30 text-rose-200 border border-rose-400/60';
+
+      document.getElementById('boundsSummaryLine').textContent =
+        probeStr + ' rounds to ' + actualRound + (inside ? ' (Matches ' + meta.targetLabel + '!)' : ' (Missed ' + meta.targetLabel + '!)');
+
+      document.getElementById('boundsDetailText').innerHTML =
+        'Every 2 d.p. number from <strong>' + fmtFixed2(meta.minInt) + '</strong> (MIN) to <strong>' + fmtFixed2(meta.maxInt) + '</strong> (MAX) rounds to <strong>' + meta.targetLabel + '</strong>. Stepping just 0.01 past MAX to <strong>' + fmtFixed2(meta.aboveMaxInt) + '</strong> trips the crimson alarm because it tips UP!';
+
+      document.getElementById('secretBoundsText').textContent = isWhole
+        ? 'For a nearest-whole target N, the smallest valid 2 d.p. number is (N − 0.50) and the greatest valid 2 d.p. number is (N + 0.49). At N + 0.50, the marble hits the next summit and tips UP!'
+        : 'For a nearest-tenth target T, the smallest valid 2 d.p. number is (T − 0.05) and the greatest valid 2 d.p. number is (T + 0.04). At T + 0.05, the hundredths digit is 5 so it tips UP to the next tenth!';
+
+      if (!state.challengeActive && state.mode === 'bounds') {
+        document.getElementById('hudModePill').textContent = isWhole ? '3D Boundary Fence (Nearest Whole)' : '3D Boundary Fence (Nearest Tenth)';
+        document.getElementById('hudObjPill').textContent = '6Np.04';
+        document.getElementById('hudMainEquation').textContent = 'Target ' + meta.targetLabel + ' ➔ Zone ' + fmtFixed2(meta.minInt) + ' to ' + fmtFixed2(meta.maxInt);
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Slide the probe marble across the emerald fence to test the exact 0.01 edge!';
+        document.getElementById('hudStatusBadge').textContent = probeStr + (inside ? ' ✅ INSIDE' : ' ❌ OUTSIDE');
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        spBan.textContent = inside
+          ? ('✅ ' + probeStr + ' is INSIDE the emerald searchlight zone ➔ rounds to ' + meta.targetLabel + '!')
+          : ('❌ ' + probeStr + ' crossed the fence ➔ rounds to ' + actualRound + ', NOT ' + meta.targetLabel + '!');
+        spBan.classList.remove('hidden');
+
+        document.getElementById('subLbl1').textContent = 'Min 2 d.p.';
+        document.getElementById('subVal1').textContent = fmtFixed2(meta.minInt);
+        document.getElementById('subLbl2').textContent = 'Probe Marble';
+        document.getElementById('subVal2').textContent = probeStr + (inside ? ' ✅' : ' ❌');
+        document.getElementById('subLbl3').textContent = 'Max 2 d.p.';
+        document.getElementById('subVal3').textContent = fmtFixed2(meta.maxInt);
+
+        rebuildBounds3D(state.boundsType, state.boundsTargetInt, state.boundsProbeInt, false, '');
+      }
+    }
+
+    // =========================================================================
+    // 15. MODE 4 LOGIC: 3D PRECISION SHOWDOWN (WHOLE vs TENTH TWIN TRACKS)
+    // =========================================================================
+    function renderShowdownPresets() {
+      var wrap = document.getElementById('showPresetWrap');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < SHOWDOWN_PRESETS.length; i++) {
+        var p = SHOWDOWN_PRESETS[i];
+        var act = (state.showBaseWhole === p.baseWhole && state.showOffset === p.offset);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-violet-600 text-white border-2 border-violet-800 shadow-sm mono-num'
+          : 'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-violet-50 text-slate-700 border border-slate-300 mono-num';
+        html += '<button type="button" onclick="selectShowdownPreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectShowdownPreset = function (idx) {
+      var p = SHOWDOWN_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.showBaseWhole = p.baseWhole;
+      state.showOffset = p.offset;
+      state.showRollA.active = false;
+      state.showRollB.active = false;
+      updateShowdownUI();
+    };
+
+    window.onShowSlide = function (val) {
+      var n = Math.max(0, Math.min(99, parseInt(val, 10) || 0));
+      state.showOffset = n;
+      state.showRollA.active = false;
+      state.showRollB.active = false;
+      playClick();
+      updateShowdownUI();
+    };
+
+    window.nudgeShowOffset = function (delta) {
+      var nxt = Math.max(0, Math.min(99, state.showOffset + delta));
+      if (nxt !== state.showOffset) window.onShowSlide(nxt);
+    };
+
+    window.launchTwinRoll = function () {
+      var valInt = state.showBaseWhole * 100 + state.showOffset;
+      var wInfo = getWholeInfo(state.showBaseWhole, state.showOffset);
+      var tBaseInt = Math.floor(valInt / 10) * 10;
+      var tOff = valInt % 10;
+      var tInfo = getTenthInfo(tBaseInt, tOff);
+
+      state.showRollA = {
+        active: true,
+        uCur: state.showOffset / 100,
+        roundedUp: wInfo.up,
+        speed: 0.42,
+        settled: false
+      };
+      state.showRollB = {
+        active: true,
+        uCur: tOff / 10,
+        roundedUp: tInfo.up,
+        speed: 0.42,
+        settled: false
+      };
+      playRollLaunchSfx(tInfo.up);
+      updateShowdownUI();
+    };
+
+    function updateShowdownUI() {
+      var valInt = state.showBaseWhole * 100 + state.showOffset;
+      var wInfo = getWholeInfo(state.showBaseWhole, state.showOffset);
+      var tBaseInt = Math.floor(valInt / 10) * 10;
+      var tOff = valInt % 10;
+      var tInfo = getTenthInfo(tBaseInt, tOff);
+
+      renderShowdownPresets();
+
+      document.getElementById('showTimePill').textContent = wInfo.valStr + ' s';
+      document.getElementById('showSliderLbl').textContent = 'Fine-Tune Race Time (' + fmtFixed2(state.showBaseWhole * 100) + ' s to ' + fmtFixed2(state.showBaseWhole * 100 + 99) + ' s)';
+      document.getElementById('showMarbleBadge').textContent = wInfo.valStr + ' s';
+      document.getElementById('showSlider').value = String(state.showOffset);
+
+      document.getElementById('showTrackARes').textContent = wInfo.roundedLabel + ' s';
+      document.getElementById('showTrackANote').textContent = 'Tenths digit = ' + wInfo.tenthsDigit + (wInfo.up ? ' (rolls RIGHT ➔ ' + wInfo.upperLabel + ')' : ' (rolls LEFT ➔ ' + wInfo.lowerLabel + ')');
+
+      document.getElementById('showTrackBRes').textContent = tInfo.roundedLabel + ' s';
+      document.getElementById('showTrackBNote').textContent = 'Hundredths = ' + tInfo.hundDigit + (tInfo.up ? ' (rolls RIGHT ➔ ' + tInfo.upperLabel + ')' : ' (rolls LEFT ➔ ' + tInfo.lowerLabel + ')');
+
+      var opposite = (wInfo.up !== tInfo.up);
+      document.getElementById('showDetailText').innerHTML = opposite
+        ? ('<strong>🔥 Opposite Directions, Zero Contradiction!</strong> On Track A, <strong>' + wInfo.valStr + ' s</strong> rolls ' + (wInfo.up ? 'UP' : 'DOWN') + ' to <strong>' + wInfo.roundedLabel + ' s</strong>, while on zoomed Track B it rolls ' + (tInfo.up ? 'UP' : 'DOWN') + ' to <strong>' + tInfo.roundedLabel + ' s</strong>!')
+        : ('<strong>⚡ Twin Precision Match!</strong> On Track A, <strong>' + wInfo.valStr + ' s</strong> rounds to <strong>' + wInfo.roundedLabel + ' s</strong> (nearest whole); on Track B, it rounds to <strong>' + tInfo.roundedLabel + ' s</strong> (nearest tenth)' + (tInfo.isRolloverTrigger ? ' — notice the .0 rollover!' : '!'));
+
+      document.getElementById('secretShowText').textContent =
+        'Rounding to the nearest whole number and rounding to the nearest tenth are two completely separate questions! That is why 12.48 s rounds to 12 s (nearest whole) AND 12.5 s (nearest tenth) with zero contradiction!';
+
+      if (!state.challengeActive && state.mode === 'showdown') {
+        document.getElementById('hudModePill').textContent = '3D Precision Showdown: Twin Tracks';
+        document.getElementById('hudObjPill').textContent = '6Np.04';
+        document.getElementById('hudMainEquation').textContent = wInfo.valStr + ' s ➔ ' + wInfo.roundedLabel + ' s (Whole)  |  ' + tInfo.roundedLabel + ' s (Tenth)';
+        document.getElementById('hudStageTip').textContent = 'Drag to orbit · Press Launch Simultaneous Twin Roll to watch both stadium tracks race!';
+        document.getElementById('hudStatusBadge').textContent = 'Race Time: ' + wInfo.valStr + ' s';
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        spBan.textContent = opposite
+          ? ('🏁 Watch Track A roll ' + (wInfo.up ? 'RIGHT' : 'LEFT') + ' while Track B rolls ' + (tInfo.up ? 'RIGHT' : 'LEFT') + '!')
+          : ('🏁 Both tracks ready for ' + wInfo.valStr + ' s — press Launch Simultaneous Twin Roll!');
+        spBan.classList.remove('hidden');
+
+        document.getElementById('subLbl1').textContent = 'Race Time';
+        document.getElementById('subVal1').textContent = wInfo.valStr + ' s';
+        document.getElementById('subLbl2').textContent = 'Track A (Whole)';
+        document.getElementById('subVal2').textContent = wInfo.roundedLabel + ' s';
+        document.getElementById('subLbl3').textContent = 'Track B (Tenth)';
+        document.getElementById('subVal3').textContent = tInfo.roundedLabel + ' s';
+
+        rebuildShowdown3D(state.showBaseWhole, state.showOffset);
+      }
+    }
+
+    // =========================================================================
+    // 16. MODE 5 LOGIC: GUIDED 6-QUESTION 3D MASTERY CHALLENGE (ANTI-SPOILER!)
+    //     Balanced correctIdx across [1, 2, 0, 3, 0, 1] · ZERO reserved decimals!
+    // =========================================================================
+    var CHALLENGE_ROUNDS = [
+      {
+        id: 1,
+        chamber: 'whole',
+        bucket: 'whole',
+        tag: 'Whole-Number Double-Round Trap (6Np.04)',
+        base: 5,
+        offset: 48,
+        mysteryBanner: 'Round 5.48 to the nearest whole number!',
+        correctIdx: 1,
+        choices: ['6', '5', '5.5', '4'],
+        prompt: 'A pupil rounds 5.48 to the nearest whole number. Look at the 3D Rounding Mountain and avoid the double-rounding trap. What is 5.48 rounded to the nearest whole number?',
+        sub: 'Inspect ONLY the tenths digit of 5.48 — which side of the 5.50 Golden Summit Flag does the marble sit on?',
+        hint: 'Do NOT round 5.48 to 5.5 first! Its tenths digit is 4, and 5.48 sits strictly to the left of the 5.50 summit.',
+        explain: '5.48 has tenths digit 4 (0–4 rolls left), sitting 0.02 left of the 5.50 summit, so it rolls cleanly down to 5 — never double-round to 5.5 ➔ 6!'
+      },
+      {
+        id: 2,
+        chamber: 'whole',
+        bucket: 'whole',
+        tag: 'Exact .50 Summit Rule (6Np.04)',
+        base: 8,
+        offset: 50,
+        mysteryBanner: 'Round 8.50 to the nearest whole number!',
+        correctIdx: 2,
+        choices: ['8', '8.5', '9', '10'],
+        prompt: 'A marble balances right on the Golden Summit Flag at 8.50. What is 8.50 rounded to the nearest whole number?',
+        sub: 'Check the tenths digit at the exact midpoint between two whole numbers!',
+        hint: 'When the deciding digit is 5 (at the exact .50 summit), universal rounding convention always tips the marble UP!',
+        explain: '8.50 has tenths digit 5, sitting right on the 8.50 summit. Because 5 or more always rolls right (up), 8.50 rounds to 9!'
+      },
+      {
+        id: 3,
+        chamber: 'tenth',
+        bucket: 'tenth',
+        tag: 'Nearest Tenth Zoom Track (6Np.04)',
+        baseInt: 420,
+        offset: 7,
+        mysteryBanner: 'Round 4.27 to the nearest tenth (1 d.p.)!',
+        correctIdx: 0,
+        choices: ['4.3', '4.2', '4', '4.25'],
+        prompt: 'Look closely through the 10× Zoom Lens at 4.27. What is 4.27 rounded to the nearest tenth (1 decimal place)?',
+        sub: 'Compare 4.27 with the 4.25 Golden Summit Flag using the hundredths digit!',
+        hint: 'The hundredths digit of 4.27 is 7 (which is 5 or more), so the marble rolls RIGHT to the upper tenth!',
+        explain: 'The hundredths digit of 4.27 is 7 (5–9 rolls up), placing 4.27 to the right of the 4.25 summit — so it rolls up to 4.3!'
+      },
+      {
+        id: 4,
+        chamber: 'tenth',
+        bucket: 'tenth',
+        tag: '.96 Rollover Keeping .0 (6Np.04)',
+        baseInt: 790,
+        offset: 6,
+        mysteryBanner: 'Round 7.96 to the nearest tenth (1 d.p.)!',
+        correctIdx: 3,
+        choices: ['7.9', '7.10', '7.95', '8.0'],
+        prompt: 'A pupil places 7.96 on the magnified hundredths track and rounds it to the nearest tenth (1 decimal place). Which answer is written with the exact right precision?',
+        sub: 'Watch the Rollover Carry Gate — what happens when 9 tenths + 1 tenth = 10 tenths?',
+        hint: '7.96 sits right of 7.95, so add 1 tenth to 7.9: 9 tenths + 1 tenth carries +1 to the Ones column, and you MUST keep the .0 for 1 decimal place!',
+        explain: '7.96 rounds up through the Rollover Carry Gate to 8.0! Always keep the trailing .0 to show nearest-tenth (1 d.p.) precision — never write 7.10!'
+      },
+      {
+        id: 5,
+        chamber: 'bounds',
+        bucket: 'bounds',
+        tag: 'Max 2 d.p. Tenth Boundary (6Np.04)',
+        boundsType: 'tenth',
+        targetInt: 630,
+        revealProbeInt: 634,
+        mysteryBanner: 'Greatest 2 d.p. number rounding to 6.3?',
+        correctIdx: 0,
+        choices: ['6.34', '6.35', '6.39', '6.25'],
+        prompt: 'A pupil thinks of a 2-decimal-place number that rounds to 6.3 to the nearest tenth. What is the GREATEST possible 2 d.p. number it could be?',
+        sub: 'Find the upper boundary fence just 0.01 before the summit that tips up to 6.4!',
+        hint: '6.35 sits on the summit and rounds UP to 6.4! Step just 0.01 back to the left to stay inside the 6.3 zone.',
+        explain: 'The emerald valid zone for 6.3 spans 6.25 to 6.34. Since 6.35 tips up to 6.4, 6.34 is the GREATEST possible 2 d.p. number!'
+      },
+      {
+        id: 6,
+        chamber: 'bounds',
+        bucket: 'bounds',
+        tag: 'Min 2 d.p. Whole Boundary (6Np.04)',
+        boundsType: 'whole',
+        targetInt: 1200,
+        revealProbeInt: 1150,
+        mysteryBanner: 'Smallest 2 d.p. number rounding to 12?',
+        correctIdx: 1,
+        choices: ['11.49', '11.50', '11.51', '12.49'],
+        prompt: 'A pupil records a 2-decimal-place mass that rounds to 12 to the nearest whole number. What is the SMALLEST possible 2 d.p. number it could be?',
+        sub: 'Locate the lower emerald boundary fence where marbles first tip UP into 12!',
+        hint: '11.49 rolls down to 11, whereas the exact midpoint summit between 11 and 12 tips UP to 12!',
+        explain: 'The emerald valid zone for nearest whole 12 runs from 11.50 to 12.49. Because 11.49 rolls down to 11, 11.50 is the SMALLEST valid 2 d.p. number!'
+      }
+    ];
+
+    function stopChallengeTimer() {
+      if (state.challTimerInterval) {
+        clearInterval(state.challTimerInterval);
+        state.challTimerInterval = null;
+      }
+    }
+
+    function updateChallengeTimerDisplay() {
+      var el = document.getElementById('hudChallTimer');
+      if (!el) return;
+      var sec = state.challBaseElapsedSec + Math.max(0, Math.floor((Date.now() - state.challStartTime) / 1000));
+      state.challElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    // Clean startChallenge(reset) supporting BOTH fresh replay AND seamless mode-switch resumption!
+    window.startChallenge = function (reset) {
+      var doReset = (reset !== false);
+      cancelSpeech();
+      stopChallengeTimer();
+      hideCelebration3D();
+
+      if (doReset) {
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challInProgress = true;
+        state.challRoundIdx = 0;
+        state.challScore = 0;
+        state.challStreak = 0;
+        state.challAnswered = false;
+        state.challChosenIdx = -1;
+        state.challHintOpen = false;
+        state.challResults = [];
+        state.challBaseElapsedSec = 0;
+        state.challElapsedSec = 0;
+        state.challStartTime = Date.now();
+
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        loadChallengeRound(0);
+      } else {
+        // Seamless resumption from mode switch — ZERO soft-lock!
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challStartTime = Date.now();
+
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+        document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        restoreChallengeRoundUI(state.challRoundIdx);
+        window.setCameraView('iso');
+      }
+    };
+
+    function renderChallengeDots() {
+      var wrap = document.getElementById('challDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var res = state.challResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) cls += 'bg-emerald-500';
+        else if (res === false) cls += 'bg-rose-500';
+        else if (i === state.challRoundIdx && state.challengeActive) cls += 'bg-amber-400 ring-2 ring-amber-300';
+        else cls += 'bg-slate-200';
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderChallengeRound3D(round, revealed) {
+      setChamberVisibility(round.chamber);
+      if (round.chamber === 'whole') {
+        var wInfo = getWholeInfo(round.base, round.offset);
+        if (!revealed) {
+          state.wholeRoll.active = false;
+          rebuildWhole3D(round.base, round.offset, false, true, round.mysteryBanner);
+          positionWholeMarbleAtU(round.offset / 100);
+        } else {
+          state.wholeRoll = {
+            active: true,
+            uCur: round.offset / 100,
+            roundedUp: wInfo.up,
+            speed: 0.45,
+            settled: false
+          };
+          rebuildWhole3D(round.base, round.offset, false, false, wInfo.valStr + ' ➔ ' + wInfo.roundedLabel + '!');
+        }
+      } else if (round.chamber === 'tenth') {
+        var tInfo = getTenthInfo(round.baseInt, round.offset);
+        if (!revealed) {
+          state.tenthRoll.active = false;
+          rebuildTenth3D(round.baseInt, round.offset, true, round.mysteryBanner);
+          positionTenthMarbleAtU(round.offset / 10);
+        } else {
+          state.tenthRoll = {
+            active: true,
+            uCur: round.offset / 10,
+            roundedUp: tInfo.up,
+            speed: 0.45,
+            settled: false
+          };
+          rebuildTenth3D(round.baseInt, round.offset, false, tInfo.valStr + ' ➔ ' + tInfo.roundedLabel + '!');
+        }
+      } else if (round.chamber === 'bounds') {
+        if (!revealed) {
+          // Park probe neutrally at target centre so MIN/MAX fences are 100% hidden before submit!
+          rebuildBounds3D(round.boundsType, round.targetInt, round.targetInt, true, round.mysteryBanner);
+        } else {
+          rebuildBounds3D(round.boundsType, round.targetInt, round.revealProbeInt, false, 'Answer: ' + fmtFixed2(round.revealProbeInt) + ' ✅');
+        }
+      }
+    }
+
+    function renderChallengeChoices(round) {
+      var wrap = document.getElementById('challChoices');
+      if (!wrap) return;
+      var letters = ['A', 'B', 'C', 'D'];
+      var html = '';
+      for (var c = 0; c < round.choices.length; c++) {
+        var base = 'tactile-btn py-3 px-3.5 rounded-2xl font-display font-bold mono-num flex items-center justify-center gap-2.5 text-lg';
+        var cls = base + ' bg-slate-100 hover:bg-amber-50 border-2 border-slate-300 hover:border-amber-400 text-slate-900 shadow-sm';
+        var disAttr = '';
+        if (state.challAnswered || state.challengeCompleted) {
+          disAttr = ' disabled';
+          if (c === round.correctIdx) {
+            cls = base + ' bg-emerald-500 text-white border-2 border-emerald-700 shadow-md';
+          } else if (c === state.challChosenIdx && c !== round.correctIdx) {
+            cls = base + ' bg-rose-500 text-white border-2 border-rose-700 shadow-md';
+          } else {
+            cls = base + ' bg-slate-100 text-slate-400 border-2 border-slate-200';
+          }
+        }
+        html += '<button type="button" onclick="submitChallengeChoice(' + c + ')"' + disAttr + ' class="' + cls + '">' +
+          '<span class="px-2 py-0.5 rounded-lg bg-slate-900/10 text-xs font-extrabold shrink-0">' + letters[c] + '</span>' +
+          '<span>' + round.choices[c] + '</span>' +
+          '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function restoreChallengeRoundUI(idx) {
+      var round = CHALLENGE_ROUNDS[idx];
+      if (!round) return;
+
+      renderChallengeDots();
+      document.getElementById('challScorePill').textContent = state.challScore + ' / 6';
+      document.getElementById('challStreakPill').textContent = '🔥 ' + state.challStreak;
+      document.getElementById('hudChallRound').textContent = 'Question ' + (idx + 1) + ' / 6';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + state.challScore;
+      document.getElementById('hudChallShield').textContent = '🔒 Spoiler-Shield ON';
+
+      document.getElementById('challRoundLabel').textContent = 'Question ' + (idx + 1) + ' of 6';
+      document.getElementById('challSkillTag').textContent = round.tag;
+      document.getElementById('challPrompt').textContent = round.prompt;
+      document.getElementById('challSubPrompt').textContent = round.sub;
+
+      var hintBox = document.getElementById('challHintBox');
+      hintBox.textContent = round.hint;
+      hintBox.classList.toggle('hidden', !state.challHintOpen);
+
+      renderChallengeChoices(round);
+      renderChallengeRound3D(round, state.challAnswered);
+
+      var fbBox = document.getElementById('challFeedbackBox');
+      if (state.challAnswered) {
+        var isCorrect = (state.challChosenIdx === round.correctIdx);
+        fbBox.className = isCorrect
+          ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+          : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+        document.getElementById('challFeedbackTitle').textContent = isCorrect
+          ? '✅ Brilliant! Watch the 3D proof!'
+          : '💡 Not quite — watch the 3D proof!';
+        document.getElementById('challFeedbackText').textContent = round.explain;
+        document.getElementById('challNextBtn').textContent = (idx >= CHALLENGE_ROUNDS.length - 1)
+          ? 'View Mastery Results 🏆'
+          : 'Next Question ➔';
+        fbBox.classList.remove('hidden');
+      } else {
+        fbBox.classList.add('hidden');
+      }
+    }
+
+    function loadChallengeRound(idx) {
+      state.challRoundIdx = idx;
+      state.challAnswered = false;
+      state.challChosenIdx = -1;
+      state.challHintOpen = false;
+      syncAntiSpoilerUI();
+      restoreChallengeRoundUI(idx);
+      window.setCameraView('iso');
+    }
+
+    window.toggleChallengeHint = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      playClick();
+      state.challHintOpen = !state.challHintOpen;
+      document.getElementById('challHintBox').classList.toggle('hidden', !state.challHintOpen);
+    };
+
+    window.submitChallengeChoice = function (choiceIdx) {
+      if (state.challAnswered || !state.challengeActive || state.challengeCompleted) return;
+      state.challAnswered = true;
+      state.challChosenIdx = choiceIdx;
+
+      var round = CHALLENGE_ROUNDS[state.challRoundIdx];
+      var isCorrect = (choiceIdx === round.correctIdx);
+      state.challResults[state.challRoundIdx] = isCorrect;
+
+      if (isCorrect) {
+        state.challScore += 1;
+        state.challStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.challStreak = 0;
+        playWrongSfx();
+      }
+
+      restoreChallengeRoundUI(state.challRoundIdx);
+    };
+
+    window.nextChallengeRound = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      cancelSpeech();
+      playClick();
+      if (state.challRoundIdx + 1 < CHALLENGE_ROUNDS.length) {
+        loadChallengeRound(state.challRoundIdx + 1);
+      } else {
+        finishChallengeRun();
+      }
+    };
+
+    function finishChallengeRun() {
+      stopChallengeTimer();
+      playVictorySfx();
+      state.challengeActive = false;
+      state.challengeCompleted = true;
+      state.challInProgress = false;
+
+      syncAntiSpoilerUI();
+      renderChallengeDots();
+      var lastRound = CHALLENGE_ROUNDS[CHALLENGE_ROUNDS.length - 1];
+      if (lastRound) renderChallengeRound3D(lastRound, true);
+      triggerCelebration3D();
+
+      var score = state.challScore;
+      var trophy = score >= 5 ? '🏆' : (score >= 4 ? '🌟' : '🧭');
+      var badgeTxt = score === 6
+        ? '🏅 6Np.04 Rounding Grandmaster Badge Unlocked!'
+        : (score >= 5 ? '🏅 6Np.04 Rounding Master Badge Unlocked!' : (score >= 4 ? '🌟 6Np.04 Rounding Explorer Badge Unlocked!' : '🧭 6Np.04 Challenger Badge Earned — Try Again!'));
+      var heading = score === 6
+        ? 'Perfect 6 / 6 — Rounding Grandmaster!'
+        : (score >= 4 ? 'Great Work — Rounding Explorer!' : 'Good Effort — Keep Practising in 3D!');
+
+      document.getElementById('hudChallRound').textContent = 'Mastery Challenge Complete';
+      document.getElementById('hudChallScore').textContent = 'Score: ' + score + ' / 6';
+      document.getElementById('hudChallShield').textContent = '🏆 ' + score + '/6';
+
+      document.getElementById('challTrophyIcon').textContent = trophy;
+      document.getElementById('challMasteryBadgePill').textContent = badgeTxt;
+      document.getElementById('challSummaryHeading').textContent = heading;
+      document.getElementById('challSummaryScore').textContent = 'Score: ' + score + ' / 6 · Time: ' + state.challElapsedSec + ' seconds';
+
+      var buckets = {
+        whole:  { ok: 0, tot: 0, label: 'Nearest Whole' },
+        tenth:  { ok: 0, tot: 0, label: 'Tenth & .0 Carry' },
+        bounds: { ok: 0, tot: 0, label: 'Min/Max Bounds' }
+      };
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var r = CHALLENGE_ROUNDS[i];
+        buckets[r.bucket].tot += 1;
+        if (state.challResults[i]) buckets[r.bucket].ok += 1;
+      }
+
+      var bKeys = ['whole', 'tenth', 'bounds'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">' +
+          '<div class="text-[10px] font-bold uppercase text-amber-300">' + b.label + '</div>' +
+          '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>' +
+          '</div>';
+      }
+      document.getElementById('challSkillBreakdown').innerHTML = bdHtml;
+
+      document.getElementById('challQuestionBox').classList.add('hidden');
+      document.getElementById('challSummaryBox').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 17. LOWER TABBED EXPLORER & ONE-CLICK 3D LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      if (state.challengeActive || state.mode === 'challenge') return;
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var act = (i === tabNum);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !act);
+      }
+    };
+
+    window.launchFromExplorer = function (action) {
+      if (action === 'wholeTrap') {
+        window.setMode('whole');
+        window.launchDoubleRoundTrap();
+      } else if (action === 'wholeMidpoint') {
+        state.wholeBase = 6;
+        state.wholeOffset = 50;
+        state.wholeTrapActive = false;
+        window.setMode('whole');
+        window.releaseWholeMarble();
+      } else if (action === 'tenthRollover') {
+        window.setMode('tenth');
+        window.launchRolloverGateDemo();
+      } else if (action === 'tenthDouble') {
+        state.tenthBaseInt = 990;
+        state.tenthOffset = 8;
+        window.setMode('tenth');
+        window.releaseTenthMarble();
+      } else if (action === 'boundsNine') {
+        state.boundsType = 'tenth';
+        state.boundsTargetInt = 900;
+        state.boundsProbeInt = 904;
+        window.setMode('bounds');
+      } else if (action === 'boundsTenth') {
+        state.boundsType = 'tenth';
+        state.boundsTargetInt = 640;
+        state.boundsProbeInt = 644;
+        window.setMode('bounds');
+      } else if (action === 'boundsWhole') {
+        state.boundsType = 'whole';
+        state.boundsTargetInt = 700;
+        state.boundsProbeInt = 749;
+        window.setMode('bounds');
+      } else if (action === 'showdownRace') {
+        state.showBaseWhole = 12;
+        state.showOffset = 48;
+        window.setMode('showdown');
+        window.launchTwinRoll();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 18. INITIALISATION
+    // =========================================================================
+    function initApp() {
+      init3DScene();
+      renderWholePresets();
+      renderTenthPresets();
+      renderBoundsTargets();
+      renderShowdownPresets();
+      updateLegendForMode('whole');
+      updateWholeUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  })();
+  </script>
+</body>
+</html>

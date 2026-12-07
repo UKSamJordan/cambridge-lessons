@@ -1,0 +1,3353 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Pollination, Fertilisation &amp; Fruit Formation Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls (with built-in pointer-capture fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #fffbeb 0%, #fce7f3 42%, #ecfdf5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fde68a 0%, #f472b6 52%, #059669 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #e11d48;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    input[type="range"].wind-slider {
+      background: linear-gradient(90deg, #bae6fd 0%, #38bdf8 52%, #0284c7 100%);
+    }
+    input[type="range"].wind-slider::-webkit-slider-thumb {
+      border-color: #0284c7;
+    }
+    input[type="range"].fruit-slider {
+      background: linear-gradient(90deg, #facc15 0%, #4ade80 50%, #dc2626 100%);
+    }
+    input[type="range"].fruit-slider::-webkit-slider-thumb {
+      border-color: #dc2626;
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #fffbeb 0%, #e0f2fe 54%, #d1fae5 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.9), 0 18px 38px -12px rgba(225, 29, 72, 0.20);
+      touch-action: none;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+    #stage-container.compare-sky {
+      background: radial-gradient(circle at 50% 18%, #fffbeb 0%, #e0f2fe 54%, #dcfce7 100%);
+    }
+    #stage-container.micro-sky {
+      background: radial-gradient(circle at 50% 22%, #ecfdf5 0%, #d1fae5 48%, #e0e7ff 100%);
+    }
+    #stage-container.fruit-sky {
+      background: radial-gradient(circle at 50% 18%, #fef9c3 0%, #dcfce7 55%, #fee2e2 100%);
+    }
+    #stage-container.survey-sunny {
+      background: radial-gradient(circle at 50% 16%, #fefce8 0%, #bae6fd 52%, #bbf7d0 100%);
+    }
+    #stage-container.survey-rainy {
+      background: radial-gradient(circle at 50% 16%, #cbd5e1 0%, #94a3b8 54%, #64748b 100%);
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 430px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .mode-pill-active {
+      background: linear-gradient(135deg, #e11d48, #f59e0b);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.30);
+    }
+    .mode-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-rose-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 text-white shadow-sm flex items-center justify-center text-2xl shrink-0" aria-hidden="true">
+          🌺
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-rose-100 text-rose-900 border border-rose-200">
+              Stage 5 Science • 1.2 Pollination, Fruits &amp; Seeds
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+              5Be.02 • 5Bp.03 • 5TWSa.02/05
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Pollination, Fertilisation &amp; Fruit Formation Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- 6-Question Mastery Challenge Launcher -->
+        <button id="btn-challenge-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span aria-hidden="true">🏆</span>
+          <span id="challenge-toggle-text">Mastery Challenge</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/6</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-MODE LAB SWITCHER (STRICTLY HIDDEN during Mastery Challenge to prevent spoilers) -->
+    <div id="chamber-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-mode-1" type="button" data-chamber="1"
+        class="chamber-btn btn-chunky mode-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🐝</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">1. Insect vs Wind</div>
+          <div class="text-[11px] opacity-90 truncate">5Be.02 Hibiscus • Maize Pollen</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-2" type="button" data-chamber="2"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🔬</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">2. Fertilisation Journey</div>
+          <div class="text-[11px] opacity-80 truncate">5Bp.03 Stigma ➔ Ovary &amp; Eggs</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-3" type="button" data-chamber="3"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🍅</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">3. Flower-to-Fruit</div>
+          <div class="text-[11px] opacity-80 truncate">5Bp.03 Day 1 ➔ 20 + Cutaway</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-4" type="button" data-chamber="4"
+        class="chamber-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">📊</span>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm leading-tight">4. Pollinator Survey</div>
+          <div class="text-[11px] opacity-80 truncate">5TWSa.02 Patterns &amp; Anomalies</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container" class="compare-sky">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (STRICTLY HIDDEN during Mastery Challenge) -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon" aria-hidden="true">🐝</span>
+                <span id="hud-primary-text">Insect vs Wind Comparator • 3.0 m/s</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-rose-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Hibiscus &amp; Maize Side-by-Side</span>
+              </div>
+            </div>
+
+            <!-- Neutral Anti-Spoiler Lock Pill (Shown ONLY during Mastery Challenge) -->
+            <div id="hud-challenge-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span aria-hidden="true">🔒</span>
+              <span id="hud-challenge-lock-text">Lab Scan Active • Inspect 3D Specimen</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition">3D</button>
+              <button type="button" data-cam="side" id="cam-btn-side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Side</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-rose-50 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-4xl mb-2" aria-hidden="true">🌺</div>
+            <h3 class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Legend Strip (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-rose-700">Tip: Drag to spin and inspect every floral adaptation!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 6-QUESTION MASTERY CHALLENGE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (STRICTLY HIDDEN during Mastery Challenge!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: 3D INSECT VS WIND FLOWER COMPARATOR (5Be.02) -->
+          <div id="controls-mode-1" class="bg-white rounded-3xl p-5 border-2 border-rose-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🐝</span>
+                <span>Insect vs Wind Flowers</span>
+              </h2>
+              <span id="m1-focus-badge" class="px-3 py-1 rounded-xl bg-rose-100 text-rose-900 font-display font-bold text-xs border border-rose-200 shrink-0">
+                Comparing Both
+              </span>
+            </div>
+
+            <!-- Focus Toggle: Both / Insect Flower / Wind Flower -->
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-m1focus="both" class="m1-focus-btn btn-chunky py-2.5 px-2 rounded-2xl bg-rose-600 text-white border-2 border-rose-600 font-display font-bold text-xs text-center">
+                <div class="text-base">🔎</div>
+                <div>Both</div>
+              </button>
+              <button type="button" data-m1focus="insect" class="m1-focus-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-xs text-center">
+                <div class="text-base">🌺</div>
+                <div>Insect Flower</div>
+              </button>
+              <button type="button" data-m1focus="wind" class="m1-focus-btn btn-chunky py-2.5 px-2 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-xs text-center">
+                <div class="text-base">🌾</div>
+                <div>Wind Flower</div>
+              </button>
+            </div>
+
+            <!-- Wind Breeze Slider (0.5 - 5.0 m/s) -->
+            <div class="rounded-2xl bg-sky-50/80 border-2 border-sky-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold gap-2">
+                <label for="m1-wind-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">🌬️</span>
+                  <span>Wind Breeze Speed</span>
+                </label>
+                <span id="m1-wind-val" class="px-2 py-0.5 rounded-lg bg-white text-sky-900 border border-sky-200 font-mono font-bold">3.0 m/s</span>
+              </div>
+              <input id="m1-wind-slider" type="range" min="0.5" max="5.0" step="0.5" value="3.0" class="lab-slider wind-slider" />
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                <button type="button" data-wind="1.0" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Calm (1.0)</button>
+                <button type="button" data-wind="3.0" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Breeze (3.0)</button>
+                <button type="button" data-wind="5.0" class="m1-wind-preset py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-200 text-slate-700">Gust (5.0)</button>
+              </div>
+            </div>
+
+            <!-- Side-by-Side Live Adaptation Cards -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 space-y-1">
+                <div class="font-display font-bold text-rose-900 text-sm">🌺 Insect (Hibiscus)</div>
+                <div class="text-slate-700"><strong>Petals:</strong> Bright crimson &amp; gold</div>
+                <div class="text-slate-700"><strong>Reward:</strong> Sweet nectar &amp; scent</div>
+                <div class="text-slate-700"><strong>Pollen:</strong> Heavy &amp; sticky</div>
+                <div class="text-slate-700"><strong>Stigma:</strong> Sticky pad inside</div>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
+                <div class="font-display font-bold text-emerald-900 text-sm">🌾 Wind (Maize)</div>
+                <div class="text-slate-700"><strong>Petals:</strong> Tiny dull green bracts</div>
+                <div class="text-slate-700"><strong>Reward:</strong> No nectar, no scent</div>
+                <div class="text-slate-700"><strong>Anthers:</strong> Long &amp; dangling</div>
+                <div class="text-slate-700"><strong>Stigma:</strong> Wide &amp; feathery</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 2 CONTROLS: 3D POLLINATION-TO-FERTILISATION MICROSCOPIC JOURNEY (5Bp.03) -->
+          <div id="controls-mode-2" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🔬</span>
+                <span>Fertilisation Journey</span>
+              </h2>
+              <span id="m2-step-badge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs border border-emerald-200 shrink-0">
+                Step 1 of 4
+              </span>
+            </div>
+
+            <!-- 4-Step Story Slider + Auto-Play -->
+            <div class="rounded-2xl bg-emerald-50/80 border-2 border-emerald-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <label for="m2-step-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">✨</span>
+                  <span>Microscopic Story Stage</span>
+                </label>
+                <span id="m2-stage-tag" class="px-2 py-0.5 rounded-lg bg-white text-emerald-900 border border-emerald-200 font-bold text-[11px]">1. Pollination</span>
+              </div>
+              <input id="m2-step-slider" type="range" min="1" max="4" step="0.05" value="1" class="lab-slider" />
+
+              <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+                <button type="button" data-m2step="1" class="m2-step-btn py-1.5 px-1 rounded-lg bg-emerald-600 text-white border border-emerald-600">1. Pollen</button>
+                <button type="button" data-m2step="2" class="m2-step-btn py-1.5 px-1 rounded-lg bg-white text-slate-700 border border-emerald-200">2. Tube</button>
+                <button type="button" data-m2step="3" class="m2-step-btn py-1.5 px-1 rounded-lg bg-white text-slate-700 border border-emerald-200">3. Join</button>
+                <button type="button" data-m2step="4" class="m2-step-btn py-1.5 px-1 rounded-lg bg-white text-slate-700 border border-emerald-200">4. Seeds</button>
+              </div>
+
+              <button id="btn-m2-autoplay" type="button"
+                class="w-full btn-chunky py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-display font-bold text-sm flex items-center justify-center gap-2">
+                <span aria-hidden="true">▶️</span>
+                <span id="m2-autoplay-lbl">Auto-Play 4-Step Journey</span>
+              </button>
+            </div>
+
+            <!-- Live Microscopic Stage Description -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-emerald-400 space-y-1.5">
+              <div id="m2-story-heading" class="font-display font-bold text-amber-300 text-sm">
+                Step 1: Pollination on the Sticky Stigma
+              </div>
+              <p id="m2-story-desc" class="text-xs text-slate-200 leading-relaxed">
+                A golden pollen grain lands on the sticky stigma at the top of the carpel. Pollination has happened, but fertilisation has not started yet!
+              </p>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: 3D FLOWER-TO-FRUIT TIME-LAPSE CHAMBER (5Bp.03) -->
+          <div id="controls-mode-3" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🍅</span>
+                <span>Flower-to-Fruit Time-Lapse</span>
+              </h2>
+              <span id="m3-day-badge" class="px-3 py-1 rounded-xl bg-red-100 text-red-900 font-display font-bold text-xs border border-red-200 shrink-0">
+                Day 1 / 20
+              </span>
+            </div>
+
+            <!-- Day 1 -> 20 Slider + Auto-Grow -->
+            <div class="rounded-2xl bg-amber-50/80 border-2 border-amber-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <label for="m3-day-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">⏳</span>
+                  <span>Growth Time-Lapse (Day 1 ➔ 20)</span>
+                </label>
+                <span id="m3-phase-tag" class="px-2 py-0.5 rounded-lg bg-white text-amber-900 border border-amber-200 font-bold text-[11px]">Fertilised Blossom</span>
+              </div>
+              <input id="m3-day-slider" type="range" min="1" max="20" step="0.2" value="1" class="lab-slider fruit-slider" />
+
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button id="btn-m3-autogrow" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">▶️</span>
+                  <span id="m3-autogrow-lbl">Auto-Grow Day 1 ➔ 20</span>
+                </button>
+                <button id="btn-m3-cutaway" type="button"
+                  class="btn-chunky py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-display font-bold text-xs flex items-center justify-center gap-1.5">
+                  <span aria-hidden="true">🔪</span>
+                  <span id="m3-cutaway-lbl">Slice Cutaway: Off</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Part-by-Part Transformation Tracker -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="rounded-xl bg-yellow-50 border border-yellow-200 p-2.5">
+                <div class="font-bold text-yellow-900">🌼 Petals</div>
+                <div id="m3-petals-stat" class="text-slate-700 mt-0.5">Bright yellow &amp; open</div>
+              </div>
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+                <div class="font-bold text-emerald-900">🌿 Sepals</div>
+                <div id="m3-sepals-stat" class="text-slate-700 mt-0.5">Stay green at the crown</div>
+              </div>
+              <div class="rounded-xl bg-rose-50 border border-rose-200 p-2.5">
+                <div class="font-bold text-rose-900">🍅 Ovary ➔ Fruit</div>
+                <div id="m3-ovary-stat" class="text-slate-700 mt-0.5">Tiny green centre</div>
+              </div>
+              <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5">
+                <div class="font-bold text-amber-900">🌰 Eggs ➔ Seeds</div>
+                <div id="m3-seeds-stat" class="text-slate-700 mt-0.5">Just fertilised inside</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 4 CONTROLS: 3D GARDEN POLLINATOR SURVEY & PATTERN PLOTTER (5TWSa.02/05) -->
+          <div id="controls-mode-4" class="hidden bg-white rounded-3xl p-5 border-2 border-indigo-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">📊</span>
+                <span>Pollinator Visit Survey</span>
+              </h2>
+              <span id="m4-weather-badge" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-display font-bold text-xs border border-amber-200 shrink-0">
+                ☀️ Sunny Day
+              </span>
+            </div>
+
+            <!-- Rainy Day Anomaly Toggle -->
+            <div class="rounded-2xl bg-slate-900 text-white p-3.5 border-2 border-indigo-400 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-amber-300 uppercase tracking-wide">Weather Anomaly Test (5TWSa.02)</div>
+                <div id="m4-anomaly-sub" class="text-xs text-slate-200 mt-0.5">Toggle a sudden rain shower over Pink Hibiscus to see an anomalous low result!</div>
+              </div>
+              <button id="btn-m4-rain" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-display font-bold text-xs shrink-0 flex items-center gap-1.5">
+                <span aria-hidden="true">🌧️</span>
+                <span id="m4-rain-lbl">Test Rainy Day (Anomaly!)</span>
+              </button>
+            </div>
+
+            <!-- Live 4-Patch Visit Tally Table -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-amber-950">🌻 Bright Sunflower</div>
+                  <div class="text-[10px] text-slate-600">Bright yellow + nectar</div>
+                </div>
+                <span id="m4-val-0" class="font-display font-bold text-lg text-amber-700">17</span>
+              </div>
+              <div id="m4-card-1" class="rounded-xl bg-pink-50 border border-pink-200 p-2.5 flex items-center justify-between transition">
+                <div>
+                  <div class="font-bold text-pink-950">🌺 Pink Hibiscus</div>
+                  <div id="m4-sub-1" class="text-[10px] text-slate-600">Bright pink + nectar</div>
+                </div>
+                <span id="m4-val-1" class="font-display font-bold text-lg text-pink-700">15</span>
+              </div>
+              <div class="rounded-xl bg-purple-50 border border-purple-200 p-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-purple-950">🪻 Purple Orchid</div>
+                  <div class="text-[10px] text-slate-600">Vivid purple + scent</div>
+                </div>
+                <span id="m4-val-2" class="font-display font-bold text-lg text-purple-700">12</span>
+              </div>
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-emerald-950">🌾 Plain Green Wheat</div>
+                  <div class="text-[10px] text-slate-600">Dull green, no nectar</div>
+                </div>
+                <span id="m4-val-3" class="font-display font-bold text-lg text-emerald-800">0</span>
+              </div>
+            </div>
+
+            <!-- Pattern & Anomaly Readout -->
+            <div id="m4-pattern-box" class="rounded-2xl bg-indigo-50 border border-indigo-200 p-3 text-xs text-indigo-950 leading-relaxed">
+              <strong>Clear Pattern:</strong> Bright, nectar-rich flowers (Sunflower, Hibiscus, Orchid) receive far more insect visits (12–17) than plain green wind-pollinated wheat (0).
+            </div>
+          </div>
+
+          <!-- INSTANT VISUAL "SCIENCE SECRET" CARD (STRICTLY HIDDEN during Mastery Challenge!) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-rose-50 via-white to-amber-50 rounded-3xl p-5 border-2 border-rose-200 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-rose-600 text-white">
+                  Science Secret
+                </span>
+                <h3 id="secret-title" class="font-display font-bold text-base text-slate-900">
+                  Two Clever Pollination Strategies!
+                </h3>
+              </div>
+              <button id="btn-read-secret" type="button"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-[11px] flex items-center gap-1"
+                aria-label="Read Science Secret aloud">
+                <span aria-hidden="true">🗣️</span>
+                <span>Listen</span>
+              </button>
+            </div>
+            <p id="secret-body" class="text-sm text-slate-700 leading-relaxed">
+              Pollination is the movement of pollen from an anther to a stigma. Insects such as honeybees pollinate bright, nectar-rich flowers with sweet scent, while wind-pollinated flowers dangle lightweight pollen into the breeze to land on wide feathery stigmas!
+            </p>
+          </div>
+        </div>
+
+        <!-- GUIDED 6-QUESTION 3D MASTERY CHALLENGE PANEL (Replaces Sandbox Panel during Challenge!) -->
+        <div id="challenge-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <span id="challenge-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs uppercase tracking-wide">
+                Question 1 of 6
+              </span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+                <span aria-hidden="true">🏆</span>
+                <span>1.2 Pollination &amp; Fruit Challenge</span>
+              </h2>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold text-slate-500">SCORE</div>
+              <div id="challenge-score-big" class="font-display text-2xl font-bold text-amber-600">0 / 6</div>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="challenge-dots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question View -->
+          <div id="challenge-question-box" class="space-y-3.5">
+            <div class="bg-amber-50/85 border border-amber-200 rounded-2xl p-4">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1">
+                <span aria-hidden="true">🔎</span>
+                <span>3D Lab Observation Clue</span>
+              </div>
+              <p id="challenge-clue-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-snug"></p>
+            </div>
+
+            <div id="challenge-options" class="space-y-2"></div>
+
+            <!-- Feedback Banner (Shown only after submitting an answer) -->
+            <div id="challenge-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="challenge-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="challenge-feedback-body" class="leading-relaxed"></p>
+            </div>
+
+            <!-- Next / Exit Controls -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btn-challenge-exit" type="button"
+                class="btn-chunky px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                ← Back to Sandbox
+              </button>
+              <button id="btn-challenge-next" type="button"
+                class="hidden btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-display font-bold text-sm">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Final Score Summary -->
+          <div id="challenge-summary" class="hidden text-center py-4 space-y-4">
+            <div id="summary-trophy" class="text-6xl" aria-hidden="true">🏆</div>
+            <div id="summary-badge-pill" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs">
+              <span>🌟</span>
+              <span>Mastery Badge Unlocked!</span>
+            </div>
+            <div>
+              <h3 id="summary-rank" class="font-display text-2xl font-bold text-slate-900">Pollination &amp; Fruit Champion!</h3>
+              <p id="summary-msg" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-50 border-2 border-amber-200 rounded-2xl px-6 py-3">
+              <span class="text-sm font-bold text-amber-800">Final Score:</span>
+              <span id="summary-score" class="font-display text-3xl font-bold text-amber-600">6 / 6</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-challenge-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-display font-bold text-sm">
+                🌺 Return to 3D Lab
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN during Mastery Challenge to prevent spoilers!) -->
+    <section id="lowerExplorerSection" class="bg-white/95 rounded-3xl border-2 border-slate-200 shadow-lg p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            🔬 Explore Key Vocabulary
+          </button>
+          <button type="button" data-tab="compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            ⚖️ Compare Insect vs Wind
+          </button>
+          <button type="button" data-tab="challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            🏆 Mastery Challenge Arena
+          </button>
+        </div>
+        <div class="text-xs font-bold text-slate-500">
+          Best Challenge Score: <span id="best-score-val" class="text-amber-600 font-display text-sm">0 / 6</span>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE KEY VOCABULARY -->
+      <div id="tab-panel-explore" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-1.5">
+          <div class="font-display font-bold text-base text-rose-900">🐝 Pollination</div>
+          <p class="text-slate-700 leading-relaxed">
+            The movement of <strong>pollen</strong> from the <strong>anther</strong> of a flower onto the <strong>stigma</strong> of a flower, carried by insects or the wind.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+          <div class="font-display font-bold text-base text-emerald-900">✨ Fertilisation</div>
+          <p class="text-slate-700 leading-relaxed">
+            After pollination, a pollen tube grows down the style into the <strong>ovary</strong> so pollen joins with an <strong>egg</strong>. This joining is called <strong>fertilisation</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
+          <div class="font-display font-bold text-base text-amber-900">🍅 Fruit &amp; Seeds</div>
+          <p class="text-slate-700 leading-relaxed">
+            Once fertilised, the petals wilt and fall away. The <strong>ovary</strong> swells to become the <strong>fruit</strong>, while the fertilised <strong>eggs</strong> become the <strong>seeds</strong> inside!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5">
+          <div class="font-display font-bold text-base text-indigo-900">📊 Anomalous Result</div>
+          <p class="text-slate-700 leading-relaxed">
+            A measurement that does not fit the clear pattern — such as a sudden rain shower reducing insect visits — signalling that a scientist should repeat the test!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE INSECT VS WIND TABLE -->
+      <div id="tab-panel-compare" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-800">
+              <th class="p-3 rounded-tl-xl font-display">Flower Feature</th>
+              <th class="p-3 font-display text-rose-800">🌺 Insect-Pollinated (e.g. Hibiscus, Sunflower)</th>
+              <th class="p-3 rounded-tr-xl font-display text-emerald-800">🌾 Wind-Pollinated (e.g. Maize, Wheat)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr>
+              <td class="p-3 font-bold text-slate-800">Petals &amp; Colour</td>
+              <td class="p-3 text-slate-700">Large, brightly coloured petals to attract pollinators.</td>
+              <td class="p-3 text-slate-700">Tiny, dull green bracts (or no petals at all).</td>
+            </tr>
+            <tr class="bg-slate-50/70">
+              <td class="p-3 font-bold text-slate-800">Scent &amp; Nectar</td>
+              <td class="p-3 text-slate-700">Sweet scent and sugary <strong>nectar</strong> reward.</td>
+              <td class="p-3 text-slate-700">No scent and no nectar needed.</td>
+            </tr>
+            <tr>
+              <td class="p-3 font-bold text-slate-800">Anthers &amp; Pollen</td>
+              <td class="p-3 text-slate-700">Anthers tucked inside; smaller amounts of sticky pollen that cling to bees.</td>
+              <td class="p-3 text-slate-700">Long <strong>dangling anthers</strong> releasing huge clouds of smooth, lightweight pollen.</td>
+            </tr>
+            <tr class="bg-slate-50/70">
+              <td class="p-3 font-bold text-slate-800">Stigma</td>
+              <td class="p-3 text-slate-700">Sticky pad inside the flower where insects brush past.</td>
+              <td class="p-3 text-slate-700">Wide, branching <strong>feathery stigmas</strong> hanging out to trap drifting pollen.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: MASTERY CHALLENGE LAUNCHPAD -->
+      <div id="tab-panel-challenge" class="hidden flex flex-col sm:flex-row items-center justify-between gap-4 bg-gradient-to-r from-amber-50 via-rose-50 to-emerald-50 border-2 border-amber-200 rounded-2xl p-5">
+        <div class="space-y-1">
+          <h3 class="font-display font-bold text-lg text-slate-900">Ready for the 6-Question 3D Mastery Challenge?</h3>
+          <p class="text-xs sm:text-sm text-slate-700 max-w-2xl">
+            Inspect live 3D flowers, the microscopic carpel cutaway, a sliced Day-20 tomato fruit, and our garden pollinator chart with spoiler shields locked!
+          </p>
+        </div>
+        <button id="btn-launch-challenge-lower" type="button"
+          class="btn-chunky px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-sm shrink-0">
+          🏆 Start 6-Question Challenge
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. CURRICULUM DATA & STORY STEPS (STRICTLY 1.2 POLLINATION, FRUITS & SEEDS)
+       ========================================================================= */
+    var FERT_STEPS = [
+      {
+        title: 'Step 1: Pollination on the Sticky Stigma',
+        tag: '1. Pollination',
+        desc: 'A golden pollen grain lands on the sticky stigma at the top of the carpel. Pollination has happened, but fertilisation has not started yet!'
+      },
+      {
+        title: 'Step 2: Glowing Pollen Tube Grows Down the Style',
+        tag: '2. Pollen Tube',
+        desc: 'The pollen grain sprouts a glowing pollen tube that tunnels steadily down through the hollow style towards the swollen ovary below.'
+      },
+      {
+        title: 'Step 3: Fertilisation Inside the Ovary!',
+        tag: '3. Fertilisation',
+        desc: 'The pollen nucleus travels down the tube and joins with an egg inside the ovary with a golden flash! This joining is called fertilisation.'
+      },
+      {
+        title: 'Step 4: Fertilised Eggs Begin Forming Seeds!',
+        tag: '4. Seeds Begin',
+        desc: 'After fertilisation, the eggs transform into growing embryonic seeds protected inside the ovary, which is now ready to swell into a fruit!'
+      }
+    ];
+
+    var SURVEY_PATCHES = [
+      { name: 'Bright Sunflower', short: 'Sunflower', sunnyVisits: 17, rainyVisits: 17, colorHex: '#f59e0b', barCol: 0xf59e0b },
+      { name: 'Pink Hibiscus',    short: 'Hibiscus',  sunnyVisits: 15, rainyVisits: 3,  colorHex: '#ec4899', barCol: 0xec4899 },
+      { name: 'Purple Orchid',    short: 'Orchid',    sunnyVisits: 12, rainyVisits: 12, colorHex: '#9333ea', barCol: 0x9333ea },
+      { name: 'Plain Green Wheat',short: 'Wheat',     sunnyVisits: 0,  rainyVisits: 0,  colorHex: '#10b981', barCol: 0x10b981 }
+    ];
+
+    /* =========================================================================
+       2. APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      isMuted: false,
+      chamber: 1, // 1: Insect vs Wind, 2: Fertilisation Journey, 3: Flower-to-Fruit, 4: Pollinator Survey
+      activeTab: 'explore',
+
+      // Mode 1: Insect vs Wind Comparator
+      m1Focus: 'both', // 'both' | 'insect' | 'wind'
+      m1WindSpeed: 3.0,
+
+      // Mode 2: Pollination-to-Fertilisation Microscopic Journey
+      m2Step: 1.0, // 1.0 -> 4.0
+      m2AutoPlay: false,
+
+      // Mode 3: Flower-to-Fruit Time-Lapse Chamber
+      m3Day: 1.0, // 1.0 -> 20.0
+      m3AutoGrow: false,
+      m3Cutaway: false,
+      m3CutawayLerp: 0,
+
+      // Mode 4: Garden Pollinator Survey & Pattern Plotter
+      m4RainyAnomaly: false,
+      m4BarHeights: [17, 15, 12, 0],
+
+      // Guided 6-Question Mastery Challenge
+      challengeActive: false,
+      challengeCompleted: false,
+      challengeRound: 0,
+      challengeScore: 0,
+      challengeBest: 0,
+      challengeAnswered: false,
+      challengeSelectedOpt: -1,
+      challengeResults: []
+    };
+
+    /* =========================================================================
+       3. WEB AUDIO API SFX ENGINE & SPEECH SYNTHESIS GUARD
+       ========================================================================= */
+    var audioCtx = null;
+
+    function stopSpeech() {
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      stopSpeech();
+      if (state.isMuted) return;
+      try {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-GB';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.isMuted) return;
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      function tone(freq, dur, wave, vol, delay, slideTo) {
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = wave || 'sine';
+          osc.frequency.setValueAtTime(freq, now + (delay || 0));
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + (delay || 0) + dur);
+          }
+          gain.gain.setValueAtTime(0.001, now + (delay || 0));
+          gain.gain.linearRampToValueAtTime(vol || 0.11, now + (delay || 0) + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (delay || 0) + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (delay || 0));
+          osc.stop(now + (delay || 0) + dur + 0.02);
+        } catch (e) {}
+      }
+
+      if (type === 'click') {
+        tone(560, 0.065, 'triangle', 0.09, 0, 740);
+      } else if (type === 'whoosh') {
+        tone(280, 0.22, 'sine', 0.09, 0, 560);
+      } else if (type === 'spark') {
+        tone(660, 0.12, 'sine', 0.11, 0, 990);
+        tone(880, 0.18, 'triangle', 0.11, 0.08, 1320);
+      } else if (type === 'rain') {
+        tone(320, 0.18, 'sine', 0.08, 0, 220);
+        tone(260, 0.22, 'triangle', 0.07, 0.10, 180);
+      } else if (type === 'chime') {
+        tone(587.33, 0.14, 'sine', 0.10, 0);
+        tone(880.0, 0.22, 'triangle', 0.11, 0.09);
+      } else if (type === 'correct') {
+        tone(523.25, 0.13, 'triangle', 0.13, 0);
+        tone(659.25, 0.14, 'triangle', 0.13, 0.09);
+        tone(783.99, 0.22, 'triangle', 0.14, 0.18);
+      } else if (type === 'wrong') {
+        tone(280, 0.16, 'sawtooth', 0.08, 0, 210);
+        tone(210, 0.22, 'sawtooth', 0.08, 0.12, 165);
+      } else if (type === 'victory') {
+        tone(523.25, 0.12, 'triangle', 0.13, 0);
+        tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+        tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+        tone(1046.5, 0.34, 'triangle', 0.16, 0.32);
+      }
+    }
+
+    /* =========================================================================
+       4. GUIDED 6-QUESTION ANTI-SPOILER MASTERY CHALLENGE
+          Balanced correct indices across 0, 1, 2, 3: [1, 3, 0, 2, 3, 0]
+       ========================================================================= */
+    var CHALLENGE_QUESTIONS = [
+      {
+        // Q1 -> Correct: B (1) | Definition of Pollination (anther -> stigma)
+        chamber: 1,
+        correct: 1,
+        setup: function () {
+          state.m1Focus = 'insect';
+          state.m1WindSpeed = 2.0;
+          syncM1Visuals();
+        },
+        proof: function () {
+          playSfx('chime');
+        },
+        clue: 'Watch the 3D honeybee visiting Flower A on the left. What is the scientific definition of pollination?',
+        options: [
+          'When a ripe fruit drops from a branch and rolls across the soil.',
+          'When pollen moves from the anther of a flower onto the stigma of a flower.',
+          'When green leaves absorb sunlight and water to make plant food.',
+          'When colourful petals curl up and turn into a new woody stem.'
+        ],
+        okTitle: 'Spot On! Pollination Defined! (5Bp.03)',
+        okBody: 'Brilliant! Pollination is the transfer of pollen grains from the male anther onto the female stigma — often helped by bees, butterflies, or moving air!',
+        badTitle: 'Trace Where the Golden Pollen Travels!',
+        badBody: 'Watch the bee brush against the golden anthers and then touch the sticky stigma: pollination is when pollen moves from an anther onto a stigma!'
+      },
+      {
+        // Q2 -> Correct: D (3) | Insect-Pollinated Adaptations (bright petals, scent, nectar)
+        chamber: 1,
+        correct: 3,
+        setup: function () {
+          state.m1Focus = 'both';
+          state.m1WindSpeed = 2.5;
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1Focus = 'insect';
+          syncM1Visuals();
+          moveCameraTo('3d');
+          playSfx('chime');
+        },
+        clue: 'Compare Flower A (left) with Flower B (right) in the 3D comparator. Which set of adaptations helps Flower A attract insect pollinators?',
+        options: [
+          'Tiny dull green bracts, long dangling anthers, and wide feathery stigmas.',
+          'No petals, no scent, and huge clouds of dry lightweight pollen blown in the breeze.',
+          'Thick underground roots that trap rainwater far beneath the soil.',
+          'Large brightly coloured petals, sweet scent, sugary nectar, and sticky pollen.'
+        ],
+        okTitle: 'Insect-Pollination Expert! (5Be.02)',
+        okBody: 'Exactly right! Brightly coloured petals, sweet scent, and sugary nectar guide insects like honeybees straight into Flower A, where sticky pollen dusts onto their bodies!',
+        badTitle: 'Look Closely at Flower A on the Left!',
+        badBody: 'Flower A has large crimson-gold petals, a glistening nectar cup, and sticky pollen inside — all specially adapted to attract visiting insects!'
+      },
+      {
+        // Q3 -> Correct: A (0) | Wind-Pollinated Adaptations (dangling anthers, feathery stigmas, lightweight pollen)
+        chamber: 1,
+        correct: 0,
+        setup: function () {
+          state.m1Focus = 'wind';
+          state.m1WindSpeed = 4.5;
+          syncM1Visuals();
+        },
+        proof: function () {
+          state.m1WindSpeed = 5.0;
+          syncM1Visuals();
+          playSfx('whoosh');
+        },
+        clue: 'Inspect Flower B (right) swaying in the 3D breeze. How is Flower B specially adapted for wind pollination?',
+        options: [
+          'It has long dangling anthers releasing clouds of lightweight pollen, and wide feathery stigmas to catch pollen from the air.',
+          'It grows giant crimson petals and a deep nectar cup to reward visiting honeybees.',
+          'It hides heavy, sticky pollen clumps deep inside a closed colourful tube.',
+          'It relies on bright butterflies to carry nectar from petal to petal.'
+        ],
+        okTitle: 'Wind-Pollination Specialist! (5Be.02)',
+        okBody: 'Superb observation! Because wind does not care about colour or scent, Flower B saves energy with tiny green bracts, long dangling anthers, lightweight pollen clouds, and wide feathery stigmas!',
+        badTitle: 'Watch the Dangling Anthers & Feathery Stigmas on Flower B!',
+        badBody: 'Look at the pollen clouds streaming off Flower B: wind-pollinated flowers have dangling anthers, lightweight pollen, and wide feathery stigmas to trap pollen from the breeze!'
+      },
+      {
+        // Q4 -> Correct: C (2) | Pollination vs Fertilisation (inside the ovary)
+        chamber: 2,
+        correct: 2,
+        setup: function () {
+          state.m2AutoPlay = false;
+          state.m2Step = 3.0;
+          syncM2Visuals();
+        },
+        proof: function () {
+          state.m2Step = 3.2;
+          syncM2Visuals();
+          playSfx('spark');
+        },
+        clue: 'Look inside the translucent 3D cutaway carpel. How is fertilisation different from pollination?',
+        options: [
+          'Pollination happens in the soil, whereas fertilisation happens on the outside of the petals.',
+          'Pollination and fertilisation are the exact same step and both happen in the air.',
+          'Pollination is pollen landing on the stigma, whereas fertilisation is when pollen joins with an egg inside the ovary.',
+          'Fertilisation happens first when buds open, and pollination happens last after fruit ripens.'
+        ],
+        okTitle: 'Microscopic Botany Master! (5Bp.03)',
+        okBody: 'Spot on! Pollination happens first on the sticky stigma. Then a pollen tube grows down the style so pollen joins with an egg inside the ovary — that joining is fertilisation!',
+        badTitle: 'Follow the Glowing Pollen Tube Into the Ovary!',
+        badBody: 'Pollination only places pollen on the stigma at the top. Fertilisation is the next step deep inside the swollen ovary, where pollen joins with an egg!'
+      },
+      {
+        // Q5 -> Correct: D (3) | Ovary -> Fruit & Eggs -> Seeds
+        chamber: 3,
+        correct: 3,
+        setup: function () {
+          state.m3AutoGrow = false;
+          state.m3Day = 20.0;
+          state.m3Cutaway = true;
+          state.m3CutawayLerp = 1.0;
+          syncM3Visuals();
+        },
+        proof: function () {
+          moveCameraTo('side');
+          playSfx('chime');
+        },
+        clue: 'Inspect the sliced 3D tomato fruit at Day 20 after fertilisation. Which part of the flower swelled to form the fruit, and which part became the seeds inside?',
+        options: [
+          'The yellow petals swelled into the fruit, and the anthers became the seeds.',
+          'The green sepals swelled into the fruit, and the stem became the seeds.',
+          'The stigma swelled into the fruit, and the nectar cup became the seeds.',
+          'The ovary swelled to form the fruit, and the fertilised eggs inside became the seeds.'
+        ],
+        okTitle: 'Fruit Formation Champion! (5Bp.03)',
+        okBody: 'Brilliant! After fertilisation, the petals wilt and fall away, the ovary swells and ripens into the protective fruit, and the fertilised eggs inside develop into seeds!',
+        badTitle: 'Look Inside the Sliced 3D Fruit!',
+        badBody: 'Remember the Day 1 to Day 20 time-lapse: the petals fell off, the green sepals stayed at the crown, the ovary swelled into the red fruit, and the fertilised eggs became the seeds inside!'
+      },
+      {
+        // Q6 -> Correct: A (0) | Pollinator Pattern & Anomalous Result (5TWSa.02/05)
+        chamber: 4,
+        correct: 0,
+        setup: function () {
+          state.m4RainyAnomaly = true;
+          syncM4Visuals();
+        },
+        proof: function () {
+          playSfx('rain');
+        },
+        clue: 'Study the 3D garden bed and visit bar chart. Bright flowers normally get 12–17 insect visits while plain green wheat gets 0, but Pink Hibiscus only got 3 visits during a sudden rain shower. What should a scientist conclude?',
+        options: [
+          'The low Pink Hibiscus count is an anomalous result caused by sudden rain, so the scientist should repeat that test in fair sunny weather.',
+          'Pink Hibiscus must be wind-pollinated because insects never visit bright pink flowers.',
+          'Plain green wheat attracts the largest number of honeybees in the entire garden.',
+          'Scientists should delete all sunny sunflower results so every bar looks the same.'
+        ],
+        okTitle: 'Superb Scientific Analysis! (5TWSa.02)',
+        okBody: 'Spot on! Because the sudden rain shower stopped insects flying to the Pink Hibiscus, that low reading is an anomalous result that breaks the pattern — a fair scientist repeats it in sunny weather!',
+        badTitle: 'Look at the Raincloud Over the Pink Hibiscus Patch!',
+        badBody: 'Notice the clear pattern: bright flowers normally attract 12–17 visits while plain green wheat gets 0. The sudden rain shower created an anomalous low count (3) on Pink Hibiscus, so repeating the test in sunny weather makes the survey fair!'
+      }
+    ];
+
+    /* =========================================================================
+       5. THREE.JS SCENE, CAMERA, ORBIT CONTROLS & SEPARATE MATERIALS
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer = null, scene = null, camera = null, controls = null, clock = null;
+    var animFrameId = null, resizeObserver = null;
+
+    var groupM1 = null, groupM2 = null, groupM3 = null, groupM4 = null;
+
+    // --- MODE 1 REFS (STRICTLY SEPARATE HIGHLIGHTABLE MATERIALS) ---
+    var m1InsectGroup = null, m1WindGroup = null;
+    var m1BeeGroup = null, m1BeeWingL = null, m1BeeWingR = null;
+    var m1WindAnthers = [], m1WindPollenParticles = [], m1WindRibbons = [], m1FeatheryStigmas = [];
+    var m1InsectLabel = null, m1WindLabel = null;
+    var m1Mats = {};
+    var m1PlaqueCtx = null, m1PlaqueTex = null;
+
+    // --- MODE 2 REFS (TRANSLUCENT CUTAWAY CARPEL & MICROSCOPIC JOURNEY) ---
+    var m2PollenGrain = null, m2PollenTube = null, m2NucleusOrb = null, m2SparkGroup = null;
+    var m2EggMeshes = [], m2EggMats = [];
+    var m2LabelStigma = null, m2LabelStyle = null, m2LabelOvary = null;
+    var m2PlaqueCtx = null, m2PlaqueTex = null;
+
+    // --- MODE 3 REFS (FLOWER-TO-FRUIT TIME-LAPSE CHAMBER) ---
+    var m3Petals = [], m3PetalMats = [], m3StamenGroup = null;
+    var m3OvaryBackGroup = null, m3OvaryFrontGroup = null;
+    var m3FruitOuterMatBack = null, m3FruitOuterMatFront = null, m3FruitFleshMat = null;
+    var m3SeedMeshes = [], m3SeedMats = [];
+    var m3PlaqueCtx = null, m3PlaqueTex = null;
+
+    // --- MODE 4 REFS (GARDEN POLLINATOR SURVEY & PATTERN PLOTTER) ---
+    var m4Bars = [], m4BarLabels = [], m4Pollinators = [];
+    var m4RainCloudGroup = null, m4RainDrops = [], m4AnomalyRing = null;
+    var m4PlaqueCtx = null, m4PlaqueTex = null;
+
+    // Smooth Camera Transition State
+    var camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0
+    };
+
+    // Built-in Pointer-Capture Orbit Fallback (if CDN OrbitControls fails)
+    var fallbackOrbit = {
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.38,
+      phi: 1.08,
+      radius: 7.4,
+      target: new THREE.Vector3(0, 1.5, 0)
+    };
+
+    function getCameraPreset(view) {
+      if (state.chamber === 1) {
+        if (state.m1Focus === 'insect' && view === '3d') {
+          return { pos: [-1.1, 2.55, 4.7], target: [-1.95, 1.65, 0] };
+        }
+        if (state.m1Focus === 'wind' && view === '3d') {
+          return { pos: [2.8, 2.75, 4.9], target: [1.95, 1.85, 0] };
+        }
+        if (view === 'side') return { pos: [0, 2.0, 7.4], target: [0, 1.6, 0] };
+        if (view === 'top')  return { pos: [0, 8.0, 1.4], target: [0, 1.4, 0] };
+        return { pos: [0.9, 3.1, 7.2], target: [0, 1.6, 0] };
+      }
+      if (state.chamber === 2) {
+        if (view === 'side') return { pos: [0, 2.1, 6.0], target: [0, 1.95, 0] };
+        if (view === 'top')  return { pos: [0, 6.8, 1.5], target: [0, 1.8, 0] };
+        return { pos: [1.9, 2.55, 5.8], target: [0, 1.95, 0] };
+      }
+      if (state.chamber === 3) {
+        if (view === 'side') return { pos: [0, 2.0, 5.2], target: [0, 1.75, 0] };
+        if (view === 'top')  return { pos: [0, 6.2, 1.3], target: [0, 1.6, 0] };
+        return { pos: [2.0, 2.5, 4.9], target: [0, 1.75, 0] };
+      }
+      // Chamber 4: Pollinator Survey
+      if (view === 'side') return { pos: [0, 2.35, 8.2], target: [0, 1.6, 0] };
+      if (view === 'top')  return { pos: [0, 8.8, 2.0], target: [0, 1.2, 0] };
+      return { pos: [2.2, 3.9, 7.8], target: [0, 1.55, 0] };
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera) return;
+      var offset = new THREE.Vector3().subVectors(camera.position, fallbackOrbit.target);
+      var r = offset.length();
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(2.6, Math.min(15.0, r));
+      var cosPhi = Math.max(-1, Math.min(1, offset.y / r));
+      fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, Math.acos(cosPhi)));
+      fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+    }
+
+    function moveCameraTo(view) {
+      if (!camera) return;
+      var preset = getCameraPreset(view);
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      if (controls) {
+        camAnim.startTarget.copy(controls.target);
+      } else {
+        camAnim.startTarget.copy(fallbackOrbit.target);
+      }
+      camAnim.endTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    }
+
+    function applyFallbackCamera() {
+      if (!camera) return;
+      var sp = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + fallbackOrbit.radius * sp * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + fallbackOrbit.radius * sp * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function attachPointerCaptureFallback(domEl) {
+      syncFallbackOrbitFromCamera();
+      function releaseDrag() {
+        if (fallbackOrbit.pointerId !== null && domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      }
+
+      domEl.addEventListener('pointerdown', function (e) {
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.22, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.008));
+        applyFallbackCamera();
+      });
+
+      domEl.addEventListener('pointerup', releaseDrag);
+      domEl.addEventListener('pointercancel', releaseDrag);
+      domEl.addEventListener('lostpointercapture', releaseDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.radius = Math.max(2.6, Math.min(15.0, fallbackOrbit.radius + e.deltaY * 0.005));
+        applyFallbackCamera();
+      }, { passive: false });
+    }
+
+    /* Clean Three.js Resource Disposal */
+    function disposeMaterial(mat) {
+      if (!mat) return;
+      if (mat.map && mat.map.dispose) mat.map.dispose();
+      if (mat.dispose) mat.dispose();
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse(function (child) {
+        if (child.geometry && child.geometry.dispose) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var i = 0; i < child.material.length; i++) disposeMaterial(child.material[i]);
+          } else {
+            disposeMaterial(child.material);
+          }
+        }
+      });
+    }
+
+    function disposeScene() {
+      stopSpeech();
+      if (animFrameId !== null) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (resizeObserver) {
+        try { resizeObserver.disconnect(); } catch (e) {}
+      }
+      window.removeEventListener('resize', handleResize);
+      if (controls && controls.dispose) controls.dispose();
+      if (scene) disposeObject(scene);
+      if (renderer && renderer.dispose) renderer.dispose();
+    }
+
+    /* Clamped 3D Bench Plaque Drawing Helper (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function drawClampedPlaque(ctx, tex, borderHex, line1, line1Color, line1Size, line2, line2Color, line2Size) {
+      if (!ctx || !tex) return;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = borderHex || '#e11d48';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 144);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = line1Color || '#fda4af';
+      ctx.font = 'bold ' + (line1Size || 30) + 'px Inter, sans-serif';
+      ctx.fillText(line1, 256, 72, 464);
+
+      ctx.fillStyle = line2Color || '#e2e8f0';
+      ctx.font = 'bold ' + (line2Size || 22) + 'px Inter, sans-serif';
+      ctx.fillText(line2, 256, 122, 464);
+
+      tex.needsUpdate = true;
+    }
+
+    function makePlaqueAssembly(parentGroup, x, y, z, width) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      var tex = new THREE.CanvasTexture(canvas);
+
+      var w = width || 2.95;
+      var h = w * 0.27;
+      var box = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h + 0.1, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 })
+      );
+      box.position.set(x, y, z);
+      box.rotation.x = -0.38;
+      box.castShadow = true;
+      parentGroup.add(box);
+
+      var face = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.16, h),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      face.position.set(x, y + 0.03, z + 0.09);
+      face.rotation.x = -0.38;
+      parentGroup.add(face);
+
+      return { canvas: canvas, ctx: ctx, tex: tex };
+    }
+
+    /* Clamped Mini Label Plate (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function makeMiniLabelMesh(textLine1, textLine2, bgHex, accentHex, planeW, planeH) {
+      var c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 112;
+      var ctx = c.getContext('2d');
+
+      function redraw(l1, l2, borderCol) {
+        ctx.fillStyle = bgHex || '#0f172a';
+        ctx.fillRect(0, 0, 256, 112);
+        ctx.strokeStyle = borderCol || accentHex || '#f43f5e';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 246, 102);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillText(l1, 128, 48, 232);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText(l2, 128, 86, 232);
+      }
+
+      redraw(textLine1, textLine2, accentHex);
+      var tex = new THREE.CanvasTexture(c);
+      var mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(planeW || 1.55, planeH || 0.66),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      mesh.userData = { redraw: redraw, tex: tex };
+      return mesh;
+    }
+
+    /* Reusable 3D Honeybee Builder (Separate Materials) */
+    function buildHoneybee(scaleVal) {
+      var bee = new THREE.Group();
+      var bodyYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+      var stripeBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+      var wingMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.65, roughness: 0.15, side: THREE.DoubleSide
+      });
+      var pollenDustMat = new THREE.MeshStandardMaterial({
+        color: 0xfde047, emissive: 0xeab308, emissiveIntensity: 0.45, roughness: 0.4
+      });
+
+      var abd = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), bodyYellow);
+      abd.scale.set(1.35, 0.92, 0.92);
+      bee.add(abd);
+
+      // 2 dark stripes
+      for (var s = -1; s <= 1; s += 2) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 16), stripeBlack);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.x = s * 0.09;
+        bee.add(ring);
+      }
+
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), stripeBlack);
+      head.position.set(0.29, 0.02, 0);
+      bee.add(head);
+
+      // Pollen baskets on hind legs
+      for (var p = -1; p <= 1; p += 2) {
+        var basket = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), pollenDustMat);
+        basket.position.set(-0.06, -0.17, p * 0.12);
+        bee.add(basket);
+      }
+
+      var wingGeo = new THREE.CircleGeometry(0.22, 12);
+      var wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.scale.set(1.25, 0.65, 1);
+      wingL.position.set(0.05, 0.18, 0.16);
+      wingL.rotation.x = -0.6;
+      bee.add(wingL);
+
+      var wingR = new THREE.Mesh(wingGeo, wingMat);
+      wingR.scale.set(1.25, 0.65, 1);
+      wingR.position.set(0.05, 0.18, -0.16);
+      wingR.rotation.x = 0.6;
+      bee.add(wingR);
+
+      var sc = scaleVal || 1.0;
+      bee.scale.set(sc, sc, sc);
+      return { group: bee, wingL: wingL, wingR: wingR };
+    }
+
+    /* Reusable 3D Butterfly Builder */
+    function buildButterfly(wingHex, scaleVal) {
+      var bf = new THREE.Group();
+      var bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+      var wingMat = new THREE.MeshStandardMaterial({
+        color: wingHex || 0xf97316, emissive: wingHex || 0xf97316, emissiveIntensity: 0.18,
+        roughness: 0.35, side: THREE.DoubleSide
+      });
+
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), bodyMat);
+      body.rotation.z = Math.PI / 2;
+      bf.add(body);
+
+      var wGeo = new THREE.CircleGeometry(0.24, 12);
+      var leftPivot = new THREE.Group();
+      var wL = new THREE.Mesh(wGeo, wingMat);
+      wL.position.set(0, 0, 0.22);
+      wL.rotation.x = Math.PI / 2;
+      leftPivot.add(wL);
+      bf.add(leftPivot);
+
+      var rightPivot = new THREE.Group();
+      var wR = new THREE.Mesh(wGeo, wingMat);
+      wR.position.set(0, 0, -0.22);
+      wR.rotation.x = Math.PI / 2;
+      rightPivot.add(wR);
+      bf.add(rightPivot);
+
+      var sc = scaleVal || 1.0;
+      bf.scale.set(sc, sc, sc);
+      return { group: bf, wingL: leftPivot, wingR: rightPivot };
+    }
+
+    /* =========================================================================
+       6. BUILD THE 4 INTERACTIVE 3D CHAMBERS
+       ========================================================================= */
+    function buildMode1Compare() {
+      groupM1 = new THREE.Group();
+      scene.add(groupM1);
+
+      // Shared botanical stage plinth
+      var base = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.36, 3.8),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+      );
+      base.position.set(0, 0.18, 0);
+      base.receiveShadow = true;
+      groupM1.add(base);
+
+      // Left terracotta pot & soil (Insect Flower)
+      var potMatL = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.65 });
+      var potL = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.56, 0.72, 20), potMatL);
+      potL.position.set(-2.0, 0.72, 0);
+      potL.castShadow = true;
+      groupM1.add(potL);
+
+      var soilMatL = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+      var soilL = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.08, 18), soilMatL);
+      soilL.position.set(-2.0, 1.06, 0);
+      groupM1.add(soilL);
+
+      // Right terracotta pot & soil (Wind Flower)
+      var potMatR = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.65 });
+      var potR = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.56, 0.72, 20), potMatR);
+      potR.position.set(2.0, 0.72, 0);
+      potR.castShadow = true;
+      groupM1.add(potR);
+
+      var soilMatR = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+      var soilR = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.08, 18), soilMatR);
+      soilR.position.set(2.0, 1.06, 0);
+      groupM1.add(soilR);
+
+      // --- STRICTLY SEPARATE HIGHLIGHTABLE MATERIALS FOR MODE 1 ---
+      m1Mats.insectPetal = new THREE.MeshStandardMaterial({
+        color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.14, roughness: 0.38, side: THREE.DoubleSide
+      });
+      m1Mats.insectNectar = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.42, transparent: true, opacity: 0.88, roughness: 0.15
+      });
+      m1Mats.insectAnther = new THREE.MeshStandardMaterial({
+        color: 0xfde047, emissive: 0xca8a04, emissiveIntensity: 0.30, roughness: 0.45
+      });
+      m1Mats.windBract = new THREE.MeshStandardMaterial({
+        color: 0x84cc16, emissive: 0x365314, emissiveIntensity: 0.10, roughness: 0.65, side: THREE.DoubleSide
+      });
+      m1Mats.windAnther = new THREE.MeshStandardMaterial({
+        color: 0xfef08a, emissive: 0xa16207, emissiveIntensity: 0.25, roughness: 0.5
+      });
+      m1Mats.windStigma = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.22, roughness: 0.4
+      });
+
+      // === LEFT: INSECT-POLLINATED FLOWER (CRIMSON HIBISCUS) ===
+      m1InsectGroup = new THREE.Group();
+      m1InsectGroup.position.set(-2.0, 1.06, 0);
+      groupM1.add(m1InsectGroup);
+
+      var stemMatL = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+      var stemL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.35, 12), stemMatL);
+      stemL.position.y = 0.67;
+      stemL.castShadow = true;
+      m1InsectGroup.add(stemL);
+
+      // 2 lush leaves on hibiscus stem
+      for (var lf = -1; lf <= 1; lf += 2) {
+        var leaf = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), stemMatL);
+        leaf.scale.set(1.45, 0.14, 0.72);
+        leaf.position.set(lf * 0.44, 0.58, 0.08);
+        leaf.rotation.z = lf * 0.35;
+        m1InsectGroup.add(leaf);
+      }
+
+      // Hibiscus blossom head angled slightly towards viewer
+      var hibHead = new THREE.Group();
+      hibHead.position.set(0, 1.35, 0.06);
+      hibHead.rotation.x = 0.34;
+      m1InsectGroup.add(hibHead);
+
+      // 5 green sepals
+      for (var sp = 0; sp < 5; sp++) {
+        var sAng = (sp / 5) * Math.PI * 2 + 0.3;
+        var sep = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 8), stemMatL);
+        sep.position.set(Math.cos(sAng) * 0.36, -0.10, Math.sin(sAng) * 0.36);
+        sep.rotation.z = -Math.cos(sAng) * 1.1;
+        sep.rotation.x = Math.sin(sAng) * 1.1;
+        hibHead.add(sep);
+      }
+
+      // 5 vibrant sculpted crimson petals with golden throat glow
+      var petalShape = new THREE.Shape();
+      petalShape.moveTo(0, 0);
+      petalShape.bezierCurveTo(-0.42, 0.35, -0.58, 0.95, 0, 1.22);
+      petalShape.bezierCurveTo(0.58, 0.95, 0.42, 0.35, 0, 0);
+      var petalGeo = new THREE.ExtrudeGeometry(petalShape, {
+        depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2
+      });
+
+      for (var p = 0; p < 5; p++) {
+        var pAng = (p / 5) * Math.PI * 2;
+        var pPivot = new THREE.Group();
+        pPivot.rotation.y = pAng;
+        var pMesh = new THREE.Mesh(petalGeo, m1Mats.insectPetal);
+        pMesh.rotation.x = -1.12;
+        pMesh.position.set(0, 0.02, 0.10);
+        pMesh.castShadow = true;
+        pPivot.add(pMesh);
+        hibHead.add(pPivot);
+      }
+
+      // Glistening golden nectar cup at centre
+      var nectarCup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.18, 0.22, 18), m1Mats.insectNectar);
+      nectarCup.position.y = 0.08;
+      hibHead.add(nectarCup);
+
+      // Central staminal column + sticky pollen anthers + velvet stigma pads
+      var colMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 });
+      var column = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 0.98, 12), colMat);
+      column.position.y = 0.52;
+      hibHead.add(column);
+
+      for (var a = 0; a < 14; a++) {
+        var aAng = (a / 14) * Math.PI * 2;
+        var aY = 0.48 + (a % 3) * 0.14;
+        var anth = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), m1Mats.insectAnther);
+        anth.position.set(Math.cos(aAng) * 0.19, aY, Math.sin(aAng) * 0.19);
+        hibHead.add(anth);
+      }
+
+      var stigmaMatL = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.4 });
+      for (var st = 0; st < 5; st++) {
+        var stAng = (st / 5) * Math.PI * 2;
+        var pad = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), stigmaMatL);
+        pad.position.set(Math.cos(stAng) * 0.10, 1.04, Math.sin(stAng) * 0.10);
+        hibHead.add(pad);
+      }
+
+      // Animated 3D Honeybee swooping into Hibiscus
+      var beeBuilt = buildHoneybee(0.95);
+      m1BeeGroup = beeBuilt.group;
+      m1BeeWingL = beeBuilt.wingL;
+      m1BeeWingR = beeBuilt.wingR;
+      m1BeeGroup.position.set(-2.0, 3.1, 0.6);
+      groupM1.add(m1BeeGroup);
+
+      // === RIGHT: WIND-POLLINATED FLOWER (MAIZE TASSEL & FEATHERY STIGMAS) ===
+      m1WindGroup = new THREE.Group();
+      m1WindGroup.position.set(2.0, 1.06, 0);
+      groupM1.add(m1WindGroup);
+
+      var stalkMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.65 });
+      var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 2.35, 12), stalkMat);
+      stalk.position.y = 1.18;
+      stalk.castShadow = true;
+      m1WindGroup.add(stalk);
+
+      // Narrow blade leaves
+      for (var bl = -1; bl <= 1; bl += 2) {
+        var blade = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.22), stalkMat);
+        blade.position.set(bl * 0.42, 0.72 + (bl > 0 ? 0.25 : 0), 0);
+        blade.rotation.z = bl * 0.45;
+        m1WindGroup.add(blade);
+      }
+
+      // Tiny pale green bracts (NO colourful petals!) + long dangling anthers
+      m1WindAnthers = [];
+      for (var br = 0; br < 4; br++) {
+        var bAng = (br / 4) * Math.PI * 2 + 0.4;
+        var bract = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6), m1Mats.windBract);
+        bract.position.set(Math.cos(bAng) * 0.20, 2.15, Math.sin(bAng) * 0.20);
+        bract.rotation.z = -Math.cos(bAng) * 0.65;
+        bract.rotation.x = Math.sin(bAng) * 0.65;
+        m1WindGroup.add(bract);
+
+        // Long dangling filament + pollen anther hanging outside the bracts!
+        var danglePivot = new THREE.Group();
+        danglePivot.position.set(Math.cos(bAng) * 0.28, 2.15, Math.sin(bAng) * 0.28);
+        var fil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.015, 0.015, 0.62, 6),
+          new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.5 })
+        );
+        fil.position.y = -0.31;
+        danglePivot.add(fil);
+
+        var dAnth = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), m1Mats.windAnther);
+        dAnth.scale.set(0.65, 1.45, 0.65);
+        dAnth.position.y = -0.64;
+        danglePivot.add(dAnth);
+
+        m1WindGroup.add(danglePivot);
+        m1WindAnthers.push(danglePivot);
+      }
+
+      // Wide branching FEATHERY STIGMAS sticking out below the bracts to catch windborne pollen
+      m1FeatheryStigmas = [];
+      for (var fs = -1; fs <= 1; fs += 2) {
+        var fGroup = new THREE.Group();
+        fGroup.position.set(fs * 0.14, 1.38, 0.10);
+        fGroup.rotation.z = -fs * 0.72;
+        var centralAxis = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.75, 8), m1Mats.windStigma);
+        centralAxis.position.y = 0.37;
+        fGroup.add(centralAxis);
+        for (var barb = 0; barb < 8; barb++) {
+          var by = 0.14 + barb * 0.08;
+          for (var side = -1; side <= 1; side += 2) {
+            var plume = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.26, 5), m1Mats.windStigma);
+            plume.position.set(side * 0.11, by, 0);
+            plume.rotation.z = -side * 0.95;
+            fGroup.add(plume);
+          }
+        }
+        m1WindGroup.add(fGroup);
+        m1FeatheryStigmas.push(fGroup);
+      }
+
+      // Lightweight windborne pollen dust cloud particles
+      m1WindPollenParticles = [];
+      var dustGeo = new THREE.SphereGeometry(0.036, 6, 6);
+      var dustMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.35, roughness: 0.4
+      });
+      for (var dp = 0; dp < 28; dp++) {
+        var pMesh2 = new THREE.Mesh(dustGeo, dustMat);
+        pMesh2.userData = {
+          phase: (dp / 28) * Math.PI * 2,
+          yBase: 2.35 + (dp % 5) * 0.16,
+          zOff: ((dp % 7) - 3) * 0.20,
+          progress: (dp / 28)
+        };
+        groupM1.add(pMesh2);
+        m1WindPollenParticles.push(pMesh2);
+      }
+
+      // Animated 3D Wind Breeze Ribbons
+      m1WindRibbons = [];
+      var ribMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.35, side: THREE.DoubleSide
+      });
+      for (var r = 0; r < 5; r++) {
+        var rib = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.075), ribMat);
+        rib.userData = {
+          y: 1.85 + r * 0.38,
+          z: ((r % 3) - 1) * 0.62,
+          prog: r / 5
+        };
+        groupM1.add(rib);
+        m1WindRibbons.push(rib);
+      }
+
+      // Mini 3D Labels (Masked to Flower A / Flower B during Mastery Challenge!)
+      m1InsectLabel = makeMiniLabelMesh('Insect-Pollinated', 'Crimson Hibiscus', '#0f172a', '#f43f5e', 1.65, 0.68);
+      m1InsectLabel.position.set(-2.0, 0.56, 1.25);
+      m1InsectLabel.rotation.x = -0.35;
+      groupM1.add(m1InsectLabel);
+
+      m1WindLabel = makeMiniLabelMesh('Wind-Pollinated', 'Golden Maize', '#0f172a', '#10b981', 1.65, 0.68);
+      m1WindLabel.position.set(2.0, 0.56, 1.25);
+      m1WindLabel.rotation.x = -0.35;
+      groupM1.add(m1WindLabel);
+
+      // Front Lab Plaque
+      var pl1 = makePlaqueAssembly(groupM1, 0, 0.42, 1.78, 3.0);
+      m1PlaqueCtx = pl1.ctx;
+      m1PlaqueTex = pl1.tex;
+    }
+
+    function buildMode2Fertilisation() {
+      groupM2 = new THREE.Group();
+      scene.add(groupM2);
+
+      // Microscope stage plinth
+      var plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 2.65, 0.38, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 })
+      );
+      plinth.position.y = 0.19;
+      plinth.receiveShadow = true;
+      groupM2.add(plinth);
+
+      var stagePlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.95, 1.95, 0.08, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 })
+      );
+      stagePlate.position.y = 0.42;
+      groupM2.add(stagePlate);
+
+      // Giant translucent cutaway 3D Carpel
+      var carpelBackMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981, emissive: 0x065f46, emissiveIntensity: 0.16,
+        roughness: 0.32, transparent: true, opacity: 0.72, side: THREE.DoubleSide
+      });
+      var carpelInnerMat = new THREE.MeshStandardMaterial({
+        color: 0xa7f3d0, roughness: 0.55, side: THREE.DoubleSide
+      });
+
+      // Swollen Ovary (Back hemisphere cutaway so eggs inside are clearly visible!)
+      var ovaryBack = new THREE.Mesh(
+        new THREE.SphereGeometry(1.12, 28, 22, Math.PI, Math.PI),
+        carpelBackMat
+      );
+      ovaryBack.position.set(0, 1.32, 0);
+      ovaryBack.scale.set(1.05, 1.12, 0.95);
+      groupM2.add(ovaryBack);
+
+      // Translucent front glass rim of ovary
+      var ovaryRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.10, 0.06, 12, 32),
+        new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35 })
+      );
+      ovaryRim.position.set(0, 1.32, 0.02);
+      ovaryRim.scale.set(1.05, 1.12, 1);
+      groupM2.add(ovaryRim);
+
+      // Hollow Style (Back half cylinder cutaway)
+      var styleBack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.40, 1.65, 22, 1, true, Math.PI, Math.PI),
+        carpelBackMat
+      );
+      styleBack.position.set(0, 2.95, 0);
+      groupM2.add(styleBack);
+
+      // Translucent front tissue sheen on style
+      var styleFrontSheen = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.33, 0.41, 1.65, 20, 1, true, 0, Math.PI),
+        new THREE.MeshStandardMaterial({
+          color: 0xd1fae5, transparent: true, opacity: 0.22, roughness: 0.15, depthWrite: false
+        })
+      );
+      styleFrontSheen.position.set(0, 2.95, 0);
+      groupM2.add(styleFrontSheen);
+
+      // Sticky Stigma Pad at top
+      var stigmaPad = new THREE.Mesh(
+        new THREE.SphereGeometry(0.68, 24, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.22, roughness: 0.38
+        })
+      );
+      stigmaPad.scale.set(1.15, 0.42, 0.85);
+      stigmaPad.position.set(0, 3.82, 0);
+      stigmaPad.castShadow = true;
+      groupM2.add(stigmaPad);
+
+      // 3 Glowing Pearlescent Eggs (Ovules) nestled inside the swollen Ovary
+      m2EggMeshes = [];
+      m2EggMats = [];
+      var eggPositions = [
+        [0, 1.25, -0.10],
+        [-0.48, 1.50, -0.18],
+        [0.48, 1.50, -0.18]
+      ];
+      for (var e = 0; e < 3; e++) {
+        var eMat = new THREE.MeshStandardMaterial({
+          color: 0xf0f9ff, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.22
+        });
+        var egg = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), eMat);
+        egg.scale.set(0.95, 1.15, 0.85);
+        egg.position.set(eggPositions[e][0], eggPositions[e][1], eggPositions[e][2]);
+        groupM2.add(egg);
+        m2EggMeshes.push(egg);
+        m2EggMats.push(eMat);
+      }
+
+      // Golden Pollen Grain landing on the sticky stigma
+      m2PollenGrain = new THREE.Group();
+      var pollenMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, roughness: 0.35
+      });
+      var pCore = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 14), pollenMat);
+      m2PollenGrain.add(pCore);
+      for (var spk = 0; spk < 10; spk++) {
+        var sTheta = (spk / 10) * Math.PI * 2;
+        var sNode = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), pollenMat);
+        sNode.position.set(Math.cos(sTheta) * 0.19, ((spk % 3) - 1) * 0.11, Math.sin(sTheta) * 0.19);
+        m2PollenGrain.add(sNode);
+      }
+      m2PollenGrain.position.set(0, 4.18, 0.08);
+      groupM2.add(m2PollenGrain);
+
+      // Glowing Pollen Tube growing down from stigma (y = 3.92) into ovary (y = 1.48)
+      var tubeMat = new THREE.MeshStandardMaterial({
+        color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.72, roughness: 0.2
+      });
+      // Unit-length cylinder pivoted from top!
+      var tubeGeo = new THREE.CylinderGeometry(0.058, 0.048, 1.0, 14);
+      tubeGeo.translate(0, -0.5, 0);
+      m2PollenTube = new THREE.Mesh(tubeGeo, tubeMat);
+      m2PollenTube.position.set(0, 3.92, 0.06);
+      m2PollenTube.scale.y = 0.01;
+      groupM2.add(m2PollenTube);
+
+      // Glowing Pollen Nucleus travelling down the tube
+      m2NucleusOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 14, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff, emissive: 0xfbbf24, emissiveIntensity: 0.95, roughness: 0.1
+        })
+      );
+      m2NucleusOrb.position.set(0, 3.85, 0.08);
+      m2NucleusOrb.visible = false;
+      groupM2.add(m2NucleusOrb);
+
+      // Fertilisation Golden Spark Burst inside the ovary
+      m2SparkGroup = new THREE.Group();
+      m2SparkGroup.position.set(0, 1.25, 0.12);
+      var sparkMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9 });
+      for (var sk = 0; sk < 12; sk++) {
+        var skAng = (sk / 12) * Math.PI * 2;
+        var ray = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.42, 6), sparkMat);
+        ray.position.set(Math.cos(skAng) * 0.22, Math.sin(skAng) * 0.22, 0);
+        ray.rotation.z = skAng - Math.PI / 2;
+        m2SparkGroup.add(ray);
+      }
+      m2SparkGroup.visible = false;
+      groupM2.add(m2SparkGroup);
+
+      // Clean 3D Anatomical Pointer Labels
+      m2LabelStigma = makeMiniLabelMesh('Stigma', 'Sticky Top', '#0f172a', '#84cc16', 1.25, 0.52);
+      m2LabelStigma.position.set(1.75, 3.82, 0);
+      groupM2.add(m2LabelStigma);
+
+      m2LabelStyle = makeMiniLabelMesh('Style', 'Pollen Tube Path', '#0f172a', '#10b981', 1.25, 0.52);
+      m2LabelStyle.position.set(1.75, 2.85, 0);
+      groupM2.add(m2LabelStyle);
+
+      m2LabelOvary = makeMiniLabelMesh('Ovary & Eggs', 'Fertilisation Site', '#0f172a', '#f59e0b', 1.35, 0.54);
+      m2LabelOvary.position.set(1.85, 1.32, 0);
+      groupM2.add(m2LabelOvary);
+
+      // Front Lab Plaque
+      var pl2 = makePlaqueAssembly(groupM2, 0, 0.52, 2.05, 3.0);
+      m2PlaqueCtx = pl2.ctx;
+      m2PlaqueTex = pl2.tex;
+    }
+
+    function buildMode3Fruit() {
+      groupM3 = new THREE.Group();
+      scene.add(groupM3);
+
+      // Greenhouse wooden tray & soil pad
+      var tray = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.25, 2.45, 0.32, 28),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72 })
+      );
+      tray.position.y = 0.16;
+      tray.receiveShadow = true;
+      groupM3.add(tray);
+
+      var soilPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.05, 2.05, 0.08, 28),
+        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 })
+      );
+      soilPad.position.y = 0.34;
+      groupM3.add(soilPad);
+
+      // Sturdy tomato plant stem arching to the blossom/fruit
+      var stemMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 2.45, 12), stemMat);
+      stem.position.set(-0.75, 1.55, -0.35);
+      stem.rotation.z = -0.15;
+      stem.castShadow = true;
+      groupM3.add(stem);
+
+      var branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.05, 10), stemMat);
+      branch.position.set(-0.32, 2.68, -0.18);
+      branch.rotation.z = -1.25;
+      branch.rotation.y = -0.35;
+      groupM3.add(branch);
+
+      // Pedicel holding the flower/fruit cleanly at (0, 2.05, 0)
+      var pedicel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.55, 10), stemMat);
+      pedicel.position.set(0, 2.52, 0);
+      groupM3.add(pedicel);
+
+      // Persistent green star-shaped SEPALS (calyx) at the crown
+      var calyxGroup = new THREE.Group();
+      calyxGroup.position.set(0, 2.30, 0);
+      groupM3.add(calyxGroup);
+      for (var c = 0; c < 5; c++) {
+        var cAng = (c / 5) * Math.PI * 2;
+        var sep = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 6), stemMat);
+        sep.position.set(Math.cos(cAng) * 0.28, 0.04, Math.sin(cAng) * 0.28);
+        sep.rotation.z = -Math.cos(cAng) * 1.28;
+        sep.rotation.x = Math.sin(cAng) * 1.28;
+        calyxGroup.add(sep);
+      }
+
+      // 5 Bright Yellow Tomato Blossom Petals (separate materials so each wilts & falls cleanly!)
+      m3Petals = [];
+      m3PetalMats = [];
+      var pGeo = new THREE.ConeGeometry(0.24, 0.85, 8);
+      pGeo.scale(1, 1, 0.22);
+      for (var pt = 0; pt < 5; pt++) {
+        var ptAng = (pt / 5) * Math.PI * 2 + 0.3;
+        var pMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.14, roughness: 0.42
+        });
+        var pMesh = new THREE.Mesh(pGeo, pMat);
+        pMesh.userData = { angle: ptAng, idx: pt };
+        pMesh.castShadow = true;
+        groupM3.add(pMesh);
+        m3Petals.push(pMesh);
+        m3PetalMats.push(pMat);
+      }
+
+      // Yellow stamen cone (withers as fruit grows)
+      m3StamenGroup = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.52, 10),
+        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 })
+      );
+      m3StamenGroup.rotation.x = Math.PI;
+      m3StamenGroup.position.set(0, 1.85, 0);
+      groupM3.add(m3StamenGroup);
+
+      // Swelling Ovary -> Glossy Red Tomato Fruit (Back cutaway half + Removable Front half!)
+      m3FruitOuterMatBack = new THREE.MeshStandardMaterial({
+        color: 0x4ade80, roughness: 0.22, metalness: 0.05
+      });
+      m3FruitOuterMatFront = new THREE.MeshStandardMaterial({
+        color: 0x4ade80, roughness: 0.22, metalness: 0.05
+      });
+      m3FruitFleshMat = new THREE.MeshStandardMaterial({
+        color: 0xfca5a5, roughness: 0.35
+      });
+
+      var fruitPivot = new THREE.Group();
+      fruitPivot.position.set(0, 1.72, 0);
+      groupM3.add(fruitPivot);
+
+      // Back half (always stays attached, reveals juicy chambers & seeds when sliced!)
+      m3OvaryBackGroup = new THREE.Group();
+      fruitPivot.add(m3OvaryBackGroup);
+
+      var backHemi = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 28, 22, Math.PI, Math.PI),
+        m3FruitOuterMatBack
+      );
+      backHemi.scale.set(1.08, 0.92, 1.0);
+      backHemi.castShadow = true;
+      m3OvaryBackGroup.add(backHemi);
+
+      // Cutaway juicy flesh cross-section disc
+      var fleshDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 0.05, 28),
+        m3FruitFleshMat
+      );
+      fleshDisc.rotation.x = Math.PI / 2;
+      fleshDisc.scale.set(1.06, 1, 0.90);
+      m3OvaryBackGroup.add(fleshDisc);
+
+      // 3 inner gel locules (chambers) + 9 golden-cream tomato seeds!
+      var gelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.18 });
+      m3SeedMeshes = [];
+      m3SeedMats = [];
+      for (var loc = 0; loc < 3; loc++) {
+        var lAng = (loc / 3) * Math.PI * 2 + 0.5;
+        var chamber = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.065, 16), gelMat);
+        chamber.rotation.x = Math.PI / 2;
+        chamber.position.set(Math.cos(lAng) * 0.42, Math.sin(lAng) * 0.36, 0.02);
+        m3OvaryBackGroup.add(chamber);
+
+        for (var sd = 0; sd < 3; sd++) {
+          var sAng = lAng + (sd - 1) * 0.42;
+          var sRad = 0.38 + (sd % 2) * 0.14;
+          var sMat = new THREE.MeshStandardMaterial({
+            color: 0xfef3c7, emissive: 0xd97706, emissiveIntensity: 0.25, roughness: 0.4
+          });
+          var seed = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), sMat);
+          seed.scale.set(0.75, 1.25, 0.55);
+          seed.position.set(Math.cos(sAng) * sRad, Math.sin(sAng) * sRad * 0.88, 0.065);
+          seed.rotation.z = sAng;
+          m3OvaryBackGroup.add(seed);
+          m3SeedMeshes.push(seed);
+          m3SeedMats.push(sMat);
+        }
+      }
+
+      // Front removable half (slides smoothly open when "Slice Cutaway" is ON!)
+      m3OvaryFrontGroup = new THREE.Group();
+      fruitPivot.add(m3OvaryFrontGroup);
+
+      var frontHemi = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 28, 22, 0, Math.PI),
+        m3FruitOuterMatFront
+      );
+      frontHemi.scale.set(1.08, 0.92, 1.0);
+      frontHemi.castShadow = true;
+      m3OvaryFrontGroup.add(frontHemi);
+
+      var frontFlesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 0.05, 28),
+        m3FruitFleshMat
+      );
+      frontFlesh.rotation.x = Math.PI / 2;
+      frontFlesh.scale.set(1.06, 1, 0.90);
+      m3OvaryFrontGroup.add(frontFlesh);
+
+      // Front Lab Plaque
+      var pl3 = makePlaqueAssembly(groupM3, 0, 0.44, 1.92, 2.9);
+      m3PlaqueCtx = pl3.ctx;
+      m3PlaqueTex = pl3.tex;
+    }
+
+    function buildMode4Survey() {
+      groupM4 = new THREE.Group();
+      scene.add(groupM4);
+
+      // Raised wooden garden bed
+      var bedFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(8.2, 0.48, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 })
+      );
+      bedFrame.position.set(0, 0.24, 0.35);
+      bedFrame.receiveShadow = true;
+      groupM4.add(bedFrame);
+
+      var bedSoil = new THREE.Mesh(
+        new THREE.BoxGeometry(7.8, 0.12, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x3f2305, roughness: 0.95 })
+      );
+      bedSoil.position.set(0, 0.50, 0.35);
+      bedSoil.receiveShadow = true;
+      groupM4.add(bedSoil);
+
+      // 4 Flower Patches at x = -2.7, -0.9, +0.9, +2.7
+      var patchXs = [-2.7, -0.9, 0.9, 2.7];
+      var stemMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+
+      // Patch 0: Bright Sunflower
+      for (var sf = 0; sf < 3; sf++) {
+        var sx = patchXs[0] + (sf - 1) * 0.45;
+        var sz = 0.65 + (sf % 2) * 0.35;
+        var st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 8), stemMat);
+        st.position.set(sx, 1.08, sz);
+        groupM4.add(st);
+
+        var disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16),
+          new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 })
+        );
+        disc.rotation.x = Math.PI / 2 - 0.35;
+        disc.position.set(sx, 1.65, sz + 0.05);
+        groupM4.add(disc);
+
+        var sunMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.2, roughness: 0.35 });
+        for (var sr = 0; sr < 10; sr++) {
+          var sAng = (sr / 10) * Math.PI * 2;
+          var ray = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), sunMat);
+          ray.scale.set(1.6, 0.6, 0.4);
+          ray.position.set(sx + Math.cos(sAng) * 0.30, 1.65 + Math.sin(sAng) * 0.28, sz + 0.03);
+          ray.rotation.z = sAng;
+          groupM4.add(ray);
+        }
+      }
+
+      // Patch 1: Pink Hibiscus
+      for (var hb = 0; hb < 3; hb++) {
+        var hx = patchXs[1] + (hb - 1) * 0.44;
+        var hz = 0.65 + (hb % 2) * 0.35;
+        var hst = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.02, 8), stemMat);
+        hst.position.set(hx, 1.02, hz);
+        groupM4.add(hst);
+
+        var pinkMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0x9d174d, emissiveIntensity: 0.18, roughness: 0.35 });
+        for (var hp = 0; hp < 5; hp++) {
+          var hAng = (hp / 5) * Math.PI * 2;
+          var pet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), pinkMat);
+          pet.scale.set(1.2, 0.35, 1.0);
+          pet.position.set(hx + Math.cos(hAng) * 0.19, 1.54, hz + Math.sin(hAng) * 0.19);
+          groupM4.add(pet);
+        }
+        var hCent = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+        hCent.position.set(hx, 1.60, hz);
+        groupM4.add(hCent);
+      }
+
+      // Patch 2: Purple Orchid
+      for (var oc = 0; oc < 3; oc++) {
+        var ox = patchXs[2] + (oc - 1) * 0.44;
+        var oz = 0.65 + (oc % 2) * 0.35;
+        var ost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.08, 8), stemMat);
+        ost.position.set(ox, 1.05, oz);
+        groupM4.add(ost);
+
+        var purpMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x581c87, emissiveIntensity: 0.2, roughness: 0.35 });
+        for (var op = 0; op < 5; op++) {
+          var oAng = (op / 5) * Math.PI * 2;
+          var opet = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 6), purpMat);
+          opet.position.set(ox + Math.cos(oAng) * 0.16, 1.58 + Math.sin(oAng) * 0.14, oz + 0.04);
+          opet.rotation.z = oAng - Math.PI / 2;
+          groupM4.add(opet);
+        }
+      }
+
+      // Patch 3: Plain Green Wheat (Wind-Pollinated, dull green, no petals!)
+      var wheatMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.78 });
+      for (var wh = 0; wh < 7; wh++) {
+        var wx = patchXs[3] + ((wh % 3) - 1) * 0.36;
+        var wz = 0.55 + Math.floor(wh / 3) * 0.34;
+        var wStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 1.25, 6), wheatMat);
+        wStalk.position.set(wx, 1.12, wz);
+        groupM4.add(wStalk);
+        var wHead = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.42, 6), wheatMat);
+        wHead.position.set(wx, 1.65, wz);
+        groupM4.add(wHead);
+      }
+
+      // Live 3D Rising Visit Bar Chart behind the 4 patches (z = -0.85)
+      m4Bars = [];
+      m4BarLabels = [];
+      for (var b = 0; b < 4; b++) {
+        var bx = patchXs[b];
+        var bGeo = new THREE.BoxGeometry(0.82, 1.0, 0.55);
+        bGeo.translate(0, 0.5, 0);
+        var bMat = new THREE.MeshStandardMaterial({
+          color: SURVEY_PATCHES[b].barCol,
+          emissive: SURVEY_PATCHES[b].barCol,
+          emissiveIntensity: 0.20,
+          roughness: 0.32
+        });
+        var barMesh = new THREE.Mesh(bGeo, bMat);
+        barMesh.position.set(bx, 0.56, -0.78);
+        barMesh.scale.y = SURVEY_PATCHES[b].sunnyVisits * 0.16;
+        barMesh.castShadow = true;
+        groupM4.add(barMesh);
+        m4Bars.push(barMesh);
+
+        var lbl = makeMiniLabelMesh(SURVEY_PATCHES[b].short, SURVEY_PATCHES[b].sunnyVisits + ' visits', '#0f172a', SURVEY_PATCHES[b].colorHex, 1.38, 0.56);
+        lbl.position.set(bx, 0.56 + SURVEY_PATCHES[b].sunnyVisits * 0.16 + 0.42, -0.78);
+        groupM4.add(lbl);
+        m4BarLabels.push(lbl);
+      }
+
+      // Animated 3D Pollinators (Bees & Butterflies)
+      m4Pollinators = [];
+      var pollSpecs = [
+        { type: 'bee', patch: 0, speed: 1.7, rad: 0.48, yBase: 2.05 },
+        { type: 'bf',  patch: 0, speed: 1.3, rad: 0.56, yBase: 2.35, col: 0xf97316 },
+        { type: 'bee', patch: 1, speed: 1.9, rad: 0.45, yBase: 2.02 },
+        { type: 'bf',  patch: 1, speed: 1.4, rad: 0.52, yBase: 2.28, col: 0x38bdf8 },
+        { type: 'bee', patch: 2, speed: 1.6, rad: 0.46, yBase: 2.05 },
+        { type: 'bf',  patch: 2, speed: 1.2, rad: 0.50, yBase: 2.32, col: 0xfacc15 }
+      ];
+      for (var pl = 0; pl < pollSpecs.length; pl++) {
+        var sp2 = pollSpecs[pl];
+        var built = sp2.type === 'bee' ? buildHoneybee(0.68) : buildButterfly(sp2.col, 0.78);
+        built.group.position.set(patchXs[sp2.patch], sp2.yBase, 0.75);
+        groupM4.add(built.group);
+        m4Pollinators.push({
+          type: sp2.type,
+          patch: sp2.patch,
+          cx: patchXs[sp2.patch],
+          speed: sp2.speed,
+          rad: sp2.rad,
+          yBase: sp2.yBase,
+          phase: pl * 1.1,
+          group: built.group,
+          wingL: built.wingL,
+          wingR: built.wingR
+        });
+      }
+
+      // Sudden Rain Shower Cloud + Falling Rain Drops over Pink Hibiscus (Patch 1) for Anomaly Toggle!
+      m4RainCloudGroup = new THREE.Group();
+      m4RainCloudGroup.position.set(patchXs[1], 3.35, 0.65);
+      var cloudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      var cPuffs = [
+        [0, 0, 0, 0.52], [-0.42, -0.06, 0.08, 0.38], [0.42, -0.05, -0.06, 0.40], [0.12, 0.22, 0, 0.36]
+      ];
+      for (var cp = 0; cp < cPuffs.length; cp++) {
+        var puff = new THREE.Mesh(new THREE.SphereGeometry(cPuffs[cp][3], 14, 12), cloudMat);
+        puff.position.set(cPuffs[cp][0], cPuffs[cp][1], cPuffs[cp][2]);
+        m4RainCloudGroup.add(puff);
+      }
+      m4RainCloudGroup.visible = false;
+      groupM4.add(m4RainCloudGroup);
+
+      m4RainDrops = [];
+      var dropGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.26, 6);
+      var dropMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 });
+      for (var rd = 0; rd < 18; rd++) {
+        var drop = new THREE.Mesh(dropGeo, dropMat);
+        drop.userData = {
+          xOff: ((rd % 6) - 2.5) * 0.24,
+          zOff: (Math.floor(rd / 6) - 1) * 0.28,
+          prog: rd / 18
+        };
+        drop.visible = false;
+        groupM4.add(drop);
+        m4RainDrops.push(drop);
+      }
+
+      // Glowing Amber Anomaly Ring around Pink Hibiscus bar
+      m4AnomalyRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.055, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      m4AnomalyRing.rotation.x = Math.PI / 2;
+      m4AnomalyRing.position.set(patchXs[1], 0.64, -0.78);
+      m4AnomalyRing.visible = false;
+      groupM4.add(m4AnomalyRing);
+
+      // Front Lab Plaque
+      var pl4 = makePlaqueAssembly(groupM4, 0, 0.52, 2.15, 3.2);
+      m4PlaqueCtx = pl4.ctx;
+      m4PlaqueTex = pl4.tex;
+    }
+
+    /* =========================================================================
+       7. PLAQUE UPDATERS (ANTI-SPOILER MASKING DURING MASTERY CHALLENGE!)
+       ========================================================================= */
+    function updateM1Plaque() {
+      if (!m1PlaqueCtx || !m1PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m1PlaqueCtx, m1PlaqueTex, '#f59e0b', '3D FLOWER SPECIMENS', '#fde68a', 28, 'Inspect Flower A & Flower B', '#e2e8f0', 21);
+        if (m1InsectLabel && m1InsectLabel.userData.redraw) {
+          m1InsectLabel.userData.redraw('Flower A', 'Inspect Features', '#f59e0b');
+          m1InsectLabel.userData.tex.needsUpdate = true;
+        }
+        if (m1WindLabel && m1WindLabel.userData.redraw) {
+          m1WindLabel.userData.redraw('Flower B', 'Inspect Features', '#f59e0b');
+          m1WindLabel.userData.tex.needsUpdate = true;
+        }
+        return;
+      }
+      drawClampedPlaque(
+        m1PlaqueCtx, m1PlaqueTex, '#e11d48',
+        'INSECT vs WIND POLLINATION', '#fda4af', 28,
+        'Breeze: ' + state.m1WindSpeed.toFixed(1) + ' m/s • Compare Adaptations', '#e2e8f0', 20
+      );
+      if (m1InsectLabel && m1InsectLabel.userData.redraw) {
+        m1InsectLabel.userData.redraw('Insect-Pollinated', 'Crimson Hibiscus', '#f43f5e');
+        m1InsectLabel.userData.tex.needsUpdate = true;
+      }
+      if (m1WindLabel && m1WindLabel.userData.redraw) {
+        m1WindLabel.userData.redraw('Wind-Pollinated', 'Golden Maize', '#10b981');
+        m1WindLabel.userData.tex.needsUpdate = true;
+      }
+    }
+
+    function updateM2Plaque() {
+      if (!m2PlaqueCtx || !m2PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m2PlaqueCtx, m2PlaqueTex, '#f59e0b', 'CARPEL CUTAWAY', '#fde68a', 28, 'Inspect Microscopic Specimen', '#e2e8f0', 21);
+        if (m2LabelOvary && m2LabelOvary.userData.redraw) {
+          m2LabelOvary.userData.redraw('Ovary & Eggs', 'Lower Chamber', '#f59e0b');
+          m2LabelOvary.userData.tex.needsUpdate = true;
+        }
+        return;
+      }
+      var idx = Math.min(3, Math.max(0, Math.floor(state.m2Step + 0.01) - 1));
+      drawClampedPlaque(
+        m2PlaqueCtx, m2PlaqueTex, '#10b981',
+        FERT_STEPS[idx].tag.toUpperCase(), '#6ee7b7', 29,
+        'Stigma ➔ Style ➔ Ovary & Eggs', '#e2e8f0', 20
+      );
+      if (m2LabelOvary && m2LabelOvary.userData.redraw) {
+        m2LabelOvary.userData.redraw('Ovary & Eggs', 'Fertilisation Site', '#f59e0b');
+        m2LabelOvary.userData.tex.needsUpdate = true;
+      }
+    }
+
+    function updateM3Plaque() {
+      if (!m3PlaqueCtx || !m3PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m3PlaqueCtx, m3PlaqueTex, '#f59e0b', 'TIME-LAPSE SPECIMEN', '#fde68a', 28, 'Day 20 • Sliced Cutaway', '#e2e8f0', 21);
+        return;
+      }
+      var dayInt = Math.round(state.m3Day);
+      var sub = dayInt <= 5 ? 'Fertilised Blossom' : (dayInt <= 10 ? 'Petals Falling • Ovary Swells' : (dayInt <= 15 ? 'Green Tomato Growing' : 'Ripe Red Fruit + Seeds!'));
+      drawClampedPlaque(
+        m3PlaqueCtx, m3PlaqueTex, '#dc2626',
+        'DAY ' + dayInt + ' OF 20', '#fca5a5', 31,
+        sub, '#e2e8f0', 20
+      );
+    }
+
+    function updateM4Plaque() {
+      if (!m4PlaqueCtx || !m4PlaqueTex) return;
+      if (state.challengeActive) {
+        drawClampedPlaque(m4PlaqueCtx, m4PlaqueTex, '#f59e0b', 'POLLINATOR SURVEY', '#fde68a', 28, 'Inspect 3D Garden & Bars', '#e2e8f0', 21);
+        return;
+      }
+      drawClampedPlaque(
+        m4PlaqueCtx, m4PlaqueTex, state.m4RainyAnomaly ? '#38bdf8' : '#6366f1',
+        state.m4RainyAnomaly ? 'RAINY SHOWER ANOMALY!' : 'SUNNY GARDEN SURVEY',
+        state.m4RainyAnomaly ? '#7dd3fc' : '#c7d2fe', 28,
+        state.m4RainyAnomaly ? 'Pink Hibiscus Dropped to 3 Visits' : 'Bright Nectar Flowers = Most Visits', '#e2e8f0', 20
+      );
+    }
+
+    /* =========================================================================
+       8. SYNC VISUALS FOR EACH CHAMBER
+       ========================================================================= */
+    function setChamberVisibility() {
+      if (groupM1) groupM1.visible = state.chamber === 1;
+      if (groupM2) groupM2.visible = state.chamber === 2;
+      if (groupM3) groupM3.visible = state.chamber === 3;
+      if (groupM4) groupM4.visible = state.chamber === 4;
+
+      stageEl.classList.remove('compare-sky', 'micro-sky', 'fruit-sky', 'survey-sunny', 'survey-rainy');
+      if (state.chamber === 1) stageEl.classList.add('compare-sky');
+      else if (state.chamber === 2) stageEl.classList.add('micro-sky');
+      else if (state.chamber === 3) stageEl.classList.add('fruit-sky');
+      else stageEl.classList.add(state.m4RainyAnomaly ? 'survey-rainy' : 'survey-sunny');
+    }
+
+    function syncM1Visuals() {
+      var hiInsect = state.m1Focus === 'insect';
+      var hiWind = state.m1Focus === 'wind';
+      if (m1Mats.insectPetal) {
+        m1Mats.insectPetal.emissiveIntensity = hiInsect ? 0.34 : 0.14;
+        m1Mats.insectNectar.emissiveIntensity = hiInsect ? 0.68 : 0.42;
+        m1Mats.windBract.emissiveIntensity = hiWind ? 0.30 : 0.10;
+        m1Mats.windStigma.emissiveIntensity = hiWind ? 0.55 : 0.22;
+      }
+      updateM1Plaque();
+    }
+
+    function syncM2Visuals() {
+      var s = state.m2Step; // 1.0 -> 4.0
+      if (!m2PollenTube) return;
+
+      // Tube grows smoothly from s = 1.0 to 3.0 (length 0.02 -> 2.55)
+      var tubeProg = Math.max(0, Math.min(1, (s - 1.0) / 2.0));
+      m2PollenTube.scale.y = Math.max(0.02, tubeProg * 2.52);
+
+      // Nucleus travels down tube from s = 1.5 to 3.0
+      if (s >= 1.4 && s <= 3.25) {
+        m2NucleusOrb.visible = true;
+        var nucProg = Math.max(0, Math.min(1, (s - 1.4) / 1.6));
+        m2NucleusOrb.position.y = 3.86 - nucProg * 2.56;
+      } else {
+        m2NucleusOrb.visible = false;
+      }
+
+      // Golden Fertilisation Spark active around s = 2.85 -> 3.55
+      var sparkVis = s >= 2.85 && s <= 3.65;
+      m2SparkGroup.visible = sparkVis;
+
+      // Eggs transform into golden-brown embryonic seeds from s = 3.1 -> 4.0
+      var seedT = Math.max(0, Math.min(1, (s - 3.05) / 0.95));
+      var pearlescent = new THREE.Color(0xf0f9ff);
+      var seedCol = new THREE.Color(0xd97706);
+      var emissiveBlue = new THREE.Color(0x38bdf8);
+      var emissiveGold = new THREE.Color(0xb45309);
+      for (var i = 0; i < m2EggMeshes.length; i++) {
+        m2EggMats[i].color.copy(pearlescent).lerp(seedCol, seedT);
+        m2EggMats[i].emissive.copy(emissiveBlue).lerp(emissiveGold, seedT);
+        var sc = 1.0 + seedT * 0.28;
+        m2EggMeshes[i].scale.set(0.95 * sc, 1.15 * sc, 0.85 * sc);
+      }
+
+      updateM2Plaque();
+    }
+
+    function syncM3Visuals() {
+      var d = state.m3Day; // 1.0 -> 20.0
+      if (!m3OvaryBackGroup) return;
+
+      // 1) Petals wilt & fall between Day 4 and Day 10
+      var fallT = Math.max(0, Math.min(1, (d - 4.0) / 6.0));
+      var yellow = new THREE.Color(0xfacc15);
+      var wilted = new THREE.Color(0xa16207);
+      for (var i = 0; i < m3Petals.length; i++) {
+        var pm = m3Petals[i];
+        var ang = pm.userData.angle;
+        var rad = 0.56 + fallT * 0.82;
+        var yPos = 2.08 - fallT * 1.66;
+        pm.position.set(Math.cos(ang) * rad, yPos, Math.sin(ang) * rad);
+        pm.rotation.z = -Math.cos(ang) * (1.2 + fallT * 0.65);
+        pm.rotation.x = Math.sin(ang) * (1.2 + fallT * 0.65);
+        m3PetalMats[i].color.copy(yellow).lerp(wilted, fallT);
+        var pSc = 1.0 - fallT * 0.32;
+        pm.scale.set(pSc, pSc, pSc);
+      }
+
+      // Stamen cone shrinks & hides after Day 8
+      if (m3StamenGroup) {
+        var stScale = Math.max(0.01, 1.0 - Math.max(0, (d - 3.0) / 5.0));
+        m3StamenGroup.scale.set(stScale, stScale, stScale);
+        m3StamenGroup.visible = d < 8.5;
+      }
+
+      // 2) Ovary swells smoothly from 0.22 (Day 1) to 1.05 (Day 20)
+      var growT = Math.max(0, Math.min(1, (d - 1.0) / 19.0));
+      var ovaryScale = 0.22 + growT * 0.84;
+      m3OvaryBackGroup.scale.set(ovaryScale, ovaryScale, ovaryScale);
+      m3OvaryFrontGroup.scale.set(ovaryScale, ovaryScale, ovaryScale);
+
+      // 3) Colour ripens from Green (Day 1–12) -> Orange (Day 15) -> Glossy Red (Day 20)
+      var greenCol = new THREE.Color(0x4ade80);
+      var orangeCol = new THREE.Color(0xf97316);
+      var redCol = new THREE.Color(0xdc2626);
+      var curCol = new THREE.Color();
+      if (d <= 12) {
+        curCol.copy(greenCol);
+      } else if (d <= 16) {
+        curCol.copy(greenCol).lerp(orangeCol, (d - 12) / 4.0);
+      } else {
+        curCol.copy(orangeCol).lerp(redCol, (d - 16) / 4.0);
+      }
+      m3FruitOuterMatBack.color.copy(curCol);
+      m3FruitOuterMatFront.color.copy(curCol);
+
+      // Inner seeds grow visibly from Day 6 -> 20
+      var seedScale = 0.35 + Math.max(0, Math.min(1, (d - 4.0) / 14.0)) * 0.72;
+      for (var s = 0; s < m3SeedMeshes.length; s++) {
+        m3SeedMeshes[s].scale.set(0.75 * seedScale, 1.25 * seedScale, 0.55 * seedScale);
+      }
+
+      updateM3Plaque();
+    }
+
+    function syncM4Visuals() {
+      if (state.chamber === 4) {
+        stageEl.classList.remove('survey-sunny', 'survey-rainy');
+        stageEl.classList.add(state.m4RainyAnomaly ? 'survey-rainy' : 'survey-sunny');
+      }
+
+      if (m4RainCloudGroup) m4RainCloudGroup.visible = state.m4RainyAnomaly;
+      if (m4AnomalyRing) m4AnomalyRing.visible = state.m4RainyAnomaly;
+      for (var d = 0; d < m4RainDrops.length; d++) {
+        m4RainDrops[d].visible = state.m4RainyAnomaly;
+      }
+
+      // Update 3D bar labels immediately
+      for (var b = 0; b < 4; b++) {
+        var visits = state.m4RainyAnomaly ? SURVEY_PATCHES[b].rainyVisits : SURVEY_PATCHES[b].sunnyVisits;
+        var isAnom = state.m4RainyAnomaly && b === 1;
+        if (m4BarLabels[b] && m4BarLabels[b].userData.redraw) {
+          m4BarLabels[b].userData.redraw(
+            isAnom ? 'ANOMALY!' : SURVEY_PATCHES[b].short,
+            visits + ' visits' + (isAnom ? ' (Rain)' : ''),
+            isAnom ? '#f59e0b' : SURVEY_PATCHES[b].colorHex
+          );
+          m4BarLabels[b].userData.tex.needsUpdate = true;
+        }
+      }
+
+      updateM4Plaque();
+    }
+
+    /* =========================================================================
+       9. THREE.JS INITIALISATION, RESIZE OBSERVER & ANIMATION LOOP
+       ========================================================================= */
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function initThree() {
+      try {
+        var w = stageEl.clientWidth || 640;
+        var h = stageEl.clientHeight || 520;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        var p0 = getCameraPreset('3d');
+        camera.position.set(p0.pos[0], p0.pos[1], p0.pos[2]);
+
+        // Warm Sunlight + Soft Sky Hemisphere Lighting
+        var hemi = new THREE.HemisphereLight(0xffffff, 0xd1fae5, 0.92);
+        hemi.position.set(0, 12, 0);
+        scene.add(hemi);
+
+        var dir = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        dir.position.set(6, 11, 7);
+        dir.castShadow = true;
+        dir.shadow.mapSize.width = 1024;
+        dir.shadow.mapSize.height = 1024;
+        scene.add(dir);
+
+        var fill = new THREE.DirectionalLight(0xe0f2fe, 0.42);
+        fill.position.set(-6, 5, -5);
+        scene.add(fill);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.6;
+          controls.maxDistance = 15.0;
+          controls.maxPolarAngle = Math.PI * 0.48;
+          controls.target.set(p0.target[0], p0.target[1], p0.target[2]);
+          controls.addEventListener('start', function () {
+            camAnim.active = false;
+          });
+          controls.update();
+        } else {
+          fallbackOrbit.target.set(p0.target[0], p0.target[1], p0.target[2]);
+          attachPointerCaptureFallback(renderer.domElement);
+        }
+
+        // Build all 4 Chambers
+        buildMode1Compare();
+        buildMode2Fertilisation();
+        buildMode3Fruit();
+        buildMode4Survey();
+
+        setChamberVisibility();
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+        syncM4Visuals();
+
+        clock = new THREE.Clock();
+
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(handleResize);
+          resizeObserver.observe(stageEl);
+        }
+        window.addEventListener('beforeunload', disposeScene);
+
+        animate();
+      } catch (err) {
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      var dt = Math.min(clock ? clock.getDelta() : 0.016, 0.05);
+      var elapsed = clock ? clock.elapsedTime : 0;
+
+      // Smooth Camera Animation
+      if (camAnim.active) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.6);
+        var ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (controls) {
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          controls.update();
+        } else {
+          fallbackOrbit.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camAnim.t >= 1) camAnim.active = false;
+      } else if (controls) {
+        controls.update();
+      }
+
+      // === MODE 1 ANIMATIONS (Bee Swoop, Wind Anther Sway, Lightweight Pollen & Ribbons) ===
+      if (state.chamber === 1) {
+        if (m1BeeGroup) {
+          var bT = elapsed * 1.35;
+          var bx = -2.0 + Math.sin(bT) * 0.85;
+          var by = 2.68 + Math.sin(bT * 2.0) * 0.36;
+          var bz = 0.55 + Math.cos(bT) * 0.58;
+          m1BeeGroup.position.set(bx, by, bz);
+          m1BeeGroup.rotation.y = Math.atan2(Math.cos(bT) * 0.85, -Math.sin(bT) * 0.58);
+          var flap = Math.sin(elapsed * 42) * 0.55;
+          if (m1BeeWingL) m1BeeWingL.rotation.x = -0.55 + flap;
+          if (m1BeeWingR) m1BeeWingR.rotation.x = 0.55 - flap;
+        }
+
+        var wSpd = state.m1WindSpeed;
+        for (var a = 0; a < m1WindAnthers.length; a++) {
+          m1WindAnthers[a].rotation.z = Math.sin(elapsed * (2.2 + wSpd * 0.85) + a) * (0.14 + wSpd * 0.075);
+        }
+        for (var fs = 0; fs < m1FeatheryStigmas.length; fs++) {
+          var dirSign = fs === 0 ? 1 : -1;
+          m1FeatheryStigmas[fs].rotation.z = dirSign * 0.72 + Math.sin(elapsed * (1.8 + wSpd * 0.5) + fs) * (0.05 + wSpd * 0.02);
+        }
+        for (var dp = 0; dp < m1WindPollenParticles.length; dp++) {
+          var pm = m1WindPollenParticles[dp];
+          pm.userData.progress = (pm.userData.progress + dt * (0.14 + wSpd * 0.11)) % 1.0;
+          var pr = pm.userData.progress;
+          pm.position.set(
+            1.75 + pr * 2.15,
+            pm.userData.yBase - pr * 0.55 + Math.sin(elapsed * 3.5 + pm.userData.phase) * 0.12,
+            pm.userData.zOff + Math.cos(elapsed * 2.5 + pm.userData.phase) * 0.10
+          );
+        }
+        for (var r = 0; r < m1WindRibbons.length; r++) {
+          var rb = m1WindRibbons[r];
+          rb.userData.prog = (rb.userData.prog + dt * (0.20 + wSpd * 0.16)) % 1.0;
+          rb.position.set(0.75 + rb.userData.prog * 3.1, rb.userData.y + Math.sin(elapsed * 3 + r) * 0.08, rb.userData.z);
+        }
+      }
+
+      // === MODE 2 ANIMATIONS (Auto-Play Journey & Golden Spark Spin) ===
+      if (state.chamber === 2) {
+        if (state.m2AutoPlay && !state.challengeActive) {
+          state.m2Step += dt * 0.55;
+          if (state.m2Step >= 4.0) {
+            state.m2Step = 4.0;
+            state.m2AutoPlay = false;
+            playSfx('chime');
+          }
+          syncM2Visuals();
+          updateUI();
+        }
+        if (m2PollenGrain) {
+          m2PollenGrain.rotation.y = elapsed * 0.8;
+        }
+        if (m2SparkGroup && m2SparkGroup.visible) {
+          m2SparkGroup.rotation.z = elapsed * 2.8;
+          var pulse = 0.88 + Math.sin(elapsed * 10) * 0.22;
+          m2SparkGroup.scale.set(pulse, pulse, pulse);
+        }
+      }
+
+      // === MODE 3 ANIMATIONS (Auto-Grow Day 1 -> 20 & Smooth Slice Cutaway Slide) ===
+      if (state.chamber === 3) {
+        if (state.m3AutoGrow && !state.challengeActive) {
+          state.m3Day += dt * 3.2;
+          if (state.m3Day >= 20.0) {
+            state.m3Day = 20.0;
+            state.m3AutoGrow = false;
+            playSfx('chime');
+          }
+          syncM3Visuals();
+          updateUI();
+        }
+        var targetCut = state.m3Cutaway ? 1.0 : 0.0;
+        state.m3CutawayLerp += (targetCut - state.m3CutawayLerp) * Math.min(1, dt * 6.5);
+        if (m3OvaryFrontGroup) {
+          m3OvaryFrontGroup.position.set(state.m3CutawayLerp * 1.45, 0, state.m3CutawayLerp * 0.45);
+          m3OvaryFrontGroup.rotation.y = state.m3CutawayLerp * 0.42;
+        }
+      }
+
+      // === MODE 4 ANIMATIONS (Rising 3D Visit Bars, Pollinators & Rainy Anomaly) ===
+      if (state.chamber === 4) {
+        for (var b = 0; b < 4; b++) {
+          var targetV = state.m4RainyAnomaly ? SURVEY_PATCHES[b].rainyVisits : SURVEY_PATCHES[b].sunnyVisits;
+          state.m4BarHeights[b] += (targetV - state.m4BarHeights[b]) * Math.min(1, dt * 5.5);
+          var barH = Math.max(0.22, state.m4BarHeights[b] * 0.16);
+          if (m4Bars[b]) m4Bars[b].scale.y = barH;
+          if (m4BarLabels[b]) m4BarLabels[b].position.y = 0.56 + barH + 0.40;
+        }
+
+        // Pollinators dance over patches (Pink Hibiscus pollinators retreat during Rainy Anomaly!)
+        for (var p = 0; p < m4Pollinators.length; p++) {
+          var pol = m4Pollinators[p];
+          var hideInRain = state.m4RainyAnomaly && pol.patch === 1;
+          pol.group.visible = !hideInRain;
+          if (!hideInRain) {
+            var ang = elapsed * pol.speed + pol.phase;
+            pol.group.position.set(
+              pol.cx + Math.cos(ang) * pol.rad,
+              pol.yBase + Math.sin(ang * 2.2) * 0.18,
+              0.75 + Math.sin(ang) * 0.36
+            );
+            pol.group.rotation.y = -ang + Math.PI / 2;
+            if (pol.type === 'bee') {
+              var bFlap = Math.sin(elapsed * 40 + p) * 0.55;
+              pol.wingL.rotation.x = -0.5 + bFlap;
+              pol.wingR.rotation.x = 0.5 - bFlap;
+            } else {
+              var bfFlap = Math.sin(elapsed * 12 + p) * 0.72;
+              pol.wingL.rotation.x = bfFlap;
+              pol.wingR.rotation.x = -bfFlap;
+            }
+          }
+        }
+
+        if (state.m4RainyAnomaly) {
+          for (var rd = 0; rd < m4RainDrops.length; rd++) {
+            var drop = m4RainDrops[rd];
+            drop.userData.prog = (drop.userData.prog + dt * 1.45) % 1.0;
+            drop.position.set(
+              -0.9 + drop.userData.xOff,
+              3.25 - drop.userData.prog * 2.55,
+              0.65 + drop.userData.zOff
+            );
+          }
+          if (m4AnomalyRing) {
+            var rScale = 0.95 + Math.sin(elapsed * 6) * 0.12;
+            m4AnomalyRing.scale.set(rScale, rScale, 1);
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       10. UI & HUD SYNCHRONISATION
+       ========================================================================= */
+    function setText(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function updateSandboxHUD() {
+      var legendEl = document.getElementById('legend-items');
+
+      if (state.chamber === 1) {
+        setText('hud-primary-icon', '🐝');
+        setText('hud-primary-text', 'Insect vs Wind Comparator • ' + state.m1WindSpeed.toFixed(1) + ' m/s');
+        setText('hud-secondary-text', state.m1Focus === 'both' ? 'Hibiscus & Maize Side-by-Side' : (state.m1Focus === 'insect' ? 'Focus: Insect-Pollinated Hibiscus' : 'Focus: Wind-Pollinated Maize'));
+        setText('m1-focus-badge', state.m1Focus === 'both' ? 'Comparing Both' : (state.m1Focus === 'insect' ? 'Insect Flower' : 'Wind Flower'));
+        setText('m1-wind-val', state.m1WindSpeed.toFixed(1) + ' m/s');
+        var wSlider = document.getElementById('m1-wind-slider');
+        if (wSlider) wSlider.value = state.m1WindSpeed;
+
+        var fBtns = document.querySelectorAll('.m1-focus-btn');
+        for (var i = 0; i < fBtns.length; i++) {
+          var isA = fBtns[i].getAttribute('data-m1focus') === state.m1Focus;
+          fBtns[i].className = 'm1-focus-btn btn-chunky py-2.5 px-2 rounded-2xl border-2 font-display font-bold text-xs text-center ' +
+            (isA ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-800 border-slate-200');
+        }
+
+        setText('secret-title', 'Two Clever Pollination Strategies!');
+        setText('secret-body', 'Pollination is the movement of pollen from an anther to a stigma. Insects such as honeybees pollinate bright, nectar-rich flowers with sweet scent, while wind-pollinated flowers dangle lightweight pollen into the breeze to land on wide feathery stigmas!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Bright Petals &amp; Nectar (Insect)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Dangling Anthers &amp; Feathery Stigmas (Wind)</span>';
+        }
+      } else if (state.chamber === 2) {
+        var stepIdx = Math.min(3, Math.max(0, Math.floor(state.m2Step + 0.01) - 1));
+        setText('hud-primary-icon', '🔬');
+        setText('hud-primary-text', 'Fertilisation Journey • Step ' + (stepIdx + 1) + ' of 4');
+        setText('hud-secondary-text', FERT_STEPS[stepIdx].tag);
+        setText('m2-step-badge', 'Step ' + (stepIdx + 1) + ' of 4');
+        setText('m2-stage-tag', FERT_STEPS[stepIdx].tag);
+        setText('m2-story-heading', FERT_STEPS[stepIdx].title);
+        setText('m2-story-desc', FERT_STEPS[stepIdx].desc);
+        setText('m2-autoplay-lbl', state.m2AutoPlay ? 'Pause Auto-Play' : 'Auto-Play 4-Step Journey');
+        var sSlider = document.getElementById('m2-step-slider');
+        if (sSlider) sSlider.value = state.m2Step;
+
+        var stBtns = document.querySelectorAll('.m2-step-btn');
+        for (var j = 0; j < stBtns.length; j++) {
+          var isSt = parseInt(stBtns[j].getAttribute('data-m2step'), 10) === (stepIdx + 1);
+          stBtns[j].className = 'm2-step-btn py-1.5 px-1 rounded-lg border ' +
+            (isSt ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-emerald-200');
+        }
+
+        setText('secret-title', 'Pollination vs Fertilisation!');
+        setText('secret-body', 'Pollination only places pollen on the sticky stigma at the top. Next, a glowing pollen tube grows down the style so the pollen nucleus can fertilise an egg inside the ovary — that joining is fertilisation!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Golden Pollen &amp; Tube</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Pearlescent Eggs in Ovary</span>';
+        }
+      } else if (state.chamber === 3) {
+        var dayInt = Math.round(state.m3Day);
+        var phaseTxt = dayInt <= 5 ? 'Fertilised Blossom' : (dayInt <= 10 ? 'Petals Wilting & Falling' : (dayInt <= 15 ? 'Green Ovary Swelling' : 'Ripe Glossy Red Tomato'));
+        setText('hud-primary-icon', '🍅');
+        setText('hud-primary-text', 'Flower-to-Fruit • Day ' + dayInt + ' of 20');
+        setText('hud-secondary-text', state.m3Cutaway ? 'Cutaway Open • Inspect Seeds Inside' : phaseTxt);
+        setText('m3-day-badge', 'Day ' + dayInt + ' / 20');
+        setText('m3-phase-tag', phaseTxt);
+        setText('m3-autogrow-lbl', state.m3AutoGrow ? 'Pause Time-Lapse' : 'Auto-Grow Day 1 ➔ 20');
+        setText('m3-cutaway-lbl', state.m3Cutaway ? 'Slice Cutaway: ON' : 'Slice Cutaway: Off');
+        var dSlider = document.getElementById('m3-day-slider');
+        if (dSlider) dSlider.value = state.m3Day;
+
+        setText('m3-petals-stat', dayInt <= 4 ? 'Bright yellow & open' : (dayInt <= 10 ? 'Wilting & falling away' : 'Fallen onto soil tray'));
+        setText('m3-sepals-stat', 'Stay green at the crown');
+        setText('m3-ovary-stat', dayInt <= 6 ? 'Tiny green centre' : (dayInt <= 14 ? 'Swelling into green fruit' : 'Plump glossy red tomato!'));
+        setText('m3-seeds-stat', dayInt <= 6 ? 'Fertilised eggs starting' : 'Developing seeds inside');
+
+        setText('secret-title', 'How a Flower Becomes a Fruit!');
+        setText('secret-body', 'After fertilisation, the flower no longer needs its petals, so they wilt and fall away. The green sepals stay at the crown while the ovary swells into a protective fruit holding the new seeds formed from fertilised eggs!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Swollen Ovary (Fruit)</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-300"></span>Fertilised Eggs (Seeds)</span>';
+        }
+      } else {
+        setText('hud-primary-icon', state.m4RainyAnomaly ? '🌧️' : '📊');
+        setText('hud-primary-text', state.m4RainyAnomaly ? 'Rainy Day Anomaly Active!' : 'Sunny Pollinator Survey');
+        setText('hud-secondary-text', state.m4RainyAnomaly ? 'Sudden Rain Dropped Hibiscus Visits to 3!' : 'Bright Nectar Flowers Attract More Insects');
+        setText('m4-weather-badge', state.m4RainyAnomaly ? '🌧️ Rainy Anomaly' : '☀️ Sunny Day');
+        setText('m4-rain-lbl', state.m4RainyAnomaly ? 'Restore Sunny Fair Test' : 'Test Rainy Day (Anomaly!)');
+
+        for (var p = 0; p < 4; p++) {
+          var v = state.m4RainyAnomaly ? SURVEY_PATCHES[p].rainyVisits : SURVEY_PATCHES[p].sunnyVisits;
+          setText('m4-val-' + p, v + (state.m4RainyAnomaly && p === 1 ? '*' : ''));
+        }
+        var card1 = document.getElementById('m4-card-1');
+        if (card1) {
+          card1.className = state.m4RainyAnomaly
+            ? 'rounded-xl bg-amber-100 border-2 border-amber-500 p-2.5 flex items-center justify-between transition'
+            : 'rounded-xl bg-pink-50 border border-pink-200 p-2.5 flex items-center justify-between transition';
+        }
+        setText('m4-sub-1', state.m4RainyAnomaly ? '🌧️ Sudden rain shower!' : 'Bright pink + nectar');
+
+        var patBox = document.getElementById('m4-pattern-box');
+        if (patBox) {
+          patBox.innerHTML = state.m4RainyAnomaly
+            ? '<strong>Anomalous Result Spotted!</strong> Pink Hibiscus dropped to just <strong>3 visits*</strong> during a sudden rain shower — breaking the sunny pattern (12–17 visits for bright flowers). A scientist repeats this test in fair sunny weather!'
+            : '<strong>Clear Pattern:</strong> Bright, nectar-rich flowers (Sunflower, Hibiscus, Orchid) receive far more insect visits (12–17) than plain green wind-pollinated wheat (0).';
+        }
+
+        setText('secret-title', 'Spotting Patterns & Anomalous Results!');
+        setText('secret-body', 'In a fair garden survey, bright nectar-rich flowers attract far more bees and butterflies than dull green wind-pollinated wheat. If sudden rain causes one unexpectedly low reading, that is an anomalous result and should be repeated!');
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Sunny Visit Bars</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Rainy Anomaly Test</span>';
+        }
+      }
+    }
+
+    function updateAntiSpoilerVisibility() {
+      var locked = state.challengeActive;
+
+      document.getElementById('chamber-switcher').classList.toggle('hidden', locked);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', locked);
+      document.getElementById('hud-challenge-lock').classList.toggle('hidden', !locked);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', locked);
+      document.getElementById('sandbox-panel').classList.toggle('hidden', locked);
+      document.getElementById('challenge-panel').classList.toggle('hidden', !locked);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', locked);
+
+      setText('challenge-toggle-text', locked ? 'Exit Challenge' : 'Mastery Challenge');
+
+      updateM1Plaque();
+      updateM2Plaque();
+      updateM3Plaque();
+      updateM4Plaque();
+    }
+
+    function updateUI() {
+      setText('mute-icon', state.isMuted ? '🔇' : '🔊');
+      setText('mute-label', state.isMuted ? 'Muted' : 'Sound On');
+
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        var cNum = parseInt(chBtns[i].getAttribute('data-chamber'), 10);
+        var active = cNum === state.chamber;
+        chBtns[i].classList.toggle('mode-pill-active', active);
+        chBtns[i].classList.toggle('mode-pill-idle', !active);
+      }
+
+      document.getElementById('controls-mode-1').classList.toggle('hidden', state.chamber !== 1);
+      document.getElementById('controls-mode-2').classList.toggle('hidden', state.chamber !== 2);
+      document.getElementById('controls-mode-3').classList.toggle('hidden', state.chamber !== 3);
+      document.getElementById('controls-mode-4').classList.toggle('hidden', state.chamber !== 4);
+
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      updateSandboxHUD();
+      updateAntiSpoilerVisibility();
+    }
+
+    /* =========================================================================
+       11. GUIDED 6-QUESTION MASTERY CHALLENGE ENGINE (ZERO SOFT-LOCK RESUMPTION!)
+       ========================================================================= */
+    function renderChallengeDots(activeIdx) {
+      var dotsEl = document.getElementById('challenge-dots');
+      if (!dotsEl) return;
+      var dotsHtml = '';
+      for (var d = 0; d < 6; d++) {
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (d < state.challengeResults.length) {
+          cls += state.challengeResults[d] ? 'bg-emerald-500' : 'bg-rose-400';
+        } else if (d === activeIdx && !state.challengeCompleted) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dotsHtml += '<div class="' + cls + '"></div>';
+      }
+      dotsEl.innerHTML = dotsHtml;
+    }
+
+    function resetCameraButtonsTo3D() {
+      var resetCamBtns = document.querySelectorAll('.cam-btn');
+      for (var rc = 0; rc < resetCamBtns.length; rc++) {
+        var is3d = resetCamBtns[rc].getAttribute('data-cam') === '3d';
+        resetCamBtns[rc].className = is3d
+          ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition'
+          : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+      }
+    }
+
+    function startChallenge(reset) {
+      stopSpeech();
+      playSfx('click');
+      state.m2AutoPlay = false;
+      state.m3AutoGrow = false;
+
+      var shouldReset = reset === true || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length;
+      if (shouldReset) {
+        state.challengeCompleted = false;
+        state.challengeRound = 0;
+        state.challengeScore = 0;
+        state.challengeAnswered = false;
+        state.challengeSelectedOpt = -1;
+        state.challengeResults = [];
+      }
+
+      state.challengeActive = true;
+      setText('hud-challenge-lock-text', 'Lab Scan Active • Inspect 3D Specimen');
+      document.getElementById('challenge-question-box').classList.remove('hidden');
+      document.getElementById('challenge-summary').classList.add('hidden');
+      resetCameraButtonsTo3D();
+
+      if (!shouldReset && state.challengeAnswered) {
+        var qRes = CHALLENGE_QUESTIONS[state.challengeRound];
+        state.chamber = qRes.chamber;
+        setChamberVisibility();
+        qRes.setup();
+        if (qRes.proof) qRes.proof();
+        moveCameraTo('3d');
+        renderChallengeRound(false);
+      } else {
+        loadChallengeRound(state.challengeRound);
+      }
+      updateUI();
+    }
+
+    function exitChallenge() {
+      stopSpeech();
+      playSfx('click');
+      state.challengeActive = false;
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      syncM4Visuals();
+      resetCameraButtonsTo3D();
+      updateUI();
+      moveCameraTo('3d');
+    }
+
+    function loadChallengeRound(idx) {
+      if (state.challengeCompleted) return;
+      state.challengeRound = idx;
+      state.challengeAnswered = false;
+      state.challengeSelectedOpt = -1;
+
+      var qObj = CHALLENGE_QUESTIONS[idx];
+      state.chamber = qObj.chamber;
+      setChamberVisibility();
+      qObj.setup();
+      resetCameraButtonsTo3D();
+      moveCameraTo('3d');
+      renderChallengeRound(true);
+    }
+
+    function renderChallengeRound(resetFeedback) {
+      var idx = state.challengeRound;
+      if (state.challengeCompleted || idx >= CHALLENGE_QUESTIONS.length) {
+        showChallengeSummary();
+        return;
+      }
+      var qObj = CHALLENGE_QUESTIONS[idx];
+
+      setText('challenge-round-badge', 'Question ' + (idx + 1) + ' of 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-clue-text', qObj.clue);
+
+      renderChallengeDots(idx);
+
+      var optWrap = document.getElementById('challenge-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      for (var o = 0; o < qObj.options.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.challengeAnswered || state.challengeCompleted;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.challengeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === qObj.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else if (optIdx === state.challengeSelectedOpt) {
+            baseCls += 'bg-rose-50 text-rose-900 border-rose-400';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + qObj.options[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitChallengeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('challenge-feedback');
+      var nextBtn = document.getElementById('btn-challenge-next');
+      if (resetFeedback || !state.challengeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.challengeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('challenge-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? qObj.okTitle : qObj.badTitle));
+        setText('challenge-feedback-body', wasRight ? qObj.okBody : qObj.badBody);
+        nextBtn.classList.remove('hidden');
+        setText('btn-challenge-next', idx === 5 ? 'View Final Score 🏆' : 'Next Question ➔');
+      }
+    }
+
+    function submitChallengeAnswer(optIdx) {
+      if (state.challengeAnswered || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length) return;
+      state.challengeAnswered = true;
+      state.challengeSelectedOpt = optIdx;
+
+      var qObj = CHALLENGE_QUESTIONS[state.challengeRound];
+      var isRight = optIdx === qObj.correct;
+      if (isRight) {
+        state.challengeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.challengeResults[state.challengeRound] = isRight;
+      if (state.challengeScore > state.challengeBest) {
+        state.challengeBest = state.challengeScore;
+      }
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      if (qObj.proof) qObj.proof();
+      renderChallengeRound(false);
+    }
+
+    function showChallengeSummary() {
+      if (!state.challengeCompleted) {
+        state.challengeCompleted = true;
+        playSfx('victory');
+      }
+      renderChallengeDots(6);
+      document.getElementById('challenge-question-box').classList.add('hidden');
+      document.getElementById('challenge-summary').classList.remove('hidden');
+
+      setText('summary-score', state.challengeScore + ' / 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-round-badge', 'Complete • 6 of 6');
+      setText('hud-challenge-lock-text', 'Challenge Complete • Review Score');
+
+      var badgePill = document.getElementById('summary-badge-pill');
+      var trophy = '🏆', rank = '', msg = '';
+      if (state.challengeScore === 6) {
+        trophy = '🏆';
+        rank = 'Grand Pollination & Fruit Champion!';
+        msg = 'A spotless 6/6! You mastered insect vs wind pollination, microscopic fertilisation inside the ovary, fruit formation, and spotting rainy-day anomalies!';
+        if (badgePill) badgePill.classList.remove('hidden');
+      } else if (state.challengeScore >= 4) {
+        trophy = '🥇';
+        rank = 'Senior Botanical Explorer!';
+        msg = 'Superb scientific thinking! Replay once more to aim for a clean 6/6 mastery score.';
+        if (badgePill) badgePill.classList.remove('hidden');
+      } else {
+        trophy = '🌺';
+        rank = 'Junior Flower Scientist!';
+        msg = 'Great start! Jump back into the 3D Lab to compare the hibiscus and maize, play the fertilisation journey, and slice open the Day-20 tomato, then try again!';
+        if (badgePill) badgePill.classList.add('hidden');
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    /* =========================================================================
+       12. EVENT BINDINGS
+       ========================================================================= */
+    function bindEvents() {
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.isMuted = !state.isMuted;
+        stopSpeech();
+        if (!state.isMuted) playSfx('click');
+        updateUI();
+      });
+
+      // Header Mastery Challenge Toggle
+      document.getElementById('btn-challenge-toggle').addEventListener('click', function () {
+        if (state.challengeActive) exitChallenge();
+        else startChallenge(false);
+      });
+
+      // 4-Mode Chamber Switcher
+      var chBtns = document.querySelectorAll('.chamber-btn');
+      for (var i = 0; i < chBtns.length; i++) {
+        chBtns[i].addEventListener('click', function () {
+          if (state.challengeActive) return;
+          stopSpeech();
+          playSfx('click');
+          state.chamber = parseInt(this.getAttribute('data-chamber'), 10);
+          state.m2AutoPlay = false;
+          state.m3AutoGrow = false;
+          setChamberVisibility();
+          moveCameraTo('3d');
+          resetCameraButtonsTo3D();
+          updateUI();
+        });
+      }
+
+      // Camera View Buttons (3D / Side / Top / Reset)
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var c = 0; c < camBtns.length; c++) {
+        camBtns[c].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          var resolved = view === 'reset' ? '3d' : view;
+          if (resolved === '3d' && state.chamber === 1) state.m1Focus = 'both';
+          for (var c2 = 0; c2 < camBtns.length; c2++) {
+            var active = camBtns[c2].getAttribute('data-cam') === resolved;
+            camBtns[c2].className = active
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          moveCameraTo(resolved);
+          updateUI();
+        });
+      }
+
+      // Read Science Secret Aloud
+      document.getElementById('btn-read-secret').addEventListener('click', function () {
+        if (state.isMuted) return;
+        var ttl = document.getElementById('secret-title').textContent;
+        var bdy = document.getElementById('secret-body').textContent;
+        speakText(ttl + '. ' + bdy);
+      });
+
+      // --- MODE 1 EVENTS ---
+      var m1FocusBtns = document.querySelectorAll('.m1-focus-btn');
+      for (var mf = 0; mf < m1FocusBtns.length; mf++) {
+        m1FocusBtns[mf].addEventListener('click', function () {
+          playSfx('click');
+          state.m1Focus = this.getAttribute('data-m1focus');
+          syncM1Visuals();
+          moveCameraTo('3d');
+          updateUI();
+        });
+      }
+
+      document.getElementById('m1-wind-slider').addEventListener('input', function () {
+        state.m1WindSpeed = parseFloat(this.value) || 0.5;
+        syncM1Visuals();
+        updateUI();
+      });
+
+      var wPresets = document.querySelectorAll('.m1-wind-preset');
+      for (var wp = 0; wp < wPresets.length; wp++) {
+        wPresets[wp].addEventListener('click', function () {
+          playSfx('whoosh');
+          state.m1WindSpeed = parseFloat(this.getAttribute('data-wind')) || 3.0;
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      // --- MODE 2 EVENTS ---
+      document.getElementById('m2-step-slider').addEventListener('input', function () {
+        state.m2AutoPlay = false;
+        state.m2Step = parseFloat(this.value) || 1.0;
+        syncM2Visuals();
+        updateUI();
+      });
+
+      var m2StepBtns = document.querySelectorAll('.m2-step-btn');
+      for (var ms = 0; ms < m2StepBtns.length; ms++) {
+        m2StepBtns[ms].addEventListener('click', function () {
+          state.m2AutoPlay = false;
+          var targetStep = parseFloat(this.getAttribute('data-m2step')) || 1.0;
+          state.m2Step = targetStep;
+          playSfx(targetStep === 3 ? 'spark' : 'click');
+          syncM2Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m2-autoplay').addEventListener('click', function () {
+        playSfx('click');
+        if (state.m2AutoPlay) {
+          state.m2AutoPlay = false;
+        } else {
+          if (state.m2Step >= 3.95) state.m2Step = 1.0;
+          state.m2AutoPlay = true;
+        }
+        updateUI();
+      });
+
+      // --- MODE 3 EVENTS ---
+      document.getElementById('m3-day-slider').addEventListener('input', function () {
+        state.m3AutoGrow = false;
+        state.m3Day = parseFloat(this.value) || 1.0;
+        syncM3Visuals();
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-autogrow').addEventListener('click', function () {
+        playSfx('click');
+        if (state.m3AutoGrow) {
+          state.m3AutoGrow = false;
+        } else {
+          if (state.m3Day >= 19.8) state.m3Day = 1.0;
+          state.m3AutoGrow = true;
+        }
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-cutaway').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m3Cutaway = !state.m3Cutaway;
+        if (state.m3Cutaway && state.m3Day < 14) {
+          state.m3Day = 20.0;
+          syncM3Visuals();
+        }
+        updateUI();
+      });
+
+      // --- MODE 4 EVENTS ---
+      document.getElementById('btn-m4-rain').addEventListener('click', function () {
+        state.m4RainyAnomaly = !state.m4RainyAnomaly;
+        playSfx(state.m4RainyAnomaly ? 'rain' : 'chime');
+        syncM4Visuals();
+        updateUI();
+      });
+
+      // --- LOWER EXPLORER TABS ---
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          var tName = this.getAttribute('data-tab');
+          if (state.activeTab === tName) return; // Guard already-active tab
+          playSfx('click');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // --- MASTERY CHALLENGE LAUNCH & NAVIGATION ---
+      document.getElementById('btn-launch-challenge-lower').addEventListener('click', function () {
+        if (state.challengeActive) return;
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-exit').addEventListener('click', exitChallenge);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitChallenge);
+      document.getElementById('btn-challenge-replay').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.challengeRound + 1 < CHALLENGE_QUESTIONS.length) {
+          loadChallengeRound(state.challengeRound + 1);
+          updateUI();
+        } else {
+          state.challengeRound = CHALLENGE_QUESTIONS.length;
+          showChallengeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       13. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
