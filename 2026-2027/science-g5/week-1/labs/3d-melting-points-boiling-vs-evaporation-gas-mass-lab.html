@@ -1,0 +1,3080 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Melting Points, Boiling vs Evaporation &amp; Gas Mass Lab — Cambridge Stage 6 Science (2.1)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lab-bg: #07101e;
+      --lab-panel: #0e1b30;
+      --lab-card: #152540;
+      --lab-border: rgba(56, 189, 248, 0.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 18% 10%, #102a46 0%, #091326 54%, #040914 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(16, 30, 54, 0.94), rgba(9, 17, 33, 0.97));
+      border: 1px solid var(--lab-border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .stage-shell {
+      position: relative;
+      background: radial-gradient(circle at 50% 44%, #132c4a 0%, #0a162b 72%, #050b16 100%);
+      border: 2px solid rgba(56, 189, 248, 0.36);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.56), inset 0 0 46px rgba(14, 165, 233, 0.14);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.36);
+    }
+    .tactile-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.42);
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .mode-pill-active {
+      background: linear-gradient(135deg, #10b981, #22d3ee) !important;
+      color: #041320 !important;
+      border-color: #a7f3d0 !important;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.42), 0 4px 0 rgba(0, 0, 0, 0.32);
+    }
+    .mode-pill-challenge-active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+      color: #1e1302 !important;
+      border-color: #fde68a !important;
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.48), 0 4px 0 rgba(0, 0, 0, 0.32);
+    }
+    .hud-chip {
+      background: rgba(7, 15, 29, 0.86);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+    .focus-btn-active {
+      border-color: #38bdf8 !important;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(3, 105, 161, 0.54)) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.34), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .emerald-btn-active {
+      border-color: #34d399 !important;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(6, 78, 59, 0.56)) !important;
+      color: #ecfdf5 !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.34), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .warm-btn-active {
+      border-color: #fb923c !important;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.34), rgba(194, 65, 12, 0.54)) !important;
+      color: #fff7ed !important;
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.34), 0 4px 0 rgba(0, 0, 0, 0.35);
+    }
+    .explorer-tab-active {
+      background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+      color: #ffffff !important;
+      border-color: #7dd3fc !important;
+    }
+    .badge-unlocked {
+      opacity: 1 !important;
+      border-color: #34d399 !important;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.9)) !important;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.25);
+    }
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-400 selection:text-slate-950">
+
+  <!-- TOAST NOTIFICATION (z-[90]) -->
+  <div id="labToast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-2xl bg-emerald-950/95 border border-emerald-400/60 text-emerald-100 text-xs sm:text-sm font-display font-bold shadow-2xl flex items-center gap-2 pointer-events-none">
+    <span id="labToastIcon">🏅</span>
+    <span id="labToastText">Badge Unlocked!</span>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+
+    <!-- TOP LAB HEADER -->
+    <header class="glass-panel rounded-3xl px-4 sm:px-5 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-400 to-amber-400 flex items-center justify-center text-2xl shadow-lg shrink-0">
+          🧪
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="hdrTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              3D Melting Points, Boiling vs Evaporation &amp; Gas Mass Lab
+            </h1>
+            <span id="hdrPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">
+              Cambridge Stage 6 • 2.1 Properties of Substances
+            </span>
+          </div>
+          <p id="hdrSubtitle" class="text-xs sm:text-sm text-sky-100/80 mt-0.5">
+            Heat 5 pure substances across melting &amp; boiling points, compare boiling vs evaporation side-by-side, and weigh &amp; compress gases!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnModeChamber" type="button" class="tactile-btn mode-pill-active px-2.5 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🌡️</span><span id="lblModeChamber">1. Melting &amp; Boiling</span>
+        </button>
+        <button id="btnModeSplit" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🫧</span><span id="lblModeSplit">2. Boil vs Evaporate</span>
+        </button>
+        <button id="btnModeGas" type="button" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🏀</span><span id="lblModeGas">3. Gas Mass &amp; Syringe</span>
+        </button>
+        <button id="btnModeChallenge" type="button" class="tactile-btn bg-amber-500/20 text-amber-200 border border-amber-400/45 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🏆</span><span id="lblModeChallenge">Challenge Arena</span>
+          <span id="headerScoreChip" class="ml-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/25 text-amber-100 text-xs">0/6</span>
+        </button>
+        <button id="btnLang" type="button" aria-label="Toggle English or Vietnamese" class="tactile-btn bg-indigo-500/25 text-indigo-100 border border-indigo-400/45 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🌐 EN
+        </button>
+        <button id="btnMute" type="button" aria-label="Toggle sound effects" class="tactile-btn bg-slate-800/90 text-sky-100 border border-sky-400/30 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold">
+          🔊 Sound On
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKBENCH -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <section class="lg:col-span-7 flex flex-col">
+        <div id="stageContainer" class="stage-shell rounded-3xl overflow-hidden flex-1 min-h-[420px] sm:min-h-[510px] lg:min-h-[600px] relative">
+          <!-- WebGL Canvas Mount -->
+          <div id="canvasHost" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Top-Left Live HUD Badge (Strictly Neutral During Challenge!) -->
+          <div class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[66%] pointer-events-none">
+            <div class="hud-chip rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+              <span id="hudIcon" class="text-xl">🌡️</span>
+              <div class="leading-tight">
+                <div id="hudSubLabel" class="text-[10px] uppercase tracking-wider font-bold text-emerald-300">
+                  Mode 1 • 6Cp.01 Melting &amp; Boiling Points
+                </div>
+                <div id="hudMainTitle" class="font-display text-sm sm:text-base font-bold text-white">
+                  3D Melting &amp; Boiling Point Chamber
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Telemetry Chips (Hidden During Challenge!) -->
+            <div id="hudTelemetryRow" class="flex flex-wrap gap-1.5">
+              <span id="hudStatA" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                💧 Pure Water (MP 0 °C • BP 100 °C)
+              </span>
+              <span id="hudStatB" class="hud-chip rounded-xl px-2.5 py-1 text-[11px] font-semibold text-cyan-200">
+                State: Liquid
+              </span>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera View Presets -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="cam3D" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">3D</button>
+            <button id="camFront" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Front</button>
+            <button id="camSide" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Side</button>
+            <button id="camTop" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 hover:bg-sky-500/30">Top</button>
+            <button id="camReset" type="button" class="hud-chip tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-200 hover:bg-amber-500/30">Reset</button>
+          </div>
+
+          <!-- Bottom-Left Orbit & Click Hint -->
+          <div class="absolute bottom-3 left-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-xl px-3 py-1.5 text-[11px] font-medium text-sky-100/90 flex flex-wrap items-center gap-2">
+              <span id="hudOrbitHint">🖱️ Drag to orbit 360°</span>
+              <span class="opacity-40">•</span>
+              <span id="hudZoomHint">🔍 Scroll to zoom</span>
+              <span id="hudClickHintWrap" class="inline-flex items-center gap-2">
+                <span class="opacity-40">•</span>
+                <span id="hudClickHintText">👆 Drag temperature slider</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Live Telemetry Badge (Hidden During Challenge!) -->
+          <div id="hudSideBadge" class="absolute bottom-3 right-3 z-10 pointer-events-none">
+            <div class="hud-chip rounded-2xl px-3.5 py-2 text-right border border-emerald-400/40">
+              <div id="hudSideCaption" class="text-[10px] uppercase tracking-wider font-bold text-emerald-300">
+                Chamber Temp
+              </div>
+              <div id="hudSideValue" class="font-display text-lg sm:text-xl font-bold text-white">
+                20 °C
+              </div>
+            </div>
+          </div>
+
+          <!-- WebGL Fallback Notice (z-[80]) -->
+          <div id="webglFallback" class="hidden absolute inset-0 z-[80] bg-slate-950/95 flex items-center justify-center p-6 text-center">
+            <div class="max-w-md space-y-2.5">
+              <div class="text-4xl">🧪</div>
+              <h2 class="font-display text-xl font-bold text-white">3D WebGL View Unavailable</h2>
+              <p class="text-sm text-sky-100/80">
+                Your browser could not initialise WebGL graphics. You can still use every interactive control, inspect all properties of substances, and complete the 6-question Challenge Arena!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANEL -->
+      <aside class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+
+        <!-- ================================================================
+             PANEL 1: MODE 1 — MELTING & BOILING POINT CHAMBER (6Cp.01)
+             ================================================================ -->
+        <div id="panelChamber" class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="p1Title" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🌡️</span><span>Melting &amp; Boiling Chamber</span>
+            </h2>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/35">
+              6Cp.01 • −20 °C to 120 °C
+            </span>
+          </div>
+
+          <!-- 5 Everyday Safe Substances -->
+          <div class="space-y-1.5">
+            <div id="p1SubPickLabel" class="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+              Choose a Pure Everyday Substance:
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <button data-sub="water" type="button" class="sub-sel-btn focus-btn-active tactile-btn rounded-xl p-2 text-left border border-slate-600/60 bg-slate-800/85">
+                <div class="font-display font-bold text-xs text-white" id="subLblWater">💧 Pure Water</div>
+                <div class="text-[10px] text-cyan-200 font-semibold">MP 0 °C • BP 100 °C</div>
+              </button>
+              <button data-sub="coconut" type="button" class="sub-sel-btn tactile-btn rounded-xl p-2 text-left border border-slate-600/60 bg-slate-800/85">
+                <div class="font-display font-bold text-xs text-white" id="subLblCoconut">🥥 Coconut Oil</div>
+                <div class="text-[10px] text-amber-200 font-semibold">MP 24 °C • BP 177 °C</div>
+              </button>
+              <button data-sub="butter" type="button" class="sub-sel-btn tactile-btn rounded-xl p-2 text-left border border-slate-600/60 bg-slate-800/85">
+                <div class="font-display font-bold text-xs text-white" id="subLblButter">🧈 Butter</div>
+                <div class="text-[10px] text-yellow-200 font-semibold">MP 35 °C</div>
+              </button>
+              <button data-sub="paraffin" type="button" class="sub-sel-btn tactile-btn rounded-xl p-2 text-left border border-slate-600/60 bg-slate-800/85">
+                <div class="font-display font-bold text-xs text-white" id="subLblParaffin">🕯️ Paraffin Wax</div>
+                <div class="text-[10px] text-orange-200 font-semibold">MP 55 °C • BP 370 °C</div>
+              </button>
+              <button data-sub="acetone" type="button" class="sub-sel-btn tactile-btn rounded-xl p-2 text-left border border-slate-600/60 bg-slate-800/85 sm:col-span-2">
+                <div class="font-display font-bold text-xs text-white" id="subLblAcetone">🧴 Acetone</div>
+                <div class="text-[10px] text-emerald-200 font-semibold">MP −95 °C • BP 56 °C</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Temperature Slider -->
+          <div class="rounded-2xl bg-slate-900/90 border border-sky-400/30 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="p1TempLabel" class="text-xs font-bold uppercase tracking-wider text-sky-300">
+                🔥 Chamber Temperature
+              </span>
+              <div class="flex items-center gap-2">
+                <span id="valChamberState" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/25 text-sky-100 border border-sky-400/40">
+                  Liquid
+                </span>
+                <span id="valChamberTemp" class="font-display text-lg font-bold text-white">20 °C</span>
+              </div>
+            </div>
+            <input id="sliderChamberTemp" type="range" min="-20" max="120" step="1" value="20"
+              class="lab-slider w-full bg-gradient-to-r from-blue-600 via-amber-400 to-rose-500" />
+            <div class="flex justify-between text-[10px] font-semibold text-sky-200/75">
+              <span>−20 °C</span>
+              <span>0 °C</span>
+              <span>35 °C</span>
+              <span>60 °C</span>
+              <span>100 °C</span>
+              <span>120 °C</span>
+            </div>
+
+            <!-- Quick Presets & Auto-Heat -->
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+              <button data-tpreset="-15" type="button" class="temp-preset-btn tactile-btn rounded-lg py-1.5 px-1 bg-blue-500/20 border border-blue-400/40 text-[11px] font-bold text-blue-100">❄️ −15 °C</button>
+              <button data-tpreset="20" type="button" class="temp-preset-btn tactile-btn rounded-lg py-1.5 px-1 bg-cyan-500/20 border border-cyan-400/40 text-[11px] font-bold text-cyan-100">🌤️ 20 °C</button>
+              <button data-tpreset="60" type="button" class="temp-preset-btn tactile-btn rounded-lg py-1.5 px-1 bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-100">🔥 60 °C</button>
+              <button id="btnAutoHeat" type="button" class="tactile-btn rounded-lg py-1.5 px-1 bg-orange-500/25 border border-orange-400/50 text-[11px] font-bold text-orange-100">▶ Sweep</button>
+            </div>
+          </div>
+
+          <!-- Chamber Science Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-950/75 to-slate-900/95 border border-cyan-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="chamberSecretTitle" class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                💡 Property Secret • Pure Water
+              </span>
+              <span id="chamberSecretChip" class="px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 text-[11px] font-bold">
+                MP 0 °C • BP 100 °C
+              </span>
+            </div>
+            <p id="chamberSecretDesc" class="text-xs sm:text-sm text-sky-50 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PANEL 2: MODE 2 — BOILING VS EVAPORATION SPLIT-BEAKER (6Cc.03)
+             ================================================================ -->
+        <div id="panelSplit" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="p2Title" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🫧</span><span>Boiling vs Evaporation</span>
+            </h2>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/35">
+              6Cc.03 • Split-Beaker
+            </span>
+          </div>
+
+          <!-- Left vs Right Beaker Comparison Cards -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-2xl bg-sky-950/70 border border-sky-400/40 p-2.5 space-y-1">
+              <div id="p2LeftHead" class="text-[10px] font-bold uppercase text-sky-300">Left • Evaporation</div>
+              <div id="valEvapTemp" class="font-display text-base font-bold text-white">35 °C</div>
+              <div id="p2LeftSub" class="text-[11px] text-sky-100/90 leading-snug">
+                Surface particles ONLY escape slowly. <strong>Zero bubbles</strong> inside!
+              </div>
+            </div>
+            <div class="rounded-2xl bg-orange-950/70 border border-orange-400/40 p-2.5 space-y-1">
+              <div id="p2RightHead" class="text-[10px] font-bold uppercase text-orange-300">Right • Boiling</div>
+              <div class="font-display text-base font-bold text-amber-200">100 °C (Fixed!)</div>
+              <div id="p2RightSub" class="text-[11px] text-orange-100/90 leading-snug">
+                Vigorous bubbles rise from <strong>THROUGHOUT</strong> the entire liquid!
+              </div>
+            </div>
+          </div>
+
+          <!-- Evaporation Temperature Slider (25 °C - 60 °C) -->
+          <div class="rounded-2xl bg-slate-900/90 border border-sky-400/30 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="p2SliderLabel" class="text-xs font-bold uppercase tracking-wider text-sky-300">
+                ☀️ Evaporation Beaker Temp (25 °C – 60 °C)
+              </span>
+              <span id="valEvapRate" class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 text-[11px] font-bold">
+                Gentle Surface Escape
+              </span>
+            </div>
+            <input id="sliderEvapTemp" type="range" min="25" max="60" step="1" value="35"
+              class="lab-slider w-full bg-gradient-to-r from-cyan-500 to-amber-400" />
+            <div class="flex justify-between text-[10px] font-semibold text-sky-200/75">
+              <span>25 °C (Cool Room)</span>
+              <span>42 °C (Warm Sun)</span>
+              <span>60 °C (Hot Bath — Still No Bubbles!)</span>
+            </div>
+          </div>
+
+          <!-- Slow-Mo & Zone Highlight Controls -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnSplitSlowMo" type="button" class="tactile-btn rounded-xl py-2.5 px-3 border border-cyan-400/45 bg-cyan-500/15 text-cyan-100 text-xs font-display font-bold">
+              🐢 Slow-Motion: OFF
+            </button>
+            <button id="btnSplitZones" type="button" class="tactile-btn emerald-btn-active rounded-xl py-2.5 px-3 border border-emerald-400/55 text-xs font-display font-bold">
+              ✨ Particle Zones: ON
+            </button>
+          </div>
+
+          <!-- Split-Beaker Science Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-orange-950/70 to-slate-900/90 border border-orange-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="splitSecretTitle" class="text-xs font-bold uppercase tracking-wider text-orange-300">
+                💡 Boiling vs Evaporation Secret
+              </span>
+              <span id="splitSecretChip" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-100 text-[11px] font-bold">
+                Surface vs Whole Liquid
+              </span>
+            </div>
+            <p id="splitSecretDesc" class="text-xs sm:text-sm text-sky-50 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PANEL 3: MODE 3 — GAS MASS & COMPRESSION RIG (6Cp.02)
+             ================================================================ -->
+        <div id="panelGas" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="p3Title" class="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span>🏀</span><span>Gas Mass &amp; Compression Rig</span>
+            </h2>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">
+              6Cp.02 • Properties of Gases
+            </span>
+          </div>
+
+          <!-- Apparatus 1: Pumpable Basketball on Digital Balance -->
+          <div class="rounded-2xl bg-slate-900/90 border border-amber-400/35 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="p3BallLabel" class="text-xs font-bold uppercase tracking-wider text-amber-300">
+                ⚖️ Digital Balance • Basketball
+              </span>
+              <span id="valBallMass" class="font-display text-lg font-bold text-emerald-300">
+                590 g (0 pumps)
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnPumpBall" type="button" class="tactile-btn warm-btn-active rounded-xl py-2 px-3 border border-orange-400/60 text-xs font-display font-bold">
+                💨 Pump Air (+2 g)
+              </button>
+              <button id="btnDeflateBall" type="button" class="tactile-btn rounded-xl py-2 px-3 border border-sky-400/45 bg-sky-500/15 text-sky-100 text-xs font-display font-bold">
+                🔄 Deflate (590 g)
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-sky-200/85">
+              <span id="valBallDelta">Added Air Mass: +0 g</span>
+              <span id="valBallStatus" class="font-bold text-amber-200">Soft / Deflated</span>
+            </div>
+          </div>
+
+          <!-- Apparatus 2: Sealed 3D Syringe Plunger (60 mL -> 30 mL) -->
+          <div class="rounded-2xl bg-slate-900/90 border border-cyan-400/35 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="p3SyringeLabel" class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                💉 Sealed Syringe Plunger (Air)
+              </span>
+              <span id="valSyringeVol" class="font-display text-lg font-bold text-cyan-200">
+                60 mL
+              </span>
+            </div>
+            <input id="sliderSyringe" type="range" min="30" max="60" step="1" value="60"
+              class="lab-slider w-full bg-gradient-to-r from-emerald-400 to-cyan-500" />
+            <div class="flex justify-between text-[10px] font-semibold text-sky-200/80">
+              <span>30 mL (Compressed 2×!)</span>
+              <span>45 mL</span>
+              <span>60 mL (Spread Out)</span>
+            </div>
+          </div>
+
+          <!-- Gas Science Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-emerald-950/75 to-slate-900/95 border border-emerald-400/35 p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="gasSecretTitle" class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                💡 Gas Properties Secret
+              </span>
+              <span id="gasSecretChip" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-100 text-[11px] font-bold">
+                Mass + Compressible
+              </span>
+            </div>
+            <p id="gasSecretDesc" class="text-xs sm:text-sm text-sky-50 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PANEL 4: 6-QUESTION TIMED CHALLENGE ARENA (STRICT ANTI-SPOILER!)
+             ================================================================ -->
+        <div id="panelChallenge" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div id="chalHeaderTag" class="text-[11px] uppercase tracking-wider font-bold text-amber-300">
+                2.1 Properties of Substances Challenge
+              </div>
+              <h2 id="chalTitle" class="font-display text-lg sm:text-xl font-bold text-white">
+                Question 1 of 6
+              </h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="chalTimerBadge" class="px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-bold">
+                ⏱️ 00:00
+              </span>
+              <span id="chalScoreBadge" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                Score: 0 / 6
+              </span>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="chalDots" class="flex items-center gap-1.5"></div>
+
+          <!-- Active Question Box -->
+          <div id="chalQuestionBox" class="space-y-2.5">
+            <div class="rounded-2xl bg-slate-900/85 border border-amber-400/35 p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span id="chalLockPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                  🔒 Anti-Spoiler Lock Active
+                </span>
+                <span id="chalOrbitTip" class="text-[11px] text-sky-200/85 font-medium">
+                  Inspect the 3D apparatus to verify!
+                </span>
+              </div>
+              <p id="chalPromptText" class="text-sm text-white font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- 4 Multiple-Choice Options -->
+            <div id="chalOptions" class="grid grid-cols-1 gap-2"></div>
+
+            <!-- Instant Explanation Feedback -->
+            <div id="chalFeedback" class="hidden rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1"></div>
+
+            <!-- Next Question Button -->
+            <button id="btnNextQuestion" type="button" class="hidden w-full tactile-btn py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-display font-bold text-base">
+              Next Question →
+            </button>
+          </div>
+
+          <!-- Final Score Summary Box -->
+          <div id="chalSummaryBox" class="hidden rounded-2xl bg-gradient-to-br from-emerald-950/85 to-slate-900/95 border border-amber-400/45 p-5 text-center space-y-3">
+            <div id="summaryTrophy" class="text-5xl">🏆</div>
+            <h3 id="summaryRank" class="font-display text-2xl font-bold text-white">Substances Master!</h3>
+            <p id="summaryText" class="text-sm text-sky-100 leading-relaxed"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="btnReplayChallenge" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btnBackToLab" type="button" class="tactile-btn px-5 py-2.5 rounded-xl bg-cyan-500/25 border border-cyan-400/45 text-cyan-100 font-display font-bold text-sm">
+                🌡️ Return to 3D Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+
+    <!-- ANTI-SPOILER BANNER SHOWN ONLY DURING CHALLENGE -->
+    <div id="challengeSpoilerBanner" class="hidden glass-panel rounded-2xl px-4 py-3 border border-amber-400/40 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-100">
+        <span class="text-lg">🔒</span>
+        <span id="spoilerBannerText"><strong>Anti-Spoiler Mode Active:</strong> Field guide cards, comparison tables, and live HUD verdicts are hidden while you complete the 6-question Challenge Arena!</span>
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN WHENEVER CHALLENGE IS ACTIVE!) -->
+    <section id="lowerExplorerSection" class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-sky-400/20 pb-3">
+        <div>
+          <h2 id="expTitle" class="font-display text-lg font-bold text-white">📚 Properties of Substances Field Guide</h2>
+          <p id="expSub" class="text-xs text-sky-100/75">Organise key vocabulary, compare melting &amp; boiling points, and unlock all 4 lab badges.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button data-tab="atlas" type="button" class="explorer-tab tactile-btn explorer-tab-active px-3.5 py-2 rounded-xl border border-sky-400/35 text-xs font-bold" id="tabBtnAtlas">
+            🔬 Key Concepts Atlas
+          </button>
+          <button data-tab="compare" type="button" class="explorer-tab tactile-btn bg-slate-800/90 text-sky-100 px-3.5 py-2 rounded-xl border border-sky-400/30 text-xs font-bold" id="tabBtnCompare">
+            ⚖️ Compare Substances Table
+          </button>
+          <button data-tab="badges" type="button" class="explorer-tab tactile-btn bg-slate-800/90 text-sky-100 px-3.5 py-2 rounded-xl border border-sky-400/30 text-xs font-bold" id="tabBtnBadges">
+            🏅 Lab Field Badges
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: KEY CONCEPTS ATLAS -->
+      <div id="tabAtlas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-2xl bg-slate-900/80 border border-cyan-400/30 p-3.5 space-y-1.5">
+          <div class="text-lg">🧊 <span id="atlasH1" class="font-display font-bold text-cyan-300 text-sm">Melting Point (Property)</span></div>
+          <p id="atlasP1" class="text-xs text-sky-100/85 leading-relaxed">
+            The fixed temperature at which a solid melts into a liquid. Every pure substance has its own unique <strong>melting point</strong> (e.g. Pure Water = <strong>0 °C</strong>, Butter = <strong>35 °C</strong>).
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-orange-400/30 p-3.5 space-y-1.5">
+          <div class="text-lg">🔥 <span id="atlasH2" class="font-display font-bold text-orange-300 text-sm">Boiling Point (Property)</span></div>
+          <p id="atlasP2" class="text-xs text-sky-100/85 leading-relaxed">
+            The fixed temperature at which a liquid boils rapidly into a gas or vapour throughout the whole liquid (e.g. Pure Water = <strong>100 °C</strong>, Acetone = <strong>56 °C</strong>).
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-amber-400/30 p-3.5 space-y-1.5">
+          <div class="text-lg">🫧 <span id="atlasH3" class="font-display font-bold text-amber-300 text-sm">Boiling vs Evaporation</span></div>
+          <p id="atlasP3" class="text-xs text-sky-100/85 leading-relaxed">
+            <strong>Evaporation</strong> happens slowly at the surface ONLY at any temperature below the boiling point (no bubbles). <strong>Boiling</strong> happens throughout the entire liquid with vigorous bubbles at the fixed boiling point!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-emerald-400/30 p-3.5 space-y-1.5">
+          <div class="text-lg">🏀 <span id="atlasH4" class="font-display font-bold text-emerald-300 text-sm">Properties of Gases</span></div>
+          <p id="atlasP4" class="text-xs text-sky-100/85 leading-relaxed">
+            Gases are real matter: they have <strong>mass</strong> (a pumped basketball gains mass from <strong>590 g</strong> to <strong>602 g</strong>) and can be <strong>compressed</strong> because gas particles have large spaces between them!
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE SUBSTANCES TABLE -->
+      <div id="tabCompare" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-900/90 text-sky-200 border-b border-sky-400/25">
+              <th class="py-2.5 px-3 font-display" id="cmpCol1">Substance</th>
+              <th class="py-2.5 px-3 font-display" id="cmpCol2">Melting Point</th>
+              <th class="py-2.5 px-3 font-display" id="cmpCol3">Boiling Point</th>
+              <th class="py-2.5 px-3 font-display" id="cmpCol4">State at Room Temp (20 °C)</th>
+              <th class="py-2.5 px-3 font-display" id="cmpCol5">Key Observation</th>
+            </tr>
+          </thead>
+          <tbody id="cmpTableBody" class="divide-y divide-slate-800/80 text-sky-50">
+            <tr>
+              <td class="py-2 px-3 font-bold text-cyan-300">💧 Pure Water</td>
+              <td class="py-2 px-3 font-semibold">0 °C</td>
+              <td class="py-2 px-3 font-semibold">100 °C</td>
+              <td class="py-2 px-3 text-sky-300 font-semibold">Liquid</td>
+              <td class="py-2 px-3">Freezes into ice at 0 °C; boils into steam vapour at 100 °C.</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-amber-200">🥥 Coconut Oil</td>
+              <td class="py-2 px-3 font-semibold">24 °C</td>
+              <td class="py-2 px-3 font-semibold">177 °C</td>
+              <td class="py-2 px-3 text-emerald-300 font-semibold">Solid</td>
+              <td class="py-2 px-3">Solid in a cool room, melts into clear oil on a warm day (&gt; 24 °C).</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-yellow-300">🧈 Butter</td>
+              <td class="py-2 px-3 font-semibold">35 °C</td>
+              <td class="py-2 px-3 font-semibold">&gt; 120 °C</td>
+              <td class="py-2 px-3 text-emerald-300 font-semibold">Solid</td>
+              <td class="py-2 px-3">Softens and melts into golden liquid butter near body temperature.</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-orange-300">🕯️ Paraffin Wax</td>
+              <td class="py-2 px-3 font-semibold">55 °C</td>
+              <td class="py-2 px-3 font-semibold">370 °C</td>
+              <td class="py-2 px-3 text-emerald-300 font-semibold">Solid</td>
+              <td class="py-2 px-3">Needs a hotter flame or warm water bath above 55 °C to melt.</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-emerald-300">🧴 Acetone</td>
+              <td class="py-2 px-3 font-semibold">−95 °C</td>
+              <td class="py-2 px-3 font-semibold">56 °C</td>
+              <td class="py-2 px-3 text-sky-300 font-semibold">Liquid</td>
+              <td class="py-2 px-3">Low boiling point — boils vigorously into vapour at just 56 °C!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: LAB FIELD BADGES -->
+      <div id="tabBadges" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div id="badgeChamber" class="opacity-55 rounded-2xl bg-slate-900/80 border border-slate-700 p-3 text-center space-y-1 transition-all">
+          <div class="text-2xl">🌡️</div>
+          <div id="badgeChamberTitle" class="font-display font-bold text-xs text-white">State-Change Scientist</div>
+          <div id="badgeChamberStatus" class="text-[10px] font-semibold text-slate-400">Melt &amp; Boil a Substance</div>
+        </div>
+        <div id="badgeSplit" class="opacity-55 rounded-2xl bg-slate-900/80 border border-slate-700 p-3 text-center space-y-1 transition-all">
+          <div class="text-2xl">🫧</div>
+          <div id="badgeSplitTitle" class="font-display font-bold text-xs text-white">Bubble Detective</div>
+          <div id="badgeSplitStatus" class="text-[10px] font-semibold text-slate-400">Adjust Evap + Slow-Mo</div>
+        </div>
+        <div id="badgeGas" class="opacity-55 rounded-2xl bg-slate-900/80 border border-slate-700 p-3 text-center space-y-1 transition-all">
+          <div class="text-2xl">🏀</div>
+          <div id="badgeGasTitle" class="font-display font-bold text-xs text-white">Gas Mass Prover</div>
+          <div id="badgeGasStatus" class="text-[10px] font-semibold text-slate-400">Pump Ball + Compress Syringe</div>
+        </div>
+        <div id="badgeChallenge" class="opacity-55 rounded-2xl bg-slate-900/80 border border-slate-700 p-3 text-center space-y-1 transition-all">
+          <div class="text-2xl">🏆</div>
+          <div id="badgeChallengeTitle" class="font-display font-bold text-xs text-white">2.1 Mastery Champion</div>
+          <div id="badgeChallengeStatus" class="text-[10px] font-semibold text-slate-400">Complete All 6 Questions</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. WEB AUDIO API OFFLINE SOUND EFFECTS (WITH MUTE TOGGLE)
+    // =========================================================================
+    var audioCtx = null;
+    var soundMuted = false;
+
+    function ensureAudio() {
+      if (soundMuted) return null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (e) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, dur, type, vol, slideTo) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(vol || 0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+
+    function playClick() { playTone(520, 0.06, 'triangle', 0.06, 680); }
+    function playPump() { playTone(260, 0.14, 'sine', 0.09, 540); }
+    function playDeflate() { playTone(460, 0.16, 'sine', 0.07, 170); }
+    function playBubble() { playTone(620, 0.09, 'sine', 0.05, 920); }
+    function playCorrect() {
+      playTone(523.25, 0.12, 'triangle', 0.09);
+      setTimeout(function () { playTone(659.25, 0.14, 'triangle', 0.09); }, 100);
+      setTimeout(function () { playTone(783.99, 0.22, 'sine', 0.1); }, 200);
+    }
+    function playWrong() {
+      playTone(240, 0.18, 'sawtooth', 0.06, 175);
+      setTimeout(function () { playTone(180, 0.24, 'sawtooth', 0.06, 140); }, 140);
+    }
+    function playFanfare() {
+      var notes = [523.25, 659.25, 783.99, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        (function (n, idx) {
+          setTimeout(function () { playTone(n, 0.22, 'triangle', 0.09); }, idx * 110);
+        })(notes[i], i);
+      }
+    }
+
+    var toastTimer = null;
+    function showToast(icon, text) {
+      dom.labToastIcon.textContent = icon;
+      dom.labToastText.textContent = text;
+      dom.labToast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        dom.labToast.classList.add('hidden');
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 2. BILINGUAL EN / VN DICTIONARY & STRICT 2.1 CURRICULUM DATA
+    // =========================================================================
+    var LANG_UI = {
+      en: {
+        hdrTitle: '3D Melting Points, Boiling vs Evaporation & Gas Mass Lab',
+        hdrPill: 'Cambridge Stage 6 • 2.1 Properties of Substances',
+        hdrSubtitle: 'Heat 5 pure substances across melting & boiling points, compare boiling vs evaporation side-by-side, and weigh & compress gases!',
+        lblModeChamber: '1. Melting & Boiling',
+        lblModeSplit: '2. Boil vs Evaporate',
+        lblModeGas: '3. Gas Mass & Syringe',
+        lblModeChallenge: 'Challenge Arena',
+        soundOn: '🔊 Sound On',
+        soundOff: '🔇 Muted',
+        orbitHint: '🖱️ Drag to orbit 360°',
+        zoomHint: '🔍 Scroll to zoom',
+        p1Title: 'Melting & Boiling Chamber',
+        p1SubPickLabel: 'Choose a Pure Everyday Substance:',
+        p1TempLabel: '🔥 Chamber Temperature',
+        p2Title: 'Boiling vs Evaporation',
+        p2LeftHead: 'Left • Evaporation',
+        p2LeftSub: 'Surface particles ONLY escape slowly. Zero bubbles inside!',
+        p2RightHead: 'Right • Boiling',
+        p2RightSub: 'Vigorous bubbles rise from THROUGHOUT the entire liquid!',
+        p2SliderLabel: '☀️ Evaporation Beaker Temp (25 °C – 60 °C)',
+        p3Title: 'Gas Mass & Compression Rig',
+        p3BallLabel: '⚖️ Digital Balance • Basketball',
+        p3SyringeLabel: '💉 Sealed Syringe Plunger (Air)',
+        btnPump: '💨 Pump Air (+2 g)',
+        btnDeflate: '🔄 Deflate (590 g)',
+        chalHeaderTag: '2.1 Properties of Substances Challenge',
+        chalLock: '🔒 Anti-Spoiler Lock Active',
+        chalOrbitTip: 'Inspect the 3D apparatus to verify!',
+        spoilerBanner: '<strong>Anti-Spoiler Mode Active:</strong> Field guide cards, comparison tables, and live HUD verdicts are hidden while you complete the 6-question Challenge Arena!',
+        expTitle: '📚 Properties of Substances Field Guide',
+        expSub: 'Organise key vocabulary, compare melting & boiling points, and unlock all 4 lab badges.',
+        tabAtlas: '🔬 Key Concepts Atlas',
+        tabCompare: '⚖️ Compare Substances Table',
+        tabBadges: '🏅 Lab Field Badges',
+        atlasH1: 'Melting Point (Property)',
+        atlasP1: 'The fixed temperature at which a solid melts into a liquid. Every pure substance has its own unique <strong>melting point</strong> (e.g. Pure Water = <strong>0 °C</strong>, Butter = <strong>35 °C</strong>).',
+        atlasH2: 'Boiling Point (Property)',
+        atlasP2: 'The fixed temperature at which a liquid boils rapidly into a gas or vapour throughout the whole liquid (e.g. Pure Water = <strong>100 °C</strong>, Acetone = <strong>56 °C</strong>).',
+        atlasH3: 'Boiling vs Evaporation',
+        atlasP3: '<strong>Evaporation</strong> happens slowly at the surface ONLY at any temperature below the boiling point (no bubbles). <strong>Boiling</strong> happens throughout the entire liquid with vigorous bubbles at the fixed boiling point!',
+        atlasH4: 'Properties of Gases',
+        atlasP4: 'Gases are real matter: they have <strong>mass</strong> (a pumped basketball gains mass from <strong>590 g</strong> to <strong>602 g</strong>) and can be <strong>compressed</strong> because gas particles have large spaces between them!',
+        stateSolid: 'Solid',
+        stateMelting: 'Melting Point!',
+        stateLiquid: 'Liquid',
+        stateBoiling: 'Boiling Point!',
+        stateGas: 'Gas / Vapour',
+        replayBtn: '🔄 Play Again',
+        returnBtn: '🌡️ Return to 3D Lab',
+        cmpCol1: 'Substance',
+        cmpCol2: 'Melting Point',
+        cmpCol3: 'Boiling Point',
+        cmpCol4: 'State at Room Temp (20 °C)',
+        cmpCol5: 'Key Observation',
+        cmpRows: [
+          { name: '💧 Pure Water', cls: 'text-cyan-300', mp: '0 °C', bp: '100 °C', st: 'Liquid', stCls: 'text-sky-300', obs: 'Freezes into ice at 0 °C; boils into steam vapour at 100 °C.' },
+          { name: '🥥 Coconut Oil', cls: 'text-amber-200', mp: '24 °C', bp: '177 °C', st: 'Solid', stCls: 'text-emerald-300', obs: 'Solid in a cool room, melts into clear oil on a warm day (> 24 °C).' },
+          { name: '🧈 Butter', cls: 'text-yellow-300', mp: '35 °C', bp: '> 120 °C', st: 'Solid', stCls: 'text-emerald-300', obs: 'Softens and melts into golden liquid butter near body temperature.' },
+          { name: '🕯️ Paraffin Wax', cls: 'text-orange-300', mp: '55 °C', bp: '370 °C', st: 'Solid', stCls: 'text-emerald-300', obs: 'Needs a hotter flame or warm water bath above 55 °C to melt.' },
+          { name: '🧴 Acetone', cls: 'text-emerald-300', mp: '−95 °C', bp: '56 °C', st: 'Liquid', stCls: 'text-sky-300', obs: 'Low boiling point — boils vigorously into vapour at just 56 °C!' }
+        ],
+        badgeChamberTitle: 'State-Change Scientist',
+        badgeChamberSub: 'Melt & Boil a Substance',
+        badgeSplitTitle: 'Bubble Detective',
+        badgeSplitSub: 'Adjust Evap + Slow-Mo',
+        badgeGasTitle: 'Gas Mass Prover',
+        badgeGasSub: 'Pump Ball + Compress Syringe',
+        badgeChallengeTitle: '2.1 Mastery Champion',
+        badgeChallengeSub: 'Complete All 6 Questions'
+      },
+      vn: {
+        hdrTitle: 'Phòng Thí Nghiệm 3D: Nóng Chảy, Sôi vs Bay Hơi & Khối Lượng Khí',
+        hdrPill: 'Cambridge Stage 6 • 2.1 Tính Chất Của Chất',
+        hdrSubtitle: 'Đun nóng 5 chất tinh khiết qua điểm nóng chảy & điểm sôi, so sánh sôi và bay hơi, cân khối lượng và nén chất khí!',
+        lblModeChamber: '1. Nóng Chảy & Sôi',
+        lblModeSplit: '2. Sôi vs Bay Hơi',
+        lblModeGas: '3. Khối Lượng & Nén Khí',
+        lblModeChallenge: 'Đấu Trường 6 Câu',
+        soundOn: '🔊 Bật Âm',
+        soundOff: '🔇 Tắt Âm',
+        orbitHint: '🖱️ Kéo để xoay 360°',
+        zoomHint: '🔍 Cuộn để phóng to',
+        p1Title: 'Buồng Điểm Nóng Chảy & Điểm Sôi',
+        p1SubPickLabel: 'Chọn Một Chất Tinh Khiết Quen Thuộc:',
+        p1TempLabel: '🔥 Nhiệt Độ Buồng Thí Nghiệm',
+        p2Title: 'So Sánh Sôi và Bay Hơi',
+        p2LeftHead: 'Trái • Bay Hơi (Evaporation)',
+        p2LeftSub: 'CHỈ các hạt trên bề mặt thoát chậm. Không có bọt khí bên trong!',
+        p2RightHead: 'Phải • Sôi (Boiling)',
+        p2RightSub: 'Bọt khí sôi mạnh nổi lên từ KHẮP toàn bộ khối chất lỏng!',
+        p2SliderLabel: '☀️ Nhiệt Độ Cốc Bay Hơi (25 °C – 60 °C)',
+        p3Title: 'Bộ Thí Nghiệm Khối Lượng & Nén Khí',
+        p3BallLabel: '⚖️ Cân Điện Tử • Bóng Rổ',
+        p3SyringeLabel: '💉 Ống Tiêm Bịt Kín (Không Khí)',
+        btnPump: '💨 Bơm Khí (+2 g)',
+        btnDeflate: '🔄 Xả Khí (590 g)',
+        chalHeaderTag: 'Thử Thách 2.1 Tính Chất Của Chất',
+        chalLock: '🔒 Khóa Chống Lộ Đáp Án',
+        chalOrbitTip: 'Xoay mô hình 3D để quan sát chứng cứ!',
+        spoilerBanner: '<strong>Chế Độ Chống Lộ Đáp Án:</strong> Sổ tay kiến thức, bảng so sánh và gợi ý trực tiếp đã được ẩn để bạn tự chứng minh tư duy khoa học!',
+        expTitle: '📚 Sổ Tay Tính Chất Của Chất (2.1)',
+        expSub: 'Hệ thống từ vựng chuẩn, so sánh điểm nóng chảy & điểm sôi và mở khóa đủ 4 huy hiệu.',
+        tabAtlas: '🔬 Bản Đồ Khái Niệm',
+        tabCompare: '⚖️ Bảng So Sánh Chất',
+        tabBadges: '🏅 Huy Hiệu Thí Nghiệm',
+        atlasH1: 'Điểm Nóng Chảy (Melting Point)',
+        atlasP1: 'Nhiệt độ cố định mà chất rắn nóng chảy thành chất lỏng. Mỗi chất tinh khiết có một <strong>điểm nóng chảy</strong> đặc trưng (ví dụ Nước tinh khiết = <strong>0 °C</strong>, Bơ = <strong>35 °C</strong>).',
+        atlasH2: 'Điểm Sôi (Boiling Point)',
+        atlasP2: 'Nhiệt độ cố định mà chất lỏng sôi mạnh thành chất khí/hơi trong toàn bộ chất lỏng (ví dụ Nước tinh khiết = <strong>100 °C</strong>, Axeton = <strong>56 °C</strong>).',
+        atlasH3: 'Sôi vs Bay Hơi',
+        atlasP3: '<strong>Bay hơi</strong> xảy ra chậm CHỈ ở bề mặt tại mọi nhiệt độ dưới điểm sôi (không có bọt). <strong>Sôi</strong> xảy ra trong toàn bộ chất lỏng với bọt khí mạnh ở đúng điểm sôi cố định!',
+        atlasH4: 'Tính Chất Của Chất Khí',
+        atlasP4: 'Chất khí là vật chất thực sự: khí có <strong>khối lượng</strong> (bóng rổ bơm căng tăng từ <strong>590 g</strong> lên <strong>602 g</strong>) và <strong>nén được</strong> vì các hạt khí có khoảng trống lớn giữa chúng!',
+        stateSolid: 'Chất Rắn',
+        stateMelting: 'Điểm Nóng Chảy!',
+        stateLiquid: 'Chất Lỏng',
+        stateBoiling: 'Điểm Sôi!',
+        stateGas: 'Chất Khí / Hơi',
+        replayBtn: '🔄 Chơi Lại',
+        returnBtn: '🌡️ Quay Về Phòng 3D',
+        cmpCol1: 'Chất Tinh Khiết',
+        cmpCol2: 'Điểm Nóng Chảy',
+        cmpCol3: 'Điểm Sôi',
+        cmpCol4: 'Thể ở Nhiệt Độ Phòng (20 °C)',
+        cmpCol5: 'Quan Sát Chính',
+        cmpRows: [
+          { name: '💧 Nước Tinh Khiết', cls: 'text-cyan-300', mp: '0 °C', bp: '100 °C', st: 'Chất Lỏng', stCls: 'text-sky-300', obs: 'Đông thành đá ở 0 °C; sôi mạnh thành hơi nước ở 100 °C.' },
+          { name: '🥥 Dầu Dừa', cls: 'text-amber-200', mp: '24 °C', bp: '177 °C', st: 'Chất Rắn', stCls: 'text-emerald-300', obs: 'Rắn trong phòng mát, nóng chảy thành dầu trong vào ngày ấm (> 24 °C).' },
+          { name: '🧈 Bơ Thực Phẩm', cls: 'text-yellow-300', mp: '35 °C', bp: '> 120 °C', st: 'Chất Rắn', stCls: 'text-emerald-300', obs: 'Mềm ra và chảy thành bơ lỏng màu vàng gần nhiệt độ cơ thể.' },
+          { name: '🕯️ Sáp Parafin', cls: 'text-orange-300', mp: '55 °C', bp: '370 °C', st: 'Chất Rắn', stCls: 'text-emerald-300', obs: 'Cần ngọn lửa nóng hơn hoặc cách thủy trên 55 °C để nóng chảy.' },
+          { name: '🧴 Axeton', cls: 'text-emerald-300', mp: '−95 °C', bp: '56 °C', st: 'Chất Lỏng', stCls: 'text-sky-300', obs: 'Điểm sôi thấp — sôi mạnh thành hơi ngay ở 56 °C!' }
+        ],
+        badgeChamberTitle: 'Nhà Khoa Học Chuyển Thể',
+        badgeChamberSub: 'Nóng Chảy & Đun Sôi Chất',
+        badgeSplitTitle: 'Thám Tử Bọt Khí',
+        badgeSplitSub: 'Chỉnh Bay Hơi + Chậm',
+        badgeGasTitle: 'Chứng Minh Khối Lượng Khí',
+        badgeGasSub: 'Bơm Bóng + Nén Ống Tiêm',
+        badgeChallengeTitle: 'Quán Quân Chủ Đề 2.1',
+        badgeChallengeSub: 'Hoàn Thành Cả 6 Câu Hỏi'
+      }
+    };
+
+    // SAFE EVERYDAY SUBSTANCES (STRICTLY ZERO MOCK EXAM SUBSTANCES!)
+    var SUBSTANCES = [
+      {
+        id: 'water',
+        icon: '💧',
+        nameEn: 'Pure Water',
+        nameVn: 'Nước Tinh Khiết',
+        mp: 0,
+        bp: 100,
+        bpLabel: '100 °C',
+        solidColor: 0xbae6fd,
+        liquidColor: 0x0ea5e9,
+        vapourColor: 0xe0f2fe,
+        descEn: 'Pure water has a fixed melting point of 0 °C and a fixed boiling point of 100 °C. Because these temperatures are a fixed property of pure water, scientists can use them to identify pure water!',
+        descVn: 'Nước tinh khiết có điểm nóng chảy cố định là 0 °C và điểm sôi cố định là 100 °C. Đây là tính chất đặc trưng cố định giúp nhà khoa học nhận diện nước tinh khiết!'
+      },
+      {
+        id: 'coconut',
+        icon: '🥥',
+        nameEn: 'Coconut Oil',
+        nameVn: 'Dầu Dừa',
+        mp: 24,
+        bp: 177,
+        bpLabel: '177 °C',
+        solidColor: 0xf8fafc,
+        liquidColor: 0xfef3c7,
+        vapourColor: 0xfef9c3,
+        descEn: 'Coconut oil has a melting point of 24 °C and a boiling point of 177 °C. At 20 °C it is a creamy white solid, yet on a warm 30 °C day it melts completely into a clear liquid!',
+        descVn: 'Dầu dừa có điểm nóng chảy 24 °C và điểm sôi 177 °C. Ở 20 °C dầu dừa là chất rắn trắng đục, nhưng vào ngày ấm 30 °C nó nóng chảy hoàn toàn thành chất lỏng trong suốt!'
+      },
+      {
+        id: 'butter',
+        icon: '🧈',
+        nameEn: 'Butter',
+        nameVn: 'Bơ Thực Phẩm',
+        mp: 35,
+        bp: null,
+        bpLabel: '> 120 °C',
+        solidColor: 0xfde047,
+        liquidColor: 0xf59e0b,
+        vapourColor: 0xfef08a,
+        descEn: 'Butter melts at 35 °C — right around warm hand temperature! Below 35 °C it stays a solid block; above 35 °C it melts into a rich golden liquid pool.',
+        descVn: 'Bơ có điểm nóng chảy 35 °C — gần bằng nhiệt độ bàn tay ấm! Dưới 35 °C bơ ở thể rắn; trên 35 °C bơ nóng chảy thành chất lỏng màu vàng óng.'
+      },
+      {
+        id: 'paraffin',
+        icon: '🕯️',
+        nameEn: 'Paraffin Wax',
+        nameVn: 'Sáp Parafin',
+        mp: 55,
+        bp: 370,
+        bpLabel: '370 °C',
+        solidColor: 0xe2e8f0,
+        liquidColor: 0xfdba74,
+        vapourColor: 0xffedd5,
+        descEn: 'Paraffin wax has a higher melting point of 55 °C and a very high boiling point of 370 °C. It stays completely solid at room temperature and only melts when heated past 55 °C!',
+        descVn: 'Sáp parafin có điểm nóng chảy cao hơn là 55 °C và điểm sôi rất cao 370 °C. Nó giữ nguyên thể rắn ở nhiệt độ phòng và chỉ nóng chảy khi được đun vượt quá 55 °C!'
+      },
+      {
+        id: 'acetone',
+        icon: '🧴',
+        nameEn: 'Acetone',
+        nameVn: 'Axeton',
+        mp: -95,
+        bp: 56,
+        bpLabel: '56 °C',
+        solidColor: 0xa7f3d0,
+        liquidColor: 0x34d399,
+        vapourColor: 0xd1fae5,
+        descEn: 'Acetone has a very low melting point (−95 °C) and a low boiling point of 56 °C! It is already liquid at −20 °C, and boils vigorously into vapour as soon as the chamber reaches 56 °C!',
+        descVn: 'Axeton có điểm nóng chảy rất thấp (−95 °C) và điểm sôi thấp chỉ 56 °C! Nó đã là chất lỏng ở −20 °C và sôi mạnh thành hơi ngay khi buồng đạt 56 °C!'
+      }
+    ];
+
+    var SUB_MAP = {};
+    for (var si = 0; si < SUBSTANCES.length; si++) {
+      SUB_MAP[SUBSTANCES[si].id] = SUBSTANCES[si];
+    }
+
+    // 6-QUESTION TIMED CHALLENGE ARENA (BALANCED A/B/C/D: Q1->B, Q2->D, Q3->A, Q4->C, Q5->B, Q6->C)
+    var CHALLENGE_QUESTIONS = [
+      {
+        scene: 'chamber',
+        subLock: 'coconut',
+        tempLock: 30,
+        camPos: [0.35, 1.35, 6.2],
+        camLook: [0, 0.0, 0],
+        promptEn: 'Inspect the 3D Chamber at 30 °C. Coconut oil has a melting point of 24 °C and a boiling point of 177 °C. What state of matter is coconut oil at 30 °C?',
+        promptVn: 'Quan sát buồng thí nghiệm 3D ở 30 °C. Dầu dừa có điểm nóng chảy 24 °C và điểm sôi 177 °C. Ở 30 °C dầu dừa đang ở thể nào?',
+        options: [
+          { id: 'A', en: 'Solid — because 30 °C is below its melting point.', vn: 'Chất rắn — vì 30 °C thấp hơn điểm nóng chảy của nó.' },
+          { id: 'B', en: 'Liquid — because 30 °C is above its melting point (24 °C) but below its boiling point (177 °C).', vn: 'Chất lỏng — vì 30 °C cao hơn điểm nóng chảy (24 °C) nhưng thấp hơn điểm sôi (177 °C).' },
+          { id: 'C', en: 'Gas / vapour — because every oil boils at 24 °C.', vn: 'Chất khí / hơi — vì mọi loại dầu đều sôi ở 24 °C.' },
+          { id: 'D', en: 'It disappears completely because melting destroys matter.', vn: 'Nó biến mất hoàn toàn vì sự nóng chảy làm tiêu hủy vật chất.' }
+        ],
+        correct: 'B',
+        explainEn: 'Spot on! Since 30 °C sits between coconut oil\'s melting point (24 °C) and boiling point (177 °C), coconut oil is a liquid!',
+        explainVn: 'Chính xác! Vì 30 °C nằm giữa điểm nóng chảy (24 °C) và điểm sôi (177 °C) của dầu dừa nên dầu dừa ở thể lỏng!'
+      },
+      {
+        scene: 'chamber',
+        subLock: 'acetone',
+        tempLock: 65,
+        camPos: [0.35, 1.35, 6.2],
+        camLook: [0, 0.0, 0],
+        promptEn: 'Look at the 3D Chamber heated to 65 °C. Acetone has a melting point of −95 °C and a boiling point of 56 °C. Why are vigorous vapour particles rising from the chamber?',
+        promptVn: 'Quan sát buồng 3D đang đun nóng ở 65 °C. Axeton có điểm nóng chảy −95 °C và điểm sôi 56 °C. Vì sao các hạt hơi đang bốc lên mạnh mẽ?',
+        options: [
+          { id: 'A', en: 'Because acetone is freezing into a solid block at 65 °C.', vn: 'Vì axeton đang đóng băng thành khối rắn ở 65 °C.' },
+          { id: 'B', en: 'Because all liquids can only boil at 100 °C.', vn: 'Vì mọi chất lỏng chỉ có thể sôi ở 100 °C.' },
+          { id: 'C', en: 'Because 65 °C is colder than −95 °C.', vn: 'Vì 65 °C lạnh hơn −95 °C.' },
+          { id: 'D', en: 'Because 65 °C is above acetone\'s fixed boiling point (56 °C), so it has boiled into a gas/vapour.', vn: 'Vì 65 °C cao hơn điểm sôi cố định của axeton (56 °C), nên nó đã sôi thành chất khí/hơi.' }
+        ],
+        correct: 'D',
+        explainEn: 'Brilliant! Every pure substance has its own boiling point — acetone boils at 56 °C, so at 65 °C it turns rapidly into vapour!',
+        explainVn: 'Xuất sắc! Mỗi chất tinh khiết có điểm sôi riêng — axeton sôi ở 56 °C nên ở 65 °C nó chuyển mạnh thành hơi!'
+      },
+      {
+        scene: 'split',
+        evapTempLock: 45,
+        camPos: [0.0, 1.45, 6.6],
+        camLook: [0, -0.05, 0],
+        promptEn: 'Compare the two 3D beakers side-by-side: Beaker A is at 45 °C (no bubbles inside) while Beaker B is at 100 °C (bubbles rising from the bottom to the top). Which statement is scientifically correct?',
+        promptVn: 'So sánh hai cốc 3D cạnh nhau: Cốc A ở 45 °C (không có bọt bên trong) còn Cốc B ở 100 °C (bọt khí nổi từ đáy lên mặt). Phát biểu nào đúng về mặt khoa học?',
+        options: [
+          { id: 'A', en: 'Beaker A shows evaporation (surface particles ONLY below the boiling point), while Beaker B shows boiling (bubbles throughout the whole liquid at 100 °C).', vn: 'Cốc A là sự bay hơi (CHỈ ở bề mặt dưới điểm sôi), còn Cốc B là sự sôi (bọt khí trong toàn bộ chất lỏng ở 100 °C).' },
+          { id: 'B', en: 'Evaporation only happens at 100 °C with loud bubbles from the bottom.', vn: 'Sự bay hơi chỉ xảy ra ở 100 °C kèm bọt khí mạnh từ đáy.' },
+          { id: 'C', en: 'Boiling only happens on the top surface of cold water.', vn: 'Sự sôi chỉ xảy ra trên bề mặt nước lạnh.' },
+          { id: 'D', en: 'Evaporation and boiling are identical and both need a fixed temperature of 100 °C.', vn: 'Bay hơi và sôi hoàn toàn giống nhau và đều cần đúng 100 °C.' }
+        ],
+        correct: 'A',
+        explainEn: 'Superb distinction! Evaporation occurs slowly at the surface ONLY at any temperature below the boiling point, whereas boiling happens throughout the entire liquid at the fixed boiling point!',
+        explainVn: 'Phân biệt quá chuẩn! Bay hơi chỉ xảy ra chậm trên bề mặt ở mọi nhiệt độ dưới điểm sôi, còn sôi xảy ra trong toàn bộ chất lỏng ở đúng điểm sôi!'
+      },
+      {
+        scene: 'gas',
+        pumpsLock: 6,
+        syringeLock: 60,
+        camPos: [-1.4, 1.25, 5.9],
+        camLook: [-1.1, -0.15, 0],
+        promptEn: 'Inspect the 3D digital balance on the left. Before pumping air in, the deflated basketball had a mass of 590 g. After pumping air inside, the balance reads 602 g. What does this prove?',
+        promptVn: 'Quan sát cân điện tử 3D bên trái. Trước khi bơm khí, quả bóng rổ xẹp nặng 590 g. Sau khi bơm không khí vào, cân chỉ 602 g. Điều này chứng minh điều gì?',
+        options: [
+          { id: 'A', en: 'Air has zero mass, so the rubber must have grown heavier by itself.', vn: 'Không khí có khối lượng bằng 0 nên vỏ cao su tự nặng thêm.' },
+          { id: 'B', en: 'Gases always weigh less than 0 g and float upwards.', vn: 'Chất khí luôn nặng dưới 0 g và tự bay lên.' },
+          { id: 'C', en: 'Gases are matter and have mass — the extra 12 g is the mass of the air pumped into the basketball.', vn: 'Chất khí là vật chất và có khối lượng — 12 g tăng thêm chính là khối lượng của không khí bơm vào bóng.' },
+          { id: 'D', en: 'Only solids and liquids have mass; gases have no properties.', vn: 'Chỉ chất rắn và chất lỏng có khối lượng; chất khí không có tính chất.' }
+        ],
+        correct: 'C',
+        explainEn: 'Spot on! 602 g − 590 g = 12 g of air! Even though air is invisible, it is made of gas particles that have real mass!',
+        explainVn: 'Chính xác! 602 g − 590 g = 12 g không khí! Dù không khí vô hình nhưng nó gồm các hạt khí có khối lượng thực sự!'
+      },
+      {
+        scene: 'gas',
+        pumpsLock: 0,
+        syringeLock: 30,
+        camPos: [1.45, 1.35, 5.8],
+        camLook: [1.15, -0.05, 0],
+        promptEn: 'Inspect the 3D sealed syringe on the right. The nozzle is sealed tight, yet the plunger pushes easily from 60 mL down to 30 mL. Why can a gas be compressed like this?',
+        promptVn: 'Quan sát ống tiêm bịt kín 3D bên phải. Đầu ống đã bịt kín nhưng pít-tông vẫn đẩy được từ 60 mL xuống 30 mL. Vì sao chất khí có thể bị nén như vậy?',
+        options: [
+          { id: 'A', en: 'Because gas particles melt into a liquid whenever you touch a plunger.', vn: 'Vì các hạt khí nóng chảy thành chất lỏng mỗi khi chạm vào pít-tông.' },
+          { id: 'B', en: 'Because gas particles have large empty spaces between them, allowing them to be squeezed closer together.', vn: 'Vì các hạt khí có khoảng trống lớn giữa chúng, cho phép ép chúng lại gần nhau hơn.' },
+          { id: 'C', en: 'Because gas particles are glued tightly together with zero gaps.', vn: 'Vì các hạt khí dính chặt vào nhau không có kẽ hở.' },
+          { id: 'D', en: 'Because half of the air leaked through the solid plastic walls.', vn: 'Vì một nửa lượng khí đã xuyên qua thành nhựa đặc.' }
+        ],
+        correct: 'B',
+        explainEn: 'Brilliant particle reasoning! Gases are compressible because their particles are spread far apart with large spaces between them!',
+        explainVn: 'Lập luận mô hình hạt rất chuẩn! Chất khí nén được vì các hạt khí cách xa nhau với nhiều khoảng trống lớn ở giữa!'
+      },
+      {
+        scene: 'chamber',
+        subLock: 'paraffin',
+        tempLock: 40,
+        camPos: [0.35, 1.35, 6.2],
+        camLook: [0, 0.0, 0],
+        promptEn: 'At 40 °C, Pure Water (MP 0 °C) and Butter (MP 35 °C) are already liquid, while Paraffin Wax (MP 55 °C) is still a solid block. What key Cambridge Stage 6 idea does this show?',
+        promptVn: 'Ở 40 °C, Nước tinh khiết (ĐNC 0 °C) và Bơ (ĐNC 35 °C) đã ở thể lỏng, trong khi Sáp Parafin (ĐNC 55 °C) vẫn là khối rắn. Điều này chứng tỏ quy luật nào?',
+        options: [
+          { id: 'A', en: 'All solid substances melt at the exact same temperature of 0 °C.', vn: 'Mọi chất rắn đều nóng chảy ở cùng một nhiệt độ là 0 °C.' },
+          { id: 'B', en: 'Melting point changes randomly every time you heat a pure substance.', vn: 'Điểm nóng chảy thay đổi ngẫu nhiên mỗi lần đun nóng chất tinh khiết.' },
+          { id: 'C', en: 'Melting point and boiling point are fixed properties of a substance — different substances have different melting and boiling points.', vn: 'Điểm nóng chảy và điểm sôi là tính chất cố định của chất — các chất khác nhau có điểm nóng chảy và điểm sôi khác nhau.' },
+          { id: 'D', en: 'Paraffin wax can never melt even if heated above 55 °C.', vn: 'Sáp parafin không bao giờ nóng chảy ngay cả khi đun trên 55 °C.' }
+        ],
+        correct: 'C',
+        explainEn: 'Mastery unlocked! Melting point and boiling point are fixed properties of every pure substance, which is why different substances change state at different temperatures!',
+        explainVn: 'Hoàn hảo! Điểm nóng chảy và điểm sôi là tính chất cố định của từng chất tinh khiết, giúp phân biệt và dự đoán thể của các chất ở từng nhiệt độ!'
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    var state = {
+      lang: 'en', // 'en' | 'vn'
+      mode: 'chamber', // 'chamber' | 'split' | 'gas' | 'challenge'
+      challengeActive: false,
+      chalIndex: 0,
+      chalScore: 0,
+      chalBest: 0,
+      chalAnswered: false,
+      chalLastChosen: null,
+      chalFinished: false,
+      chalSeconds: 0,
+
+      // Mode 1: Melting & Boiling Chamber
+      selectedSub: 'water',
+      chamberTemp: 20,
+      autoHeat: false,
+      sawSolid: false,
+      sawLiquid: true,
+      sawGas: false,
+
+      // Mode 2: Boiling vs Evaporation Split-Beaker
+      evapTemp: 35,
+      splitSlowMo: false,
+      splitZonesOn: true,
+      adjustedEvap: false,
+      toggledSlowMo: false,
+
+      // Mode 3: Gas Mass & Compression Rig
+      ballPumps: 0, // 0..6 -> 590g..602g
+      syringeVol: 60, // 60..30 mL
+      pumpedBall: false,
+      compressedSyringe: false,
+
+      // Badges
+      badges: {
+        chamber: false,
+        split: false,
+        gas: false,
+        challenge: false
+      }
+    };
+
+    function isChallengeLocked() {
+      return state.challengeActive || state.mode === 'challenge';
+    }
+
+    var dom = {
+      labToast: document.getElementById('labToast'),
+      labToastIcon: document.getElementById('labToastIcon'),
+      labToastText: document.getElementById('labToastText'),
+
+      hdrTitle: document.getElementById('hdrTitle'),
+      hdrPill: document.getElementById('hdrPill'),
+      hdrSubtitle: document.getElementById('hdrSubtitle'),
+      lblModeChamber: document.getElementById('lblModeChamber'),
+      lblModeSplit: document.getElementById('lblModeSplit'),
+      lblModeGas: document.getElementById('lblModeGas'),
+      lblModeChallenge: document.getElementById('lblModeChallenge'),
+
+      btnModeChamber: document.getElementById('btnModeChamber'),
+      btnModeSplit: document.getElementById('btnModeSplit'),
+      btnModeGas: document.getElementById('btnModeGas'),
+      btnModeChallenge: document.getElementById('btnModeChallenge'),
+      headerScoreChip: document.getElementById('headerScoreChip'),
+      btnLang: document.getElementById('btnLang'),
+      btnMute: document.getElementById('btnMute'),
+
+      stageContainer: document.getElementById('stageContainer'),
+      canvasHost: document.getElementById('canvasHost'),
+      hudIcon: document.getElementById('hudIcon'),
+      hudSubLabel: document.getElementById('hudSubLabel'),
+      hudMainTitle: document.getElementById('hudMainTitle'),
+      hudTelemetryRow: document.getElementById('hudTelemetryRow'),
+      hudStatA: document.getElementById('hudStatA'),
+      hudStatB: document.getElementById('hudStatB'),
+      hudSideBadge: document.getElementById('hudSideBadge'),
+      hudSideCaption: document.getElementById('hudSideCaption'),
+      hudSideValue: document.getElementById('hudSideValue'),
+      hudOrbitHint: document.getElementById('hudOrbitHint'),
+      hudZoomHint: document.getElementById('hudZoomHint'),
+      hudClickHintWrap: document.getElementById('hudClickHintWrap'),
+      hudClickHintText: document.getElementById('hudClickHintText'),
+      webglFallback: document.getElementById('webglFallback'),
+
+      cam3D: document.getElementById('cam3D'),
+      camFront: document.getElementById('camFront'),
+      camSide: document.getElementById('camSide'),
+      camTop: document.getElementById('camTop'),
+      camReset: document.getElementById('camReset'),
+
+      panelChamber: document.getElementById('panelChamber'),
+      panelSplit: document.getElementById('panelSplit'),
+      panelGas: document.getElementById('panelGas'),
+      panelChallenge: document.getElementById('panelChallenge'),
+
+      // Mode 1 DOM
+      p1Title: document.getElementById('p1Title'),
+      p1SubPickLabel: document.getElementById('p1SubPickLabel'),
+      p1TempLabel: document.getElementById('p1TempLabel'),
+      subLblWater: document.getElementById('subLblWater'),
+      subLblCoconut: document.getElementById('subLblCoconut'),
+      subLblButter: document.getElementById('subLblButter'),
+      subLblParaffin: document.getElementById('subLblParaffin'),
+      subLblAcetone: document.getElementById('subLblAcetone'),
+      valChamberState: document.getElementById('valChamberState'),
+      valChamberTemp: document.getElementById('valChamberTemp'),
+      sliderChamberTemp: document.getElementById('sliderChamberTemp'),
+      btnAutoHeat: document.getElementById('btnAutoHeat'),
+      chamberSecretTitle: document.getElementById('chamberSecretTitle'),
+      chamberSecretChip: document.getElementById('chamberSecretChip'),
+      chamberSecretDesc: document.getElementById('chamberSecretDesc'),
+
+      // Mode 2 DOM
+      p2Title: document.getElementById('p2Title'),
+      p2LeftHead: document.getElementById('p2LeftHead'),
+      p2LeftSub: document.getElementById('p2LeftSub'),
+      p2RightHead: document.getElementById('p2RightHead'),
+      p2RightSub: document.getElementById('p2RightSub'),
+      p2SliderLabel: document.getElementById('p2SliderLabel'),
+      valEvapTemp: document.getElementById('valEvapTemp'),
+      valEvapRate: document.getElementById('valEvapRate'),
+      sliderEvapTemp: document.getElementById('sliderEvapTemp'),
+      btnSplitSlowMo: document.getElementById('btnSplitSlowMo'),
+      btnSplitZones: document.getElementById('btnSplitZones'),
+      splitSecretTitle: document.getElementById('splitSecretTitle'),
+      splitSecretChip: document.getElementById('splitSecretChip'),
+      splitSecretDesc: document.getElementById('splitSecretDesc'),
+
+      // Mode 3 DOM
+      p3Title: document.getElementById('p3Title'),
+      p3BallLabel: document.getElementById('p3BallLabel'),
+      p3SyringeLabel: document.getElementById('p3SyringeLabel'),
+      valBallMass: document.getElementById('valBallMass'),
+      btnPumpBall: document.getElementById('btnPumpBall'),
+      btnDeflateBall: document.getElementById('btnDeflateBall'),
+      valBallDelta: document.getElementById('valBallDelta'),
+      valBallStatus: document.getElementById('valBallStatus'),
+      valSyringeVol: document.getElementById('valSyringeVol'),
+      sliderSyringe: document.getElementById('sliderSyringe'),
+      gasSecretTitle: document.getElementById('gasSecretTitle'),
+      gasSecretChip: document.getElementById('gasSecretChip'),
+      gasSecretDesc: document.getElementById('gasSecretDesc'),
+
+      // Challenge DOM
+      chalHeaderTag: document.getElementById('chalHeaderTag'),
+      chalTitle: document.getElementById('chalTitle'),
+      chalTimerBadge: document.getElementById('chalTimerBadge'),
+      chalScoreBadge: document.getElementById('chalScoreBadge'),
+      chalDots: document.getElementById('chalDots'),
+      chalQuestionBox: document.getElementById('chalQuestionBox'),
+      chalLockPill: document.getElementById('chalLockPill'),
+      chalOrbitTip: document.getElementById('chalOrbitTip'),
+      chalPromptText: document.getElementById('chalPromptText'),
+      chalOptions: document.getElementById('chalOptions'),
+      chalFeedback: document.getElementById('chalFeedback'),
+      btnNextQuestion: document.getElementById('btnNextQuestion'),
+      chalSummaryBox: document.getElementById('chalSummaryBox'),
+      summaryTrophy: document.getElementById('summaryTrophy'),
+      summaryRank: document.getElementById('summaryRank'),
+      summaryText: document.getElementById('summaryText'),
+      btnReplayChallenge: document.getElementById('btnReplayChallenge'),
+      btnBackToLab: document.getElementById('btnBackToLab'),
+
+      // Explorer & Badges
+      lowerExplorerSection: document.getElementById('lowerExplorerSection'),
+      challengeSpoilerBanner: document.getElementById('challengeSpoilerBanner'),
+      spoilerBannerText: document.getElementById('spoilerBannerText'),
+      expTitle: document.getElementById('expTitle'),
+      expSub: document.getElementById('expSub'),
+      tabBtnAtlas: document.getElementById('tabBtnAtlas'),
+      tabBtnCompare: document.getElementById('tabBtnCompare'),
+      tabBtnBadges: document.getElementById('tabBtnBadges'),
+      atlasH1: document.getElementById('atlasH1'),
+      atlasP1: document.getElementById('atlasP1'),
+      atlasH2: document.getElementById('atlasH2'),
+      atlasP2: document.getElementById('atlasP2'),
+      atlasH3: document.getElementById('atlasH3'),
+      atlasP3: document.getElementById('atlasP3'),
+      atlasH4: document.getElementById('atlasH4'),
+      atlasP4: document.getElementById('atlasP4'),
+      tabAtlas: document.getElementById('tabAtlas'),
+      tabCompare: document.getElementById('tabCompare'),
+      tabBadges: document.getElementById('tabBadges'),
+      cmpCol1: document.getElementById('cmpCol1'),
+      cmpCol2: document.getElementById('cmpCol2'),
+      cmpCol3: document.getElementById('cmpCol3'),
+      cmpCol4: document.getElementById('cmpCol4'),
+      cmpCol5: document.getElementById('cmpCol5'),
+      cmpTableBody: document.getElementById('cmpTableBody'),
+      badgeChamber: document.getElementById('badgeChamber'),
+      badgeChamberTitle: document.getElementById('badgeChamberTitle'),
+      badgeChamberStatus: document.getElementById('badgeChamberStatus'),
+      badgeSplit: document.getElementById('badgeSplit'),
+      badgeSplitTitle: document.getElementById('badgeSplitTitle'),
+      badgeSplitStatus: document.getElementById('badgeSplitStatus'),
+      badgeGas: document.getElementById('badgeGas'),
+      badgeGasTitle: document.getElementById('badgeGasTitle'),
+      badgeGasStatus: document.getElementById('badgeGasStatus'),
+      badgeChallenge: document.getElementById('badgeChallenge'),
+      badgeChallengeTitle: document.getElementById('badgeChallengeTitle'),
+      badgeChallengeStatus: document.getElementById('badgeChallengeStatus')
+    };
+
+    // =========================================================================
+    // 4. CHALLENGE TIMER (ONLY TICKS WHILE CHALLENGE TAB IS ACTIVE & UNFINISHED!)
+    // =========================================================================
+    function formatTimer(sec) {
+      var m = Math.floor(sec / 60);
+      var s = sec % 60;
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    setInterval(function () {
+      if (state.mode === 'challenge' && state.challengeActive && !state.chalFinished) {
+        state.chalSeconds++;
+        dom.chalTimerBadge.textContent = '⏱️ ' + formatTimer(state.chalSeconds);
+      }
+    }, 1000);
+
+    // =========================================================================
+    // 5. THREE.JS r128 3D ENGINE — 3 INTERACTIVE 2.1 SCENES
+    // =========================================================================
+    var scene, camera, renderer, controls, clock, raycaster, pointerVec;
+    var webglReady = false;
+    var animFrameId = null;
+    var stageResizeObserver = null;
+    var bgParticles = null;
+
+    var camTargetPos = null;
+    var camTargetLook = null;
+    var camLerpActive = false;
+
+    var fallbackOrbit = {
+      active: false,
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.06,
+      phi: 1.32,
+      radius: 6.3,
+      target: null
+    };
+
+    // Scene Roots
+    var rootChamber = null;
+    var rootSplit = null;
+    var rootGas = null;
+
+    // Mode 1: Chamber Objects
+    var chamberHeaterMat = null;
+    var chamberSolidGroup = null;
+    var chamberSolidMat = null;
+    var chamberLiquidMesh = null;
+    var chamberLiquidMat = null;
+    var chamberVapourParticles = [];
+    var chamberBoilBubbles = [];
+    var thermoMercuryMesh = null;
+    var thermoMpRing = null;
+    var thermoBpRing = null;
+    var plqChamberMain = null;
+    var plqChamberThermo = null;
+
+    // Mode 2: Split-Beaker Objects
+    var splitEvapHeaterMat = null;
+    var splitBoilHeaterMat = null;
+    var splitEvapParticles = [];
+    var splitBoilBubbles = [];
+    var splitBoilVapour = [];
+    var splitSurfaceRing = null;
+    var splitWholeRing = null;
+    var plqSplitLeft = null;
+    var plqSplitRight = null;
+
+    // Mode 3: Gas Mass & Compression Rig Objects
+    var gasBasketballGroup = null;
+    var gasAirPuffs = [];
+    var gasPuffTimer = 0;
+    var gasSyringePlungerGroup = null;
+    var gasSyringeParticles = [];
+    var plqGasBalance = null;
+    var plqGasSyringe = null;
+
+    // -------------------------------------------------------------------------
+    // maxWidth-CLAMPED CANVAS PLAQUE HELPER (EXPLICIT maxWidth ON EVERY fillText!)
+    // -------------------------------------------------------------------------
+    function createPlaqueSprite(initialText, borderHex, bgHex, scaleX, scaleY) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      var ctx = canvas.getContext('2d');
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleX || 2.15, scaleY || 0.52, 1);
+      sprite.renderOrder = 20;
+
+      var entry = {
+        sprite: sprite,
+        canvas: canvas,
+        ctx: ctx,
+        texture: tex,
+        borderHex: borderHex || '#38bdf8',
+        bgHex: bgHex || 'rgba(7, 16, 32, 0.92)',
+        lastText: '',
+        lastBorder: ''
+      };
+      updatePlaqueText(entry, initialText);
+      return entry;
+    }
+
+    function updatePlaqueText(entry, text, borderOverride) {
+      if (!entry || !entry.ctx) return;
+      var bCol = borderOverride || entry.borderHex;
+      if (entry.lastText === text && entry.lastBorder === bCol) return;
+      entry.lastText = text;
+      entry.lastBorder = bCol;
+
+      var ctx = entry.ctx;
+      var w = entry.canvas.width;
+      var h = entry.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      var r = 28;
+      var pad = 10;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = entry.bgHex;
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = bCol;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 34px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 2, w - 56);
+      entry.texture.needsUpdate = true;
+    }
+
+    function buildLabBackdrop() {
+      var benchMat = new THREE.MeshStandardMaterial({
+        color: 0x10203a,
+        roughness: 0.62,
+        metalness: 0.24
+      });
+      var benchTop = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.24, 5.4), benchMat);
+      benchTop.position.set(0, -1.72, 0);
+      scene.add(benchTop);
+
+      var rimStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(10.84, 0.05, 5.44),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 })
+      );
+      rimStrip.position.set(0, -1.59, 0);
+      scene.add(rimStrip);
+
+      var gridRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.25, 3.37, 64),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.14 })
+      );
+      gridRing.rotation.x = -Math.PI / 2;
+      gridRing.position.y = -1.585;
+      scene.add(gridRing);
+
+      var pCount = 68;
+      var pos = new Float32Array(pCount * 3);
+      for (var i = 0; i < pCount; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 15;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * 8 + 1;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 9 - 2;
+      }
+      var pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      var pMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.055, transparent: true, opacity: 0.25 });
+      bgParticles = new THREE.Points(pGeo, pMat);
+      scene.add(bgParticles);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 1 SCENE: 3D MELTING & BOILING POINT CHAMBER (6Cp.01)
+    // -------------------------------------------------------------------------
+    function buildChamberScene() {
+      rootChamber = new THREE.Group();
+      scene.add(rootChamber);
+
+      // Hotplate Base
+      var baseMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.78, 1.95, 0.34, 40),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 })
+      );
+      baseMesh.position.set(-0.35, -1.42, 0);
+      rootChamber.add(baseMesh);
+
+      chamberHeaterMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.45,
+        roughness: 0.28
+      });
+      var heaterCoil = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.075, 14, 48), chamberHeaterMat);
+      heaterCoil.rotation.x = Math.PI / 2;
+      heaterCoil.position.set(-0.35, -1.23, 0);
+      rootChamber.add(heaterCoil);
+
+      // Transparent Glass Chamber
+      var glassMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.14,
+        roughness: 0.1,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide
+      });
+      var chamberWall = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.38, 2.35, 40, 1, true), glassMat);
+      chamberWall.position.set(-0.35, -0.05, 0);
+      rootChamber.add(chamberWall);
+
+      var chamberRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.42, 0.035, 12, 42),
+        new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2, metalness: 0.2 })
+      );
+      chamberRim.rotation.x = Math.PI / 2;
+      chamberRim.position.set(-0.35, 1.12, 0);
+      rootChamber.add(chamberRim);
+
+      // Solid Crystal Block Group (stacked faceted cubes)
+      chamberSolidGroup = new THREE.Group();
+      chamberSolidGroup.position.set(-0.35, -0.78, 0);
+      rootChamber.add(chamberSolidGroup);
+
+      chamberSolidMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        roughness: 0.22,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.92
+      });
+      var mainBlock = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.86, 1.22), chamberSolidMat);
+      mainBlock.position.y = 0.05;
+      chamberSolidGroup.add(mainBlock);
+
+      var topCrystal = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.44, 0.76), chamberSolidMat);
+      topCrystal.position.set(0.12, 0.62, -0.08);
+      topCrystal.rotation.y = 0.35;
+      chamberSolidGroup.add(topCrystal);
+
+      // Shimmering Liquid Pool
+      chamberLiquidMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.22,
+        roughness: 0.14,
+        metalness: 0.06,
+        transparent: true,
+        opacity: 0.76
+      });
+      chamberLiquidMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.32, 1.02, 36), chamberLiquidMat);
+      chamberLiquidMesh.position.set(-0.35, -0.72, 0);
+      rootChamber.add(chamberLiquidMesh);
+
+      // Boiling Bubbles inside Chamber Liquid
+      for (var bb = 0; bb < 22; bb++) {
+        var bMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 });
+        var bMesh = new THREE.Mesh(new THREE.SphereGeometry(0.055 + (bb % 3) * 0.022, 10, 10), bMat);
+        var ang = (bb / 22) * Math.PI * 2 * 2.3;
+        var rad = 0.18 + (bb % 5) * 0.21;
+        rootChamber.add(bMesh);
+        chamberBoilBubbles.push({
+          mesh: bMesh,
+          x: -0.35 + Math.cos(ang) * rad,
+          z: Math.sin(ang) * rad,
+          phase: bb * 0.29,
+          speed: 0.9 + (bb % 4) * 0.25
+        });
+      }
+
+      // Rising Vapour Particles
+      for (var vp = 0; vp < 26; vp++) {
+        var vMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45 });
+        var vMesh = new THREE.Mesh(new THREE.SphereGeometry(0.08 + (vp % 3) * 0.03, 10, 10), vMat);
+        var vAng = (vp / 26) * Math.PI * 2 * 3;
+        var vRad = 0.15 + (vp % 5) * 0.22;
+        rootChamber.add(vMesh);
+        chamberVapourParticles.push({
+          mesh: vMesh,
+          mat: vMat,
+          x: -0.35 + Math.cos(vAng) * vRad,
+          z: Math.sin(vAng) * vRad,
+          phase: vp * 0.23,
+          speed: 0.55 + (vp % 4) * 0.16
+        });
+      }
+
+      // Live 3D Thermometer beside Chamber (x = 1.95)
+      var thermoStand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.52, 0.18, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 })
+      );
+      thermoStand.position.set(1.95, -1.5, 0);
+      rootChamber.add(thermoStand);
+
+      var thermoBulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 20, 18),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.35, roughness: 0.2 })
+      );
+      thermoBulb.position.set(1.95, -1.16, 0);
+      rootChamber.add(thermoBulb);
+
+      var thermoTube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 2.75, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.28, roughness: 0.1 })
+      );
+      thermoTube.position.set(1.95, 0.24, 0);
+      rootChamber.add(thermoTube);
+
+      thermoMercuryMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 1.0, 18),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.45, roughness: 0.2 })
+      );
+      thermoMercuryMesh.position.set(1.95, -0.5, 0);
+      rootChamber.add(thermoMercuryMesh);
+
+      // Melting Point & Boiling Point Marker Rings on Thermometer
+      thermoMpRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.032, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      thermoMpRing.rotation.x = Math.PI / 2;
+      thermoMpRing.position.set(1.95, -0.7, 0);
+      rootChamber.add(thermoMpRing);
+
+      thermoBpRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.032, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      thermoBpRing.rotation.x = Math.PI / 2;
+      thermoBpRing.position.set(1.95, 0.9, 0);
+      rootChamber.add(thermoBpRing);
+
+      plqChamberMain = createPlaqueSprite('Pure Water • Liquid', '#38bdf8', 'rgba(7, 16, 32, 0.92)', 2.45, 0.48);
+      plqChamberMain.sprite.position.set(-0.35, 1.72, 0);
+      rootChamber.add(plqChamberMain.sprite);
+
+      plqChamberThermo = createPlaqueSprite('20 °C', '#f87171', 'rgba(7, 16, 32, 0.92)', 1.35, 0.42);
+      plqChamberThermo.sprite.position.set(1.95, 1.88, 0);
+      rootChamber.add(plqChamberThermo.sprite);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 2 SCENE: BOILING VS EVAPORATION SPLIT-BEAKER (6Cc.03)
+    // -------------------------------------------------------------------------
+    function buildSplitScene() {
+      rootSplit = new THREE.Group();
+      scene.add(rootSplit);
+
+      var beakerGlassMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.14,
+        roughness: 0.1,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide
+      });
+
+      // Helper to build one beaker stand
+      function makeBeakerAt(xPos, heaterHex, waterHex) {
+        var stand = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.42, 1.54, 0.28, 36),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 })
+        );
+        stand.position.set(xPos, -1.45, 0);
+        rootSplit.add(stand);
+
+        var hMat = new THREE.MeshStandardMaterial({
+          color: heaterHex,
+          emissive: heaterHex,
+          emissiveIntensity: 0.45,
+          roughness: 0.25
+        });
+        var hRing = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.06, 12, 36), hMat);
+        hRing.rotation.x = Math.PI / 2;
+        hRing.position.set(xPos, -1.29, 0);
+        rootSplit.add(hRing);
+
+        var wall = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.18, 2.0, 36, 1, true), beakerGlassMat);
+        wall.position.set(xPos, -0.25, 0);
+        rootSplit.add(wall);
+
+        var rim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.22, 0.03, 10, 36),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(xPos, 0.75, 0);
+        rootSplit.add(rim);
+
+        var water = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.14, 1.12, 1.24, 32),
+          new THREE.MeshStandardMaterial({
+            color: waterHex,
+            emissive: 0x0c4a6e,
+            emissiveIntensity: 0.18,
+            roughness: 0.14,
+            transparent: true,
+            opacity: 0.58
+          })
+        );
+        water.position.set(xPos, -0.62, 0);
+        rootSplit.add(water);
+        return hMat;
+      }
+
+      splitEvapHeaterMat = makeBeakerAt(-1.85, 0x38bdf8, 0x38bdf8);
+      splitBoilHeaterMat = makeBeakerAt(1.85, 0xf97316, 0x0ea5e9);
+
+      // Highlight Rings (Surface-Only on Left vs Whole-Liquid on Right)
+      splitSurfaceRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.16, 0.045, 10, 36),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+      );
+      splitSurfaceRing.rotation.x = Math.PI / 2;
+      splitSurfaceRing.position.set(-1.85, 0.01, 0);
+      rootSplit.add(splitSurfaceRing);
+
+      splitWholeRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.24, 1.22, 1.24, 32, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+      );
+      splitWholeRing.position.set(1.85, -0.62, 0);
+      rootSplit.add(splitWholeRing);
+
+      // Left Beaker: Slow Surface-Only Evaporation Particles (NO bubbles inside!)
+      for (var ep = 0; ep < 14; ep++) {
+        var eMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55 });
+        var eMesh = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), eMat);
+        var ang = (ep / 14) * Math.PI * 2 * 2;
+        var rad = 0.22 + (ep % 4) * 0.2;
+        rootSplit.add(eMesh);
+        splitEvapParticles.push({
+          mesh: eMesh,
+          mat: eMat,
+          x: -1.85 + Math.cos(ang) * rad,
+          z: Math.sin(ang) * rad,
+          phase: ep * 0.37
+        });
+      }
+
+      // Right Beaker: Vigorous Bubbles Rising From THROUGHOUT the Entire Liquid!
+      for (var sb = 0; sb < 28; sb++) {
+        var sbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+        var sbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.05 + (sb % 3) * 0.022, 10, 10), sbMat);
+        var bAng = (sb / 28) * Math.PI * 2 * 3.1;
+        var bRad = 0.14 + (sb % 5) * 0.18;
+        rootSplit.add(sbMesh);
+        splitBoilBubbles.push({
+          mesh: sbMesh,
+          x: 1.85 + Math.cos(bAng) * bRad,
+          z: Math.sin(bAng) * bRad,
+          phase: sb * 0.21,
+          speed: 1.0 + (sb % 4) * 0.25
+        });
+      }
+
+      // Right Beaker: Dense Rising Vapour Cloud above Boiling Water
+      for (var bv = 0; bv < 20; bv++) {
+        var bvMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5 });
+        var bvMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095 + (bv % 3) * 0.03, 10, 10), bvMat);
+        var vAng = (bv / 20) * Math.PI * 2 * 2.5;
+        var vRad = 0.18 + (bv % 4) * 0.22;
+        rootSplit.add(bvMesh);
+        splitBoilVapour.push({
+          mesh: bvMesh,
+          mat: bvMat,
+          x: 1.85 + Math.cos(vAng) * vRad,
+          z: Math.sin(vAng) * vRad,
+          phase: bv * 0.31
+        });
+      }
+
+      plqSplitLeft = createPlaqueSprite('Evaporation • 35 °C (Surface Only)', '#38bdf8', 'rgba(7, 16, 32, 0.92)', 2.45, 0.46);
+      plqSplitLeft.sprite.position.set(-1.85, 1.55, 0);
+      rootSplit.add(plqSplitLeft.sprite);
+
+      plqSplitRight = createPlaqueSprite('Boiling • 100 °C (Whole Liquid)', '#fb923c', 'rgba(7, 16, 32, 0.92)', 2.45, 0.46);
+      plqSplitRight.sprite.position.set(1.85, 1.55, 0);
+      rootSplit.add(plqSplitRight.sprite);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODE 3 SCENE: GAS MASS BALANCE + SEALED SYRINGE COMPRESSION RIG (6Cp.02)
+    // -------------------------------------------------------------------------
+    function buildGasScene() {
+      rootGas = new THREE.Group();
+      scene.add(rootGas);
+
+      // LEFT APPARATUS: Digital Balance + Pumpable Basketball (x = -1.65)
+      var scaleBody = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.36, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+      );
+      scaleBody.position.set(-1.65, -1.4, 0);
+      rootGas.add(scaleBody);
+
+      var scaleScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.16, 0.05),
+        new THREE.MeshBasicMaterial({ color: 0x10b981 })
+      );
+      scaleScreen.position.set(-1.65, -1.38, 0.95);
+      rootGas.add(scaleScreen);
+
+      var scalePan = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.88, 0.1, 32),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.8 })
+      );
+      scalePan.position.set(-1.65, -1.16, 0);
+      rootGas.add(scalePan);
+
+      // 3D Basketball with black seam rings
+      gasBasketballGroup = new THREE.Group();
+      gasBasketballGroup.position.set(-1.65, -0.22, 0);
+      rootGas.add(gasBasketballGroup);
+
+      var ballMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.88, 32, 24),
+        new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.62, metalness: 0.08 })
+      );
+      gasBasketballGroup.add(ballMesh);
+
+      var seamMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      var seam1 = new THREE.Mesh(new THREE.TorusGeometry(0.885, 0.022, 8, 40), seamMat);
+      gasBasketballGroup.add(seam1);
+      var seam2 = new THREE.Mesh(new THREE.TorusGeometry(0.885, 0.022, 8, 40), seamMat);
+      seam2.rotation.y = Math.PI / 2;
+      gasBasketballGroup.add(seam2);
+      var seam3 = new THREE.Mesh(new THREE.TorusGeometry(0.885, 0.022, 8, 40), seamMat);
+      seam3.rotation.x = Math.PI / 2;
+      gasBasketballGroup.add(seam3);
+
+      // Air puff particles when pumping
+      for (var ap = 0; ap < 10; ap++) {
+        var apMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0 });
+        var apMesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), apMat);
+        rootGas.add(apMesh);
+        gasAirPuffs.push({ mesh: apMesh, mat: apMat, idx: ap });
+      }
+
+      // RIGHT APPARATUS: Sealed 3D Syringe Plunger (x = 1.65)
+      var syrStand = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.26, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 })
+      );
+      syrStand.position.set(1.65, -1.45, 0);
+      rootGas.add(syrStand);
+
+      // Red rubber nozzle cap sealing the bottom
+      var capMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.26, 0.24, 20),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 })
+      );
+      capMesh.position.set(1.65, -1.24, 0);
+      rootGas.add(capMesh);
+
+      // Transparent Syringe Barrel (bottom at y = -1.12, top at y = 1.28 -> height 2.40)
+      var barrelWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58, 0.58, 2.4, 32, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          emissive: 0x0c4a6e,
+          emissiveIntensity: 0.14,
+          roughness: 0.12,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide
+        })
+      );
+      barrelWall.position.set(1.65, 0.08, 0);
+      rootGas.add(barrelWall);
+
+      // Graduation Rings (30 mL at y = -0.02, 60 mL at y = 1.08)
+      var tickYs = [-0.57, -0.02, 0.53, 1.08];
+      for (var ty = 0; ty < tickYs.length; ty++) {
+        var tRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.59, 0.015, 8, 32),
+          new THREE.MeshBasicMaterial({ color: ty === 1 || ty === 3 ? 0x34d399 : 0x7dd3fc })
+        );
+        tRing.rotation.x = Math.PI / 2;
+        tRing.position.set(1.65, tickYs[ty], 0);
+        rootGas.add(tRing);
+      }
+
+      // Movable Plunger Assembly
+      gasSyringePlungerGroup = new THREE.Group();
+      gasSyringePlungerGroup.position.set(1.65, 1.08, 0);
+      rootGas.add(gasSyringePlungerGroup);
+
+      var rubberStopper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.54, 0.22, 28),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 })
+      );
+      gasSyringePlungerGroup.add(rubberStopper);
+
+      var plungerRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 1.35, 16),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.5 })
+      );
+      plungerRod.position.y = 0.72;
+      gasSyringePlungerGroup.add(plungerRod);
+
+      var thumbPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.25 })
+      );
+      thumbPad.position.y = 1.4;
+      gasSyringePlungerGroup.add(thumbPad);
+
+      // 28 Animated Gas Particles inside Sealed Syringe
+      for (var gp = 0; gp < 28; gp++) {
+        var gpMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        rootGas.add(gpMesh);
+        gasSyringeParticles.push({
+          mesh: gpMesh,
+          x: (Math.random() - 0.5) * 0.75,
+          yNorm: Math.random(),
+          z: (Math.random() - 0.5) * 0.75,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: (Math.random() - 0.5) * 1.4,
+          vz: (Math.random() - 0.5) * 1.4
+        });
+      }
+
+      plqGasBalance = createPlaqueSprite('Digital Balance: 590 g', '#fbbf24', 'rgba(7, 16, 32, 0.92)', 2.35, 0.46);
+      plqGasBalance.sprite.position.set(-1.65, 1.35, 0);
+      rootGas.add(plqGasBalance.sprite);
+
+      plqGasSyringe = createPlaqueSprite('Sealed Syringe: 60 mL', '#34d399', 'rgba(7, 16, 32, 0.92)', 2.35, 0.46);
+      plqGasSyringe.sprite.position.set(1.65, 2.05, 0);
+      rootGas.add(plqGasSyringe.sprite);
+    }
+
+    // -------------------------------------------------------------------------
+    // CAMERA, FALLBACK ORBIT SYNC & RESIZE
+    // -------------------------------------------------------------------------
+    function syncFallbackOrbitFromCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var offset = new THREE.Vector3().subVectors(camera.position, fallbackOrbit.target);
+      fallbackOrbit.radius = Math.max(3.5, Math.min(13.0, offset.length()));
+      fallbackOrbit.phi = Math.max(0.28, Math.min(Math.PI - 0.28, Math.acos(Math.max(-1, Math.min(1, offset.y / fallbackOrbit.radius)))));
+      fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var sinPhi = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + r * sinPhi * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + r * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + r * sinPhi * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function setCameraSmooth(posArr, lookArr) {
+      if (!webglReady) return;
+      camTargetPos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
+      camTargetLook = new THREE.Vector3(lookArr[0], lookArr[1], lookArr[2]);
+      camLerpActive = true;
+    }
+
+    function setCameraPreset(preset) {
+      playClick();
+      if (!webglReady) return;
+      if (preset === '3d') {
+        setCameraSmooth([0.4, 1.5, 6.4], [0, -0.05, 0]);
+      } else if (preset === 'front') {
+        setCameraSmooth([0, 0.35, 6.6], [0, -0.1, 0]);
+      } else if (preset === 'side') {
+        setCameraSmooth([6.2, 0.9, 0.2], [0, -0.1, 0]);
+      } else if (preset === 'top') {
+        setCameraSmooth([0, 6.5, 1.2], [0, -0.2, 0]);
+      } else {
+        setCameraSmooth([0.35, 1.35, 6.3], [0, -0.05, 0]);
+      }
+      syncFallbackOrbitFromCamera();
+    }
+
+    function handleResize() {
+      if (!webglReady || !renderer || !camera) return;
+      var w = dom.stageContainer.clientWidth || 640;
+      var h = dom.stageContainer.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    function attachPointerHandlers() {
+      var el = renderer.domElement;
+      el.addEventListener('pointerdown', function (e) {
+        if (fallbackOrbit.active) {
+          if (camLerpActive) {
+            camLerpActive = false;
+            syncFallbackOrbitFromCamera();
+          }
+          fallbackOrbit.dragging = true;
+          fallbackOrbit.pointerId = e.pointerId;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      el.addEventListener('pointermove', function (e) {
+        if (fallbackOrbit.active && fallbackOrbit.dragging) {
+          var dx = e.clientX - fallbackOrbit.lastX;
+          var dy = e.clientY - fallbackOrbit.lastY;
+          fallbackOrbit.lastX = e.clientX;
+          fallbackOrbit.lastY = e.clientY;
+          fallbackOrbit.theta -= dx * 0.008;
+          fallbackOrbit.phi = Math.max(0.28, Math.min(Math.PI - 0.28, fallbackOrbit.phi - dy * 0.008));
+          updateFallbackCamera();
+        }
+      });
+
+      el.addEventListener('pointerup', function () {
+        if (fallbackOrbit.active && fallbackOrbit.dragging) {
+          fallbackOrbit.dragging = false;
+          try { if (fallbackOrbit.pointerId !== null) el.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+          fallbackOrbit.pointerId = null;
+        }
+      });
+
+      el.addEventListener('pointercancel', function () {
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      });
+
+      if (fallbackOrbit.active) {
+        el.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          if (camLerpActive) {
+            camLerpActive = false;
+            syncFallbackOrbitFromCamera();
+          }
+          fallbackOrbit.radius = Math.max(3.5, Math.min(13.0, fallbackOrbit.radius + e.deltaY * 0.005));
+          updateFallbackCamera();
+        }, { passive: false });
+      }
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') throw new Error('Three.js unavailable');
+        var w = dom.stageContainer.clientWidth || 640;
+        var h = dom.stageContainer.clientHeight || 480;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+        camera.position.set(0.35, 1.35, 6.3);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        dom.canvasHost.innerHTML = '';
+        dom.canvasHost.appendChild(renderer.domElement);
+
+        scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.98));
+
+        var keyLight = new THREE.DirectionalLight(0xffffff, 1.12);
+        keyLight.position.set(5, 8, 6);
+        scene.add(keyLight);
+
+        var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.56);
+        rimLight.position.set(-5, 3, -4);
+        scene.add(rimLight);
+
+        var warmAccent = new THREE.PointLight(0xf59e0b, 0.42, 16);
+        warmAccent.position.set(2.4, 2.2, 4.0);
+        scene.add(warmAccent);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.enablePan = false;
+          controls.minDistance = 3.5;
+          controls.maxDistance = 13.0;
+          controls.target.set(0, -0.05, 0);
+          controls.addEventListener('start', function () { camLerpActive = false; });
+        } else {
+          fallbackOrbit.active = true;
+          fallbackOrbit.target = new THREE.Vector3(0, -0.05, 0);
+          syncFallbackOrbitFromCamera();
+          updateFallbackCamera();
+        }
+
+        clock = new THREE.Clock();
+        raycaster = new THREE.Raycaster();
+        pointerVec = new THREE.Vector2();
+
+        buildLabBackdrop();
+        buildChamberScene();
+        buildSplitScene();
+        buildGasScene();
+        attachPointerHandlers();
+
+        webglReady = true;
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          stageResizeObserver = new ResizeObserver(handleResize);
+          stageResizeObserver.observe(dom.stageContainer);
+        }
+
+        applySceneVisibility();
+        animate();
+      } catch (err) {
+        webglReady = false;
+        dom.webglFallback.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. SCENE VISIBILITY, ANTI-SPOILER PLAQUES & REAL-TIME ANIMATION LOOP
+    // =========================================================================
+    function getActiveSceneName() {
+      if (isChallengeLocked()) {
+        var q = CHALLENGE_QUESTIONS[state.chalIndex];
+        return q ? q.scene : 'chamber';
+      }
+      return state.mode;
+    }
+
+    function applySceneVisibility() {
+      if (!webglReady) return;
+      var sc = getActiveSceneName();
+      rootChamber.visible = (sc === 'chamber');
+      rootSplit.visible = (sc === 'split');
+      rootGas.visible = (sc === 'gas');
+      updateAllPlaques();
+    }
+
+    function getSubstancePhase(sub, temp) {
+      if (temp < sub.mp) return 'solid';
+      if (temp === sub.mp) return 'melting';
+      if (sub.bp !== null && temp > sub.bp) return 'gas';
+      if (sub.bp !== null && temp === sub.bp) return 'boiling';
+      return 'liquid';
+    }
+
+    function updateAllPlaques() {
+      if (!webglReady) return;
+      var locked = isChallengeLocked();
+      var q = locked ? CHALLENGE_QUESTIONS[state.chalIndex] : null;
+      var L = LANG_UI[state.lang];
+
+      // Mode 1 Plaques (STRICTLY NEUTRAL / MASKED DURING CHALLENGE!)
+      var cSub = (locked && q && q.subLock) ? SUB_MAP[q.subLock] : SUB_MAP[state.selectedSub];
+      var cTemp = (locked && q && q.tempLock !== undefined) ? q.tempLock : state.chamberTemp;
+      if (locked) {
+        updatePlaqueText(plqChamberMain, 'Mystery Sample • ' + cTemp + ' °C', '#f59e0b');
+        updatePlaqueText(plqChamberThermo, cTemp + ' °C', '#f59e0b');
+      } else {
+        var ph = getSubstancePhase(cSub, cTemp);
+        var phLabel = ph === 'solid' ? L.stateSolid : (ph === 'melting' ? L.stateMelting : (ph === 'boiling' ? L.stateBoiling : (ph === 'gas' ? L.stateGas : L.stateLiquid)));
+        var sName = state.lang === 'vn' ? cSub.nameVn : cSub.nameEn;
+        updatePlaqueText(plqChamberMain, sName + ' • ' + phLabel, ph === 'gas' || ph === 'boiling' ? '#fb923c' : '#38bdf8');
+        updatePlaqueText(plqChamberThermo, cTemp + ' °C', cTemp >= 55 ? '#fb923c' : '#38bdf8');
+      }
+
+      // Mode 2 Plaques (MASKED DURING CHALLENGE!)
+      var eTemp = (locked && q && q.evapTempLock !== undefined) ? q.evapTempLock : state.evapTemp;
+      if (locked) {
+        updatePlaqueText(plqSplitLeft, 'Beaker A • ' + eTemp + ' °C', '#f59e0b');
+        updatePlaqueText(plqSplitRight, 'Beaker B • 100 °C', '#f59e0b');
+      } else {
+        var lTxt = state.lang === 'vn' ? ('Bay Hơi • ' + eTemp + ' °C (Bề Mặt)') : ('Evaporation • ' + eTemp + ' °C (Surface Only)');
+        var rTxt = state.lang === 'vn' ? 'Sôi • 100 °C (Toàn Bộ Lỏng)' : 'Boiling • 100 °C (Whole Liquid)';
+        updatePlaqueText(plqSplitLeft, lTxt, '#38bdf8');
+        updatePlaqueText(plqSplitRight, rTxt, '#fb923c');
+      }
+
+      // Mode 3 Plaques (MASKED DURING CHALLENGE!)
+      var pCount = (locked && q && q.pumpsLock !== undefined) ? q.pumpsLock : state.ballPumps;
+      var sVol = (locked && q && q.syringeLock !== undefined) ? q.syringeLock : state.syringeVol;
+      var massG = 590 + pCount * 2;
+      if (locked) {
+        updatePlaqueText(plqGasBalance, 'Balance: ' + massG + ' g', '#f59e0b');
+        updatePlaqueText(plqGasSyringe, 'Sealed Syringe: ' + sVol + ' mL', '#f59e0b');
+      } else {
+        var bTxt = state.lang === 'vn' ? ('Cân Điện Tử: ' + massG + ' g') : ('Digital Balance: ' + massG + ' g');
+        var sTxt = state.lang === 'vn' ? ('Ống Tiêm Kín: ' + sVol + ' mL') : ('Sealed Syringe: ' + sVol + ' mL');
+        updatePlaqueText(plqGasBalance, bTxt, pCount > 0 ? '#34d399' : '#fbbf24');
+        updatePlaqueText(plqGasSyringe, sTxt, sVol <= 40 ? '#fb923c' : '#34d399');
+      }
+    }
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      if (!webglReady || !clock) return;
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var elapsed = clock.getElapsedTime();
+
+      if (bgParticles) bgParticles.rotation.y = elapsed * 0.025;
+
+      // Smooth Camera Lerp + syncFallbackOrbitFromCamera() on completion!
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.08);
+        if (controls) {
+          controls.target.lerp(camTargetLook, 0.08);
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.08);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.04) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+      }
+      if (controls) controls.update();
+
+      var sc = getActiveSceneName();
+      var locked = isChallengeLocked();
+      var q = locked ? CHALLENGE_QUESTIONS[state.chalIndex] : null;
+
+      // -----------------------------------------------------------------------
+      // MODE 1 ANIMATION: MELTING & BOILING POINT CHAMBER
+      // -----------------------------------------------------------------------
+      if (sc === 'chamber') {
+        if (!locked && state.autoHeat) {
+          state.chamberTemp += dt * 14;
+          if (state.chamberTemp >= 120) {
+            state.chamberTemp = 120;
+            state.autoHeat = false;
+          }
+          dom.sliderChamberTemp.value = Math.round(state.chamberTemp);
+          updateChamberUI();
+        }
+
+        var cSub = (locked && q && q.subLock) ? SUB_MAP[q.subLock] : SUB_MAP[state.selectedSub];
+        var cTemp = (locked && q && q.tempLock !== undefined) ? q.tempLock : state.chamberTemp;
+
+        // Hotplate glow scales with temperature
+        var heatFrac = Math.max(0, Math.min(1, (cTemp + 20) / 140));
+        chamberHeaterMat.color.setHex(cTemp < 10 ? 0x38bdf8 : (cTemp < 55 ? 0xf59e0b : 0xef4444));
+        chamberHeaterMat.emissive.copy(chamberHeaterMat.color);
+        chamberHeaterMat.emissiveIntensity = 0.25 + heatFrac * 0.75 + Math.sin(elapsed * 4) * 0.08;
+
+        // Thermometer mercury height (-20..120 mapped to 0.2..2.55)
+        var mercH = 0.2 + heatFrac * 2.35;
+        thermoMercuryMesh.scale.y = mercH;
+        thermoMercuryMesh.position.y = -1.05 + mercH / 2;
+
+        // MP / BP rings on thermometer (hidden if outside -20..120 or during Challenge)
+        var mpFrac = (cSub.mp + 20) / 140;
+        thermoMpRing.visible = !locked && cSub.mp >= -20 && cSub.mp <= 120;
+        thermoMpRing.position.y = -1.05 + (0.2 + mpFrac * 2.35);
+
+        thermoBpRing.visible = !locked && cSub.bp !== null && cSub.bp >= -20 && cSub.bp <= 120;
+        if (cSub.bp !== null) {
+          var bpFrac = (cSub.bp + 20) / 140;
+          thermoBpRing.position.y = -1.05 + (0.2 + bpFrac * 2.35);
+        }
+
+        // Smooth Solid -> Liquid -> Gas transition
+        var meltBlend = Math.max(0, Math.min(1, (cTemp - (cSub.mp - 3)) / 7));
+        var boilBlend = (cSub.bp !== null) ? Math.max(0, Math.min(1, (cTemp - (cSub.bp - 3)) / 8)) : 0;
+
+        chamberSolidMat.color.setHex(cSub.solidColor);
+        chamberLiquidMat.color.setHex(cSub.liquidColor);
+
+        // Solid block shrinks & melts into liquid
+        var solidScale = Math.max(0.001, 1 - meltBlend);
+        chamberSolidGroup.visible = solidScale > 0.02;
+        chamberSolidGroup.scale.set(0.85 + solidScale * 0.15, solidScale, 0.85 + solidScale * 0.15);
+        var vib = (meltBlend > 0.05 && meltBlend < 0.95) ? Math.sin(elapsed * 28) * 0.025 : 0;
+        chamberSolidGroup.position.set(-0.35 + vib, -1.2 + solidScale * 0.42, 0);
+
+        // Liquid pool rises as solid melts, then lowers slightly as it boils away into gas
+        var liqLevel = Math.max(0.001, meltBlend * (1 - boilBlend * 0.62));
+        chamberLiquidMesh.visible = liqLevel > 0.03;
+        chamberLiquidMesh.scale.y = liqLevel;
+        chamberLiquidMesh.position.y = -1.22 + (liqLevel * 1.02) / 2;
+
+        // Boiling bubbles inside liquid
+        var showBoil = boilBlend > 0.15;
+        for (var bb = 0; bb < chamberBoilBubbles.length; bb++) {
+          var bObj = chamberBoilBubbles[bb];
+          bObj.mesh.visible = showBoil;
+          if (showBoil) {
+            var rise = (elapsed * bObj.speed + bObj.phase) % 1;
+            bObj.mesh.position.set(
+              bObj.x + Math.sin(elapsed * 5 + bObj.phase) * 0.05,
+              -1.15 + rise * (liqLevel * 0.95),
+              bObj.z + Math.cos(elapsed * 4 + bObj.phase) * 0.05
+            );
+          }
+        }
+
+        // Rising vapour particles
+        for (var vp = 0; vp < chamberVapourParticles.length; vp++) {
+          var vObj = chamberVapourParticles[vp];
+          vObj.mesh.visible = boilBlend > 0.05;
+          if (boilBlend > 0.05) {
+            vObj.mat.color.setHex(cSub.vapourColor);
+            var vr = (elapsed * vObj.speed * (0.7 + boilBlend * 0.9) + vObj.phase) % 1;
+            vObj.mesh.position.set(
+              vObj.x + Math.sin(elapsed * 2 + vObj.phase) * 0.14,
+              -0.45 + vr * 2.1,
+              vObj.z + Math.cos(elapsed * 2 + vObj.phase) * 0.14
+            );
+            vObj.mat.opacity = Math.sin(vr * Math.PI) * 0.55 * boilBlend;
+          }
+        }
+        updateAllPlaques();
+      }
+
+      // -----------------------------------------------------------------------
+      // MODE 2 ANIMATION: BOILING VS EVAPORATION SPLIT-BEAKER
+      // -----------------------------------------------------------------------
+      if (sc === 'split') {
+        var eTemp = (locked && q && q.evapTempLock !== undefined) ? q.evapTempLock : state.evapTemp;
+        var speedMul = (!locked && state.splitSlowMo) ? 0.35 : 1.0;
+        var evapRate = 0.22 + ((eTemp - 25) / 35) * 0.42;
+
+        splitEvapHeaterMat.emissiveIntensity = 0.2 + ((eTemp - 25) / 35) * 0.35;
+        splitBoilHeaterMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 4.5) * 0.18;
+
+        splitSurfaceRing.visible = !locked && state.splitZonesOn;
+        splitWholeRing.visible = !locked && state.splitZonesOn;
+
+        // Left: Surface-Only Evaporation Particles (start strictly at y = 0.02, NEVER inside!)
+        for (var ep = 0; ep < splitEvapParticles.length; ep++) {
+          var eObj = splitEvapParticles[ep];
+          var eRise = (elapsed * evapRate * speedMul + eObj.phase) % 1;
+          eObj.mesh.position.set(
+            eObj.x + Math.sin(elapsed * 1.6 + eObj.phase) * 0.08,
+            0.02 + eRise * 1.35,
+            eObj.z + Math.cos(elapsed * 1.4 + eObj.phase) * 0.08
+          );
+          eObj.mat.opacity = Math.sin(eRise * Math.PI) * 0.65;
+        }
+
+        // Right: Vigorous Bubbles Rising From THROUGHOUT Entire Liquid (y = -1.18 to 0.0)
+        for (var sb = 0; sb < splitBoilBubbles.length; sb++) {
+          var sbObj = splitBoilBubbles[sb];
+          var bRise = (elapsed * sbObj.speed * speedMul + sbObj.phase) % 1;
+          sbObj.mesh.position.set(
+            sbObj.x + Math.sin(elapsed * 6 + sbObj.phase) * 0.05,
+            -1.18 + bRise * 1.18,
+            sbObj.z + Math.cos(elapsed * 5 + sbObj.phase) * 0.05
+          );
+        }
+
+        // Right: Dense Boiling Vapour Above Surface
+        for (var bv = 0; bv < splitBoilVapour.length; bv++) {
+          var bvObj = splitBoilVapour[bv];
+          var vRise = (elapsed * 0.85 * speedMul + bvObj.phase) % 1;
+          bvObj.mesh.position.set(
+            bvObj.x + Math.sin(elapsed * 2.5 + bvObj.phase) * 0.15,
+            0.06 + vRise * 1.55,
+            bvObj.z + Math.cos(elapsed * 2.2 + bvObj.phase) * 0.15
+          );
+          bvObj.mat.opacity = Math.sin(vRise * Math.PI) * 0.6;
+        }
+        updateAllPlaques();
+      }
+
+      // -----------------------------------------------------------------------
+      // MODE 3 ANIMATION: GAS MASS BALANCE + SEALED SYRINGE
+      // -----------------------------------------------------------------------
+      if (sc === 'gas') {
+        var pCount = (locked && q && q.pumpsLock !== undefined) ? q.pumpsLock : state.ballPumps;
+        var sVol = (locked && q && q.syringeLock !== undefined) ? q.syringeLock : state.syringeVol;
+
+        // Basketball scales slightly as air is pumped in (0.88 -> 1.04)
+        var targetScale = 0.88 + (pCount / 6) * 0.16;
+        var curS = gasBasketballGroup.scale.x + (targetScale - gasBasketballGroup.scale.x) * Math.min(1, dt * 7);
+        gasBasketballGroup.scale.set(curS, curS * (0.94 + (pCount / 6) * 0.06), curS);
+        gasBasketballGroup.position.y = -1.11 + 0.88 * curS;
+        gasBasketballGroup.rotation.y = Math.sin(elapsed * 0.6) * 0.25;
+
+        // Air puff animation
+        if (gasPuffTimer > 0) {
+          gasPuffTimer = Math.max(0, gasPuffTimer - dt * 2.4);
+          for (var ap = 0; ap < gasAirPuffs.length; ap++) {
+            var pObj = gasAirPuffs[ap];
+            var ang = (ap / gasAirPuffs.length) * Math.PI * 2;
+            var dist = 0.55 + (1 - gasPuffTimer) * 0.5;
+            pObj.mesh.position.set(-1.65 + Math.cos(ang) * dist, -0.2 + Math.sin(ang) * 0.35, Math.sin(ang) * dist);
+            pObj.mat.opacity = gasPuffTimer * 0.85;
+          }
+        } else {
+          for (var ap2 = 0; ap2 < gasAirPuffs.length; ap2++) gasAirPuffs[ap2].mat.opacity = 0;
+        }
+
+        // Syringe Plunger position: 60 mL -> y = 1.08, 30 mL -> y = -0.02
+        var volFrac = (sVol - 30) / 30; // 0..1
+        var targetPlungerY = -0.02 + volFrac * 1.1;
+        gasSyringePlungerGroup.position.y += (targetPlungerY - gasSyringePlungerGroup.position.y) * Math.min(1, dt * 10);
+
+        // Gas particles bounce faster when compressed!
+        var topLimit = gasSyringePlungerGroup.position.y - 0.16;
+        var botLimit = -1.04;
+        var speedBoost = 1.0 + (1 - volFrac) * 1.35;
+        for (var gp = 0; gp < gasSyringeParticles.length; gp++) {
+          var gObj = gasSyringeParticles[gp];
+          gObj.x += gObj.vx * dt * speedBoost;
+          gObj.z += gObj.vz * dt * speedBoost;
+          gObj.yNorm += gObj.vy * dt * 0.65 * speedBoost;
+
+          if (gObj.x > 0.44 || gObj.x < -0.44) { gObj.vx *= -1; gObj.x = Math.max(-0.44, Math.min(0.44, gObj.x)); }
+          if (gObj.z > 0.44 || gObj.z < -0.44) { gObj.vz *= -1; gObj.z = Math.max(-0.44, Math.min(0.44, gObj.z)); }
+          if (gObj.yNorm > 1 || gObj.yNorm < 0) { gObj.vy *= -1; gObj.yNorm = Math.max(0, Math.min(1, gObj.yNorm)); }
+
+          var py = botLimit + gObj.yNorm * Math.max(0.15, topLimit - botLimit);
+          gObj.mesh.position.set(1.65 + gObj.x, py, gObj.z);
+        }
+        updateAllPlaques();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 7. UI CONTROLLERS & BILINGUAL REFRESH
+    // =========================================================================
+    function unlockBadge(key, icon, textEn, textVn) {
+      if (state.badges[key]) return;
+      state.badges[key] = true;
+      updateBadgesUI();
+      showToast(icon, state.lang === 'vn' ? textVn : textEn);
+    }
+
+    function updateBadgesUI() {
+      var L = LANG_UI[state.lang];
+      var doneTxt = state.lang === 'vn' ? 'Đã Mở Khóa! ✓' : 'Unlocked! ✓';
+      dom.badgeChamberTitle.textContent = L.badgeChamberTitle;
+      dom.badgeSplitTitle.textContent = L.badgeSplitTitle;
+      dom.badgeGasTitle.textContent = L.badgeGasTitle;
+      dom.badgeChallengeTitle.textContent = L.badgeChallengeTitle;
+
+      if (state.badges.chamber) {
+        dom.badgeChamber.classList.add('badge-unlocked');
+        dom.badgeChamberStatus.textContent = doneTxt;
+        dom.badgeChamberStatus.className = 'text-[10px] font-bold text-emerald-300';
+      } else {
+        dom.badgeChamberStatus.textContent = L.badgeChamberSub;
+      }
+      if (state.badges.split) {
+        dom.badgeSplit.classList.add('badge-unlocked');
+        dom.badgeSplitStatus.textContent = doneTxt;
+        dom.badgeSplitStatus.className = 'text-[10px] font-bold text-emerald-300';
+      } else {
+        dom.badgeSplitStatus.textContent = L.badgeSplitSub;
+      }
+      if (state.badges.gas) {
+        dom.badgeGas.classList.add('badge-unlocked');
+        dom.badgeGasStatus.textContent = doneTxt;
+        dom.badgeGasStatus.className = 'text-[10px] font-bold text-emerald-300';
+      } else {
+        dom.badgeGasStatus.textContent = L.badgeGasSub;
+      }
+      if (state.badges.challenge) {
+        dom.badgeChallenge.classList.add('badge-unlocked');
+        dom.badgeChallengeStatus.textContent = doneTxt;
+        dom.badgeChallengeStatus.className = 'text-[10px] font-bold text-emerald-300';
+      } else {
+        dom.badgeChallengeStatus.textContent = L.badgeChallengeSub;
+      }
+    }
+
+    function updateChamberUI() {
+      var sub = SUB_MAP[state.selectedSub];
+      var temp = Math.round(state.chamberTemp);
+      var ph = getSubstancePhase(sub, temp);
+      var L = LANG_UI[state.lang];
+
+      if (ph === 'solid') state.sawSolid = true;
+      if (ph === 'liquid') state.sawLiquid = true;
+      if (ph === 'gas' || ph === 'boiling') state.sawGas = true;
+      if ((state.sawSolid && state.sawLiquid && state.sawGas) || (state.sawSolid && state.sawLiquid && state.selectedSub !== 'water')) {
+        unlockBadge('chamber', '🌡️', 'Badge Unlocked: State-Change Scientist!', 'Mở Khóa Huy Hiệu: Nhà Khoa Học Chuyển Thể!');
+      }
+
+      var phLabel = ph === 'solid' ? L.stateSolid : (ph === 'melting' ? L.stateMelting : (ph === 'boiling' ? L.stateBoiling : (ph === 'gas' ? L.stateGas : L.stateLiquid)));
+      dom.valChamberTemp.textContent = temp + ' °C';
+      dom.valChamberState.textContent = phLabel;
+      dom.valChamberState.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold border ' + (
+        ph === 'solid' ? 'bg-blue-500/25 text-blue-100 border-blue-400/45' :
+        (ph === 'gas' || ph === 'boiling') ? 'bg-orange-500/25 text-orange-100 border-orange-400/45' :
+        'bg-cyan-500/25 text-cyan-100 border-cyan-400/45'
+      );
+
+      var sName = state.lang === 'vn' ? sub.nameVn : sub.nameEn;
+      dom.chamberSecretTitle.textContent = (state.lang === 'vn' ? '💡 Bí Mật Tính Chất • ' : '💡 Property Secret • ') + sName;
+      dom.chamberSecretChip.textContent = 'MP ' + sub.mp + ' °C • BP ' + sub.bpLabel;
+      dom.chamberSecretDesc.textContent = state.lang === 'vn' ? sub.descVn : sub.descEn;
+      dom.btnAutoHeat.textContent = state.autoHeat ? (state.lang === 'vn' ? '⏸ Dừng' : '⏸ Pause') : (state.lang === 'vn' ? '▶ Đun Dần' : '▶ Sweep');
+
+      if (state.mode === 'chamber' && !isChallengeLocked()) {
+        dom.hudStatA.textContent = sub.icon + ' ' + sName + ' (MP ' + sub.mp + ' °C • BP ' + sub.bpLabel + ')';
+        dom.hudStatB.textContent = (state.lang === 'vn' ? 'Thể: ' : 'State: ') + phLabel;
+        dom.hudSideCaption.textContent = state.lang === 'vn' ? 'Nhiệt Độ Buồng' : 'Chamber Temp';
+        dom.hudSideValue.textContent = temp + ' °C';
+      }
+    }
+
+    function updateSplitUI() {
+      var t = Math.round(state.evapTemp);
+      dom.valEvapTemp.textContent = t + ' °C';
+      dom.valEvapRate.textContent = t >= 48
+        ? (state.lang === 'vn' ? 'Bay Hơi Nhanh Hơn (Không Bọt!)' : 'Faster Surface Escape (No Bubbles!)')
+        : (state.lang === 'vn' ? 'Bay Hơi Chậm Ở Bề Mặt' : 'Gentle Surface Escape');
+
+      dom.btnSplitSlowMo.textContent = state.splitSlowMo
+        ? (state.lang === 'vn' ? '🐢 Quay Chậm: BẬT' : '🐢 Slow-Motion: ON')
+        : (state.lang === 'vn' ? '🐢 Quay Chậm: TẮT' : '🐢 Slow-Motion: OFF');
+      dom.btnSplitSlowMo.classList.toggle('warm-btn-active', state.splitSlowMo);
+
+      dom.btnSplitZones.textContent = state.splitZonesOn
+        ? (state.lang === 'vn' ? '✨ Vùng Hạt: BẬT' : '✨ Particle Zones: ON')
+        : (state.lang === 'vn' ? '✨ Vùng Hạt: TẮT' : '✨ Particle Zones: OFF');
+      dom.btnSplitZones.classList.toggle('emerald-btn-active', state.splitZonesOn);
+
+      dom.splitSecretDesc.textContent = state.lang === 'vn'
+        ? 'Hãy nhìn thật kỹ hai cốc 3D! Dù bạn tăng nhiệt độ cốc Bay Hơi lên 60 °C, các hạt vẫn CHỈ thoát ra từ mặt thoáng và không có bọt khí. Ngược lại, cốc Sôi ở đúng 100 °C tạo bọt khí sục mạnh từ KHẮP toàn bộ khối nước!'
+        : 'Look closely at both 3D beakers! Even when you warm the Evaporation beaker to 60 °C, vapour particles ONLY escape from the top surface with ZERO bubbles inside. Meanwhile, Boiling at 100 °C produces vigorous bubbles from THROUGHOUT the entire liquid!';
+
+      if (state.mode === 'split' && !isChallengeLocked()) {
+        dom.hudStatA.textContent = (state.lang === 'vn' ? '💧 Bay Hơi: ' : '💧 Evaporation: ') + t + ' °C';
+        dom.hudStatB.textContent = state.lang === 'vn' ? '🔥 Sôi: 100 °C (Toàn Bộ Lỏng)' : '🔥 Boiling: 100 °C (Whole Liquid)';
+        dom.hudSideCaption.textContent = state.lang === 'vn' ? 'So Sánh' : 'Split-Beaker';
+        dom.hudSideValue.textContent = t + ' °C vs 100 °C';
+      }
+    }
+
+    function updateGasUI() {
+      var mass = 590 + state.ballPumps * 2;
+      var delta = state.ballPumps * 2;
+      var vol = Math.round(state.syringeVol);
+
+      dom.valBallMass.textContent = mass + ' g (' + state.ballPumps + (state.lang === 'vn' ? ' lần bơm)' : ' pumps)');
+      dom.valBallDelta.textContent = (state.lang === 'vn' ? 'Khối lượng khí thêm vào: +' : 'Added Air Mass: +') + delta + ' g';
+      dom.valBallStatus.textContent = state.ballPumps === 0
+        ? (state.lang === 'vn' ? 'Bóng Xẹp / Mềm' : 'Soft / Deflated')
+        : (state.ballPumps === 6 ? (state.lang === 'vn' ? 'Căng Tròn Tối Đa!' : 'Fully Inflated!') : (state.lang === 'vn' ? 'Đang Bơm Căng' : 'Inflating'));
+      dom.btnPumpBall.disabled = state.ballPumps >= 6;
+      dom.valSyringeVol.textContent = vol + ' mL';
+
+      dom.gasSecretDesc.textContent = state.lang === 'vn'
+        ? 'Hai chứng cứ không thể chối cãi về chất khí (6Cp.02): Bơm không khí làm bóng rổ nặng thêm từ 590 g lên 602 g — chứng minh khí CÓ KHỐI LƯỢNG! Đẩy pít-tông từ 60 mL xuống 30 mL ép các hạt khí lại gần nhau — chứng minh khí CÓ THỂ NÉN ĐƯỢC!'
+        : 'Two solid proofs of gas properties (6Cp.02): Pumping air increases the basketball\'s mass from 590 g to 602 g — proving gases HAVE MASS! Pushing the sealed syringe plunger from 60 mL to 30 mL squeezes the gas particles closer together — proving gases CAN BE COMPRESSED!';
+
+      if (state.mode === 'gas' && !isChallengeLocked()) {
+        dom.hudStatA.textContent = (state.lang === 'vn' ? '⚖️ Bóng Rổ: ' : '⚖️ Basketball: ') + mass + ' g (+' + delta + ' g)';
+        dom.hudStatB.textContent = (state.lang === 'vn' ? '💉 Ống Tiêm: ' : '💉 Syringe: ') + vol + ' mL';
+        dom.hudSideCaption.textContent = state.lang === 'vn' ? 'Khối Lượng Khí' : 'Gas Rig';
+        dom.hudSideValue.textContent = mass + ' g • ' + vol + ' mL';
+      }
+    }
+
+    function applyLanguage() {
+      var L = LANG_UI[state.lang];
+      dom.btnLang.textContent = state.lang === 'en' ? '🌐 EN' : '🌐 VN';
+      dom.hdrTitle.textContent = L.hdrTitle;
+      dom.hdrPill.textContent = L.hdrPill;
+      dom.hdrSubtitle.textContent = L.hdrSubtitle;
+      dom.lblModeChamber.textContent = L.lblModeChamber;
+      dom.lblModeSplit.textContent = L.lblModeSplit;
+      dom.lblModeGas.textContent = L.lblModeGas;
+      dom.lblModeChallenge.textContent = L.lblModeChallenge;
+      dom.btnMute.textContent = soundMuted ? L.soundOff : L.soundOn;
+      dom.hudOrbitHint.textContent = L.orbitHint;
+      dom.hudZoomHint.textContent = L.zoomHint;
+
+      dom.p1Title.innerHTML = '<span>🌡️</span><span>' + L.p1Title + '</span>';
+      dom.p1SubPickLabel.textContent = L.p1SubPickLabel;
+      dom.p1TempLabel.textContent = L.p1TempLabel;
+      dom.subLblWater.textContent = '💧 ' + (state.lang === 'vn' ? 'Nước Tinh Khiết' : 'Pure Water');
+      dom.subLblCoconut.textContent = '🥥 ' + (state.lang === 'vn' ? 'Dầu Dừa' : 'Coconut Oil');
+      dom.subLblButter.textContent = '🧈 ' + (state.lang === 'vn' ? 'Bơ Thực Phẩm' : 'Butter');
+      dom.subLblParaffin.textContent = '🕯️ ' + (state.lang === 'vn' ? 'Sáp Parafin' : 'Paraffin Wax');
+      dom.subLblAcetone.textContent = '🧴 ' + (state.lang === 'vn' ? 'Axeton' : 'Acetone');
+
+      dom.p2Title.innerHTML = '<span>🫧</span><span>' + L.p2Title + '</span>';
+      dom.p2LeftHead.textContent = L.p2LeftHead;
+      dom.p2LeftSub.textContent = L.p2LeftSub;
+      dom.p2RightHead.textContent = L.p2RightHead;
+      dom.p2RightSub.textContent = L.p2RightSub;
+      dom.p2SliderLabel.textContent = L.p2SliderLabel;
+
+      dom.p3Title.innerHTML = '<span>🏀</span><span>' + L.p3Title + '</span>';
+      dom.p3BallLabel.textContent = L.p3BallLabel;
+      dom.p3SyringeLabel.textContent = L.p3SyringeLabel;
+      dom.btnPumpBall.textContent = L.btnPump;
+      dom.btnDeflateBall.textContent = L.btnDeflate;
+
+      dom.chalHeaderTag.textContent = L.chalHeaderTag;
+      dom.chalLockPill.textContent = L.chalLock;
+      dom.chalOrbitTip.textContent = L.chalOrbitTip;
+      dom.spoilerBannerText.innerHTML = L.spoilerBanner;
+      dom.btnReplayChallenge.textContent = L.replayBtn;
+      dom.btnBackToLab.textContent = L.returnBtn;
+
+      dom.expTitle.textContent = L.expTitle;
+      dom.expSub.textContent = L.expSub;
+      dom.tabBtnAtlas.textContent = L.tabAtlas;
+      dom.tabBtnCompare.textContent = L.tabCompare;
+      dom.tabBtnBadges.textContent = L.tabBadges;
+      dom.atlasH1.textContent = L.atlasH1;
+      dom.atlasP1.innerHTML = L.atlasP1;
+      dom.atlasH2.textContent = L.atlasH2;
+      dom.atlasP2.innerHTML = L.atlasP2;
+      dom.atlasH3.textContent = L.atlasH3;
+      dom.atlasP3.innerHTML = L.atlasP3;
+      dom.atlasH4.textContent = L.atlasH4;
+      dom.atlasP4.innerHTML = L.atlasP4;
+
+      dom.cmpCol1.textContent = L.cmpCol1;
+      dom.cmpCol2.textContent = L.cmpCol2;
+      dom.cmpCol3.textContent = L.cmpCol3;
+      dom.cmpCol4.textContent = L.cmpCol4;
+      dom.cmpCol5.textContent = L.cmpCol5;
+      dom.cmpTableBody.innerHTML = L.cmpRows.map(function (r) {
+        return '<tr>'
+          + '<td class="py-2 px-3 font-bold ' + r.cls + '">' + r.name + '</td>'
+          + '<td class="py-2 px-3 font-semibold">' + r.mp + '</td>'
+          + '<td class="py-2 px-3 font-semibold">' + r.bp + '</td>'
+          + '<td class="py-2 px-3 ' + r.stCls + ' font-semibold">' + r.st + '</td>'
+          + '<td class="py-2 px-3">' + r.obs + '</td>'
+          + '</tr>';
+      }).join('');
+
+      updateChamberUI();
+      updateSplitUI();
+      updateGasUI();
+      updateBadgesUI();
+      if (state.mode === 'challenge') renderChallengeQuestion();
+      updateAllPlaques();
+    }
+
+    // =========================================================================
+    // 8. MODE SWITCHING & 6-QUESTION TIMED CHALLENGE ARENA
+    // =========================================================================
+    function setMode(mode) {
+      playClick();
+      state.mode = mode;
+      state.challengeActive = (mode === 'challenge');
+
+      var map = {
+        chamber: dom.btnModeChamber,
+        split: dom.btnModeSplit,
+        gas: dom.btnModeGas,
+        challenge: dom.btnModeChallenge
+      };
+      var keys = ['chamber', 'split', 'gas', 'challenge'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        map[k].classList.remove('mode-pill-active', 'mode-pill-challenge-active');
+        if (k === mode) {
+          map[k].classList.add(k === 'challenge' ? 'mode-pill-challenge-active' : 'mode-pill-active');
+        }
+      }
+
+      dom.panelChamber.classList.toggle('hidden', mode !== 'chamber');
+      dom.panelSplit.classList.toggle('hidden', mode !== 'split');
+      dom.panelGas.classList.toggle('hidden', mode !== 'gas');
+      dom.panelChallenge.classList.toggle('hidden', mode !== 'challenge');
+
+      var locked = isChallengeLocked();
+      dom.lowerExplorerSection.classList.toggle('hidden', locked);
+      dom.challengeSpoilerBanner.classList.toggle('hidden', !locked);
+      dom.hudTelemetryRow.classList.toggle('hidden', locked);
+      dom.hudSideBadge.classList.toggle('hidden', locked);
+      dom.hudClickHintWrap.classList.toggle('hidden', locked);
+
+      if (locked) {
+        dom.hudIcon.textContent = '🏆';
+        dom.hudSubLabel.textContent = state.lang === 'vn' ? 'Đánh Giá 3D • Chống Lộ Đáp Án' : 'Guided 3D Assessment • Anti-Spoiler';
+        renderChallengeQuestion();
+      } else if (mode === 'chamber') {
+        dom.hudIcon.textContent = '🌡️';
+        dom.hudSubLabel.textContent = 'Mode 1 • 6Cp.01 Melting & Boiling Points';
+        dom.hudMainTitle.textContent = state.lang === 'vn' ? 'Buồng Điểm Nóng Chảy & Điểm Sôi 3D' : '3D Melting & Boiling Point Chamber';
+        dom.hudClickHintText.textContent = state.lang === 'vn' ? '👆 Kéo thanh nhiệt độ' : '👆 Drag temperature slider';
+        updateChamberUI();
+        setCameraSmooth([0.35, 1.35, 6.2], [0, 0.0, 0]);
+      } else if (mode === 'split') {
+        dom.hudIcon.textContent = '🫧';
+        dom.hudSubLabel.textContent = 'Mode 2 • 6Cc.03 Boiling vs Evaporation';
+        dom.hudMainTitle.textContent = state.lang === 'vn' ? 'Hai Cốc So Sánh Sôi vs Bay Hơi 3D' : '3D Boiling vs Evaporation Split-Beaker';
+        dom.hudClickHintText.textContent = state.lang === 'vn' ? '👆 So sánh bề mặt & toàn bộ lỏng' : '👆 Compare surface vs whole liquid';
+        updateSplitUI();
+        setCameraSmooth([0.0, 1.45, 6.6], [0, -0.05, 0]);
+      } else if (mode === 'gas') {
+        dom.hudIcon.textContent = '🏀';
+        dom.hudSubLabel.textContent = 'Mode 3 • 6Cp.02 Properties of Gases';
+        dom.hudMainTitle.textContent = state.lang === 'vn' ? 'Bộ Thí Nghiệm Khối Lượng & Nén Khí 3D' : '3D Gas Mass & Compression Rig';
+        dom.hudClickHintText.textContent = state.lang === 'vn' ? '👆 Bơm bóng & nén ống tiêm' : '👆 Pump basketball & compress syringe';
+        updateGasUI();
+        setCameraSmooth([0.0, 1.4, 6.7], [0, -0.1, 0]);
+      }
+      applySceneVisibility();
+    }
+
+    function startChallenge(reset) {
+      if (state.mode === 'challenge' && !reset) return;
+      if (reset) {
+        state.chalIndex = 0;
+        state.chalScore = 0;
+        state.chalAnswered = false;
+        state.chalLastChosen = null;
+        state.chalFinished = false;
+        state.chalSeconds = 0;
+        dom.chalTimerBadge.textContent = '⏱️ 00:00';
+      } else if (state.chalAnswered && !state.chalFinished) {
+        state.chalAnswered = false;
+        state.chalLastChosen = null;
+        if (state.chalIndex < CHALLENGE_QUESTIONS.length - 1) {
+          state.chalIndex++;
+        } else {
+          state.chalFinished = true;
+          unlockBadge('challenge', '🏆', 'Badge Unlocked: 2.1 Mastery Champion!', 'Mở Khóa Huy Hiệu: Quán Quân 2.1!');
+        }
+      }
+      setMode('challenge');
+    }
+
+    function renderChallengeDots() {
+      dom.chalDots.innerHTML = '';
+      for (var i = 0; i < CHALLENGE_QUESTIONS.length; i++) {
+        var dot = document.createElement('div');
+        var isDone = state.chalFinished || i < state.chalIndex || (i === state.chalIndex && state.chalAnswered);
+        dot.className = 'h-2.5 flex-1 rounded-full transition-all ' + (
+          isDone ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' :
+          (i === state.chalIndex ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'bg-slate-700')
+        );
+        dom.chalDots.appendChild(dot);
+      }
+    }
+
+    function renderChallengeQuestion() {
+      renderChallengeDots();
+      dom.chalScoreBadge.textContent = (state.lang === 'vn' ? 'Điểm: ' : 'Score: ') + state.chalScore + ' / 6';
+      dom.chalTimerBadge.textContent = '⏱️ ' + formatTimer(state.chalSeconds);
+      dom.headerScoreChip.textContent = state.chalBest + '/6';
+
+      if (state.chalFinished) {
+        dom.chalQuestionBox.classList.add('hidden');
+        dom.chalSummaryBox.classList.remove('hidden');
+        dom.chalTitle.textContent = state.lang === 'vn' ? 'Hoàn Thành Thử Thách!' : 'Challenge Complete!';
+        dom.hudMainTitle.textContent = state.lang === 'vn' ? 'Hoàn Thành Đấu Trường 6 Câu!' : 'Challenge Arena Complete!';
+        var s = state.chalScore;
+        dom.summaryTrophy.textContent = s === 6 ? '🏆' : (s >= 4 ? '🌟' : '🧪');
+        dom.summaryRank.textContent = state.lang === 'vn'
+          ? (s === 6 ? 'Bậc Thầy Tính Chất Vật Lý (6/6)!' : (s >= 4 ? 'Nhà Khoa Học Trẻ Xuất Sắc!' : 'Nhà Thám Hiểm Phòng Lab'))
+          : (s === 6 ? 'Properties of Substances Master (6/6)!' : (s >= 4 ? 'Junior Stage 6 Scientist!' : 'Apprentice Lab Explorer'));
+        dom.summaryText.textContent = state.lang === 'vn'
+          ? ('Bạn đạt ' + s + '/6 câu đúng trong ' + formatTimer(state.chalSeconds) + '! Bạn đã nắm vững điểm nóng chảy, điểm sôi, so sánh sôi vs bay hơi, khối lượng khí và tính nén được của khí!')
+          : ('You scored ' + s + ' out of 6 in ' + formatTimer(state.chalSeconds) + '! You verified melting points, boiling points, boiling vs evaporation, gas mass, and gas compression in 3D!');
+        return;
+      }
+
+      dom.chalQuestionBox.classList.remove('hidden');
+      dom.chalSummaryBox.classList.add('hidden');
+
+      var q = CHALLENGE_QUESTIONS[state.chalIndex];
+      dom.chalTitle.textContent = (state.lang === 'vn' ? 'Câu ' : 'Question ') + (state.chalIndex + 1) + (state.lang === 'vn' ? ' / 6' : ' of 6');
+      dom.hudMainTitle.textContent = (state.lang === 'vn' ? 'Thử Thách — Câu ' : 'Challenge Arena — Question ') + (state.chalIndex + 1) + ' / 6';
+      dom.chalPromptText.textContent = state.lang === 'vn' ? q.promptVn : q.promptEn;
+
+      if (!state.chalAnswered) {
+        dom.chalFeedback.classList.add('hidden');
+        dom.btnNextQuestion.classList.add('hidden');
+      }
+
+      dom.chalOptions.innerHTML = '';
+      var isRightAnswered = state.chalAnswered && (state.chalLastChosen === q.correct);
+      for (var i = 0; i < q.options.length; i++) {
+        (function (opt) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          if (state.chalAnswered && opt.id === q.correct) {
+            btn.className = 'chal-opt-btn text-left rounded-xl px-3.5 py-2.5 border-2 border-emerald-400 bg-emerald-500/25 text-emerald-50 text-xs sm:text-sm font-semibold flex items-start gap-2.5';
+          } else if (state.chalAnswered && opt.id === state.chalLastChosen && !isRightAnswered) {
+            btn.className = 'chal-opt-btn text-left rounded-xl px-3.5 py-2.5 border-2 border-rose-400 bg-rose-500/25 text-rose-100 text-xs sm:text-sm font-medium flex items-start gap-2.5';
+          } else {
+            btn.className = 'chal-opt-btn tactile-btn text-left rounded-xl px-3.5 py-2.5 border border-slate-600/70 bg-slate-800/90 hover:bg-slate-700/90 text-xs sm:text-sm text-sky-50 font-medium flex items-start gap-2.5';
+          }
+          btn.setAttribute('data-opt', opt.id);
+          btn.disabled = state.chalAnswered;
+          btn.innerHTML = '<span class="px-2 py-0.5 rounded-lg bg-slate-700 text-amber-300 font-display font-bold text-xs shrink-0">' + opt.id + '</span><span>' + (state.lang === 'vn' ? opt.vn : opt.en) + '</span>';
+          btn.addEventListener('click', function () { answerChallenge(opt.id); });
+          dom.chalOptions.appendChild(btn);
+        })(q.options[i]);
+      }
+
+      if (state.chalAnswered) {
+        dom.chalFeedback.classList.remove('hidden');
+        dom.chalFeedback.className = 'rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1 ' + (
+          isRightAnswered ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-100' : 'bg-rose-950/75 border-rose-400/50 text-rose-100'
+        );
+        var fbHeading = isRightAnswered
+          ? (state.lang === 'vn' ? '✅ Tư Duy Khoa Học Chính Xác!' : '✅ Correct Scientific Reasoning!')
+          : ((state.lang === 'vn' ? '❌ Chưa Chính Xác — Đáp Án Đúng: ' : '❌ Not Quite — Correct Answer: ') + q.correct);
+        dom.chalFeedback.innerHTML = '<div class="font-display font-bold">' + fbHeading + '</div><p>' + (state.lang === 'vn' ? q.explainVn : q.explainEn) + '</p>';
+        dom.btnNextQuestion.classList.remove('hidden');
+        dom.btnNextQuestion.textContent = state.chalIndex === CHALLENGE_QUESTIONS.length - 1
+          ? (state.lang === 'vn' ? 'Xem Tổng Điểm →' : 'See Final Mastery Score →')
+          : (state.lang === 'vn' ? 'Câu Tiếp Theo →' : 'Next Question →');
+      }
+
+      applySceneVisibility();
+      if (q.camPos && q.camLook) setCameraSmooth(q.camPos, q.camLook);
+    }
+
+    function answerChallenge(optId) {
+      if (state.chalAnswered) return;
+      state.chalAnswered = true;
+      state.chalLastChosen = optId;
+      var q = CHALLENGE_QUESTIONS[state.chalIndex];
+      var isRight = (optId === q.correct);
+
+      if (isRight) {
+        state.chalScore++;
+        if (state.chalScore > state.chalBest) state.chalBest = state.chalScore;
+        playCorrect();
+      } else {
+        playWrong();
+      }
+
+      // Immediately update dots (turns Q6 dot emerald!) AND unlock completion badge on Q6!
+      renderChallengeDots();
+      if (state.chalIndex === CHALLENGE_QUESTIONS.length - 1) {
+        unlockBadge('challenge', '🏆', 'Badge Unlocked: 2.1 Mastery Champion!', 'Mở Khóa Huy Hiệu: Quán Quân 2.1!');
+      }
+
+      dom.chalScoreBadge.textContent = (state.lang === 'vn' ? 'Điểm: ' : 'Score: ') + state.chalScore + ' / 6';
+      dom.headerScoreChip.textContent = state.chalBest + '/6';
+
+      var btns = dom.chalOptions.querySelectorAll('.chal-opt-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var bid = btns[i].getAttribute('data-opt');
+        btns[i].disabled = true;
+        if (bid === q.correct) {
+          btns[i].className = 'chal-opt-btn text-left rounded-xl px-3.5 py-2.5 border-2 border-emerald-400 bg-emerald-500/25 text-emerald-50 text-xs sm:text-sm font-semibold flex items-start gap-2.5';
+        } else if (bid === optId && !isRight) {
+          btns[i].className = 'chal-opt-btn text-left rounded-xl px-3.5 py-2.5 border-2 border-rose-400 bg-rose-500/25 text-rose-100 text-xs sm:text-sm font-medium flex items-start gap-2.5';
+        }
+      }
+
+      dom.chalFeedback.classList.remove('hidden');
+      dom.chalFeedback.className = 'rounded-2xl p-3.5 border text-xs sm:text-sm leading-relaxed space-y-1 ' + (
+        isRight ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-100' : 'bg-rose-950/75 border-rose-400/50 text-rose-100'
+      );
+      var heading = isRight
+        ? (state.lang === 'vn' ? '✅ Tư Duy Khoa Học Chính Xác!' : '✅ Correct Scientific Reasoning!')
+        : ((state.lang === 'vn' ? '❌ Chưa Chính Xác — Đáp Án Đúng: ' : '❌ Not Quite — Correct Answer: ') + q.correct);
+      dom.chalFeedback.innerHTML = '<div class="font-display font-bold">' + heading + '</div><p>' + (state.lang === 'vn' ? q.explainVn : q.explainEn) + '</p>';
+
+      dom.btnNextQuestion.classList.remove('hidden');
+      dom.btnNextQuestion.textContent = state.chalIndex === CHALLENGE_QUESTIONS.length - 1
+        ? (state.lang === 'vn' ? 'Xem Tổng Điểm →' : 'See Final Mastery Score →')
+        : (state.lang === 'vn' ? 'Câu Tiếp Theo →' : 'Next Question →');
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    dom.btnModeChamber.addEventListener('click', function () { setMode('chamber'); });
+    dom.btnModeSplit.addEventListener('click', function () { setMode('split'); });
+    dom.btnModeGas.addEventListener('click', function () { setMode('gas'); });
+    dom.btnModeChallenge.addEventListener('click', function () { startChallenge(state.chalFinished); });
+
+    dom.btnLang.addEventListener('click', function () {
+      playClick();
+      state.lang = state.lang === 'en' ? 'vn' : 'en';
+      applyLanguage();
+    });
+
+    dom.btnMute.addEventListener('click', function () {
+      soundMuted = !soundMuted;
+      dom.btnMute.textContent = soundMuted ? LANG_UI[state.lang].soundOff : LANG_UI[state.lang].soundOn;
+      if (!soundMuted) playClick();
+    });
+
+    dom.cam3D.addEventListener('click', function () { setCameraPreset('3d'); });
+    dom.camFront.addEventListener('click', function () { setCameraPreset('front'); });
+    dom.camSide.addEventListener('click', function () { setCameraPreset('side'); });
+    dom.camTop.addEventListener('click', function () { setCameraPreset('top'); });
+    dom.camReset.addEventListener('click', function () { setCameraPreset('reset'); });
+
+    // Mode 1 Listeners
+    var subBtns = document.querySelectorAll('.sub-sel-btn');
+    for (var sbi = 0; sbi < subBtns.length; sbi++) {
+      subBtns[sbi].addEventListener('click', function () {
+        playClick();
+        state.selectedSub = this.getAttribute('data-sub');
+        state.autoHeat = false;
+        for (var j = 0; j < subBtns.length; j++) {
+          subBtns[j].classList.toggle('focus-btn-active', subBtns[j] === this);
+        }
+        updateChamberUI();
+      });
+    }
+
+    dom.sliderChamberTemp.addEventListener('input', function () {
+      state.autoHeat = false;
+      state.chamberTemp = parseInt(this.value, 10);
+      updateChamberUI();
+    });
+
+    var presetBtns = document.querySelectorAll('.temp-preset-btn');
+    for (var pbi = 0; pbi < presetBtns.length; pbi++) {
+      presetBtns[pbi].addEventListener('click', function () {
+        playClick();
+        state.autoHeat = false;
+        state.chamberTemp = parseInt(this.getAttribute('data-tpreset'), 10);
+        dom.sliderChamberTemp.value = state.chamberTemp;
+        updateChamberUI();
+      });
+    }
+
+    dom.btnAutoHeat.addEventListener('click', function () {
+      playClick();
+      if (state.chamberTemp >= 120) state.chamberTemp = -20;
+      state.autoHeat = !state.autoHeat;
+      updateChamberUI();
+    });
+
+    // Mode 2 Listeners
+    dom.sliderEvapTemp.addEventListener('input', function () {
+      state.evapTemp = parseInt(this.value, 10);
+      state.adjustedEvap = true;
+      if (state.adjustedEvap && state.toggledSlowMo) {
+        unlockBadge('split', '🫧', 'Badge Unlocked: Bubble Detective!', 'Mở Khóa Huy Hiệu: Thám Tử Bọt Khí!');
+      }
+      updateSplitUI();
+    });
+
+    dom.btnSplitSlowMo.addEventListener('click', function () {
+      playBubble();
+      state.splitSlowMo = !state.splitSlowMo;
+      state.toggledSlowMo = true;
+      if (state.adjustedEvap && state.toggledSlowMo) {
+        unlockBadge('split', '🫧', 'Badge Unlocked: Bubble Detective!', 'Mở Khóa Huy Hiệu: Thám Tử Bọt Khí!');
+      }
+      updateSplitUI();
+    });
+
+    dom.btnSplitZones.addEventListener('click', function () {
+      playClick();
+      state.splitZonesOn = !state.splitZonesOn;
+      updateSplitUI();
+    });
+
+    // Mode 3 Listeners
+    dom.btnPumpBall.addEventListener('click', function () {
+      if (state.ballPumps >= 6) return;
+      playPump();
+      state.ballPumps++;
+      gasPuffTimer = 1.0;
+      state.pumpedBall = true;
+      if (state.pumpedBall && state.compressedSyringe) {
+        unlockBadge('gas', '🏀', 'Badge Unlocked: Gas Mass Prover!', 'Mở Khóa Huy Hiệu: Chuyên Gia Chất Khí!');
+      }
+      updateGasUI();
+    });
+
+    dom.btnDeflateBall.addEventListener('click', function () {
+      playDeflate();
+      state.ballPumps = 0;
+      updateGasUI();
+    });
+
+    dom.sliderSyringe.addEventListener('input', function () {
+      state.syringeVol = parseInt(this.value, 10);
+      if (state.syringeVol <= 38) {
+        state.compressedSyringe = true;
+        if (state.pumpedBall && state.compressedSyringe) {
+          unlockBadge('gas', '🏀', 'Badge Unlocked: Gas Mass Prover!', 'Mở Khóa Huy Hiệu: Chuyên Gia Chất Khí!');
+        }
+      }
+      updateGasUI();
+    });
+
+    // Challenge Listeners
+    dom.btnNextQuestion.addEventListener('click', function () {
+      playClick();
+      if (state.chalIndex < CHALLENGE_QUESTIONS.length - 1) {
+        state.chalIndex++;
+        state.chalAnswered = false;
+        renderChallengeQuestion();
+      } else {
+        state.chalFinished = true;
+        playFanfare();
+        renderChallengeQuestion();
+      }
+    });
+
+    dom.btnReplayChallenge.addEventListener('click', function () {
+      playClick();
+      startChallenge(true);
+    });
+
+    dom.btnBackToLab.addEventListener('click', function () {
+      setMode('chamber');
+    });
+
+    // Lower Explorer Tabs
+    var explorerTabs = document.querySelectorAll('.explorer-tab');
+    for (var eti = 0; eti < explorerTabs.length; eti++) {
+      explorerTabs[eti].addEventListener('click', function () {
+        playClick();
+        var t = this.getAttribute('data-tab');
+        for (var j = 0; j < explorerTabs.length; j++) {
+          explorerTabs[j].classList.toggle('explorer-tab-active', explorerTabs[j] === this);
+        }
+        dom.tabAtlas.classList.toggle('hidden', t !== 'atlas');
+        dom.tabCompare.classList.toggle('hidden', t !== 'compare');
+        dom.tabBadges.classList.toggle('hidden', t !== 'badges');
+      });
+    }
+
+    // Boot Lab!
+    applyLanguage();
+    initThree();
+  })();
+  </script>
+</body>
+</html>

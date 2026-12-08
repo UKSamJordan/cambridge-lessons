@@ -1,0 +1,3282 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Flower Dissection, Plant Classifier &amp; Life-Cycle Lab — Stage 5 Science</title>
+
+  <!-- Fonts: Fredoka (playful display headings) + Inter (clean readable body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 + OrbitControls (with built-in pointer-capture fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #fefce8 46%, #fce7f3 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+
+    /* Tactile chunky 3D-feel buttons */
+    .btn-chunky {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.14);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #f59e0b 50%, #e11d48 100%);
+      outline: none;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #059669;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    input[type="range"].cycle-slider {
+      background: linear-gradient(90deg, #a16207 0%, #16a34a 35%, #ec4899 70%, #ea580c 100%);
+    }
+    input[type="range"].cycle-slider::-webkit-slider-thumb {
+      border-color: #d97706;
+    }
+
+    /* WebGL Stage */
+    #stage-container {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #fffbeb 0%, #e0f2fe 52%, #d1fae5 100%);
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.92), 0 18px 38px -12px rgba(5, 150, 105, 0.22);
+      touch-action: none;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+    #stage-container.sky-dissect {
+      background: radial-gradient(circle at 50% 18%, #fff1f2 0%, #fef9c3 48%, #d1fae5 100%);
+    }
+    #stage-container.sky-classify {
+      background: radial-gradient(circle at 50% 18%, #e0f2fe 0%, #dcfce7 55%, #ecfdf5 100%);
+    }
+    #stage-container.sky-lifecycle {
+      background: radial-gradient(circle at 50% 18%, #fefce8 0%, #ffedd5 48%, #d1fae5 100%);
+    }
+    @media (max-width: 1024px) {
+      #stage-container {
+        height: 430px;
+      }
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .mode-pill-active {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.30);
+    }
+    .mode-pill-idle {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="sticky top-0 z-[80] bg-white/92 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm flex items-center justify-center text-2xl shrink-0" aria-hidden="true">
+          🌺
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="hdr-unit-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-900 border border-emerald-200">
+              Stage 5 Science • 1.1 Flowering &amp; Non-Flowering Plants
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+              5Bs.01 • 5Bs.02 • 5Bs.03 • 5Bp.02
+            </span>
+          </div>
+          <h1 id="hdr-title" class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight mt-0.5">
+            3D Flower Dissection, Plant Classifier &amp; Life-Cycle Lab
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Bilingual EN / VN Toggle -->
+        <button id="btn-lang" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-indigo-200"
+          aria-label="Switch language between English and Vietnamese">
+          <span id="lang-flag" class="inline-flex items-center" aria-hidden="true"><svg viewBox="0 0 24 16" class="w-4 h-3 rounded-sm inline-block shrink-0"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.5"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#FFFFFF" stroke-width="5"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#C8102E" stroke-width="3"/></svg></span>
+          <span id="lang-label">EN / VN</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="btn-mute" type="button"
+          class="btn-chunky px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-slate-200"
+          aria-label="Toggle sound effects">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- 6-Question Timed Challenge Launcher -->
+        <button id="btn-challenge-toggle" type="button"
+          class="btn-chunky pulse-ring px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-sm sm:text-base flex items-center gap-2">
+          <span aria-hidden="true">🏆</span>
+          <span id="challenge-toggle-text">Timed Challenge</span>
+          <span id="header-score-pill" class="px-2 py-0.5 rounded-full bg-white/25 text-xs font-bold">0/6</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 4-MODE LAB SWITCHER (HIDDEN during Timed Challenge to prevent spoilers) -->
+    <div id="mode-switcher" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <button id="tab-mode-1" type="button" data-mode="1"
+        class="mode-btn btn-chunky mode-pill-active px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🔬</span>
+        <div class="min-w-0">
+          <div id="m1-tab-title" class="font-display font-bold text-sm leading-tight">1. Flower Dissection</div>
+          <div id="m1-tab-sub" class="text-[11px] opacity-90 truncate">5Bs.02/03 • 9 Floral Parts</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-2" type="button" data-mode="2"
+        class="mode-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🌿</span>
+        <div class="min-w-0">
+          <div id="m2-tab-title" class="font-display font-bold text-sm leading-tight">2. Plant Classifier</div>
+          <div id="m2-tab-sub" class="text-[11px] opacity-80 truncate">5Bs.01 • Flowers, Spores &amp; Cones</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-3" type="button" data-mode="3"
+        class="mode-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🔄</span>
+        <div class="min-w-0">
+          <div id="m3-tab-title" class="font-display font-bold text-sm leading-tight">3. Life-Cycle Wheel</div>
+          <div id="m3-tab-sub" class="text-[11px] opacity-80 truncate">5Bp.02 • 5-Stage Plant Loop</div>
+        </div>
+      </button>
+
+      <button id="tab-mode-4" type="button" data-mode="4"
+        class="mode-btn btn-chunky mode-pill-idle px-3.5 py-3 rounded-2xl border-2 text-left flex items-center gap-2.5">
+        <span class="text-2xl shrink-0" aria-hidden="true">🏆</span>
+        <div class="min-w-0">
+          <div id="m4-tab-title" class="font-display font-bold text-sm leading-tight">4. Timed Challenge</div>
+          <div id="m4-tab-sub" class="text-[11px] opacity-80 truncate">6-Question 3D Arena</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MAIN 12-COLUMN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="stage-container" class="sky-dissect">
+          <!-- Three.js Canvas mounts dynamically here -->
+
+          <!-- Top HUD Overlay -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Sandbox Live Readouts (HIDDEN during Timed Challenge) -->
+            <div id="hud-left-stack" class="flex flex-wrap gap-2">
+              <div id="hud-primary" class="glass-hud px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span id="hud-primary-icon" aria-hidden="true">🌺</span>
+                <span id="hud-primary-text">Hibiscus Dissection • 0% Open</span>
+              </div>
+              <div id="hud-secondary" class="glass-hud px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-900 flex items-center gap-1.5">
+                <span id="hud-secondary-text">Click any 3D part to inspect</span>
+              </div>
+            </div>
+
+            <!-- Neutral Anti-Spoiler Lock Pill (Shown ONLY during Timed Challenge) -->
+            <div id="hud-challenge-lock" class="hidden glass-hud px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/95 border-amber-300 flex items-center gap-1.5">
+              <span aria-hidden="true">🔒</span>
+              <span id="hud-challenge-lock-text">Specimen Scan Active • Inspect 3D Model</span>
+            </div>
+          </div>
+
+          <!-- Bottom Camera View Controls + Drag Hint -->
+          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="glass-hud p-1 rounded-xl flex items-center gap-1">
+              <button type="button" data-cam="3d" id="cam-btn-3d" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">3D</button>
+              <button type="button" data-cam="side" id="cam-btn-side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Side</button>
+              <button type="button" data-cam="top" id="cam-btn-top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">Top</button>
+              <button type="button" data-cam="reset" id="cam-btn-reset" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition">↺ Reset</button>
+            </div>
+
+            <div id="drag-hint-pill" class="glass-hud px-3 py-1.5 rounded-xl text-[11px] font-semibold text-slate-600 pointer-events-none">
+              🖱️ Drag to Orbit • Click Part • Scroll to Zoom
+            </div>
+          </div>
+
+          <!-- Safe WebGL Fallback Overlay -->
+          <div id="webgl-fallback" class="hidden absolute inset-0 bg-emerald-50 flex flex-col items-center justify-center p-6 text-center z-[90]">
+            <div class="text-4xl mb-2" aria-hidden="true">🌺</div>
+            <h3 id="webgl-fallback-title" class="font-display text-xl font-bold text-slate-800">3D Graphics Need WebGL</h3>
+            <p id="webgl-fallback-desc" class="text-sm text-slate-600 max-w-md mt-1">
+              Your browser did not start WebGL. Please refresh or open this lab in Chrome, Edge, or Safari with hardware acceleration enabled.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Chamber Legend Strip (HIDDEN during Timed Challenge!) -->
+        <div id="canvas-legend-strip" class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-sm">
+          <div id="legend-items" class="flex flex-wrap items-center gap-3 font-medium"></div>
+          <span id="legend-tip" class="text-[11px] font-semibold text-emerald-700">Tip: Drag to spin and click any part of the flower!</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON SANDBOX CONTROLS OR 6-QUESTION TIMED CHALLENGE -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- SANDBOX CONTROLS WRAPPER (HIDDEN during Timed Challenge!) -->
+        <div id="sandbox-panel" class="space-y-4">
+
+          <!-- MODE 1 CONTROLS: 3D FLOWER DISSECTION EXPLORER (5Bs.02 & 5Bs.03) -->
+          <div id="controls-mode-1" class="bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🔬</span>
+                <span id="m1-heading">3D Flower Dissection</span>
+              </h2>
+              <span id="m1-open-badge" class="px-3 py-1 rounded-xl bg-rose-100 text-rose-900 font-display font-bold text-xs border border-rose-200 shrink-0">
+                0% Exploded
+              </span>
+            </div>
+
+            <!-- Exploded / Cutaway Dissection Slider (0% -> 100%) -->
+            <div class="rounded-2xl bg-rose-50/80 border-2 border-rose-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-bold gap-2">
+                <label id="m1-slider-label" for="m1-dissect-slider" class="text-slate-800 flex items-center gap-1.5">
+                  <span aria-hidden="true">✂️</span>
+                  <span>Exploded / Cutaway Dissection</span>
+                </label>
+                <span id="m1-slider-val" class="px-2 py-0.5 rounded-lg bg-white text-rose-900 border border-rose-200 font-mono font-bold">0%</span>
+              </div>
+              <input id="m1-dissect-slider" type="range" min="0" max="100" step="1" value="0" class="lab-slider" />
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                <button type="button" data-dissect="0" id="m1-pre-0" class="m1-preset-btn py-1.5 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-slate-700">0% Whole</button>
+                <button type="button" data-dissect="50" id="m1-pre-50" class="m1-preset-btn py-1.5 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-slate-700">50% Peeled</button>
+                <button type="button" data-dissect="100" id="m1-pre-100" class="m1-preset-btn py-1.5 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-slate-700">100% Cutaway</button>
+              </div>
+            </div>
+
+            <!-- 9 Clickable Floral Part Buttons -->
+            <div class="space-y-2">
+              <div id="m1-parts-heading" class="text-xs font-bold text-slate-600 uppercase tracking-wide">
+                Spotlight Any of the 9 Flower Parts:
+              </div>
+              <div id="m1-part-grid" class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-part="sepals" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Sepals</button>
+                <button type="button" data-part="petals" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Petals</button>
+                <button type="button" data-part="stamen" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Stamen ♂</button>
+                <button type="button" data-part="anther" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Anther</button>
+                <button type="button" data-part="filament" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Filament</button>
+                <button type="button" data-part="carpel" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Carpel ♀</button>
+                <button type="button" data-part="stigma" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Stigma</button>
+                <button type="button" data-part="style" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Style</button>
+                <button type="button" data-part="ovary" class="part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center">Ovary</button>
+              </div>
+            </div>
+
+            <!-- Selected Part Function Card -->
+            <div id="m1-part-card" class="rounded-2xl bg-emerald-50/90 border-2 border-emerald-200 p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div id="m1-part-name" class="font-display font-bold text-base text-emerald-950">🌺 Whole Hibiscus Blossom</div>
+                <span id="m1-part-group" class="px-2 py-0.5 rounded-lg bg-white text-emerald-800 border border-emerald-200 text-[11px] font-bold">Overview</span>
+              </div>
+              <p id="m1-part-func" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Slide to peel back the sepals and petals, or click any of the 9 parts to highlight its 3D structure and learn its scientific function!
+              </p>
+            </div>
+          </div>
+
+          <!-- MODE 2 CONTROLS: FLOWERING VS NON-FLOWERING PLANT CLASSIFIER (5Bs.01) -->
+          <div id="controls-mode-2" class="hidden bg-white rounded-3xl p-5 border-2 border-emerald-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌿</span>
+                <span id="m2-heading">Plant Classifier</span>
+              </h2>
+              <span id="m2-type-badge" class="px-3 py-1 rounded-xl bg-pink-100 text-pink-900 font-display font-bold text-xs border border-pink-200 shrink-0">
+                Flowering Plant
+              </span>
+            </div>
+
+            <!-- 4 Botanical Specimens -->
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-plant="lotus" class="plant-btn btn-chunky p-3 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-600 text-left">
+                <div class="text-xl">🪷</div>
+                <div id="pl-btn-lotus" class="font-display font-bold text-sm leading-tight mt-0.5">Lotus</div>
+                <div id="pl-sub-lotus" class="text-[11px] opacity-90">Flowering</div>
+              </button>
+              <button type="button" data-plant="mango" class="plant-btn btn-chunky p-3 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 text-left">
+                <div class="text-xl">🥭</div>
+                <div id="pl-btn-mango" class="font-display font-bold text-sm leading-tight mt-0.5">Mango Tree</div>
+                <div id="pl-sub-mango" class="text-[11px] opacity-80">Flowering</div>
+              </button>
+              <button type="button" data-plant="fern" class="plant-btn btn-chunky p-3 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 text-left">
+                <div class="text-xl">🌿</div>
+                <div id="pl-btn-fern" class="font-display font-bold text-sm leading-tight mt-0.5">Sword Fern</div>
+                <div id="pl-sub-fern" class="text-[11px] opacity-80">Non-Flowering</div>
+              </button>
+              <button type="button" data-plant="pine" class="plant-btn btn-chunky p-3 rounded-2xl bg-slate-50 text-slate-800 border-2 border-slate-200 text-left">
+                <div class="text-xl">🌲</div>
+                <div id="pl-btn-pine" class="font-display font-bold text-sm leading-tight mt-0.5">Pine Tree</div>
+                <div id="pl-sub-pine" class="text-[11px] opacity-80">Non-Flowering</div>
+              </button>
+            </div>
+
+            <!-- Inspect Reproductive Structure Button -->
+            <button id="btn-m2-inspect" type="button"
+              class="w-full btn-chunky py-2.5 px-4 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white font-display font-bold text-sm flex items-center justify-center gap-2">
+              <span aria-hidden="true">🔎</span>
+              <span id="m2-inspect-text">Zoom Into Reproductive Structure</span>
+            </button>
+
+            <!-- Live Specimen Info Card -->
+            <div class="rounded-2xl bg-slate-50 border-2 border-slate-200 p-4 space-y-2 text-xs sm:text-sm">
+              <div class="flex items-center justify-between gap-2">
+                <span id="m2-spec-name" class="font-display font-bold text-base text-slate-900">🪷 Lotus</span>
+                <span id="m2-spec-repro" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[11px]">Flowers &amp; Seeds</span>
+              </div>
+              <p id="m2-spec-desc" class="text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- MODE 3 CONTROLS: FLOWERING PLANT LIFE-CYCLE CAROUSEL (5Bp.02) -->
+          <div id="controls-mode-3" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-100 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🔄</span>
+                <span id="m3-heading">Flowering Plant Life Cycle</span>
+              </h2>
+              <span id="m3-stage-badge" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-display font-bold text-xs border border-amber-200 shrink-0">
+                Stage 1 of 5
+              </span>
+            </div>
+
+            <!-- 5 Stage Selector Buttons -->
+            <div class="grid grid-cols-5 gap-1.5">
+              <button type="button" data-stage="0" class="stage-btn btn-chunky py-2 px-1 rounded-xl bg-amber-500 text-white border-2 border-amber-500 font-display font-bold text-[11px] text-center">
+                <div class="text-base">🌰</div>
+                <div id="st-lbl-0">1. Seed</div>
+              </button>
+              <button type="button" data-stage="1" class="stage-btn btn-chunky py-2 px-1 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-[11px] text-center">
+                <div class="text-base">🌱</div>
+                <div id="st-lbl-1">2. Seedling</div>
+              </button>
+              <button type="button" data-stage="2" class="stage-btn btn-chunky py-2 px-1 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-[11px] text-center">
+                <div class="text-base">🪴</div>
+                <div id="st-lbl-2">3. Adult</div>
+              </button>
+              <button type="button" data-stage="3" class="stage-btn btn-chunky py-2 px-1 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-[11px] text-center">
+                <div class="text-base">🌺</div>
+                <div id="st-lbl-3">4. Flowers</div>
+              </button>
+              <button type="button" data-stage="4" class="stage-btn btn-chunky py-2 px-1 rounded-xl bg-slate-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-[11px] text-center">
+                <div class="text-base">🍎</div>
+                <div id="st-lbl-4">5. Fruit</div>
+              </button>
+            </div>
+
+            <!-- Auto-Spin & Next Step Controls -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-m3-autospin" type="button"
+                class="btn-chunky py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                <span id="m3-spin-icon" aria-hidden="true">▶️</span>
+                <span id="m3-spin-text">Auto-Rotate Cycle</span>
+              </button>
+              <button id="btn-m3-next" type="button"
+                class="btn-chunky py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                <span id="m3-next-text">Next Stage ➔</span>
+              </button>
+            </div>
+
+            <!-- Stage Explanation Card -->
+            <div class="rounded-2xl bg-amber-50/90 border-2 border-amber-200 p-4 space-y-1.5">
+              <div id="m3-stage-title" class="font-display font-bold text-base text-amber-950">Stage 1: Seed</div>
+              <p id="m3-stage-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- SCIENCE SECRET CARD (Always visible in Sandbox modes 1-3) -->
+          <div id="science-secret-card" class="bg-gradient-to-br from-emerald-900 to-teal-950 text-white rounded-3xl p-5 shadow-lg space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xl" aria-hidden="true">💡</span>
+                <h3 id="secret-title" class="font-display font-bold text-base text-amber-300">Botanist's Secret</h3>
+              </div>
+              <button id="btn-read-secret" type="button"
+                class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition flex items-center gap-1">
+                <span aria-hidden="true">🗣️</span>
+                <span id="btn-read-label">Listen</span>
+              </button>
+            </div>
+            <p id="secret-body" class="text-xs sm:text-sm text-emerald-50 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- 6-QUESTION TIMED CHALLENGE PANEL (Shown ONLY in Mode 4 / Challenge Active) -->
+        <div id="challenge-panel" class="hidden bg-white rounded-3xl p-5 border-2 border-amber-300 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="challenge-round-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-display font-bold text-xs">
+                  Question 1 of 6
+                </span>
+                <span id="challenge-timer-pill" class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-bold text-xs">
+                  ⏱️ 00:00
+                </span>
+              </div>
+              <h2 id="challenge-panel-title" class="font-display text-xl font-bold text-slate-900 mt-1">
+                Botanical Mastery Arena
+              </h2>
+            </div>
+            <div class="text-right">
+              <div id="challenge-score-big" class="font-display text-2xl font-bold text-amber-600 leading-none">0 / 6</div>
+              <button id="btn-challenge-exit" type="button" class="text-xs font-bold text-slate-500 hover:text-rose-600 underline mt-1">
+                Exit to Lab
+              </button>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="challenge-dots" class="grid grid-cols-6 gap-2"></div>
+
+          <!-- Active Question Container -->
+          <div id="challenge-question-box" class="space-y-3.5">
+            <div class="rounded-2xl bg-amber-50/90 border border-amber-200 p-3.5">
+              <p id="challenge-clue-text" class="text-sm font-semibold text-slate-800 leading-relaxed"></p>
+            </div>
+
+            <div id="challenge-options" class="space-y-2"></div>
+
+            <!-- Instant Verification Feedback -->
+            <div id="challenge-feedback" class="hidden rounded-2xl p-4 border-2 text-sm space-y-1.5">
+              <div id="challenge-feedback-title" class="font-display font-bold text-base"></div>
+              <p id="challenge-feedback-body" class="text-xs sm:text-sm leading-relaxed"></p>
+            </div>
+
+            <button id="btn-challenge-next" type="button"
+              class="hidden w-full btn-chunky py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-base">
+              Next Question ➔
+            </button>
+          </div>
+
+          <!-- Challenge Summary Screen -->
+          <div id="challenge-summary" class="hidden text-center space-y-4 py-2">
+            <div id="summary-trophy" class="text-6xl">🏆</div>
+            <div id="summary-badge-pill" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs">
+              <span aria-hidden="true">🌟</span>
+              <span id="summary-badge-text">Stage 5 Botanist Badge Unlocked!</span>
+            </div>
+            <div>
+              <div id="summary-score" class="font-display text-4xl font-bold text-amber-600">6 / 6</div>
+              <div id="summary-time-text" class="text-xs font-mono font-bold text-slate-500 mt-1">Time: 00:00</div>
+              <h3 id="summary-rank" class="font-display text-xl font-bold text-slate-900 mt-2"></h3>
+              <p id="summary-msg" class="text-xs sm:text-sm text-slate-600 mt-1 max-w-md mx-auto leading-relaxed"></p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button id="btn-challenge-replay" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-sm">
+                🔄 Play Again
+              </button>
+              <button id="btn-summary-sandbox" type="button"
+                class="btn-chunky px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-display font-bold text-sm">
+                🌺 Return to 3D Lab
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (HIDDEN during Timed Challenge to prevent spoilers!) -->
+    <section id="lowerExplorerSection" class="bg-white/95 rounded-3xl border-2 border-slate-200 shadow-lg p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-tab="explore" id="ltab-explore" class="lower-tab-btn tab-btn-active px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            🔬 Explore Key Vocabulary
+          </button>
+          <button type="button" data-tab="compare" id="ltab-compare" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            ⚖️ Compare Flowering vs Non-Flowering
+          </button>
+          <button type="button" data-tab="challenge" id="ltab-challenge" class="lower-tab-btn tab-btn-idle px-4 py-2 rounded-xl font-display font-bold text-sm transition">
+            🏆 Timed Challenge Arena
+          </button>
+        </div>
+        <div class="text-xs font-bold text-slate-500">
+          <span id="best-score-label">Best Challenge Score:</span>
+          <span id="best-score-val" class="text-amber-600 font-display text-sm ml-1">0 / 6</span>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXPLORE KEY VOCABULARY & DISSECTION PLAN -->
+      <div id="tab-panel-explore" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-1.5">
+          <div id="voc-t1" class="font-display font-bold text-base text-rose-900">🌺 Petals, Sepals &amp; Scent</div>
+          <p id="voc-b1" class="text-slate-700 leading-relaxed">
+            Green <strong>sepals</strong> protect the closed flower bud. Brightly coloured <strong>petals</strong> and sweet <strong>scent</strong> attract insects to the flower.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
+          <div id="voc-t2" class="font-display font-bold text-base text-amber-900">♂️ Stamen (Anther &amp; Filament)</div>
+          <p id="voc-b2" class="text-slate-700 leading-relaxed">
+            The male part is the <strong>stamen</strong>. Its thin stalk (<strong>filament</strong>) holds up the <strong>anther</strong>, whose <strong>function</strong> is to make yellow <strong>pollen</strong>.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+          <div id="voc-t3" class="font-display font-bold text-base text-emerald-900">♀️ Carpel (Stigma, Style &amp; Ovary)</div>
+          <p id="voc-b3" class="text-slate-700 leading-relaxed">
+            In the centre sits the female <strong>carpel</strong>: the sticky <strong>stigma</strong> on top, the neck-like <strong>style</strong>, and the swollen <strong>ovary</strong> that later becomes a <strong>fruit</strong> with seeds.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5">
+          <div id="voc-t4" class="font-display font-bold text-base text-indigo-900">📋 Scientific Dissection Plan</div>
+          <p id="voc-b4" class="text-slate-700 leading-relaxed">
+            Scientists follow a careful <strong>plan</strong> to organise flower parts from outside to centre: sepals ➔ petals ➔ stamens ➔ carpel, so we see how plants <strong>reproduce</strong> across their <strong>life cycle</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARE FLOWERING VS NON-FLOWERING TABLE -->
+      <div id="tab-panel-compare" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-800">
+              <th id="cmp-h1" class="p-3 rounded-tl-xl font-display">Feature</th>
+              <th id="cmp-h2" class="p-3 font-display text-rose-800">🌺 Flowering Plants (e.g. Lotus, Mango Tree)</th>
+              <th id="cmp-h3" class="p-3 rounded-tr-xl font-display text-emerald-800">🌿 Non-Flowering Plants (e.g. Sword Fern, Pine Tree)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr>
+              <td id="cmp-r1c1" class="p-3 font-bold text-slate-800">Flowers &amp; Fruit</td>
+              <td id="cmp-r1c2" class="p-3 text-slate-700">Grow flowers and produce <strong>fruit</strong> containing seeds.</td>
+              <td id="cmp-r1c3" class="p-3 text-slate-700">Never grow flowers and never produce fruit.</td>
+            </tr>
+            <tr class="bg-slate-50/70">
+              <td id="cmp-r2c1" class="p-3 font-bold text-slate-800">How They Reproduce</td>
+              <td id="cmp-r2c2" class="p-3 text-slate-700">Reproduce using flowers containing male <strong>stamens</strong> and female <strong>carpels</strong>.</td>
+              <td id="cmp-r2c3" class="p-3 text-slate-700">Reproduce using tiny <strong>spores</strong> (Sword Fern) or woody <strong>cones</strong> (Pine Tree).</td>
+            </tr>
+            <tr>
+              <td id="cmp-r3c1" class="p-3 font-bold text-slate-800">Life Cycle</td>
+              <td id="cmp-r3c2" class="p-3 text-slate-700">Seed ➔ Seedling ➔ Adult Plant ➔ Flowers ➔ Fruit &amp; Seeds.</td>
+              <td id="cmp-r3c3" class="p-3 text-slate-700">Complete a life cycle without any flower stage (spore or cone cycle).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: TIMED CHALLENGE LAUNCHPAD -->
+      <div id="tab-panel-challenge" class="hidden flex flex-col sm:flex-row items-center justify-between gap-4 bg-gradient-to-r from-amber-50 via-emerald-50 to-rose-50 border-2 border-amber-200 rounded-2xl p-5">
+        <div class="space-y-1">
+          <h3 id="lch-title" class="font-display font-bold text-lg text-slate-900">Ready for the 6-Question Timed Challenge?</h3>
+          <p id="lch-desc" class="text-xs sm:text-sm text-slate-700 max-w-2xl">
+            Inspect masked 3D flowers, mystery ferns and conifers, and the 5-stage life-cycle wheel against the clock!
+          </p>
+        </div>
+        <button id="btn-launch-challenge-lower" type="button"
+          class="btn-chunky px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-sm shrink-0">
+          🏆 Start Timed Challenge
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. BILINGUAL EN / VN DICTIONARY & STRICT WEEK 1 (1.1) CURRICULUM DATA
+       ========================================================================= */
+    var UI_STR = {
+      en: {
+        unitPill: 'Stage 5 Science • 1.1 Flowering & Non-Flowering Plants',
+        title: '3D Flower Dissection, Plant Classifier & Life-Cycle Lab',
+        langLabel: 'EN / VN',
+        soundOn: 'Sound On',
+        soundOff: 'Muted',
+        challengeBtn: 'Timed Challenge',
+        exitChallengeBtn: 'Back to Lab',
+        m1TabTitle: '1. Flower Dissection',
+        m1TabSub: '5Bs.02/03 • 9 Floral Parts',
+        m2TabTitle: '2. Plant Classifier',
+        m2TabSub: '5Bs.01 • Flowers, Spores & Cones',
+        m3TabTitle: '3. Life-Cycle Wheel',
+        m3TabSub: '5Bp.02 • 5-Stage Plant Loop',
+        m4TabTitle: '4. Timed Challenge',
+        m4TabSub: '6-Question 3D Arena',
+        cam3d: '3D',
+        camSide: 'Side',
+        camTop: 'Top',
+        camReset: '↺ Reset',
+        dragHint: '🖱️ Drag to Orbit • Click Part • Scroll to Zoom',
+        m1Heading: '3D Flower Dissection',
+        m1SliderLabel: 'Exploded / Cutaway Dissection',
+        m1Pre0: '0% Whole',
+        m1Pre50: '50% Peeled',
+        m1Pre100: '100% Cutaway',
+        m1PartsHeading: 'Spotlight Any of the 9 Flower Parts:',
+        m2Heading: 'Plant Classifier',
+        m2InspectZoom: 'Zoom Into Reproductive Structure',
+        m2InspectBack: 'Reset Full Plant View',
+        m3Heading: 'Flowering Plant Life Cycle',
+        m3SpinStart: 'Auto-Rotate Cycle',
+        m3SpinStop: 'Pause Rotation',
+        m3Next: 'Next Stage ➔',
+        secretTitle: "Botanist's Secret",
+        listen: 'Listen',
+        challengePanelTitle: 'Botanical Mastery Arena',
+        exitToLab: 'Exit to Lab',
+        nextQ: 'Next Question ➔',
+        viewFinal: 'View Final Score 🏆',
+        playAgain: '🔄 Play Again',
+        returnLab: '🌺 Return to 3D Lab',
+        badgeUnlocked: 'Stage 5 Botanist Badge Unlocked!',
+        ltabExplore: '🔬 Explore Key Vocabulary',
+        ltabCompare: '⚖️ Compare Flowering vs Non-Flowering',
+        ltabChallenge: '🏆 Timed Challenge Arena',
+        bestScoreLabel: 'Best Challenge Score:',
+        lchTitle: 'Ready for the 6-Question Timed Challenge?',
+        lchDesc: 'Inspect masked 3D flowers, mystery ferns and conifers, and the 5-stage life-cycle wheel against the clock!',
+        lchBtn: '🏆 Start Timed Challenge',
+        hudLockScan: 'Specimen Scan Active • Inspect 3D Model',
+        hudLockDone: 'Challenge Complete • Review Score',
+        legendTip1: 'Tip: Drag to spin, slide to dissect, and click any 3D flower part!',
+        legendTip2: 'Tip: Switch between flowering and non-flowering specimens to inspect spores & cones!',
+        legendTip3: 'Tip: Click any stage or press Auto-Rotate to watch the 5-stage life cycle!',
+        floweringLabel: 'Flowering Plant',
+        nonFloweringLabel: 'Non-Flowering Plant',
+        vocT1: '🌺 Petals, Sepals & Scent',
+        vocB1: 'Green <strong>sepals</strong> protect the closed flower bud. Brightly coloured <strong>petals</strong> and sweet <strong>scent</strong> attract insects to the flower.',
+        vocT2: '♂️ Stamen (Anther & Filament)',
+        vocB2: 'The male part is the <strong>stamen</strong>. Its thin stalk (<strong>filament</strong>) holds up the <strong>anther</strong>, whose <strong>function</strong> is to make yellow <strong>pollen</strong>.',
+        vocT3: '♀️ Carpel (Stigma, Style & Ovary)',
+        vocB3: 'In the centre sits the female <strong>carpel</strong>: the sticky <strong>stigma</strong> on top, the neck-like <strong>style</strong>, and the swollen <strong>ovary</strong> that later becomes a <strong>fruit</strong> with seeds.',
+        vocT4: '📋 Scientific Dissection Plan',
+        vocB4: 'Scientists follow a careful <strong>plan</strong> to organise flower parts from outside to centre: sepals ➔ petals ➔ stamens ➔ carpel, so we see how plants <strong>reproduce</strong> across their <strong>life cycle</strong>.',
+        cmpH1: 'Feature',
+        cmpH2: '🌺 Flowering Plants (e.g. Lotus, Mango Tree)',
+        cmpH3: '🌿 Non-Flowering Plants (e.g. Sword Fern, Pine Tree)',
+        cmpR1C1: 'Flowers & Fruit',
+        cmpR1C2: 'Grow flowers and produce <strong>fruit</strong> containing seeds.',
+        cmpR1C3: 'Never grow flowers and never produce fruit.',
+        cmpR2C1: 'How They Reproduce',
+        cmpR2C2: 'Reproduce using flowers containing male <strong>stamens</strong> and female <strong>carpels</strong>.',
+        cmpR2C3: 'Reproduce using tiny <strong>spores</strong> (Sword Fern) or woody <strong>cones</strong> (Pine Tree).',
+        cmpR3C1: 'Life Cycle',
+        cmpR3C2: 'Seed ➔ Seedling ➔ Adult Plant ➔ Flowers ➔ Fruit & Seeds.',
+        cmpR3C3: 'Complete a life cycle without any flower stage (spore or cone cycle).'
+      },
+      vn: {
+        unitPill: 'Khoa học Lớp 4 (Stage 5) • 1.1 Thực vật có hoa & không có hoa',
+        title: 'Phòng Thí Nghiệm 3D Giải Phẫu Hoa, Phân Loại Thực Vật & Vòng Đời',
+        langLabel: 'VN / EN',
+        soundOn: 'Bật Âm',
+        soundOff: 'Tắt Âm',
+        challengeBtn: 'Thử Thách Tính Giờ',
+        exitChallengeBtn: 'Về Phòng 3D',
+        m1TabTitle: '1. Giải Phẫu Hoa',
+        m1TabSub: '5Bs.02/03 • 9 Bộ Phận Hoa',
+        m2TabTitle: '2. Phân Loại Cây',
+        m2TabSub: '5Bs.01 • Hoa, Bào Tử & Nón',
+        m3TabTitle: '3. Vòng Đời Cây',
+        m3TabSub: '5Bp.02 • Chu Trình 5 Giai Đoạn',
+        m4TabTitle: '4. Thử Thách 3D',
+        m4TabSub: 'Đấu Trường 6 Câu Hỏi',
+        cam3d: '3D',
+        camSide: 'Ngang',
+        camTop: 'Trên',
+        camReset: '↺ Đặt lại',
+        dragHint: '🖱️ Kéo để Xoay • Nhấn Bộ Phận • Cuộn để Phóng To',
+        m1Heading: 'Giải Phẫu Hoa 3D',
+        m1SliderLabel: 'Thanh Tách Lớp / Cắt Dọc Hoa',
+        m1Pre0: '0% Nguyên vẹn',
+        m1Pre50: '50% Tách cánh',
+        m1Pre100: '100% Cắt dọc',
+        m1PartsHeading: 'Nhấn Để Soi Sáng 9 Bộ Phận Của Hoa:',
+        m2Heading: 'Phân Loại Thực Vật',
+        m2InspectZoom: 'Phóng To Cơ Quan Sinh Sản',
+        m2InspectBack: 'Xem Lại Toàn Bộ Cây',
+        m3Heading: 'Vòng Đời Thực Vật Có Hoa',
+        m3SpinStart: 'Tự Động Xoay Vòng Đời',
+        m3SpinStop: 'Tạm Dừng Xoay',
+        m3Next: 'Giai Đoạn Tiếp ➔',
+        secretTitle: 'Bí Mật Nhà Thực Vật Học',
+        listen: 'Nghe Đọc',
+        challengePanelTitle: 'Đấu Trường Thực Vật Học',
+        exitToLab: 'Thoát Về Lab',
+        nextQ: 'Câu Tiếp Theo ➔',
+        viewFinal: 'Xem Điểm Tổng Kết 🏆',
+        playAgain: '🔄 Chơi Lại',
+        returnLab: '🌺 Quay Lại Phòng 3D',
+        badgeUnlocked: 'Đã Mở Khóa Huy Hiệu Nhà Thực Vật Học!',
+        ltabExplore: '🔬 Khám Phá Từ Vựng Trọng Tâm',
+        ltabCompare: '⚖️ So Sánh Cây Có Hoa & Không Có Hoa',
+        ltabChallenge: '🏆 Đấu Trường Thử Thách Tính Giờ',
+        bestScoreLabel: 'Điểm Cao Nhất:',
+        lchTitle: 'Sẵn sàng cho Thử Thách 6 Câu Hỏi Tính Giờ?',
+        lchDesc: 'Quan sát hoa 3D che nhãn, cây dương xỉ & cây thông bí ẩn, và vòng đời 5 giai đoạn trước khi hết giờ!',
+        lchBtn: '🏆 Bắt Đầu Thử Thách',
+        hudLockScan: 'Chế Độ Quét Mẫu • Quan Sát Mô Hình 3D',
+        hudLockDone: 'Hoàn Thành Thử Thách • Xem Kết Quả',
+        legendTip1: 'Mẹo: Kéo để xoay, trượt để tách lớp và nhấn trực tiếp vào từng bộ phận hoa!',
+        legendTip2: 'Mẹo: Chuyển đổi 4 mẫu cây để quan sát hoa, bào tử dưới lá dương xỉ và nón thông!',
+        legendTip3: 'Mẹo: Nhấn từng giai đoạn hoặc bật Tự Động Xoay để theo dõi vòng đời 5 bước!',
+        floweringLabel: 'Thực Vật Có Hoa',
+        nonFloweringLabel: 'Thực Vật Không Có Hoa',
+        vocT1: '🌺 Cánh Hoa, Đài Hoa & Hương Thơm',
+        vocB1: '<strong>Đài hoa (sepals)</strong> màu xanh bảo vệ nụ hoa. <strong>Cánh hoa (petals)</strong> rực rỡ và <strong>hương thơm (scent)</strong> thu hút côn trùng.',
+        vocT2: '♂️ Nhị Hoa (Bao Phấn & Chỉ Nhị)',
+        vocB2: 'Bộ phận đực là <strong>nhị hoa (stamen)</strong>. Cuống mảnh là <strong>chỉ nhị (filament)</strong> nâng đỡ <strong>bao phấn (anther)</strong> có <strong>chức năng (function)</strong> tạo ra <strong>phấn hoa (pollen)</strong>.',
+        vocT3: '♀️ Nhụy Hoa (Đầu Nhụy, Vòi Nhụy & Bầu Nhụy)',
+        vocB3: 'Ở chính giữa là bộ phận cái <strong>nhụy hoa (carpel)</strong>: <strong>đầu nhụy (stigma)</strong> dính phấn, <strong>vòi nhụy (style)</strong> và <strong>bầu nhụy (ovary)</strong> phình to sẽ phát triển thành <strong>quả (fruit)</strong> chứa hạt.',
+        vocT4: '📋 Kế Hoạch Giải Phẫu Khoa Học',
+        vocB4: 'Các nhà khoa học lập <strong>kế hoạch (plan)</strong> tách hoa từ ngoài vào tâm: đài hoa ➔ cánh hoa ➔ nhị hoa ➔ nhụy hoa để hiểu cách cây <strong>sinh sản (reproduce)</strong> trong <strong>vòng đời (life cycle)</strong>.',
+        cmpH1: 'Đặc Điểm',
+        cmpH2: '🌺 Thực Vật Có Hoa (VD: Hoa Sen, Cây Xoài)',
+        cmpH3: '🌿 Thực Vật Không Có Hoa (VD: Dương Xỉ Kiếm, Cây Thông)',
+        cmpR1C1: 'Hoa & Quả',
+        cmpR1C2: 'Mọc hoa và tạo ra <strong>quả (fruit)</strong> chứa hạt bên trong.',
+        cmpR1C3: 'Không bao giờ có hoa và không tạo ra quả.',
+        cmpR2C1: 'Cách Sinh Sản',
+        cmpR2C2: 'Sinh sản nhờ hoa có <strong>nhị đực (stamens)</strong> và <strong>nhụy cái (carpels)</strong>.',
+        cmpR2C3: 'Sinh sản bằng <strong>bào tử (spores)</strong> (Dương xỉ) hoặc <strong>nón (cones)</strong> (Cây thông).',
+        cmpR3C1: 'Vòng Đời',
+        cmpR3C2: 'Hạt ➔ Cây non ➔ Cây trưởng thành ➔ Hoa ➔ Quả & Hạt.',
+        cmpR3C3: 'Hoàn thành vòng đời không có giai đoạn ra hoa (chu trình bào tử hoặc nón).'
+      }
+    };
+
+    var FLOWER_PARTS = {
+      overview: {
+        enName: '🌺 Whole Hibiscus Blossom',
+        vnName: '🌺 Toàn Bộ Hoa Dâm Bụt',
+        enGroup: 'Overview',
+        vnGroup: 'Tổng quan',
+        enFunc: 'Slide to peel back the outer sepals and petals, or click any of the 9 floral parts to spotlight its 3D structure and learn its scientific function!',
+        vnFunc: 'Kéo thanh trượt để tách lớp đài hoa và cánh hoa, hoặc nhấn vào bất kỳ bộ phận nào trong 9 bộ phận để soi sáng cấu tạo 3D và chức năng khoa học!'
+      },
+      sepals: {
+        enBtn: 'Sepals', vnBtn: 'Đài hoa',
+        enName: '🌿 Sepals (Outer Ring)',
+        vnName: '🌿 Đài Hoa (Sepals)',
+        enGroup: 'Protective Outer Ring',
+        vnGroup: 'Vòng Bảo Vệ Ngoài',
+        enFunc: 'Function: Green, leaf-like sepals wrap around and protect the delicate flower bud before it opens into a blossom.',
+        vnFunc: 'Chức năng: Đài hoa màu xanh giống lá nhỏ bao bọc và bảo vệ nụ hoa non trước khi hoa nở.'
+      },
+      petals: {
+        enBtn: 'Petals', vnBtn: 'Cánh hoa',
+        enName: '🌺 Petals (Brightly Coloured)',
+        vnName: '🌺 Cánh Hoa (Petals)',
+        enGroup: 'Attractant Ring',
+        vnGroup: 'Vòng Thu Hút',
+        enFunc: 'Function: Large, brightly coloured petals and a sweet scent attract insects to visit the flower so the plant can reproduce.',
+        vnFunc: 'Chức năng: Cánh hoa to, có màu sắc rực rỡ cùng hương thơm (scent) giúp thu hút côn trùng đến thăm hoa.'
+      },
+      stamen: {
+        enBtn: 'Stamen ♂', vnBtn: 'Nhị hoa ♂',
+        enName: '♂️ Stamen (Male Reproductive Part)',
+        vnName: '♂️ Nhị Hoa — Bộ Phận Đực (Stamen)',
+        enGroup: 'Male Part (Anther + Filament)',
+        vnGroup: 'Bộ Phận Đực (Bao phấn + Chỉ nhị)',
+        enFunc: 'Function: The stamen is the complete male part of the flower. Each stamen is made of two joined parts: the anther on top and the filament stalk underneath.',
+        vnFunc: 'Chức năng: Nhị hoa là toàn bộ bộ phận sinh sản đực của hoa, gồm 2 phần gắn liền nhau: bao phấn (anther) ở trên và chỉ nhị (filament) ở dưới.'
+      },
+      anther: {
+        enBtn: 'Anther', vnBtn: 'Bao phấn',
+        enName: '🟡 Anther (Pollen Maker)',
+        vnName: '🟡 Bao Phấn (Anther)',
+        enGroup: 'Part of Male Stamen',
+        vnGroup: 'Thuộc Nhị Đực',
+        enFunc: 'Function: Perched at the tip of the stamen, the anther produces powdery yellow pollen grains needed for the plant to reproduce.',
+        vnFunc: 'Chức năng: Nằm ở đỉnh nhị hoa, bao phấn có nhiệm vụ sản xuất các hạt phấn hoa (pollen) màu vàng.'
+      },
+      filament: {
+        enBtn: 'Filament', vnBtn: 'Chỉ nhị',
+        enName: '📏 Filament (Anther Stalk)',
+        vnName: '📏 Chỉ Nhị (Filament)',
+        enGroup: 'Part of Male Stamen',
+        vnGroup: 'Thuộc Nhị Đực',
+        enFunc: 'Function: The slender, flexible filament holds the anther up high in the flower so its yellow pollen can easily be reached.',
+        vnFunc: 'Chức năng: Chỉ nhị là cuống mảnh và dẻo dai giúp nâng đỡ bao phấn lên cao trong bông hoa.'
+      },
+      carpel: {
+        enBtn: 'Carpel ♀', vnBtn: 'Nhụy hoa ♀',
+        enName: '♀️ Carpel (Female Reproductive Part)',
+        vnName: '♀️ Nhụy Hoa — Bộ Phận Cái (Carpel)',
+        enGroup: 'Female Part (Centre)',
+        vnGroup: 'Bộ Phận Cái (Trung tâm)',
+        enFunc: 'Function: Standing right in the centre of the flower, the carpel is the female reproductive part made of three parts: the stigma, the style, and the ovary.',
+        vnFunc: 'Chức năng: Nằm ở chính giữa hoa, nhụy hoa là bộ phận sinh sản cái gồm 3 phần: đầu nhụy (stigma), vòi nhụy (style) và bầu nhụy (ovary).'
+      },
+      stigma: {
+        enBtn: 'Stigma', vnBtn: 'Đầu nhụy',
+        enName: '✨ Stigma (Sticky Top)',
+        vnName: '✨ Đầu Nhụy (Stigma)',
+        enGroup: 'Part of Female Carpel',
+        vnGroup: 'Thuộc Nhụy Cái',
+        enFunc: 'Function: Located at the very top of the central carpel, the stigma has a sticky surface that catches and holds pollen grains.',
+        vnFunc: 'Chức năng: Nằm ở đỉnh cao nhất của nhụy hoa, đầu nhụy có bề mặt dính để giữ chặt các hạt phấn.'
+      },
+      style: {
+        enBtn: 'Style', vnBtn: 'Vòi nhụy',
+        enName: '🌿 Style (Central Neck)',
+        vnName: '🌿 Vòi Nhụy (Style)',
+        enGroup: 'Part of Female Carpel',
+        vnGroup: 'Thuộc Nhụy Cái',
+        enFunc: 'Function: The style is the upright, tube-like neck that holds up the sticky stigma and connects it down to the swollen ovary below.',
+        vnFunc: 'Chức năng: Vòi nhụy là ống cổ thẳng đứng nâng đỡ đầu nhụy ở trên và nối liền xuống bầu nhụy ở dưới.'
+      },
+      ovary: {
+        enBtn: 'Ovary', vnBtn: 'Bầu nhụy',
+        enName: '🥚 Ovary (Future Fruit)',
+        vnName: '🥚 Bầu Nhụy (Ovary)',
+        enGroup: 'Part of Female Carpel',
+        vnGroup: 'Thuộc Nhụy Cái',
+        enFunc: 'Function: The swollen base of the carpel protects tiny eggs inside. Slide to 100% Cutaway to see inside — the ovary later grows into a fruit containing seeds!',
+        vnFunc: 'Chức năng: Phần phình to ở đáy nhụy bảo vệ các noãn nhỏ bên trong. Kéo thanh trượt tới 100% để nhìn vào trong — bầu nhụy sau này phát triển thành quả (fruit) chứa hạt!'
+      }
+    };
+
+    var PLANT_SPECIES = {
+      lotus: {
+        id: 'lotus',
+        isFlowering: true,
+        enName: '🪷 Lotus',
+        vnName: '🪷 Hoa Sen (Lotus)',
+        enRepro: 'Flowers & Seeds',
+        vnRepro: 'Hoa & Hạt',
+        enDesc: 'The Lotus is a flowering aquatic plant. Its large pink blossoms have bright petals, stamens, and a central carpel that develops into a seed pod to reproduce.',
+        vnDesc: 'Hoa Sen là thực vật có hoa sống dưới nước. Bông sen hồng có cánh hoa rực rỡ, nhị hoa và nhụy hoa ở giữa, sau này tạo thành đài sen chứa hạt để sinh sản.',
+        plaqueEn1: 'LOTUS • FLOWERING',
+        plaqueEn2: 'Reproduces with Flowers & Seeds',
+        plaqueVn1: 'HOA SEN • THỰC VẬT CÓ HOA',
+        plaqueVn2: 'Sinh sản bằng Hoa & Hạt'
+      },
+      mango: {
+        id: 'mango',
+        isFlowering: true,
+        enName: '🥭 Mango Tree',
+        vnName: '🥭 Cây Xoài (Mango Tree)',
+        enRepro: 'Flowers & Fruit',
+        vnRepro: 'Hoa & Quả',
+        enDesc: 'Even tall woody trees can be flowering plants! A Mango Tree grows clusters of tiny cream blossoms whose ovaries develop into juicy mango fruit holding a seed inside.',
+        vnDesc: 'Ngay cả cây thân gỗ cao lớn cũng là thực vật có hoa! Cây Xoài ra từng chùm hoa nhỏ màu vàng kem, bầu nhụy phát triển thành quả xoài ngọt chứa hạt bên trong.',
+        plaqueEn1: 'MANGO TREE • FLOWERING',
+        plaqueEn2: 'Flowers Develop Into Mango Fruit',
+        plaqueVn1: 'CÂY XOÀI • THỰC VẬT CÓ HOA',
+        plaqueVn2: 'Hoa Phát Triển Thành Quả Xoài'
+      },
+      fern: {
+        id: 'fern',
+        isFlowering: false,
+        enName: '🌿 Sword Fern',
+        vnName: '🌿 Dương Xỉ Kiếm (Sword Fern)',
+        enRepro: 'Tiny Spores',
+        vnRepro: 'Bào Tử Nhỏ',
+        enDesc: 'The Sword Fern is a non-flowering plant — it NEVER grows flowers or fruit! Click "Zoom Into Reproductive Structure" to tilt a frond and spot rows of tiny brown spores underneath.',
+        vnDesc: 'Dương Xỉ Kiếm là thực vật không có hoa — nó KHÔNG BAO GIỜ có hoa hay quả! Nhấn nút Phóng To để lật lá dương xỉ và quan sát các hàng bào tử (spores) màu nâu ở mặt dưới.',
+        plaqueEn1: 'SWORD FERN • NON-FLOWERING',
+        plaqueEn2: 'Reproduces Using Spores Under Fronds',
+        plaqueVn1: 'DƯƠNG XỈ KIẾM • KHÔNG CÓ HOA',
+        plaqueVn2: 'Sinh sản bằng Bào Tử Dưới Mặt Lá'
+      },
+      pine: {
+        id: 'pine',
+        isFlowering: false,
+        enName: '🌲 Pine Tree',
+        vnName: '🌲 Cây Thông (Pine Tree)',
+        enRepro: 'Woody Cones',
+        vnRepro: 'Nón Gỗ (Cones)',
+        enDesc: 'The Pine Tree is an evergreen non-flowering conifer. Instead of flowers or juicy fruit, it reproduces using woody pine cones that protect its seeds between hard scales!',
+        vnDesc: 'Cây Thông là thực vật hạt trần không có hoa. Thay vì mọc hoa hay quả mọng, cây thông sinh sản bằng các quả nón gỗ (cones) bảo vệ hạt giữa các vảy cứng!',
+        plaqueEn1: 'PINE TREE • NON-FLOWERING',
+        plaqueEn2: 'Reproduces Using Woody Cones',
+        plaqueVn1: 'CÂY THÔNG • KHÔNG CÓ HOA',
+        plaqueVn2: 'Sinh sản bằng Nón Gỗ (Cones)'
+      }
+    };
+
+    var LIFECYCLE_STAGES = [
+      {
+        enShort: '1. Seed', vnShort: '1. Hạt',
+        enTitle: 'Stage 1: Seed',
+        vnTitle: 'Giai Đoạn 1: Hạt (Seed)',
+        enDesc: 'Every flowering plant life cycle begins with a seed resting in the soil. Inside its protective coat is a tiny baby plant waiting for the right conditions to grow.',
+        vnDesc: 'Vòng đời của thực vật có hoa bắt đầu từ một hạt nằm trong đất. Bên trong lớp vỏ bảo vệ là phôi cây non đang chờ điều kiện thuận lợi để nảy mầm.'
+      },
+      {
+        enShort: '2. Seedling', vnShort: '2. Cây non',
+        enTitle: 'Stage 2: Seedling',
+        vnTitle: 'Giai Đoạn 2: Cây Non (Seedling)',
+        enDesc: 'Roots anchor down into the soil while a fresh green shoot pushes upward and unfolds its very first leaves to capture sunlight.',
+        vnDesc: 'Rễ cắm sâu xuống đất để hút nước, còn chồi xanh vươn lên trên và mở ra những chiếc lá đầu tiên để đón ánh sáng mặt trời.'
+      },
+      {
+        enShort: '3. Adult', vnShort: '3. Cây lớn',
+        enTitle: 'Stage 3: Adult Plant',
+        vnTitle: 'Giai Đoạn 3: Cây Trưởng Thành (Adult Plant)',
+        enDesc: 'The seedling grows into a strong, tall adult plant with sturdy stems and many healthy leaves, ready to form flower buds.',
+        vnDesc: 'Cây non lớn lên thành cây trưởng thành khỏe mạnh với thân cứng cáp và nhiều lá xanh tốt, sẵn sàng kết nụ hoa.'
+      },
+      {
+        enShort: '4. Flowers', vnShort: '4. Ra hoa',
+        enTitle: 'Stage 4: Flowers',
+        vnTitle: 'Giai Đoạn 4: Ra Hoa (Flowers)',
+        enDesc: 'Bright blossoms open with sepals, petals, male stamens, and a central female carpel. Flowers allow the plant to reproduce!',
+        vnDesc: 'Những bông hoa rực rỡ nở rộ với đài hoa, cánh hoa, nhị đực và nhụy cái ở giữa. Hoa giúp cây thực hiện chức năng sinh sản!'
+      },
+      {
+        enShort: '5. Fruit', vnShort: '5. Quả & Hạt',
+        enTitle: 'Stage 5: Fruit & Seeds',
+        vnTitle: 'Giai Đoạn 5: Quả & Hạt (Fruit & Seeds)',
+        enDesc: 'The ovary swells into a ripe fruit holding new seeds inside. When those seeds reach soil, the 5-stage flowering plant life cycle repeats!',
+        vnDesc: 'Bầu nhụy phát triển thành quả chín chứa các hạt mới bên trong. Khi hạt rơi xuống đất, vòng đời 5 giai đoạn của thực vật có hoa lại tiếp tục lặp lại!'
+      }
+    ];
+
+    /* =========================================================================
+       2. 6-QUESTION TIMED CHALLENGE (BILINGUAL + ANTI-SPOILER MASKING)
+          Balanced correct indices: [1, 3, 0, 2, 1, 3]
+       ========================================================================= */
+    var CHALLENGE_QUESTIONS = [
+      {
+        // Q1 -> Correct: B (1) | Anther makes pollen
+        mode: 1,
+        correct: 1,
+        setup: function () {
+          state.m1Dissect = 65;
+          state.m1SelectedPart = 'anther';
+          syncM1Visuals();
+        },
+        proof: function () {
+          playSfx('chime');
+        },
+        enClue: 'Inspect the glowing yellow part at the top of the male stalk in the 3D flower. What is its name and scientific function?',
+        vnClue: 'Quan sát bộ phận màu vàng đang phát sáng trên đỉnh cuống đực của bông hoa 3D. Tên và chức năng khoa học của nó là gì?',
+        enOpts: [
+          'Sepal — protects the closed flower bud before it opens.',
+          'Anther — produces yellow pollen grains on top of the stamen.',
+          'Ovary — swells at the bottom of the flower to form a fruit.',
+          'Petal — uses bright colour and sweet scent to attract insects.'
+        ],
+        vnOpts: [
+          'Đài hoa (Sepal) — bảo vệ nụ hoa trước khi hoa nở.',
+          'Bao phấn (Anther) — tạo ra các hạt phấn hoa màu vàng ở đỉnh nhị đực.',
+          'Bầu nhụy (Ovary) — phình to ở đáy hoa để tạo thành quả.',
+          'Cánh hoa (Petal) — có màu sắc rực rỡ và hương thơm thu hút côn trùng.'
+        ],
+        enOkTitle: 'Spot On! Anther Identified (5Bs.02 & 5Bs.03)',
+        vnOkTitle: 'Chính Xác! Đúng Là Bao Phấn (5Bs.02 & 5Bs.03)',
+        enOkBody: 'Brilliant observation! The anther sits on top of the filament as part of the male stamen, and its function is to make yellow pollen.',
+        vnOkBody: 'Quan sát tuyệt vời! Bao phấn nằm trên đỉnh chỉ nhị (thuộc nhị đực) và có chức năng sản xuất hạt phấn màu vàng.',
+        enBadTitle: 'Check the Tip of the Male Stamen!',
+        vnBadTitle: 'Hãy Nhìn Kỹ Đỉnh Của Nhị Đực!',
+        enBadBody: 'The glowing yellow tip is the anther (part of the male stamen). Its job is to produce powdery yellow pollen!',
+        vnBadBody: 'Phần chóp màu vàng đang phát sáng chính là bao phấn (thuộc nhị hoa đực), có chức năng tạo ra hạt phấn!'
+      },
+      {
+        // Q2 -> Correct: D (3) | Sepals protect closed flower bud
+        mode: 1,
+        correct: 3,
+        setup: function () {
+          state.m1Dissect = 25;
+          state.m1SelectedPart = 'sepals';
+          syncM1Visuals();
+        },
+        proof: function () {
+          playSfx('chime');
+        },
+        enClue: 'Look at the glowing green, leaf-like ring underneath the bright petals. What is the main function of these sepals?',
+        vnClue: 'Nhìn vào vòng lá màu xanh đang phát sáng ngay phía dưới các cánh hoa rực rỡ. Chức năng chính của các đài hoa (sepals) này là gì?',
+        enOpts: [
+          'To make powdery yellow pollen grains for the plant.',
+          'To hold sticky pollen on top of the female carpel.',
+          'To store seeds inside a juicy ripe fruit.',
+          'To wrap around and protect the delicate flower bud before it opens.'
+        ],
+        vnOpts: [
+          'Tạo ra các hạt phấn hoa màu vàng cho cây.',
+          'Giữ chặt các hạt phấn trên đỉnh nhụy cái.',
+          'Chứa các hạt bên trong một quả chín mọng.',
+          'Bao bọc và bảo vệ nụ hoa non trước khi hoa nở.'
+        ],
+        enOkTitle: 'Superb! Sepals Protect the Bud (5Bs.03)',
+        vnOkTitle: 'Xuất Sắc! Đài Hoa Bảo Vệ Nụ Hoa (5Bs.03)',
+        enOkBody: 'Exactly right! Green sepals form the outermost protective ring around a young flower bud before its petals unfold.',
+        vnOkBody: 'Chuẩn xác! Đài hoa màu xanh tạo thành vòng bảo vệ ngoài cùng ôm lấy nụ hoa non trước khi cánh hoa nở.',
+        enBadTitle: 'Look Under the Petals at the Outer Ring!',
+        vnBadTitle: 'Quan Sát Vòng Ngoài Ngay Dưới Cánh Hoa!',
+        enBadBody: 'Those green leaf-like parts are sepals. Their special function is to protect the closed flower bud before it opens!',
+        vnBadBody: 'Những chiếc lá nhỏ màu xanh đó là đài hoa (sepals), có chức năng bảo vệ nụ hoa non trước khi hoa nở!'
+      },
+      {
+        // Q3 -> Correct: A (0) | Ovary in the female carpel becomes fruit
+        mode: 1,
+        correct: 0,
+        setup: function () {
+          state.m1Dissect = 100;
+          state.m1SelectedPart = 'ovary';
+          syncM1Visuals();
+        },
+        proof: function () {
+          playSfx('spark');
+        },
+        enClue: 'The 3D flower is now sliced open to 100% Cutaway! Which glowing part at the swollen base of the female carpel later becomes a fruit containing seeds?',
+        vnClue: 'Bông hoa 3D đã được cắt dọc 100%! Bộ phận phình to đang phát sáng ở đáy nhụy cái này là gì và sau này sẽ phát triển thành quả chứa hạt?',
+        enOpts: [
+          'The ovary, which protects tiny eggs inside the base of the carpel.',
+          'The filament, which is the slender stalk of the male stamen.',
+          'The bright red petals that give off a sweet scent.',
+          'The green sepals sitting beneath the blossom.'
+        ],
+        vnOpts: [
+          'Bầu nhụy (ovary), nơi bảo vệ các noãn nhỏ ở đáy nhụy cái.',
+          'Chỉ nhị (filament), cuống mảnh của nhị hoa đực.',
+          'Các cánh hoa màu đỏ rực tỏa ra hương thơm ngọt ngào.',
+          'Các đài hoa màu xanh nằm bên dưới bông hoa.'
+        ],
+        enOkTitle: 'Spot On! Ovary Inside the Carpel (5Bs.02 & 5Bs.03)',
+        vnOkTitle: 'Tuyệt Vời! Chính Là Bầu Nhụy (5Bs.02 & 5Bs.03)',
+        enOkBody: 'You nailed it! The swollen ovary sits at the bottom of the central female carpel and develops into the fruit holding seeds.',
+        vnOkBody: 'Quá chuẩn! Bầu nhụy phình to nằm ở đáy nhụy cái trung tâm và sẽ phát triển thành quả chứa hạt.',
+        enBadTitle: 'Look Inside the Swollen Base of the Carpel!',
+        vnBadTitle: 'Nhìn Vào Phần Đáy Phình To Của Nhụy Cái!',
+        enBadBody: 'Inside the centre of the flower is the female carpel (stigma, style, ovary). Its swollen base — the ovary — develops into the fruit!',
+        vnBadBody: 'Ở trung tâm hoa là nhụy cái (đầu nhụy, vòi nhụy, bầu nhụy). Phần đáy phình to — bầu nhụy (ovary) — sẽ phát triển thành quả!'
+      },
+      {
+        // Q4 -> Correct: C (2) | Sword Fern is non-flowering with spores
+        mode: 2,
+        correct: 2,
+        setup: function () {
+          state.m2Plant = 'fern';
+          state.m2InspectZoom = true;
+          syncM2Visuals();
+        },
+        proof: function () {
+          playSfx('chime');
+        },
+        enClue: 'Inspect Mystery Specimen A in 3D! Notice the rows of tiny brown dots underneath its feathery green fronds. How should a botanist classify this plant?',
+        vnClue: 'Quan sát Mẫu Cây Bí Ẩn A trong không gian 3D! Hãy để ý các hàng chấm nhỏ màu nâu dưới mặt lá lược xanh. Nhà thực vật học sẽ phân loại cây này thế nào?',
+        enOpts: [
+          'A flowering plant that reproduces with brightly coloured petals.',
+          'A flowering tree that produces sweet mango fruit.',
+          'A non-flowering fern that reproduces using tiny spores.',
+          'A non-flowering conifer that reproduces using woody cones.'
+        ],
+        vnOpts: [
+          'Thực vật có hoa sinh sản bằng cánh hoa sặc sỡ.',
+          'Cây thân gỗ có hoa tạo ra quả xoài ngọt.',
+          'Cây dương xỉ không có hoa sinh sản bằng các bào tử (spores) nhỏ.',
+          'Cây lá kim không có hoa sinh sản bằng nón gỗ.'
+        ],
+        enOkTitle: 'Brilliant Classification! Non-Flowering Fern (5Bs.01)',
+        vnOkTitle: 'Phân Loại Chuẩn Xác! Dương Xỉ Không Có Hoa (5Bs.01)',
+        enOkBody: 'Superb! Ferns never grow flowers or seeds — those tiny brown dots underneath the fronds are spore cases that release spores to reproduce!',
+        vnOkBody: 'Quá giỏi! Dương xỉ không bao giờ có hoa hay hạt — những chấm nâu nhỏ dưới mặt lá chính là túi bào tử (spores) giúp cây sinh sản!',
+        enBadTitle: 'Look Underneath the Green Fronds!',
+        vnBadTitle: 'Quan Sát Mặt Dưới Của Lá Dương Xỉ!',
+        enBadBody: 'Mystery Specimen A is a Sword Fern — a non-flowering plant. Instead of flowers or cones, it reproduces using tiny spores underneath its fronds!',
+        vnBadBody: 'Mẫu Cây A là Dương Xỉ Kiếm — thực vật không có hoa. Thay vì hoa hay nón, nó sinh sản bằng các bào tử (spores) nhỏ dưới mặt lá!'
+      },
+      {
+        // Q5 -> Correct: B (1) | Pine Tree is non-flowering with cones
+        mode: 2,
+        correct: 1,
+        setup: function () {
+          state.m2Plant = 'pine';
+          state.m2InspectZoom = true;
+          syncM2Visuals();
+        },
+        proof: function () {
+          playSfx('chime');
+        },
+        enClue: 'Inspect Mystery Specimen B closely! It is a tall evergreen tree with needle leaves and hard woody structures hanging from its branches. Which statement is TRUE?',
+        vnClue: 'Quan sát kỹ Mẫu Cây Bí Ẩn B! Đây là cây thân gỗ lá kim có các cấu trúc gỗ cứng treo trên cành. Nhận định nào sau đây là ĐÚNG?',
+        enOpts: [
+          'It is a flowering plant because all tall woody trees must have flowers.',
+          'It is a non-flowering plant that reproduces using woody cones instead of flowers.',
+          'It reproduces using powdery spores hidden under soft petals.',
+          'It cannot reproduce because it has no bright scent or nectar.'
+        ],
+        vnOpts: [
+          'Nó là thực vật có hoa vì mọi cây thân gỗ cao lớn đều phải có hoa.',
+          'Nó là thực vật không có hoa, sinh sản bằng nón gỗ (cones) thay vì hoa.',
+          'Nó sinh sản bằng bào tử ẩn dưới các cánh hoa mềm.',
+          'Nó không thể sinh sản vì không có hương thơm rực rỡ.'
+        ],
+        enOkTitle: 'Spot On! Conifers Use Cones (5Bs.01)',
+        vnOkTitle: 'Chính Xác! Cây Thông Dùng Nón Gỗ (5Bs.01)',
+        enOkBody: 'Fantastic! Pine trees are non-flowering plants (conifers). They never make flowers or juicy fruit — they make seeds inside woody cones!',
+        vnOkBody: 'Tuyệt vời! Cây thông là thực vật không có hoa. Chúng không bao giờ có hoa hay quả mọng mà tạo hạt bên trong các nón gỗ (cones)!',
+        enBadTitle: 'Look Closely at the Woody Cones!',
+        vnBadTitle: 'Nhìn Kỹ Các Quả Nón Gỗ Trên Cành!',
+        enBadBody: 'Mystery Specimen B is a Pine Tree. Unlike a Mango Tree, a Pine Tree is non-flowering and reproduces using woody cones rather than flowers!',
+        vnBadBody: 'Mẫu Cây B là Cây Thông. Khác với Cây Xoài, Cây Thông là thực vật không có hoa và sinh sản bằng nón gỗ (cones)!'
+      },
+      {
+        // Q6 -> Correct: D (3) | Flowering plant life cycle order after Flowers -> Fruit & Seeds
+        mode: 3,
+        correct: 3,
+        setup: function () {
+          state.m3AutoSpin = false;
+          state.m3Stage = 3; // Spotlight Flowers stage (Stage 4)
+          syncM3Visuals();
+        },
+        proof: function () {
+          state.m3Stage = 4; // Advance wheel to Fruit & Seeds!
+          syncM3Visuals();
+          playSfx('spark');
+        },
+        enClue: 'Look at Stage 4 (Flowers) glowing at the front of the 3D Life-Cycle Wheel. Which stage comes DIRECTLY NEXT to complete the flowering plant life cycle?',
+        vnClue: 'Nhìn vào Giai Đoạn 4 (Ra Hoa) đang sáng rực ở phía trước Vòng Đời 3D. Giai đoạn nào diễn ra NGAY TIẾP THEO để khép kín vòng đời thực vật có hoa?',
+        enOpts: [
+          'Spores form underneath woody pine cones.',
+          'The flower immediately turns backwards into a tiny seedling.',
+          'The adult plant loses all its roots and stops reproducing.',
+          'Fruit & Seeds develop from the flower so new seeds can start the cycle again.'
+        ],
+        vnOpts: [
+          'Bào tử hình thành bên dưới các quả nón gỗ.',
+          'Bông hoa lập tức biến ngược lại thành cây non.',
+          'Cây trưởng thành rụng hết rễ và ngừng sinh sản.',
+          'Quả & Hạt (Fruit & Seeds) phát triển từ hoa để tạo hạt mới bắt đầu lại vòng đời.'
+        ],
+        enOkTitle: 'Mastery Complete! Life Cycle Looped (5Bp.02)',
+        vnOkTitle: 'Hoàn Thành Xuất Sắc! Vòng Đời Khép Kín (5Bp.02)',
+        enOkBody: 'Watch the wheel turn to Stage 5: Fruit & Seeds! The complete flowering plant life cycle is Seed ➔ Seedling ➔ Adult Plant ➔ Flowers ➔ Fruit & Seeds ➔ repeat!',
+        vnOkBody: 'Hãy xem bánh xe xoay tới Giai Đoạn 5: Quả & Hạt! Vòng đời hoàn chỉnh là: Hạt ➔ Cây non ➔ Cây trưởng thành ➔ Ra hoa ➔ Quả & Hạt ➔ lặp lại!',
+        enBadTitle: 'Follow the Golden Arrow After Flowers!',
+        vnBadTitle: 'Hãy Theo Dõi Mũi Tên Vàng Sau Giai Đoạn Ra Hoa!',
+        enBadBody: 'After Stage 4 (Flowers), the ovary develops into Stage 5: Fruit & Seeds! Those new seeds then start the flowering plant life cycle all over again.',
+        vnBadBody: 'Sau Giai Đoạn 4 (Ra Hoa), bầu nhụy phát triển thành Giai Đoạn 5: Quả & Hạt! Những hạt mới này sẽ tiếp tục vòng đời của thực vật có hoa.'
+      }
+    ];
+
+    /* =========================================================================
+       3. APPLICATION STATE
+       ========================================================================= */
+    var state = {
+      lang: 'en', // 'en' | 'vn'
+      isMuted: false,
+      mode: 1, // 1: Flower Dissection, 2: Plant Classifier, 3: Life-Cycle Wheel, 4: Timed Challenge
+      activeTab: 'explore',
+
+      // Mode 1: 3D Flower Dissection Explorer
+      m1Dissect: 0, // 0 -> 100
+      m1DissectSmooth: 0,
+      m1SelectedPart: 'overview',
+
+      // Mode 2: Flowering vs Non-Flowering Classifier
+      m2Plant: 'lotus', // 'lotus' | 'mango' | 'fern' | 'pine'
+      m2InspectZoom: false,
+      m2FernFlipLerp: 0,
+
+      // Mode 3: Flowering Plant Life-Cycle Carousel
+      m3Stage: 0, // 0..4
+      m3AutoSpin: false,
+      m3WheelAngle: 0,
+      m3TargetAngle: 0,
+      m3SpinTimer: 0,
+
+      // Mode 4: Guided 6-Question Timed Challenge
+      challengeActive: false,
+      challengeCompleted: false,
+      challengeRound: 0,
+      challengeScore: 0,
+      challengeBest: 0,
+      challengeAnswered: false,
+      challengeSelectedOpt: -1,
+      challengeResults: [],
+      challengeSeconds: 0,
+      challengeTimerId: null
+    };
+
+    /* =========================================================================
+       4. WEB AUDIO API SFX ENGINE & SPEECH SYNTHESIS GUARD
+       ========================================================================= */
+    var audioCtx = null;
+
+    function stopSpeech() {
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      stopSpeech();
+      if (state.isMuted) return;
+      try {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = state.lang === 'vn' ? 'vi-VN' : 'en-GB';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      try {
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.isMuted) return;
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+
+      function tone(freq, dur, wave, vol, delay, slideTo) {
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = wave || 'sine';
+          osc.frequency.setValueAtTime(freq, now + (delay || 0));
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + (delay || 0) + dur);
+          }
+          gain.gain.setValueAtTime(0.001, now + (delay || 0));
+          gain.gain.linearRampToValueAtTime(vol || 0.11, now + (delay || 0) + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (delay || 0) + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (delay || 0));
+          osc.stop(now + (delay || 0) + dur + 0.02);
+        } catch (e) {}
+      }
+
+      if (type === 'click') {
+        tone(560, 0.065, 'triangle', 0.09, 0, 740);
+      } else if (type === 'whoosh') {
+        tone(300, 0.20, 'sine', 0.09, 0, 580);
+      } else if (type === 'spark') {
+        tone(660, 0.12, 'sine', 0.11, 0, 990);
+        tone(880, 0.18, 'triangle', 0.11, 0.08, 1320);
+      } else if (type === 'chime') {
+        tone(587.33, 0.14, 'sine', 0.10, 0);
+        tone(880.0, 0.22, 'triangle', 0.11, 0.09);
+      } else if (type === 'correct') {
+        tone(523.25, 0.13, 'triangle', 0.13, 0);
+        tone(659.25, 0.14, 'triangle', 0.13, 0.09);
+        tone(783.99, 0.22, 'triangle', 0.14, 0.18);
+      } else if (type === 'wrong') {
+        tone(280, 0.16, 'sawtooth', 0.08, 0, 210);
+        tone(210, 0.22, 'sawtooth', 0.08, 0.12, 165);
+      } else if (type === 'victory') {
+        tone(523.25, 0.12, 'triangle', 0.13, 0);
+        tone(659.25, 0.12, 'triangle', 0.13, 0.1);
+        tone(783.99, 0.14, 'triangle', 0.13, 0.2);
+        tone(1046.5, 0.34, 'triangle', 0.16, 0.32);
+      }
+    }
+
+    /* =========================================================================
+       5. THREE.JS SCENE, CAMERA, ORBIT CONTROLS & RAYCASTER
+       ========================================================================= */
+    var stageEl = document.getElementById('stage-container');
+    var renderer = null, scene = null, camera = null, controls = null, clock = null;
+    var animFrameId = null, resizeObserver = null;
+    var raycaster = new THREE.Raycaster();
+    var pointerNDC = new THREE.Vector2();
+    var pointerDownPos = { x: 0, y: 0 };
+
+    var groupM1 = null, groupM2 = null, groupM3 = null;
+
+    // Mode 1 Refs (9 separately highlightable floral parts!)
+    var m1SepalPivots = [], m1PetalPivots = [], m1StamenPivots = [];
+    var m1OvaryFrontHalf = null, m1OvaryBackHalf = null;
+    var m1PartMeshes = {
+      sepals: [], petals: [], anther: [], filament: [], stigma: [], style: [], ovary: []
+    };
+    var m1Mats = {};
+    var m1PlaqueCtx = null, m1PlaqueTex = null;
+
+    // Mode 2 Refs (4 3D Botanical Specimens)
+    var m2SpecimenGroups = { lotus: null, mango: null, fern: null, pine: null };
+    var m2FernHeroFrond = null;
+    var m2PlaqueCtx = null, m2PlaqueTex = null;
+
+    // Mode 3 Refs (5-Stage Life-Cycle Carousel)
+    var m3WheelGroup = null;
+    var m3StageNodes = [];
+    var m3StageRings = [];
+    var m3PlaqueCtx = null, m3PlaqueTex = null;
+
+    // Smooth Camera Transition State
+    var camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0
+    };
+
+    // Built-in Pointer-Capture Orbit Fallback
+    var fallbackOrbit = {
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.38,
+      phi: 1.08,
+      radius: 6.4,
+      target: new THREE.Vector3(0, 1.5, 0)
+    };
+
+    function getCameraPreset(view) {
+      var activeSceneMode = state.challengeActive ? CHALLENGE_QUESTIONS[Math.min(state.challengeRound, CHALLENGE_QUESTIONS.length - 1)].mode : state.mode;
+
+      if (activeSceneMode === 1) {
+        if (view === 'side') return { pos: [0, 1.85, 5.8], target: [0, 1.75, 0] };
+        if (view === 'top')  return { pos: [0, 6.6, 1.1], target: [0, 1.6, 0] };
+        return { pos: [1.8, 2.75, 5.2], target: [0, 1.75, 0] };
+      }
+      if (activeSceneMode === 2) {
+        if (state.m2InspectZoom && view === '3d') {
+          if (state.m2Plant === 'fern') return { pos: [1.3, 1.45, 3.2], target: [0.35, 1.45, 0.3] };
+          if (state.m2Plant === 'pine') return { pos: [1.2, 2.55, 3.4], target: [0.25, 2.25, 0.55] };
+          if (state.m2Plant === 'mango') return { pos: [1.4, 2.35, 3.6], target: [0.2, 2.25, 0.4] };
+          return { pos: [0.9, 2.45, 3.2], target: [0, 1.35, 0] };
+        }
+        if (view === 'side') return { pos: [0, 2.1, 6.6], target: [0, 1.8, 0] };
+        if (view === 'top')  return { pos: [0, 7.6, 1.4], target: [0, 1.5, 0] };
+        return { pos: [2.2, 3.0, 6.2], target: [0, 1.8, 0] };
+      }
+      // Mode 3: Life-Cycle Carousel
+      if (view === 'side') return { pos: [0, 2.35, 7.6], target: [0, 1.35, 0] };
+      if (view === 'top')  return { pos: [0, 8.8, 1.6], target: [0, 1.0, 0] };
+      return { pos: [0.0, 4.15, 7.0], target: [0, 1.25, 0.4] };
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera) return;
+      var tgt = controls ? controls.target : fallbackOrbit.target;
+      fallbackOrbit.target.copy(tgt);
+      var offset = new THREE.Vector3().subVectors(camera.position, fallbackOrbit.target);
+      var r = offset.length();
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(2.4, Math.min(15.0, r));
+      var cosPhi = Math.max(-1, Math.min(1, offset.y / r));
+      fallbackOrbit.phi = Math.max(0.20, Math.min(Math.PI * 0.48, Math.acos(cosPhi)));
+      fallbackOrbit.theta = Math.atan2(offset.x, offset.z);
+    }
+
+    function moveCameraTo(view) {
+      if (!camera) return;
+      var preset = getCameraPreset(view);
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      if (controls) {
+        camAnim.startTarget.copy(controls.target);
+      } else {
+        camAnim.startTarget.copy(fallbackOrbit.target);
+      }
+      camAnim.endTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    }
+
+    function applyFallbackCamera() {
+      if (!camera) return;
+      var sp = Math.sin(fallbackOrbit.phi);
+      camera.position.set(
+        fallbackOrbit.target.x + fallbackOrbit.radius * sp * Math.sin(fallbackOrbit.theta),
+        fallbackOrbit.target.y + fallbackOrbit.radius * Math.cos(fallbackOrbit.phi),
+        fallbackOrbit.target.z + fallbackOrbit.radius * sp * Math.cos(fallbackOrbit.theta)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function attachPointerCaptureFallback(domEl) {
+      syncFallbackOrbitFromCamera();
+      function releaseDrag() {
+        if (fallbackOrbit.pointerId !== null && domEl.releasePointerCapture) {
+          try { domEl.releasePointerCapture(fallbackOrbit.pointerId); } catch (err) {}
+        }
+        fallbackOrbit.dragging = false;
+        fallbackOrbit.pointerId = null;
+      }
+
+      domEl.addEventListener('pointerdown', function (e) {
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.dragging = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (domEl.setPointerCapture) {
+          try { domEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      domEl.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.dragging || e.pointerId !== fallbackOrbit.pointerId) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.20, Math.min(Math.PI * 0.48, fallbackOrbit.phi - dy * 0.008));
+        applyFallbackCamera();
+      });
+
+      domEl.addEventListener('pointerup', releaseDrag);
+      domEl.addEventListener('pointercancel', releaseDrag);
+      domEl.addEventListener('lostpointercapture', releaseDrag);
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camAnim.active = false;
+        syncFallbackOrbitFromCamera();
+        fallbackOrbit.radius = Math.max(2.4, Math.min(15.0, fallbackOrbit.radius + e.deltaY * 0.005));
+        applyFallbackCamera();
+      }, { passive: false });
+    }
+
+    /* Clean Three.js Resource Disposal */
+    function disposeMaterial(mat) {
+      if (!mat) return;
+      if (mat.map && mat.map.dispose) mat.map.dispose();
+      if (mat.dispose) mat.dispose();
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse(function (child) {
+        if (child.geometry && child.geometry.dispose) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var i = 0; i < child.material.length; i++) disposeMaterial(child.material[i]);
+          } else {
+            disposeMaterial(child.material);
+          }
+        }
+      });
+    }
+
+    function disposeScene() {
+      stopSpeech();
+      stopChallengeTimer();
+      if (animFrameId !== null) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (resizeObserver) {
+        try { resizeObserver.disconnect(); } catch (e) {}
+      }
+      window.removeEventListener('resize', handleResize);
+      if (controls && controls.dispose) controls.dispose();
+      if (scene) disposeObject(scene);
+      if (renderer && renderer.dispose) renderer.dispose();
+    }
+
+    /* Clamped 3D Bench Plaque Drawing Helper (EXPLICIT maxWidth on EVERY ctx.fillText!) */
+    function drawClampedPlaque(ctx, tex, borderHex, line1, line1Color, line1Size, line2, line2Color, line2Size) {
+      if (!ctx || !tex) return;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = borderHex || '#10b981';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 496, 144);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = line1Color || '#fde68a';
+      ctx.font = 'bold ' + (line1Size || 34) + 'px Fredoka, Inter, sans-serif';
+      ctx.fillText(line1 || '', 256, 56, 464);
+
+      ctx.fillStyle = line2Color || '#ffffff';
+      ctx.font = '600 ' + (line2Size || 24) + 'px Inter, sans-serif';
+      ctx.fillText(line2 || '', 256, 112, 464);
+
+      tex.needsUpdate = true;
+    }
+
+    function createBenchPlaque(width, height) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      var ctx = canvas.getContext('2d');
+      var tex = new THREE.CanvasTexture(canvas);
+      var mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: false })
+      );
+      return { mesh: mesh, ctx: ctx, tex: tex };
+    }
+
+    function createLabelSprite(text, bgHex, fgHex) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 72;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = bgHex || '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, 244, 60, 18) : ctx.fillRect(6, 6, 244, 60);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = fgHex || '#ffffff';
+      ctx.font = 'bold 26px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 37, 224);
+      var tex = new THREE.CanvasTexture(canvas);
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      var spr = new THREE.Sprite(mat);
+      spr.scale.set(1.25, 0.36, 1);
+      return spr;
+    }
+
+    /* =========================================================================
+       6. BUILD 3D CONSERVATORY CHAMBERS (MODES 1, 2, 3)
+       ========================================================================= */
+    function buildBasePedestal(radius, colorHex) {
+      var g = new THREE.Group();
+      var base = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius, radius + 0.25, 0.34, 40),
+        new THREE.MeshStandardMaterial({ color: colorHex || 0xf8fafc, roughness: 0.42, metalness: 0.05 })
+      );
+      base.position.y = -0.17;
+      base.receiveShadow = true;
+      g.add(base);
+
+      var rim = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.05, 14, 48),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35, metalness: 0.2 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.0;
+      g.add(rim);
+      return g;
+    }
+
+    /* --- MODE 1: LUSH 3D HIBISCUS BLOSSOM WITH 9 CLICKABLE PARTS --- */
+    function buildMode1Dissection() {
+      groupM1 = new THREE.Group();
+      groupM1.add(buildBasePedestal(2.55, 0xf8fafc));
+
+      // Separate materials so each part can glow independently
+      m1Mats.stem = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+      m1Mats.sepals = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45, side: THREE.DoubleSide });
+      m1Mats.petals = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.32, metalness: 0.04, side: THREE.DoubleSide });
+      m1Mats.filament = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
+      m1Mats.anther = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+      m1Mats.ovary = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.42, side: THREE.DoubleSide });
+      m1Mats.ovaryInner = new THREE.MeshStandardMaterial({ color: 0xecfccb, roughness: 0.5, side: THREE.DoubleSide });
+      m1Mats.ovule = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.3 });
+      m1Mats.style = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.4 });
+      m1Mats.stigma = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25 });
+
+      var flowerRoot = new THREE.Group();
+      flowerRoot.position.y = 0.05;
+      groupM1.add(flowerRoot);
+
+      // Stem + Receptacle
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.05, 18), m1Mats.stem);
+      stem.position.y = 0.52;
+      stem.castShadow = true;
+      flowerRoot.add(stem);
+
+      var receptacle = new THREE.Mesh(new THREE.SphereGeometry(0.32, 22, 16), m1Mats.stem);
+      receptacle.scale.set(1.15, 0.65, 1.15);
+      receptacle.position.y = 1.02;
+      flowerRoot.add(receptacle);
+
+      // Helper to tag meshes for Raycaster clicking
+      function tagPart(mesh, partId) {
+        mesh.userData.partId = partId;
+        if (m1PartMeshes[partId]) m1PartMeshes[partId].push(mesh);
+        return mesh;
+      }
+
+      // 5 Sepals (outer green protective leaves)
+      var sepalShape = new THREE.Shape();
+      sepalShape.moveTo(0, 0);
+      sepalShape.quadraticCurveTo(0.28, 0.35, 0, 1.12);
+      sepalShape.quadraticCurveTo(-0.28, 0.35, 0, 0);
+      var sepalGeo = new THREE.ShapeGeometry(sepalShape, 12);
+
+      for (var s = 0; s < 5; s++) {
+        var angleS = (s / 5) * Math.PI * 2 + 0.31;
+        var pivS = new THREE.Group();
+        pivS.position.set(Math.cos(angleS) * 0.24, 1.02, Math.sin(angleS) * 0.24);
+        pivS.rotation.y = -angleS + Math.PI / 2;
+
+        var sepMesh = tagPart(new THREE.Mesh(sepalGeo, m1Mats.sepals), 'sepals');
+        sepMesh.rotation.x = 0.85;
+        sepMesh.castShadow = true;
+        pivS.add(sepMesh);
+
+        pivS.userData = { baseAngle: angleS, baseTilt: 0.85, mesh: sepMesh };
+        m1SepalPivots.push(pivS);
+        flowerRoot.add(pivS);
+      }
+
+      // 5 Lush Hibiscus Petals
+      var petalShape = new THREE.Shape();
+      petalShape.moveTo(0, 0);
+      petalShape.bezierCurveTo(0.62, 0.35, 0.92, 1.35, 0.32, 1.98);
+      petalShape.quadraticCurveTo(0, 2.12, -0.32, 1.98);
+      petalShape.bezierCurveTo(-0.92, 1.35, -0.62, 0.35, 0, 0);
+      var petalGeo = new THREE.ShapeGeometry(petalShape, 16);
+
+      for (var p = 0; p < 5; p++) {
+        var angleP = (p / 5) * Math.PI * 2;
+        var pivP = new THREE.Group();
+        pivP.position.set(Math.cos(angleP) * 0.22, 1.12, Math.sin(angleP) * 0.22);
+        pivP.rotation.y = -angleP + Math.PI / 2;
+
+        var petMesh = tagPart(new THREE.Mesh(petalGeo, m1Mats.petals), 'petals');
+        petMesh.rotation.x = 0.46;
+        petMesh.castShadow = true;
+        pivP.add(petMesh);
+
+        pivP.userData = { baseAngle: angleP, baseTilt: 0.46, mesh: petMesh };
+        m1PetalPivots.push(pivP);
+        flowerRoot.add(pivP);
+      }
+
+      // 6 Male Stamens (Filament + Anther with pollen grains)
+      for (var st = 0; st < 6; st++) {
+        var angleSt = (st / 6) * Math.PI * 2 + 0.25;
+        var pivSt = new THREE.Group();
+        pivSt.position.set(Math.cos(angleSt) * 0.30, 1.16, Math.sin(angleSt) * 0.30);
+        pivSt.rotation.y = -angleSt + Math.PI / 2;
+
+        var filMesh = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 1.25, 12), m1Mats.filament), 'filament');
+        filMesh.position.y = 0.62;
+        filMesh.rotation.x = 0.14;
+        filMesh.castShadow = true;
+        pivSt.add(filMesh);
+
+        var anthGroup = new THREE.Group();
+        anthGroup.position.set(0, 1.26, 0.17);
+        var lobe1 = tagPart(new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), m1Mats.anther), 'anther');
+        lobe1.scale.set(0.85, 1.25, 0.72);
+        lobe1.position.x = -0.065;
+        var lobe2 = tagPart(new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), m1Mats.anther), 'anther');
+        lobe2.scale.set(0.85, 1.25, 0.72);
+        lobe2.position.x = 0.065;
+        anthGroup.add(lobe1, lobe2);
+        pivSt.add(anthGroup);
+
+        pivSt.userData = { baseAngle: angleSt, baseTilt: 0.12 };
+        m1StamenPivots.push(pivSt);
+        flowerRoot.add(pivSt);
+      }
+
+      // Central Female Carpel: Ovary (split back + front cutaway half) + Ovules + Style + Sticky Stigma
+      var carpelGroup = new THREE.Group();
+      carpelGroup.position.y = 1.12;
+      flowerRoot.add(carpelGroup);
+
+      // Back half of Ovary (always stays centred)
+      m1OvaryBackHalf = new THREE.Group();
+      var ovBackOuter = tagPart(
+        new THREE.Mesh(new THREE.SphereGeometry(0.38, 22, 18, Math.PI, Math.PI, 0, Math.PI), m1Mats.ovary),
+        'ovary'
+      );
+      ovBackOuter.scale.set(1.0, 1.22, 1.0);
+      ovBackOuter.position.y = 0.36;
+      m1OvaryBackHalf.add(ovBackOuter);
+
+      var ovInnerWall = tagPart(
+        new THREE.Mesh(new THREE.CircleGeometry(0.36, 22), m1Mats.ovaryInner),
+        'ovary'
+      );
+      ovInnerWall.scale.set(1.0, 1.2, 1.0);
+      ovInnerWall.position.set(0, 0.36, 0.01);
+      m1OvaryBackHalf.add(ovInnerWall);
+
+      // 6 Tiny Ovules nestled inside the Ovary
+      var ovOffsets = [
+        [-0.12, 0.22, 0.07], [0.12, 0.22, 0.07],
+        [-0.14, 0.38, 0.08], [0.14, 0.38, 0.08],
+        [-0.10, 0.54, 0.07], [0.10, 0.54, 0.07]
+      ];
+      for (var ov = 0; ov < ovOffsets.length; ov++) {
+        var ovule = tagPart(new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), m1Mats.ovule), 'ovary');
+        ovule.position.set(ovOffsets[ov][0], ovOffsets[ov][1], ovOffsets[ov][2]);
+        m1OvaryBackHalf.add(ovule);
+      }
+      carpelGroup.add(m1OvaryBackHalf);
+
+      // Front half of Ovary (slides away smoothly when dissection > 60%!)
+      m1OvaryFrontHalf = new THREE.Group();
+      var ovFrontOuter = tagPart(
+        new THREE.Mesh(new THREE.SphereGeometry(0.385, 22, 18, 0, Math.PI, 0, Math.PI), m1Mats.ovary),
+        'ovary'
+      );
+      ovFrontOuter.scale.set(1.0, 1.22, 1.0);
+      ovFrontOuter.position.y = 0.36;
+      m1OvaryFrontHalf.add(ovFrontOuter);
+      carpelGroup.add(m1OvaryFrontHalf);
+
+      // Style (slender neck rising from ovary)
+      var styleMesh = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 1.08, 16), m1Mats.style), 'style');
+      styleMesh.position.y = 1.22;
+      styleMesh.castShadow = true;
+      carpelGroup.add(styleMesh);
+
+      // Sticky Stigma (5-lobed crown at top of style)
+      var stigmaGroup = new THREE.Group();
+      stigmaGroup.position.y = 1.82;
+      var stigCore = tagPart(new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), m1Mats.stigma), 'stigma');
+      stigCore.scale.set(1.25, 0.72, 1.25);
+      stigmaGroup.add(stigCore);
+      for (var sg = 0; sg < 5; sg++) {
+        var aSg = (sg / 5) * Math.PI * 2;
+        var pad = tagPart(new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), m1Mats.stigma), 'stigma');
+        pad.position.set(Math.cos(aSg) * 0.14, 0.05, Math.sin(aSg) * 0.14);
+        stigmaGroup.add(pad);
+      }
+      carpelGroup.add(stigmaGroup);
+
+      // Front Bench Plaque
+      var p1 = createBenchPlaque(2.6, 0.82);
+      p1.mesh.position.set(0, 0.42, 2.38);
+      p1.mesh.rotation.x = -0.22;
+      m1PlaqueCtx = p1.ctx;
+      m1PlaqueTex = p1.tex;
+      groupM1.add(p1.mesh);
+
+      scene.add(groupM1);
+    }
+
+    /* --- MODE 2: 4 SCULPTED 3D BOTANICAL SPECIMENS (LOTUS, MANGO TREE, SWORD FERN, PINE TREE) --- */
+    function buildMode2Classifier() {
+      groupM2 = new THREE.Group();
+      groupM2.add(buildBasePedestal(2.65, 0xf8fafc));
+
+      // 1) LOTUS (Flowering Aquatic Plant)
+      var lotusG = new THREE.Group();
+      var pondDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.15, 2.15, 0.08, 36),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.82 })
+      );
+      pondDisc.position.y = 0.05;
+      lotusG.add(pondDisc);
+
+      var padMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+      var padCoords = [[-1.05, 0.11, 0.45, 0.72], [1.05, 0.11, -0.35, 0.68], [0.25, 0.11, 1.05, 0.58], [-0.5, 0.11, -1.0, 0.62]];
+      for (var lp = 0; lp < padCoords.length; lp++) {
+        var pad = new THREE.Mesh(new THREE.CylinderGeometry(padCoords[lp][3], padCoords[lp][3], 0.04, 24, 1, false, 0.25, Math.PI * 1.85), padMat);
+        pad.position.set(padCoords[lp][0], padCoords[lp][1], padCoords[lp][2]);
+        lotusG.add(pad);
+      }
+
+      var lStem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.1, 14), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+      lStem.position.y = 0.62;
+      lotusG.add(lStem);
+
+      // Multi-layered pink lotus petals
+      var lPetShape = new THREE.Shape();
+      lPetShape.moveTo(0, 0);
+      lPetShape.quadraticCurveTo(0.42, 0.45, 0, 1.18);
+      lPetShape.quadraticCurveTo(-0.42, 0.45, 0, 0);
+      var lPetGeo = new THREE.ShapeGeometry(lPetShape, 12);
+      var lPetMatOuter = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35, side: THREE.DoubleSide });
+      var lPetMatInner = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.35, side: THREE.DoubleSide });
+
+      for (var r1 = 0; r1 < 8; r1++) {
+        var a1 = (r1 / 8) * Math.PI * 2;
+        var pm1 = new THREE.Mesh(lPetGeo, lPetMatOuter);
+        pm1.position.set(Math.cos(a1) * 0.18, 1.14, Math.sin(a1) * 0.18);
+        pm1.rotation.y = -a1 + Math.PI / 2;
+        pm1.rotation.x = 0.95;
+        lotusG.add(pm1);
+      }
+      for (var r2 = 0; r2 < 6; r2++) {
+        var a2 = (r2 / 6) * Math.PI * 2 + 0.3;
+        var pm2 = new THREE.Mesh(lPetGeo, lPetMatInner);
+        pm2.scale.set(0.82, 0.85, 0.82);
+        pm2.position.set(Math.cos(a2) * 0.12, 1.18, Math.sin(a2) * 0.12);
+        pm2.rotation.y = -a2 + Math.PI / 2;
+        pm2.rotation.x = 0.52;
+        lotusG.add(pm2);
+      }
+      // Golden seed pod centre
+      var lotusPod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.14, 0.32, 18),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      );
+      lotusPod.position.y = 1.38;
+      lotusG.add(lotusPod);
+      m2SpecimenGroups.lotus = lotusG;
+      groupM2.add(lotusG);
+
+      // 2) MANGO TREE (Flowering Woody Tree with Blossoms & Hanging Mango Fruit)
+      var mangoG = new THREE.Group();
+      var trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.9, 16), trunkMat);
+      trunk.position.y = 0.95;
+      trunk.castShadow = true;
+      mangoG.add(trunk);
+
+      var canopyMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+      var puffPos = [[0, 2.55, 0, 1.18], [-0.85, 2.25, 0.25, 0.82], [0.85, 2.3, -0.2, 0.84], [0.15, 2.35, 0.78, 0.76], [-0.2, 2.4, -0.75, 0.78]];
+      for (var cp = 0; cp < puffPos.length; cp++) {
+        var puff = new THREE.Mesh(new THREE.SphereGeometry(puffPos[cp][3], 18, 14), canopyMat);
+        puff.position.set(puffPos[cp][0], puffPos[cp][1], puffPos[cp][2]);
+        puff.castShadow = true;
+        mangoG.add(puff);
+      }
+      // Clusters of tiny cream mango blossoms
+      var blMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.25 });
+      var blCoords = [[0.65, 2.55, 0.75], [-0.55, 2.65, 0.75], [0.15, 2.95, 0.82], [0.95, 2.15, 0.55]];
+      for (var bc = 0; bc < blCoords.length; bc++) {
+        for (var bSub = 0; bSub < 5; bSub++) {
+          var bl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), blMat);
+          bl.position.set(
+            blCoords[bc][0] + (Math.cos(bSub * 1.3) * 0.14),
+            blCoords[bc][1] + (Math.sin(bSub * 1.7) * 0.12),
+            blCoords[bc][2] + 0.08
+          );
+          mangoG.add(bl);
+        }
+      }
+      // Hanging ripe golden-orange mango fruits
+      var mangoFruitMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28 });
+      var mFruits = [[0.35, 1.82, 0.88], [-0.48, 1.88, 0.78], [0.85, 1.78, 0.25]];
+      for (var mf = 0; mf < mFruits.length; mf++) {
+        var fr = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), mangoFruitMat);
+        fr.scale.set(0.85, 1.25, 0.78);
+        fr.position.set(mFruits[mf][0], mFruits[mf][1], mFruits[mf][2]);
+        mangoG.add(fr);
+      }
+      m2SpecimenGroups.mango = mangoG;
+      groupM2.add(mangoG);
+
+      // 3) SWORD FERN (Non-Flowering with Spores Underneath Fronds)
+      var fernG = new THREE.Group();
+      var soilMound = new THREE.Mesh(
+        new THREE.SphereGeometry(0.85, 20, 14),
+        new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.9 })
+      );
+      soilMound.scale.set(1.2, 0.35, 1.2);
+      soilMound.position.y = 0.1;
+      fernG.add(soilMound);
+
+      var frondMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5, side: THREE.DoubleSide });
+      var sporeMat = new THREE.MeshStandardMaterial({ color: 0x92400e, emissive: 0x451a03, emissiveIntensity: 0.35, roughness: 0.4 });
+
+      function buildFernFrond(withSpores) {
+        var fg = new THREE.Group();
+        var rachis = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 2.25, 8), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+        rachis.position.y = 1.12;
+        fg.add(rachis);
+
+        for (var lf = 0; lf < 10; lf++) {
+          var t = lf / 9;
+          var w = 0.48 * Math.sin(t * Math.PI * 0.85 + 0.2);
+          var yPos = 0.32 + lf * 0.19;
+          for (var side = -1; side <= 1; side += 2) {
+            var pinna = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, 0.11), frondMat);
+            pinna.position.set(side * (w * 0.5 + 0.02), yPos, 0);
+            pinna.rotation.z = -side * 0.14;
+            fg.add(pinna);
+
+            if (withSpores && lf >= 2 && lf <= 8) {
+              // Rows of tiny brown spore cases (sori) underneath!
+              for (var sp = 0; sp < 3; sp++) {
+                var spDot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), sporeMat);
+                spDot.position.set(side * (0.09 + sp * (w * 0.28)), yPos - 0.025, 0.035);
+                fg.add(spDot);
+              }
+            }
+          }
+        }
+        return fg;
+      }
+
+      for (var frIdx = 0; frIdx < 7; frIdx++) {
+        var angF = (frIdx / 7) * Math.PI * 2;
+        var isHero = (frIdx === 0);
+        var frond = buildFernFrond(true);
+        frond.position.y = 0.25;
+        frond.rotation.y = angF;
+        frond.rotation.x = isHero ? 0.52 : 0.68;
+        if (isHero) {
+          m2FernHeroFrond = frond;
+        }
+        fernG.add(frond);
+      }
+      m2SpecimenGroups.fern = fernG;
+      groupM2.add(fernG);
+
+      // 4) PINE TREE (Non-Flowering Evergreen Conifer with Woody Cones)
+      var pineG = new THREE.Group();
+      var pTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 1.5, 14), trunkMat);
+      pTrunk.position.y = 0.75;
+      pineG.add(pTrunk);
+
+      var needleMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.65 });
+      var tiers = [
+        [1.45, 1.35, 1.35],
+        [1.15, 1.25, 2.05],
+        [0.82, 1.15, 2.75],
+        [0.48, 0.90, 3.35]
+      ];
+      for (var tr = 0; tr < tiers.length; tr++) {
+        var coneTier = new THREE.Mesh(new THREE.ConeGeometry(tiers[tr][0], tiers[tr][1], 18), needleMat);
+        coneTier.position.y = tiers[tr][2];
+        coneTier.castShadow = true;
+        pineG.add(coneTier);
+      }
+      // Sculpted woody pine cones hanging on outer branches
+      var pineConeMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.55 });
+      var coneSpots = [[0.58, 2.05, 0.78], [-0.45, 2.25, 0.72], [0.15, 2.65, 0.62], [0.85, 1.48, 0.55]];
+      for (var cs = 0; cs < coneSpots.length; cs++) {
+        var pcGroup = new THREE.Group();
+        pcGroup.position.set(coneSpots[cs][0], coneSpots[cs][1], coneSpots[cs][2]);
+        for (var sc = 0; sc < 4; sc++) {
+          var scaleRing = new THREE.Mesh(new THREE.ConeGeometry(0.13 - sc * 0.02, 0.14, 8), pineConeMat);
+          scaleRing.position.y = -sc * 0.08;
+          scaleRing.rotation.x = Math.PI;
+          pcGroup.add(scaleRing);
+        }
+        pineG.add(pcGroup);
+      }
+      m2SpecimenGroups.pine = pineG;
+      groupM2.add(pineG);
+
+      // Front Bench Plaque
+      var p2 = createBenchPlaque(2.8, 0.85);
+      p2.mesh.position.set(0, 0.44, 2.48);
+      p2.mesh.rotation.x = -0.22;
+      m2PlaqueCtx = p2.ctx;
+      m2PlaqueTex = p2.tex;
+      groupM2.add(p2.mesh);
+
+      scene.add(groupM2);
+    }
+
+    /* --- MODE 3: 5-STAGE FLOWERING PLANT LIFE-CYCLE CAROUSEL --- */
+    function buildMode3LifeCycle() {
+      groupM3 = new THREE.Group();
+
+      // Main Conservatory Turntable Platform
+      var bigBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.25, 3.55, 0.36, 48),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 })
+      );
+      bigBase.position.y = -0.18;
+      bigBase.receiveShadow = true;
+      groupM3.add(bigBase);
+
+      m3WheelGroup = new THREE.Group();
+      groupM3.add(m3WheelGroup);
+
+      // Golden circular track connecting the 5 stages
+      var track = new THREE.Mesh(
+        new THREE.TorusGeometry(2.15, 0.055, 14, 64),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.35 })
+      );
+      track.rotation.x = Math.PI / 2;
+      track.position.y = 0.08;
+      m3WheelGroup.add(track);
+
+      // Central golden sun emblem
+      var centerHub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.65, 0.22, 24),
+        new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.4 })
+      );
+      centerHub.position.y = 0.11;
+      m3WheelGroup.add(centerHub);
+
+      var stageRadius = 2.15;
+      var arrowMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.25 });
+
+      for (var i = 0; i < 5; i++) {
+        var ang = (i / 5) * Math.PI * 2;
+        var sx = Math.sin(ang) * stageRadius;
+        var sz = Math.cos(ang) * stageRadius;
+
+        // Directional arrow halfway to next stage
+        var midAng = ang + Math.PI / 5;
+        var arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 10), arrowMat);
+        arrow.position.set(Math.sin(midAng) * stageRadius, 0.14, Math.cos(midAng) * stageRadius);
+        arrow.rotation.z = -Math.PI / 2;
+        arrow.rotation.y = -midAng + Math.PI;
+        m3WheelGroup.add(arrow);
+
+        // Stage Mini-Pedestal + Glowing Ring
+        var node = new THREE.Group();
+        node.position.set(sx, 0.08, sz);
+
+        var ped = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.74, 0.18, 24),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+        );
+        ped.position.y = 0.09;
+        node.add(ped);
+
+        var ringMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x000000, roughness: 0.3 });
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.045, 12, 32), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.18;
+        node.add(ring);
+        m3StageRings.push(ringMat);
+
+        // Soil disc on each pedestal
+        var soil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.58, 0.10, 20),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+        );
+        soil.position.y = 0.22;
+        node.add(soil);
+
+        // Build specific 3D mini-model for each of the 5 stages!
+        if (i === 0) {
+          // 1. Seed
+          var seedM = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 16, 14),
+            new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45 })
+          );
+          seedM.scale.set(1.2, 0.75, 0.85);
+          seedM.position.y = 0.42;
+          node.add(seedM);
+        } else if (i === 1) {
+          // 2. Seedling
+          var sStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+          sStem.position.y = 0.58;
+          node.add(sStem);
+          var leafGeo = new THREE.SphereGeometry(0.18, 12, 10);
+          var leafMat = new THREE.MeshStandardMaterial({ color: 0x4ade80 });
+          var lf1 = new THREE.Mesh(leafGeo, leafMat);
+          lf1.scale.set(1.3, 0.32, 0.7);
+          lf1.position.set(-0.22, 0.88, 0);
+          lf1.rotation.z = 0.35;
+          var lf2 = new THREE.Mesh(leafGeo, leafMat);
+          lf2.scale.set(1.3, 0.32, 0.7);
+          lf2.position.set(0.22, 0.88, 0);
+          lf2.rotation.z = -0.35;
+          node.add(lf1, lf2);
+        } else if (i === 2) {
+          // 3. Adult Plant
+          var aStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 1.35, 12), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+          aStem.position.y = 0.92;
+          node.add(aStem);
+          var aLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+          for (var al = 0; al < 6; al++) {
+            var alMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), aLeafMat);
+            alMesh.scale.set(1.35, 0.28, 0.75);
+            var alAng = (al / 6) * Math.PI * 2;
+            alMesh.position.set(Math.cos(alAng) * 0.28, 0.65 + al * 0.14, Math.sin(alAng) * 0.28);
+            alMesh.rotation.y = -alAng;
+            node.add(alMesh);
+          }
+        } else if (i === 3) {
+          // 4. Flowers
+          var fStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.25, 12), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+          fStem.position.y = 0.88;
+          node.add(fStem);
+          var fCenter = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+          fCenter.position.y = 1.56;
+          node.add(fCenter);
+          var fPetMat = new THREE.MeshStandardMaterial({ color: 0xe11d48 });
+          for (var fp = 0; fp < 5; fp++) {
+            var fpa = (fp / 5) * Math.PI * 2;
+            var fPet = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), fPetMat);
+            fPet.scale.set(1.15, 0.42, 0.85);
+            fPet.position.set(Math.cos(fpa) * 0.26, 1.54, Math.sin(fpa) * 0.26);
+            node.add(fPet);
+          }
+        } else {
+          // 5. Fruit & Seeds
+          var frStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+          frStem.position.y = 0.78;
+          node.add(frStem);
+          var fruitBody = new THREE.Mesh(
+            new THREE.SphereGeometry(0.38, 18, 16),
+            new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.28 })
+          );
+          fruitBody.position.y = 1.42;
+          node.add(fruitBody);
+          // Visible seeds accent dots on front slice
+          var sliceDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(0.28, 18),
+            new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+          );
+          sliceDisc.position.set(0, 1.42, 0.36);
+          node.add(sliceDisc);
+          var sdMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+          var sdPts = [[-0.1, 0.08], [0.1, 0.08], [0, -0.1]];
+          for (var sd = 0; sd < sdPts.length; sd++) {
+            var sdM = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), sdMat);
+            sdM.position.set(sdPts[sd][0], 1.42 + sdPts[sd][1], 0.38);
+            node.add(sdM);
+          }
+        }
+
+        m3StageNodes.push(node);
+        m3WheelGroup.add(node);
+      }
+
+      // Front Bench Plaque
+      var p3 = createBenchPlaque(3.0, 0.86);
+      p3.mesh.position.set(0, 0.45, 3.35);
+      p3.mesh.rotation.x = -0.22;
+      m3PlaqueCtx = p3.ctx;
+      m3PlaqueTex = p3.tex;
+      groupM3.add(p3.mesh);
+
+      scene.add(groupM3);
+    }
+
+    /* =========================================================================
+       7. SYNC 3D VISUALS & PLAQUES (WITH STRICT ANTI-SPOILER MASKING!)
+       ========================================================================= */
+    function syncM1Visuals() {
+      var part = state.m1SelectedPart;
+      var partsList = ['sepals', 'petals', 'anther', 'filament', 'stigma', 'style', 'ovary'];
+      var highlighted = {};
+      if (part === 'stamen') {
+        highlighted.anther = true;
+        highlighted.filament = true;
+      } else if (part === 'carpel') {
+        highlighted.stigma = true;
+        highlighted.style = true;
+        highlighted.ovary = true;
+      } else if (part !== 'overview') {
+        highlighted[part] = true;
+      }
+
+      for (var i = 0; i < partsList.length; i++) {
+        var key = partsList[i];
+        var mat = m1Mats[key];
+        if (!mat) continue;
+        if (highlighted[key]) {
+          mat.emissive.setHex(0xf59e0b);
+          mat.emissiveIntensity = 0.52;
+        } else {
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0.0;
+        }
+      }
+
+      // Anti-Spoiler Plaque Masking during Challenge!
+      if (state.challengeActive && !state.challengeAnswered) {
+        drawClampedPlaque(
+          m1PlaqueCtx, m1PlaqueTex, '#f59e0b',
+          state.lang === 'vn' ? 'MẪU QUÉT HOA 3D • BỘ PHẬN ?' : '3D SPECIMEN SCAN • PART ?',
+          '#fde68a', 30,
+          state.lang === 'vn' ? 'Quan sát bộ phận đang phát sáng!' : 'Inspect the glowing floral part!',
+          '#ffffff', 22
+        );
+      } else {
+        var pData = FLOWER_PARTS[part] || FLOWER_PARTS.overview;
+        var l1 = state.lang === 'vn' ? pData.vnName.replace(/^[^\w\u00C0-\u1EF9]+\s*/, '') : pData.enName.replace(/^[^\w]+\s*/, '');
+        var l2 = (state.lang === 'vn' ? 'Tách lớp: ' : 'Dissection: ') + Math.round(state.m1Dissect) + '%';
+        drawClampedPlaque(m1PlaqueCtx, m1PlaqueTex, '#e11d48', l1.toUpperCase(), '#fda4af', 28, l2, '#ffffff', 24);
+      }
+    }
+
+    function syncM2Visuals() {
+      var keys = ['lotus', 'mango', 'fern', 'pine'];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (m2SpecimenGroups[k]) {
+          m2SpecimenGroups[k].visible = (state.m2Plant === k);
+        }
+      }
+
+      if (state.challengeActive && !state.challengeAnswered) {
+        var labelA = state.challengeRound === 3 ? (state.lang === 'vn' ? 'MẪU CÂY BÍ ẨN A' : 'MYSTERY SPECIMEN A') : (state.lang === 'vn' ? 'MẪU CÂY BÍ ẨN B' : 'MYSTERY SPECIMEN B');
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, '#f59e0b',
+          labelA, '#fde68a', 32,
+          state.lang === 'vn' ? 'Có Hoa hay Không Có Hoa?' : 'Flowering or Non-Flowering?',
+          '#ffffff', 24
+        );
+      } else {
+        var sp = PLANT_SPECIES[state.m2Plant] || PLANT_SPECIES.lotus;
+        drawClampedPlaque(
+          m2PlaqueCtx, m2PlaqueTex, sp.isFlowering ? '#ec4899' : '#10b981',
+          state.lang === 'vn' ? sp.plaqueVn1 : sp.plaqueEn1,
+          sp.isFlowering ? '#fbcfe8' : '#a7f3d0', 26,
+          state.lang === 'vn' ? sp.plaqueVn2 : sp.plaqueEn2,
+          '#ffffff', 22
+        );
+      }
+    }
+
+    function syncM3Visuals() {
+      state.m3TargetAngle = -(state.m3Stage / 5) * Math.PI * 2;
+      for (var i = 0; i < m3StageRings.length; i++) {
+        if (i === state.m3Stage) {
+          m3StageRings[i].color.setHex(0xf59e0b);
+          m3StageRings[i].emissive.setHex(0xd97706);
+          m3StageRings[i].emissiveIntensity = 0.65;
+        } else {
+          m3StageRings[i].color.setHex(0x94a3b8);
+          m3StageRings[i].emissive.setHex(0x000000);
+          m3StageRings[i].emissiveIntensity = 0.0;
+        }
+      }
+
+      if (state.challengeActive && !state.challengeAnswered) {
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#f59e0b',
+          state.lang === 'vn' ? 'VÒNG ĐỜI 5 GIAI ĐOẠN' : '5-STAGE LIFE CYCLE',
+          '#fde68a', 30,
+          state.lang === 'vn' ? 'Giai đoạn nào sau Ra Hoa?' : 'What comes directly after Flowers?',
+          '#ffffff', 22
+        );
+      } else {
+        var st = LIFECYCLE_STAGES[state.m3Stage];
+        drawClampedPlaque(
+          m3PlaqueCtx, m3PlaqueTex, '#f59e0b',
+          (state.lang === 'vn' ? st.vnTitle : st.enTitle).toUpperCase(),
+          '#fde68a', 26,
+          state.lang === 'vn' ? 'Chu trình khép kín của thực vật có hoa' : 'Flowering Plant Life-Cycle Loop',
+          '#ffffff', 22
+        );
+      }
+    }
+
+    function setActive3DGroup() {
+      var activeSceneMode = state.challengeActive
+        ? CHALLENGE_QUESTIONS[Math.min(state.challengeRound, CHALLENGE_QUESTIONS.length - 1)].mode
+        : state.mode;
+
+      if (groupM1) groupM1.visible = (activeSceneMode === 1);
+      if (groupM2) groupM2.visible = (activeSceneMode === 2);
+      if (groupM3) groupM3.visible = (activeSceneMode === 3);
+
+      stageEl.classList.remove('sky-dissect', 'sky-classify', 'sky-lifecycle');
+      if (activeSceneMode === 1) stageEl.classList.add('sky-dissect');
+      else if (activeSceneMode === 2) stageEl.classList.add('sky-classify');
+      else stageEl.classList.add('sky-lifecycle');
+    }
+
+    /* =========================================================================
+       8. THREE.JS INIT, RESIZE, RAYCASTER CLICK & ANIMATION LOOP
+       ========================================================================= */
+    function handleResize() {
+      if (!renderer || !camera || !stageEl) return;
+      var w = stageEl.clientWidth || 640;
+      var h = stageEl.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function onStagePointerUp(e) {
+      var dx = e.clientX - pointerDownPos.x;
+      var dy = e.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 7) return; // Was an orbit drag, not a click!
+      if (state.challengeActive || state.mode !== 1 || !renderer || !camera) return;
+
+      var rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      var hits = raycaster.intersectObjects(groupM1.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var pid = hits[i].object.userData && hits[i].object.userData.partId;
+        if (pid) {
+          playSfx('click');
+          state.m1SelectedPart = pid;
+          syncM1Visuals();
+          updateUI();
+          break;
+        }
+      }
+    }
+
+    function initThree() {
+      try {
+        if (typeof THREE === 'undefined') throw new Error('Three.js missing');
+        var w = stageEl.clientWidth || 640;
+        var h = stageEl.clientHeight || 520;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        stageEl.insertBefore(renderer.domElement, stageEl.firstChild);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        camera.position.set(1.8, 2.75, 5.2);
+
+        // Bright Conservatory Lighting
+        var hemi = new THREE.HemisphereLight(0xffffff, 0xd1fae5, 0.95);
+        scene.add(hemi);
+        var dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+        dirLight.position.set(5, 9, 6);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+        var fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+        fillLight.position.set(-5, 4, -4);
+        scene.add(fillLight);
+
+        // OrbitControls with built-in pointer-capture fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = 2.4;
+          controls.maxDistance = 14.5;
+          controls.maxPolarAngle = Math.PI * 0.49;
+          controls.target.set(0, 1.75, 0);
+          controls.addEventListener('start', function () { camAnim.active = false; });
+        } else {
+          attachPointerCaptureFallback(renderer.domElement);
+        }
+
+        renderer.domElement.addEventListener('pointerdown', function (e) {
+          pointerDownPos.x = e.clientX;
+          pointerDownPos.y = e.clientY;
+        });
+        renderer.domElement.addEventListener('pointerup', onStagePointerUp);
+
+        buildMode1Dissection();
+        buildMode2Classifier();
+        buildMode3LifeCycle();
+
+        setActive3DGroup();
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+
+        clock = new THREE.Clock();
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(handleResize);
+          resizeObserver.observe(stageEl);
+        }
+        window.addEventListener('beforeunload', disposeScene);
+
+        animate();
+      } catch (err) {
+        var fb = document.getElementById('webgl-fallback');
+        if (fb) fb.classList.remove('hidden');
+      }
+    }
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      var dt = Math.min(clock.getDelta(), 0.05);
+      var t = clock.elapsedTime;
+
+      // Smooth Camera Preset Transition
+      if (camAnim.active && camera) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.6);
+        var ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (controls) {
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        } else {
+          fallbackOrbit.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          camera.lookAt(fallbackOrbit.target);
+        }
+        if (camAnim.t >= 1) {
+          camAnim.active = false;
+          syncFallbackOrbitFromCamera();
+        }
+      }
+
+      // Mode 1: Smooth Exploded / Cutaway Dissection Animation
+      state.m1DissectSmooth += (state.m1Dissect - state.m1DissectSmooth) * Math.min(1, dt * 8);
+      var dNorm = state.m1DissectSmooth / 100;
+
+      for (var s = 0; s < m1SepalPivots.length; s++) {
+        var sp = m1SepalPivots[s];
+        var aS = sp.userData.baseAngle;
+        var radS = 0.24 + dNorm * 0.65;
+        sp.position.set(Math.cos(aS) * radS, 1.02 - dNorm * 0.22, Math.sin(aS) * radS);
+        sp.userData.mesh.rotation.x = sp.userData.baseTilt + dNorm * 0.82;
+      }
+      for (var p = 0; p < m1PetalPivots.length; p++) {
+        var pp = m1PetalPivots[p];
+        var aP = pp.userData.baseAngle;
+        var radP = 0.22 + dNorm * 0.78;
+        pp.position.set(Math.cos(aP) * radP, 1.12 - dNorm * 0.14, Math.sin(aP) * radP);
+        pp.userData.mesh.rotation.x = pp.userData.baseTilt + dNorm * 0.92 + Math.sin(t * 1.6 + p) * 0.015;
+      }
+      for (var st = 0; st < m1StamenPivots.length; st++) {
+        var stp = m1StamenPivots[st];
+        var aSt = stp.userData.baseAngle;
+        var radSt = 0.30 + dNorm * 0.34;
+        stp.position.set(Math.cos(aSt) * radSt, 1.16, Math.sin(aSt) * radSt);
+        stp.rotation.z = Math.sin(t * 2.0 + st) * 0.025;
+      }
+      if (m1OvaryFrontHalf) {
+        var cutT = Math.max(0, (dNorm - 0.45) / 0.55);
+        m1OvaryFrontHalf.position.set(cutT * 0.95, 0, cutT * 0.75);
+        m1OvaryFrontHalf.rotation.y = cutT * 0.65;
+        m1OvaryFrontHalf.visible = cutT < 0.96;
+      }
+
+      // Mode 2: Sword Fern Hero Frond Tilt to reveal underside Spores
+      var fernTarget = (state.m2Plant === 'fern' && state.m2InspectZoom) ? 1 : 0;
+      state.m2FernFlipLerp += (fernTarget - state.m2FernFlipLerp) * Math.min(1, dt * 6);
+      if (m2FernHeroFrond) {
+        m2FernHeroFrond.rotation.x = 0.52 - state.m2FernFlipLerp * 0.95;
+        m2FernHeroFrond.rotation.z = state.m2FernFlipLerp * 0.32;
+      }
+
+      // Mode 3: Life-Cycle Carousel Smooth Rotation & Auto-Spin
+      if (state.m3AutoSpin && state.mode === 3 && !state.challengeActive) {
+        state.m3SpinTimer += dt;
+        if (state.m3SpinTimer >= 2.8) {
+          state.m3SpinTimer = 0;
+          state.m3Stage = (state.m3Stage + 1) % 5;
+          syncM3Visuals();
+          updateUI();
+        }
+      }
+      if (m3WheelGroup) {
+        var diff = state.m3TargetAngle - state.m3WheelAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        state.m3WheelAngle += diff * Math.min(1, dt * 5.5);
+        m3WheelGroup.rotation.y = state.m3WheelAngle;
+
+        for (var n = 0; n < m3StageNodes.length; n++) {
+          var isSel = (n === state.m3Stage);
+          var targetY = isSel ? 0.24 + Math.sin(t * 3.0) * 0.05 : 0.08;
+          m3StageNodes[n].position.y += (targetY - m3StageNodes[n].position.y) * Math.min(1, dt * 8);
+        }
+      }
+
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       9. TIMED CHALLENGE LIFECYCLE & TIMER ENGINE
+       ========================================================================= */
+    function formatTime(secs) {
+      var m = Math.floor(secs / 60);
+      var s = secs % 60;
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function stopChallengeTimer() {
+      if (state.challengeTimerId !== null) {
+        clearInterval(state.challengeTimerId);
+        state.challengeTimerId = null;
+      }
+    }
+
+    function startChallengeTimer() {
+      stopChallengeTimer();
+      if (!state.challengeActive || state.challengeCompleted) return;
+      state.challengeTimerId = setInterval(function () {
+        if (!state.challengeActive || state.challengeCompleted) {
+          stopChallengeTimer();
+          return;
+        }
+        state.challengeSeconds += 1;
+        setText('challenge-timer-pill', '⏱️ ' + formatTime(state.challengeSeconds));
+      }, 1000);
+    }
+
+    function resetCameraButtonsTo3D() {
+      var btns = document.querySelectorAll('.cam-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var is3d = btns[i].getAttribute('data-cam') === '3d';
+        btns[i].className = is3d
+          ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+          : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+      }
+    }
+
+    function renderChallengeDots(activeIdx) {
+      var wrap = document.getElementById('challenge-dots');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      for (var i = 0; i < CHALLENGE_QUESTIONS.length; i++) {
+        var dot = document.createElement('div');
+        var cls = 'h-3 rounded-full transition-all ';
+        if (state.challengeResults[i] === true) {
+          cls += 'bg-emerald-500 shadow-sm';
+        } else if (state.challengeResults[i] === false) {
+          cls += 'bg-rose-400';
+        } else if (i === activeIdx && !state.challengeCompleted) {
+          cls += 'bg-amber-400 ring-2 ring-amber-200';
+        } else {
+          cls += 'bg-slate-200';
+        }
+        dot.className = cls;
+        wrap.appendChild(dot);
+      }
+    }
+
+    function startChallenge(reset) {
+      stopSpeech();
+      playSfx('click');
+      state.m3AutoSpin = false;
+      camAnim.active = false;
+
+      var shouldReset = reset === true || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length;
+      if (shouldReset) {
+        state.challengeCompleted = false;
+        state.challengeRound = 0;
+        state.challengeScore = 0;
+        state.challengeAnswered = false;
+        state.challengeSelectedOpt = -1;
+        state.challengeResults = [];
+        state.challengeSeconds = 0;
+      }
+
+      state.challengeActive = true;
+      state.mode = 4;
+      setText('challenge-timer-pill', '⏱️ ' + formatTime(state.challengeSeconds));
+      document.getElementById('challenge-question-box').classList.remove('hidden');
+      document.getElementById('challenge-summary').classList.add('hidden');
+      resetCameraButtonsTo3D();
+
+      if (!shouldReset && state.challengeAnswered) {
+        var qRes = CHALLENGE_QUESTIONS[state.challengeRound];
+        setActive3DGroup();
+        qRes.setup();
+        if (qRes.proof) qRes.proof();
+        moveCameraTo('3d');
+        renderChallengeRound(false);
+      } else {
+        loadChallengeRound(state.challengeRound);
+      }
+
+      if (!(state.challengeRound === CHALLENGE_QUESTIONS.length - 1 && state.challengeAnswered)) {
+        startChallengeTimer();
+      }
+      updateUI();
+    }
+
+    function exitChallenge() {
+      stopSpeech();
+      stopChallengeTimer();
+      playSfx('click');
+      state.challengeActive = false;
+      state.mode = 1;
+      state.m2InspectZoom = false;
+      setActive3DGroup();
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      resetCameraButtonsTo3D();
+      moveCameraTo('3d');
+      updateUI();
+    }
+
+    function loadChallengeRound(idx) {
+      if (state.challengeCompleted) return;
+      state.challengeRound = idx;
+      state.challengeAnswered = false;
+      state.challengeSelectedOpt = -1;
+
+      var qObj = CHALLENGE_QUESTIONS[idx];
+      setActive3DGroup();
+      qObj.setup();
+      resetCameraButtonsTo3D();
+      moveCameraTo('3d');
+      renderChallengeRound(true);
+    }
+
+    function renderChallengeRound(resetFeedback) {
+      var idx = state.challengeRound;
+      if (state.challengeCompleted || idx >= CHALLENGE_QUESTIONS.length) {
+        showChallengeSummary();
+        return;
+      }
+      var qObj = CHALLENGE_QUESTIONS[idx];
+      var isVn = state.lang === 'vn';
+      var S = UI_STR[state.lang];
+
+      setText('challenge-round-badge', (isVn ? 'Câu ' : 'Question ') + (idx + 1) + (isVn ? ' / 6' : ' of 6'));
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('challenge-clue-text', isVn ? qObj.vnClue : qObj.enClue);
+
+      renderChallengeDots(idx);
+
+      var optWrap = document.getElementById('challenge-options');
+      optWrap.innerHTML = '';
+      var letters = ['A', 'B', 'C', 'D'];
+      var opts = isVn ? qObj.vnOpts : qObj.enOpts;
+      for (var o = 0; o < opts.length; o++) {
+        (function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = state.challengeAnswered || state.challengeCompleted;
+          var baseCls = 'w-full btn-chunky p-3 rounded-2xl border-2 text-left text-xs sm:text-sm font-semibold flex items-start gap-2.5 ';
+          if (!state.challengeAnswered) {
+            baseCls += 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-300';
+          } else if (optIdx === qObj.correct) {
+            baseCls += 'bg-emerald-50 text-emerald-950 border-emerald-500';
+          } else if (optIdx === state.challengeSelectedOpt) {
+            baseCls += 'bg-rose-50 text-rose-900 border-rose-400';
+          } else {
+            baseCls += 'bg-slate-50 text-slate-400 border-slate-200';
+          }
+          btn.className = baseCls;
+          btn.innerHTML = '<span class="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center font-display font-bold text-xs shrink-0 text-slate-700">' + letters[optIdx] + '</span><span>' + opts[optIdx] + '</span>';
+          btn.addEventListener('click', function () {
+            submitChallengeAnswer(optIdx);
+          });
+          optWrap.appendChild(btn);
+        })(o);
+      }
+
+      var fbBox = document.getElementById('challenge-feedback');
+      var nextBtn = document.getElementById('btn-challenge-next');
+      if (resetFeedback || !state.challengeAnswered) {
+        fbBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+      } else {
+        var wasRight = state.challengeResults[idx] === true;
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-2xl p-4 border-2 text-sm space-y-1.5 ' +
+          (wasRight ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950');
+        setText('challenge-feedback-title', (wasRight ? '✅ ' : '💡 ') + (wasRight ? (isVn ? qObj.vnOkTitle : qObj.enOkTitle) : (isVn ? qObj.vnBadTitle : qObj.enBadTitle)));
+        setText('challenge-feedback-body', wasRight ? (isVn ? qObj.vnOkBody : qObj.enOkBody) : (isVn ? qObj.vnBadBody : qObj.enBadBody));
+        nextBtn.classList.remove('hidden');
+        setText('btn-challenge-next', idx === 5 ? S.viewFinal : S.nextQ);
+      }
+    }
+
+    function submitChallengeAnswer(optIdx) {
+      if (state.challengeAnswered || state.challengeCompleted || state.challengeRound >= CHALLENGE_QUESTIONS.length) return;
+      state.challengeAnswered = true;
+      state.challengeSelectedOpt = optIdx;
+
+      var qObj = CHALLENGE_QUESTIONS[state.challengeRound];
+      var isRight = optIdx === qObj.correct;
+      if (isRight) {
+        state.challengeScore += 1;
+        playSfx('correct');
+      } else {
+        playSfx('wrong');
+      }
+      state.challengeResults[state.challengeRound] = isRight;
+
+      if (state.challengeScore > state.challengeBest) {
+        state.challengeBest = state.challengeScore;
+      }
+      setText('header-score-pill', state.challengeBest + '/6');
+      setText('best-score-val', state.challengeBest + ' / 6');
+
+      // Reveal 3D plaque & run visual proof!
+      if (qObj.mode === 1) syncM1Visuals();
+      else if (qObj.mode === 2) syncM2Visuals();
+      else syncM3Visuals();
+      if (qObj.proof) qObj.proof();
+
+      // If Q6 was just answered, stop the timer immediately so score time is locked!
+      if (state.challengeRound === CHALLENGE_QUESTIONS.length - 1) {
+        stopChallengeTimer();
+      }
+
+      renderChallengeRound(false);
+    }
+
+    function showChallengeSummary() {
+      stopChallengeTimer();
+      if (!state.challengeCompleted) {
+        state.challengeCompleted = true;
+        playSfx('victory');
+      }
+      renderChallengeDots(6);
+      document.getElementById('challenge-question-box').classList.add('hidden');
+      document.getElementById('challenge-summary').classList.remove('hidden');
+
+      var isVn = state.lang === 'vn';
+      var S = UI_STR[state.lang];
+      setText('summary-score', state.challengeScore + ' / 6');
+      setText('challenge-score-big', state.challengeScore + ' / 6');
+      setText('summary-time-text', (isVn ? 'Thời gian hoàn thành: ' : 'Completion Time: ') + formatTime(state.challengeSeconds));
+      setText('challenge-round-badge', isVn ? 'Hoàn thành • 6 / 6' : 'Complete • 6 of 6');
+      setText('hud-challenge-lock-text', S.hudLockDone);
+      setText('summary-badge-text', S.badgeUnlocked);
+
+      var badgePill = document.getElementById('summary-badge-pill');
+      var trophy = '🏆', rank = '', msg = '';
+      if (state.challengeScore === 6) {
+        trophy = '🏆';
+        rank = isVn ? 'Nhà Thực Vật Học Xuất Sắc!' : 'Grand Botanical Champion!';
+        msg = isVn
+          ? 'Điểm tuyệt đối 6/6! Bạn đã làm chủ 9 bộ phận của hoa, cách phân loại thực vật có hoa và không có hoa, cùng vòng đời 5 giai đoạn!'
+          : 'A spotless 6/6! You mastered all 9 flower parts and their functions, flowering vs non-flowering plants (spores & cones), and the 5-stage life cycle!';
+        if (badgePill) badgePill.classList.remove('hidden');
+      } else if (state.challengeScore >= 4) {
+        trophy = '🥇';
+        rank = isVn ? 'Chuyên Gia Khám Phá Thực Vật!' : 'Senior Botanical Explorer!';
+        msg = isVn
+          ? 'Tư duy khoa học rất tốt! Thử chơi lại một lần nữa để đạt trọn vẹn 6/6 nhé.'
+          : 'Superb scientific thinking! Replay once more to aim for a clean 6/6 mastery score.';
+        if (badgePill) badgePill.classList.remove('hidden');
+      } else {
+        trophy = '🌺';
+        rank = isVn ? 'Nhà Khoa Học Thực Vật Tập Sự!' : 'Junior Plant Scientist!';
+        msg = isVn
+          ? 'Khởi đầu tốt! Hãy quay lại Phòng 3D để tách lớp bông hoa, soi bào tử dưới lá dương xỉ và xoay vòng đời rồi thử lại nhé!'
+          : 'Great start! Jump back into the 3D Lab to dissect the flower, inspect the Sword Fern spores and Pine cones, and spin the life cycle, then try again!';
+        if (badgePill) badgePill.classList.add('hidden');
+      }
+      setText('summary-trophy', trophy);
+      setText('summary-rank', rank);
+      setText('summary-msg', msg);
+    }
+
+    /* =========================================================================
+       10. CENTRALIZED UI SYNCHRONISATION (FULL BILINGUAL EN / VN)
+       ========================================================================= */
+    function setText(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+    function setHTML(id, val) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = val;
+    }
+
+    function setMode(newMode) {
+      stopSpeech();
+      camAnim.active = false;
+      state.m3AutoSpin = false;
+
+      if (newMode === 4) {
+        startChallenge(false);
+        return;
+      }
+
+      stopChallengeTimer();
+      state.challengeActive = false;
+      state.mode = newMode;
+      state.m2InspectZoom = false;
+
+      setActive3DGroup();
+      syncM1Visuals();
+      syncM2Visuals();
+      syncM3Visuals();
+      resetCameraButtonsTo3D();
+      moveCameraTo('3d');
+      updateUI();
+    }
+
+    function updateUI() {
+      var S = UI_STR[state.lang];
+      var isVn = state.lang === 'vn';
+
+      // Header & Global Controls
+      setText('hdr-unit-pill', S.unitPill);
+      setText('hdr-title', S.title);
+      var flagEl = document.getElementById('lang-flag');
+      if (flagEl) {
+        flagEl.innerHTML = isVn
+          ? '<svg viewBox="0 0 24 16" class="w-4 h-3 rounded-sm inline-block shrink-0"><rect width="24" height="16" fill="#DA251D"/><polygon points="12,3 13.4,7.2 17.8,7.2 14.2,9.8 15.6,14 12,11.4 8.4,14 9.8,9.8 6.2,7.2 10.6,7.2" fill="#FFFF00"/></svg>'
+          : '<svg viewBox="0 0 24 16" class="w-4 h-3 rounded-sm inline-block shrink-0"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.5"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#FFFFFF" stroke-width="5"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#C8102E" stroke-width="3"/></svg>';
+      }
+      setText('lang-label', S.langLabel);
+      setText('mute-icon', state.isMuted ? '🔇' : '🔊');
+      setText('mute-label', state.isMuted ? S.soundOff : S.soundOn);
+      setText('challenge-toggle-text', state.challengeActive ? S.exitChallengeBtn : S.challengeBtn);
+
+      // 4-Mode Switcher Texts & Active Styling
+      setText('m1-tab-title', S.m1TabTitle);
+      setText('m1-tab-sub', S.m1TabSub);
+      setText('m2-tab-title', S.m2TabTitle);
+      setText('m2-tab-sub', S.m2TabSub);
+      setText('m3-tab-title', S.m3TabTitle);
+      setText('m3-tab-sub', S.m3TabSub);
+      setText('m4-tab-title', S.m4TabTitle);
+      setText('m4-tab-sub', S.m4TabSub);
+
+      var modeBtns = document.querySelectorAll('.mode-btn');
+      for (var mb = 0; mb < modeBtns.length; mb++) {
+        var mNum = parseInt(modeBtns[mb].getAttribute('data-mode'), 10);
+        var isA = (mNum === state.mode);
+        modeBtns[mb].classList.toggle('mode-pill-active', isA);
+        modeBtns[mb].classList.toggle('mode-pill-idle', !isA);
+      }
+
+      // Camera buttons & Drag hint
+      setText('cam-btn-3d', S.cam3d);
+      setText('cam-btn-side', S.camSide);
+      setText('cam-btn-top', S.camTop);
+      setText('cam-btn-reset', S.camReset);
+      setText('drag-hint-pill', S.dragHint);
+
+      // Anti-Spoiler Visibility Toggle during Challenge
+      var inCh = state.challengeActive;
+      document.getElementById('mode-switcher').classList.toggle('hidden', inCh);
+      document.getElementById('hud-left-stack').classList.toggle('hidden', inCh);
+      document.getElementById('hud-challenge-lock').classList.toggle('hidden', !inCh);
+      document.getElementById('canvas-legend-strip').classList.toggle('hidden', inCh);
+      document.getElementById('sandbox-panel').classList.toggle('hidden', inCh);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', inCh);
+      document.getElementById('challenge-panel').classList.toggle('hidden', !inCh);
+
+      // Challenge Panel Bilingual Refresh (including Summary Screen!)
+      setText('challenge-panel-title', S.challengePanelTitle);
+      setText('btn-challenge-exit', S.exitToLab);
+      setText('btn-challenge-replay', S.playAgain);
+      setText('btn-summary-sandbox', S.returnLab);
+      setText('hud-challenge-lock-text', state.challengeCompleted ? S.hudLockDone : S.hudLockScan);
+      if (inCh) {
+        if (state.challengeCompleted) {
+          showChallengeSummary();
+        } else {
+          renderChallengeRound(false);
+        }
+      }
+
+      // Sandbox Mode Panel Switching
+      document.getElementById('controls-mode-1').classList.toggle('hidden', state.mode !== 1);
+      document.getElementById('controls-mode-2').classList.toggle('hidden', state.mode !== 2);
+      document.getElementById('controls-mode-3').classList.toggle('hidden', state.mode !== 3);
+
+      // --- MODE 1 UI ---
+      setText('m1-heading', S.m1Heading);
+      setText('m1-slider-label', S.m1SliderLabel);
+      setText('m1-pre-0', S.m1Pre0);
+      setText('m1-pre-50', S.m1Pre50);
+      setText('m1-pre-100', S.m1Pre100);
+      setText('m1-parts-heading', S.m1PartsHeading);
+      var dPct = Math.round(state.m1Dissect);
+      document.getElementById('m1-dissect-slider').value = dPct;
+      setText('m1-slider-val', dPct + '%');
+      setText('m1-open-badge', dPct + (isVn ? '% Tách lớp' : '% Exploded'));
+
+      var pBtns = document.querySelectorAll('.part-btn');
+      for (var pb = 0; pb < pBtns.length; pb++) {
+        var pid = pBtns[pb].getAttribute('data-part');
+        var pInfo = FLOWER_PARTS[pid];
+        if (pInfo) pBtns[pb].textContent = isVn ? pInfo.vnBtn : pInfo.enBtn;
+        var selP = (pid === state.m1SelectedPart);
+        pBtns[pb].className = selP
+          ? 'part-btn btn-chunky py-2 px-2 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 font-bold text-xs text-center'
+          : 'part-btn btn-chunky py-2 px-2 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-800 border-2 border-slate-200 font-bold text-xs text-center';
+      }
+
+      var curPart = FLOWER_PARTS[state.m1SelectedPart] || FLOWER_PARTS.overview;
+      setText('m1-part-name', isVn ? curPart.vnName : curPart.enName);
+      setText('m1-part-group', isVn ? curPart.vnGroup : curPart.enGroup);
+      setText('m1-part-func', isVn ? curPart.vnFunc : curPart.enFunc);
+
+      // --- MODE 2 UI ---
+      setText('m2-heading', S.m2Heading);
+      setText('pl-btn-lotus', isVn ? 'Hoa Sen' : 'Lotus');
+      setText('pl-sub-lotus', isVn ? 'Có hoa' : 'Flowering');
+      setText('pl-btn-mango', isVn ? 'Cây Xoài' : 'Mango Tree');
+      setText('pl-sub-mango', isVn ? 'Có hoa' : 'Flowering');
+      setText('pl-btn-fern', isVn ? 'Dương Xỉ Kiếm' : 'Sword Fern');
+      setText('pl-sub-fern', isVn ? 'Không hoa' : 'Non-Flowering');
+      setText('pl-btn-pine', isVn ? 'Cây Thông' : 'Pine Tree');
+      setText('pl-sub-pine', isVn ? 'Không hoa' : 'Non-Flowering');
+
+      var spObj = PLANT_SPECIES[state.m2Plant];
+      var m2Badge = document.getElementById('m2-type-badge');
+      m2Badge.textContent = spObj.isFlowering ? S.floweringLabel : S.nonFloweringLabel;
+      m2Badge.className = spObj.isFlowering
+        ? 'px-3 py-1 rounded-xl bg-pink-100 text-pink-900 font-display font-bold text-xs border border-pink-200 shrink-0'
+        : 'px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-display font-bold text-xs border border-emerald-200 shrink-0';
+
+      setText('m2-inspect-text', state.m2InspectZoom ? S.m2InspectBack : S.m2InspectZoom);
+      setText('m2-spec-name', isVn ? spObj.vnName : spObj.enName);
+      setText('m2-spec-repro', isVn ? spObj.vnRepro : spObj.enRepro);
+      setText('m2-spec-desc', isVn ? spObj.vnDesc : spObj.enDesc);
+
+      var plBtns = document.querySelectorAll('.plant-btn');
+      for (var pl = 0; pl < plBtns.length; pl++) {
+        var pk = plBtns[pl].getAttribute('data-plant');
+        var isPl = (pk === state.m2Plant);
+        plBtns[pl].className = isPl
+          ? 'plant-btn btn-chunky p-3 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-600 text-left'
+          : 'plant-btn btn-chunky p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50 text-slate-800 border-2 border-slate-200 text-left';
+      }
+
+      // --- MODE 3 UI ---
+      setText('m3-heading', S.m3Heading);
+      setText('m3-stage-badge', (isVn ? 'Bước ' : 'Stage ') + (state.m3Stage + 1) + (isVn ? ' / 5' : ' of 5'));
+      setText('m3-spin-icon', state.m3AutoSpin ? '⏸️' : '▶️');
+      setText('m3-spin-text', state.m3AutoSpin ? S.m3SpinStop : S.m3SpinStart);
+      setText('m3-next-text', S.m3Next);
+
+      var stBtns = document.querySelectorAll('.stage-btn');
+      for (var sb = 0; sb < stBtns.length; sb++) {
+        var sIdx = parseInt(stBtns[sb].getAttribute('data-stage'), 10);
+        setText('st-lbl-' + sIdx, isVn ? LIFECYCLE_STAGES[sIdx].vnShort : LIFECYCLE_STAGES[sIdx].enShort);
+        var isSt = (sIdx === state.m3Stage);
+        stBtns[sb].className = isSt
+          ? 'stage-btn btn-chunky py-2 px-1 rounded-xl bg-amber-500 text-white border-2 border-amber-500 font-display font-bold text-[11px] text-center'
+          : 'stage-btn btn-chunky py-2 px-1 rounded-xl bg-slate-50 hover:bg-amber-50 text-slate-800 border-2 border-slate-200 font-display font-bold text-[11px] text-center';
+      }
+      var curSt = LIFECYCLE_STAGES[state.m3Stage];
+      setText('m3-stage-title', isVn ? curSt.vnTitle : curSt.enTitle);
+      setText('m3-stage-desc', isVn ? curSt.vnDesc : curSt.enDesc);
+
+      // --- HUD, LEGEND & SCIENCE SECRET ---
+      setText('secret-title', S.secretTitle);
+      setText('btn-read-label', S.listen);
+
+      if (state.mode === 1) {
+        setText('hud-primary-icon', '🌺');
+        setText('hud-primary-text', (isVn ? 'Giải Phẫu Hoa • ' : 'Hibiscus Dissection • ') + dPct + '%');
+        setText('hud-secondary-text', isVn ? curPart.vnName : curPart.enName);
+        setHTML('legend-items', isVn
+          ? '<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-green-500"></span>Đài hoa</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600"></span>Cánh hoa</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500"></span>Nhị đực</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-lime-500"></span>Nhụy cái</span>'
+          : '<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-green-500"></span>Sepals</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600"></span>Petals</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500"></span>Stamens ♂</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-lime-500"></span>Carpel ♀</span>');
+        setText('legend-tip', S.legendTip1);
+        setText('secret-body', isVn
+          ? 'Hoa có 4 vòng chính từ ngoài vào tâm: đài hoa bảo vệ nụ, cánh hoa màu rực rỡ và hương thơm, nhị đực (bao phấn + chỉ nhị) tạo phấn hoa, và nhụy cái (đầu nhụy + vòi nhụy + bầu nhụy) ở chính giữa!'
+          : 'A flowering plant arranges its blossom in four rings from outside to centre: green sepals protect the bud, bright petals & scent attract insects, male stamens (anther + filament) make pollen, and the central female carpel (stigma + style + ovary) forms seeds and fruit!');
+      } else if (state.mode === 2) {
+        setText('hud-primary-icon', spObj.isFlowering ? '🌺' : '🌿');
+        setText('hud-primary-text', isVn ? spObj.vnName : spObj.enName);
+        setText('hud-secondary-text', spObj.isFlowering ? S.floweringLabel : S.nonFloweringLabel);
+        setHTML('legend-items', isVn
+          ? '<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-pink-500"></span>Có hoa: Sen, Xoài</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600"></span>Không hoa: Dương xỉ (Bào tử), Thông (Nón)</span>'
+          : '<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-pink-500"></span>Flowering: Lotus, Mango Tree</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600"></span>Non-Flowering: Sword Fern (Spores), Pine Tree (Cones)</span>');
+        setText('legend-tip', S.legendTip2);
+        setText('secret-body', isVn
+          ? 'Không phải mọi loài cây đều có hoa! Cây có hoa (như Sen và Xoài) sinh sản bằng hoa và hạt trong quả; còn cây không có hoa sinh sản bằng bào tử nhỏ (Dương xỉ) hoặc nón gỗ (Cây thông).'
+          : 'Not all plants grow flowers! Flowering plants (like Lotus and Mango Trees) reproduce using flowers and fruit with seeds, while non-flowering plants reproduce using tiny spores (Sword Fern) or woody cones (Pine Tree).');
+      } else {
+        setText('hud-primary-icon', '🔄');
+        setText('hud-primary-text', isVn ? curSt.vnTitle : curSt.enTitle);
+        setText('hud-secondary-text', isVn ? 'Vòng Đời 5 Giai Đoạn' : '5-Stage Life Cycle');
+        setHTML('legend-items', isVn
+          ? '<span>1. Hạt ➔ 2. Cây non ➔ 3. Cây lớn ➔ 4. Ra hoa ➔ 5. Quả &amp; Hạt</span>'
+          : '<span>1. Seed ➔ 2. Seedling ➔ 3. Adult Plant ➔ 4. Flowers ➔ 5. Fruit &amp; Seeds</span>');
+        setText('legend-tip', S.legendTip3);
+        setText('secret-body', isVn
+          ? 'Vòng đời của thực vật có hoa là một vòng tròn lặp lại liên tục: Hạt mọc thành cây non, lớn thành cây trưởng thành, nở hoa để sinh sản rồi tạo ra quả chứa hạt mới!'
+          : 'A flowering plant life cycle is a continuous loop: a seed grows into a seedling, matures into an adult plant, blooms with flowers to reproduce, and forms fruit containing new seeds!');
+      }
+
+      // --- LOWER TABBED EXPLORER TRANSLATIONS ---
+      setText('ltab-explore', S.ltabExplore);
+      setText('ltab-compare', S.ltabCompare);
+      setText('ltab-challenge', S.ltabChallenge);
+      setText('best-score-label', S.bestScoreLabel);
+      setText('lch-title', S.lchTitle);
+      setText('lch-desc', S.lchDesc);
+      setText('btn-launch-challenge-lower', S.lchBtn);
+
+      setText('voc-t1', S.vocT1); setHTML('voc-b1', S.vocB1);
+      setText('voc-t2', S.vocT2); setHTML('voc-b2', S.vocB2);
+      setText('voc-t3', S.vocT3); setHTML('voc-b3', S.vocB3);
+      setText('voc-t4', S.vocT4); setHTML('voc-b4', S.vocB4);
+
+      setText('cmp-h1', S.cmpH1); setText('cmp-h2', S.cmpH2); setText('cmp-h3', S.cmpH3);
+      setText('cmp-r1c1', S.cmpR1C1); setHTML('cmp-r1c2', S.cmpR1C2); setHTML('cmp-r1c3', S.cmpR1C3);
+      setText('cmp-r2c1', S.cmpR2C1); setHTML('cmp-r2c2', S.cmpR2C2); setHTML('cmp-r2c3', S.cmpR2C3);
+      setText('cmp-r3c1', S.cmpR3C1); setHTML('cmp-r3c2', S.cmpR3C2); setHTML('cmp-r3c3', S.cmpR3C3);
+    }
+
+    /* =========================================================================
+       11. EVENT BINDINGS
+       ========================================================================= */
+    function bindEvents() {
+      // Language EN/VN Toggle
+      document.getElementById('btn-lang').addEventListener('click', function () {
+        stopSpeech();
+        playSfx('click');
+        state.lang = state.lang === 'en' ? 'vn' : 'en';
+        syncM1Visuals();
+        syncM2Visuals();
+        syncM3Visuals();
+        updateUI();
+      });
+
+      // Mute Toggle
+      document.getElementById('btn-mute').addEventListener('click', function () {
+        state.isMuted = !state.isMuted;
+        stopSpeech();
+        if (!state.isMuted) playSfx('click');
+        updateUI();
+      });
+
+      // Header Timed Challenge Toggle
+      document.getElementById('btn-challenge-toggle').addEventListener('click', function () {
+        if (state.challengeActive) exitChallenge();
+        else startChallenge(false);
+      });
+
+      // 4-Mode Switcher
+      var modeBtns = document.querySelectorAll('.mode-btn');
+      for (var i = 0; i < modeBtns.length; i++) {
+        modeBtns[i].addEventListener('click', function () {
+          var m = parseInt(this.getAttribute('data-mode'), 10);
+          playSfx('click');
+          setMode(m);
+        });
+      }
+
+      // Camera View Buttons (3D / Side / Top / Reset)
+      var camBtns = document.querySelectorAll('.cam-btn');
+      for (var c = 0; c < camBtns.length; c++) {
+        camBtns[c].addEventListener('click', function () {
+          playSfx('click');
+          var view = this.getAttribute('data-cam');
+          var resolved = view === 'reset' ? '3d' : view;
+          if (resolved === '3d' && state.mode === 2 && !state.challengeActive) {
+            state.m2InspectZoom = false;
+          }
+          for (var c2 = 0; c2 < camBtns.length; c2++) {
+            var active = camBtns[c2].getAttribute('data-cam') === resolved;
+            camBtns[c2].className = active
+              ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+              : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200 transition';
+          }
+          moveCameraTo(resolved);
+          updateUI();
+        });
+      }
+
+      // Read Science Secret Aloud
+      document.getElementById('btn-read-secret').addEventListener('click', function () {
+        if (state.isMuted) return;
+        var ttl = document.getElementById('secret-title').textContent;
+        var bdy = document.getElementById('secret-body').textContent;
+        speakText(ttl + '. ' + bdy);
+      });
+
+      // --- MODE 1 EVENTS ---
+      document.getElementById('m1-dissect-slider').addEventListener('input', function () {
+        state.m1Dissect = parseFloat(this.value) || 0;
+        syncM1Visuals();
+        updateUI();
+      });
+
+      var m1Presets = document.querySelectorAll('.m1-preset-btn');
+      for (var mp = 0; mp < m1Presets.length; mp++) {
+        m1Presets[mp].addEventListener('click', function () {
+          playSfx('whoosh');
+          state.m1Dissect = parseFloat(this.getAttribute('data-dissect')) || 0;
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      var partBtns = document.querySelectorAll('.part-btn');
+      for (var pb = 0; pb < partBtns.length; pb++) {
+        partBtns[pb].addEventListener('click', function () {
+          playSfx('click');
+          var pid = this.getAttribute('data-part');
+          state.m1SelectedPart = (state.m1SelectedPart === pid) ? 'overview' : pid;
+          if (pid === 'ovary' && state.m1Dissect < 80) state.m1Dissect = 100;
+          else if ((pid === 'stamen' || pid === 'anther' || pid === 'filament' || pid === 'carpel' || pid === 'stigma' || pid === 'style') && state.m1Dissect < 45) {
+            state.m1Dissect = 55;
+          }
+          syncM1Visuals();
+          updateUI();
+        });
+      }
+
+      // --- MODE 2 EVENTS ---
+      var plBtns = document.querySelectorAll('.plant-btn');
+      for (var pl = 0; pl < plBtns.length; pl++) {
+        plBtns[pl].addEventListener('click', function () {
+          playSfx('click');
+          state.m2Plant = this.getAttribute('data-plant');
+          state.m2InspectZoom = false;
+          syncM2Visuals();
+          moveCameraTo('3d');
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m2-inspect').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m2InspectZoom = !state.m2InspectZoom;
+        moveCameraTo('3d');
+        updateUI();
+      });
+
+      // --- MODE 3 EVENTS ---
+      var stBtns = document.querySelectorAll('.stage-btn');
+      for (var sb = 0; sb < stBtns.length; sb++) {
+        stBtns[sb].addEventListener('click', function () {
+          playSfx('click');
+          state.m3AutoSpin = false;
+          state.m3Stage = parseInt(this.getAttribute('data-stage'), 10);
+          syncM3Visuals();
+          updateUI();
+        });
+      }
+
+      document.getElementById('btn-m3-autospin').addEventListener('click', function () {
+        playSfx('click');
+        state.m3AutoSpin = !state.m3AutoSpin;
+        state.m3SpinTimer = 0;
+        updateUI();
+      });
+
+      document.getElementById('btn-m3-next').addEventListener('click', function () {
+        playSfx('whoosh');
+        state.m3AutoSpin = false;
+        state.m3Stage = (state.m3Stage + 1) % 5;
+        syncM3Visuals();
+        updateUI();
+      });
+
+      // --- LOWER EXPLORER TABS ---
+      var lTabs = document.querySelectorAll('.lower-tab-btn');
+      for (var lt = 0; lt < lTabs.length; lt++) {
+        lTabs[lt].addEventListener('click', function () {
+          var tName = this.getAttribute('data-tab');
+          if (state.activeTab === tName) return;
+          playSfx('click');
+          state.activeTab = tName;
+          for (var j = 0; j < lTabs.length; j++) {
+            var isA = lTabs[j].getAttribute('data-tab') === tName;
+            lTabs[j].classList.toggle('tab-btn-active', isA);
+            lTabs[j].classList.toggle('tab-btn-idle', !isA);
+          }
+          document.getElementById('tab-panel-explore').classList.toggle('hidden', tName !== 'explore');
+          document.getElementById('tab-panel-compare').classList.toggle('hidden', tName !== 'compare');
+          document.getElementById('tab-panel-challenge').classList.toggle('hidden', tName !== 'challenge');
+        });
+      }
+
+      // --- TIMED CHALLENGE LAUNCH & NAVIGATION ---
+      document.getElementById('btn-launch-challenge-lower').addEventListener('click', function () {
+        if (state.challengeActive) return;
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-exit').addEventListener('click', exitChallenge);
+      document.getElementById('btn-summary-sandbox').addEventListener('click', exitChallenge);
+      document.getElementById('btn-challenge-replay').addEventListener('click', function () {
+        startChallenge(true);
+      });
+      document.getElementById('btn-challenge-next').addEventListener('click', function () {
+        playSfx('click');
+        if (state.challengeRound + 1 < CHALLENGE_QUESTIONS.length) {
+          loadChallengeRound(state.challengeRound + 1);
+          updateUI();
+        } else {
+          state.challengeRound = CHALLENGE_QUESTIONS.length;
+          showChallengeSummary();
+        }
+      });
+    }
+
+    /* =========================================================================
+       12. BOOTSTRAP LAB
+       ========================================================================= */
+    bindEvents();
+    initThree();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>

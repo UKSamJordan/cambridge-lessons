@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Thousandths Place-Value Towers &amp; Powers-of-10 Shifter — Cambridge Stage 6 Maths</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #ecfeff 0%, #f8fafc 46%, #eef2ff 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', system-ui, sans-serif;
+    }
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .stage-wrapper {
+      background: radial-gradient(ellipse at 50% 20%, #1e1b4b 0%, #0f172a 58%, #020617 100%);
+      touch-action: none;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .pulse-gold {
+      animation: goldPulse 2.1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-950 text-white border-b-2 border-cyan-400/50 shadow-lg sticky top-0 z-[80]">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shadow-lg shadow-cyan-500/20 border border-cyan-300/60 overflow-hidden shrink-0">
+          <img
+            id="schoolLogoImg"
+            src="https://drive.google.com/thumbnail?id=1Kg1bBSYXCEgvY67Joe2uEnTYLETpUcpj&sz=w1000"
+            alt="School Emblem"
+            class="w-full h-full object-contain"
+            onerror="this.style.display='none'; document.getElementById('logoFallbackBadge').classList.remove('hidden');"
+          />
+          <span id="logoFallbackBadge" class="hidden font-display font-bold text-cyan-700 text-sm">1.1</span>
+        </div>
+        <div>
+          <h1 id="hdrTitle" class="text-lg sm:text-xl font-bold tracking-tight leading-tight text-white">
+            3D Thousandths Place-Value Towers &amp; Powers-of-10 Shifter
+          </h1>
+          <p id="hdrSubtitle" class="text-xs text-cyan-300 font-medium">
+            Cambridge Stage 6 Maths (1.1 Place Value · 6Np.01, 6Np.02, 6Np.03) · Week 1 Interactive 3D Lab
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher, Reference Drawer, Bilingual EN/VN & Audio -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 gap-1" role="tablist" aria-label="Lab Mode">
+          <button id="modeBtnBuild" type="button" onclick="setMode('build')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-400 text-slate-950 shadow">
+            1. Build &amp; Regroup
+          </button>
+          <button id="modeBtnShift" type="button" onclick="setMode('shift')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            2. Powers-of-10 Shifter
+          </button>
+          <button id="modeBtnChallenge" type="button" onclick="setMode('challenge')" class="tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800">
+            3. Challenge Arena (6)
+          </button>
+        </div>
+
+        <button id="refDrawerBtn" type="button" onclick="toggleRefDrawer()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 flex items-center gap-1" aria-expanded="false">
+          <span>📘</span>
+          <span id="refBtnLbl">Reference</span>
+        </button>
+
+        <button id="langBtn" type="button" onclick="toggleLanguage()" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-900 hover:bg-indigo-800 border border-indigo-400/50 text-indigo-100 flex items-center gap-1" aria-label="Toggle English or Vietnamese">
+          <span>🌐</span>
+          <span id="langLabel">EN / VN</span>
+        </button>
+
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 flex items-center gap-1.5" aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">SFX On</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Quick Reference Drawer (Strictly hidden during Challenge Arena!) -->
+    <div id="refDrawerPanel" class="hidden bg-slate-900/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-800/90 border border-cyan-400/35 p-3 space-y-1">
+          <div id="refCard1Title" class="font-display font-bold text-cyan-300 text-sm">1. Thousandths Place Value (6Np.01)</div>
+          <p id="refCard1Body" class="text-slate-200 leading-relaxed">
+            Each column to the right is <strong>10 times smaller</strong> (÷ 10). After the decimal point: <strong>0.1s</strong> (tenths), <strong>0.01s</strong> (hundredths), and <strong>0.001s</strong> (thousandths). Always keep placeholder zeros like <strong>6.084</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-amber-400/35 p-3 space-y-1">
+          <div id="refCard2Title" class="font-display font-bold text-amber-300 text-sm">2. Powers-of-10 Shifting (6Np.02)</div>
+          <p id="refCard2Body" class="text-slate-200 leading-relaxed">
+            The <strong>decimal point NEVER moves</strong>! Multiplying (<strong>×10, ×100, ×1000</strong>) shifts every digit <strong>1, 2, or 3 places LEFT</strong>. Dividing (<strong>÷10, ÷100, ÷1000</strong>) shifts every digit <strong>1, 2, or 3 places RIGHT</strong>.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-fuchsia-400/35 p-3 space-y-1">
+          <div id="refCard3Title" class="font-display font-bold text-fuchsia-300 text-sm">3. Flexible Regrouping (6Np.03)</div>
+          <p id="refCard3Body" class="text-slate-200 leading-relaxed">
+            A decimal can be decomposed in many equal ways! Borrowing <strong>1 tenth</strong> turns it into <strong>10 hundredths</strong>: e.g. <strong>48.26 = 40 + 8 + 0.2 + 0.06 = 40 + 8 + 0.1 + 0.16</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 12-COLUMN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT 7 COLUMNS: 3D WEBGL STAGE -->
+      <div class="lg:col-span-7 flex flex-col gap-3">
+        <div id="stageContainer" class="stage-wrapper relative rounded-3xl overflow-hidden shadow-2xl border-2 border-indigo-900/80 min-h-[490px] sm:min-h-[560px]">
+          <canvas id="labCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- WebGL Fallback Notice -->
+          <div id="webglFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-slate-950/95 z-[90]">
+            <div class="text-4xl mb-3">🗼</div>
+            <h2 class="text-xl font-bold mb-2 text-cyan-300">3D Tower Bridge Unavailable</h2>
+            <p class="text-sm text-slate-300 max-w-md">
+              Your browser could not start WebGL. You can still build decimals, test non-standard regrouping, shift digits by 10, 100 or 1000, and play the 6-Question Challenge Arena using the controls!
+            </p>
+          </div>
+
+          <!-- TOP-LEFT HUD: LIVE READOUTS (STRICTLY HIDDEN DURING CHALLENGE ARENA!) -->
+          <div id="hudReadoutCard" class="absolute top-3 left-3 z-10 flex flex-col gap-2 max-w-[68%] pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 border border-cyan-400/40 shadow-lg">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hudModePill" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/25 text-cyan-200 border border-cyan-400/40">
+                  3D Place-Value Tower Bridge
+                </span>
+                <span id="hudObjPill" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 mono-num">
+                  6Np.01 · 6Np.03
+                </span>
+              </div>
+              <div id="hudMainEquation" class="mt-1 text-base sm:text-xl font-display font-bold text-white tracking-wide mono-num">
+                325.417
+              </div>
+            </div>
+
+            <div id="hudSpecialBanner" class="hidden hud-glass rounded-xl px-3 py-1.5 border border-amber-400/60 text-xs font-bold text-amber-200 shadow-lg">
+              ★ Decimal Point Pillar stays FIXED!
+            </div>
+          </div>
+
+          <!-- TOP-LEFT CHALLENGE SPOILER-FREE STATUS BAR -->
+          <div id="hudChallengeBar" class="hidden absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="hud-glass rounded-2xl px-3.5 py-2 border border-fuchsia-400/50 shadow-lg flex items-center gap-3 flex-wrap">
+              <span id="hudChallRound" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">
+                Question 1 / 6
+              </span>
+              <span id="hudChallScore" class="text-xs font-bold text-emerald-300 mono-num">
+                Score: 0
+              </span>
+              <span id="hudChallTimer" class="text-xs font-bold text-cyan-300 mono-num">
+                00:00
+              </span>
+              <span id="hudChallShield" class="text-[11px] font-bold text-amber-300">
+                🔒 Spoiler-Shield ON
+              </span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT HUD: CAMERA PRESET BUTTONS -->
+          <div class="absolute top-3 right-3 z-10 flex flex-wrap justify-end gap-1.5">
+            <button id="camBtn3D" type="button" onclick="setCameraView('iso')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60">
+              3D
+            </button>
+            <button id="camBtnSide" type="button" onclick="setCameraView('side')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Side
+            </button>
+            <button id="camBtnTop" type="button" onclick="setCameraView('top')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70">
+              Top
+            </button>
+            <button id="camBtnReset" type="button" onclick="setCameraView('reset')" class="tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-300 hover:text-cyan-200 border border-cyan-500/40">
+              Reset
+            </button>
+          </div>
+
+          <!-- BOTTOM HUD: STAGE METRICS (STRICTLY HIDDEN DURING CHALLENGE ARENA!) -->
+          <div id="hudBottomStrip" class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="hud-glass rounded-xl px-3 py-1.5 border border-slate-700/80 text-[11px] text-slate-300">
+                <span id="hudStageTip">Drag to orbit · Scroll to zoom · Watch towers stack on the 7-column bridge!</span>
+              </div>
+              <div id="hudStatusBadge" class="hud-glass rounded-xl px-3 py-1.5 border border-cyan-400/40 text-xs font-bold text-cyan-300 mono-num">
+                Decimal Point: FIXED
+              </div>
+            </div>
+
+            <!-- Synchronised 3-Card Stage Readout -->
+            <div class="grid grid-cols-3 gap-2 hud-glass rounded-2xl p-2 border border-slate-700/80 text-center mono-num">
+              <div class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-2 py-1">
+                <div id="subLbl1" class="text-[10px] font-bold uppercase text-amber-300">Active Number</div>
+                <div id="subVal1" class="text-sm sm:text-base font-extrabold text-white">325.417</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-2 py-1">
+                <div id="subLbl2" class="text-[10px] font-bold uppercase text-emerald-300">Spotlight Column</div>
+                <div id="subVal2" class="text-sm sm:text-base font-extrabold text-white">0.001s (7)</div>
+              </div>
+              <div class="rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-2 py-1">
+                <div id="subLbl3" class="text-[10px] font-bold uppercase text-cyan-300">Digit Value</div>
+                <div id="subVal3" class="text-sm sm:text-base font-extrabold text-cyan-200">0.007</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLOUR-KEY LEGEND STRIP (STRICTLY HIDDEN DURING CHALLENGE ARENA!) -->
+        <div id="stageLegendStrip" class="bg-white/95 rounded-2xl px-4 py-2.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-rose-500 inline-block shadow-sm"></span> <span id="legTxt1">1000s–10s (Whole)</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shadow-sm"></span> <span id="legTxt2">1s (Ones)</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shadow-sm"></span> <span id="legTxt3">Fixed Decimal Pillar (•)</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-fuchsia-500 inline-block shadow-sm"></span> <span id="legTxt4">0.1s · 0.01s · 0.001s</span></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: HANDS-ON CONTROL PANELS -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- ================= MODE 1: BUILD & DECOMPOSE (6Np.01 / 6Np.03) ================= -->
+        <section id="panelBuild" class="bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="buildTitle" class="text-lg font-display font-bold text-slate-900">Build &amp; Decompose Towers</h2>
+              <p id="buildSub" class="text-xs text-slate-500">Dial any decimal to thousandths, inspect each digit, and test regrouping!</p>
+            </div>
+            <span id="buildValuePill" class="px-3 py-1 rounded-xl bg-cyan-100 text-cyan-900 border border-cyan-300 font-display font-bold text-sm mono-num">
+              325.417
+            </span>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="buildPresetsLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">1. Quick Decimal Presets</span>
+              <button id="buildRandomBtn" type="button" onclick="loadRandomDecimal()" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-cyan-100 border border-slate-300 text-[11px] font-bold text-slate-700">
+                🎲 Random
+              </button>
+            </div>
+            <div id="buildPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- 7-Column Interactive Digit Spinners -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="buildDialLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">2. Tap Columns to Inspect or Dial Digits (0–9)</span>
+              <button id="buildClearBtn" type="button" onclick="clearBuildDigits()" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-rose-50 border border-slate-300 text-[10px] font-bold text-slate-600">
+                Zero All
+              </button>
+            </div>
+            <div id="digitSpinnerGrid" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <!-- Non-Standard Regrouping Lab (6Np.03) -->
+          <div class="rounded-2xl bg-indigo-50/85 border border-indigo-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="regroupTitle" class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                3. Flexible Regrouping (6Np.03)
+              </span>
+              <span id="regroupModeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                Standard Form
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnBorrowOne" type="button" onclick="regroupBorrow(3)" class="tactile-btn py-2 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 shadow-sm">
+                1 One ➔ +10 Tenths
+              </button>
+              <button id="btnBorrowTenth" type="button" onclick="regroupBorrow(4)" class="tactile-btn py-2 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 shadow-sm">
+                1 Tenth ➔ +10 Hundredths
+              </button>
+              <button id="btnBorrowHund" type="button" onclick="regroupBorrow(5)" class="tactile-btn py-2 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 shadow-sm">
+                1 Hundredth ➔ +10 Thousandths
+              </button>
+              <button id="btnResetRegroup" type="button" onclick="resetRegrouping()" class="tactile-btn py-2 px-2.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-800 shadow-sm">
+                ↺ Standard Form
+              </button>
+            </div>
+          </div>
+
+          <!-- Expanded Partition & Spotlight Inspector -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="inspectHdr" class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">🔍 Column Value Inspector</span>
+              <span id="inspectSpotBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40">
+                0.001s · Thousandths
+              </span>
+            </div>
+            <div id="inspectValueLine" class="text-sm sm:text-base font-display font-bold text-amber-200">
+              7 thousandths = 0.007 = 7/1000
+            </div>
+            <div id="expandedEquationBox" class="text-xs text-slate-200 leading-relaxed bg-slate-800/80 rounded-xl p-2 border border-slate-700 break-words">
+              300 + 20 + 5 + 0.4 + 0.01 + 0.007 = 325.417
+            </div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-indigo-50 border border-cyan-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-cyan-900">
+                <span>💡</span>
+                <span id="secretBuildLbl">Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretBuildText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-cyan-100 border border-cyan-300 text-[11px] font-bold text-cyan-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretBuildText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 2: POWERS-OF-10 SHIFTER (6Np.02) ================= -->
+        <section id="panelShift" class="hidden bg-white rounded-3xl p-5 shadow-xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="shiftTitle" class="text-lg font-display font-bold text-slate-900">Powers-of-10 Shifter Bridge</h2>
+              <p id="shiftSub" class="text-xs text-slate-500">Glide towers left or right past the FIXED decimal point pillar!</p>
+            </div>
+            <span id="shiftCurrentPill" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-sm mono-num">
+              4.72
+            </span>
+          </div>
+
+          <!-- Starting Presets -->
+          <div class="space-y-1.5">
+            <div id="shiftPresetsLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              1. Pick a Starting Number
+            </div>
+            <div id="shiftPresetWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Multiply (Shift LEFT) & Divide (Shift RIGHT) Controls -->
+          <div class="rounded-2xl bg-amber-50/85 border border-amber-200 p-3.5 space-y-3">
+            <div class="space-y-1.5">
+              <div id="shiftMulLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                ⬅ Multiply (Digits Glide LEFT — Value Gets Bigger!)
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="btnMul10" type="button" onclick="triggerPowerShift(1)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                  × 10
+                </button>
+                <button id="btnMul100" type="button" onclick="triggerPowerShift(2)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                  × 100
+                </button>
+                <button id="btnMul1000" type="button" onclick="triggerPowerShift(3)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 shadow">
+                  × 1000
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div id="shiftDivLbl" class="text-[11px] font-extrabold uppercase tracking-wider text-sky-800">
+                ➡ Divide (Digits Glide RIGHT — Value Gets Smaller!)
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="btnDiv10" type="button" onclick="triggerPowerShift(-1)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-sky-600 hover:bg-sky-700 text-white border-2 border-sky-800 shadow">
+                  ÷ 10
+                </button>
+                <button id="btnDiv100" type="button" onclick="triggerPowerShift(-2)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-sky-600 hover:bg-sky-700 text-white border-2 border-sky-800 shadow">
+                  ÷ 100
+                </button>
+                <button id="btnDiv1000" type="button" onclick="triggerPowerShift(-3)" class="tactile-btn py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-sky-600 hover:bg-sky-700 text-white border-2 border-sky-800 shadow">
+                  ÷ 1000
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="btnResetShift" type="button" onclick="resetShiftNumber()" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-100 border border-amber-300 text-amber-900">
+                ↺ Reset Start
+              </button>
+              <span id="shiftGuardMsg" class="text-[11px] font-bold text-rose-700 hidden"></span>
+            </div>
+          </div>
+
+          <!-- Live Shift Log Readout -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 border border-slate-700 space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="shiftLogHdr" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">⚡ Powers-of-10 Shift Proof</span>
+              <span id="shiftDirBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-cyan-500/25 text-cyan-200 border border-cyan-400/40">
+                Ready to Shift
+              </span>
+            </div>
+            <div id="shiftEquationLine" class="text-base sm:text-lg font-display font-bold text-white">
+              4.72 (Press ×10, ×100, ÷10...)
+            </div>
+            <div id="shiftDetailText" class="text-xs text-slate-200 leading-relaxed"></div>
+          </div>
+
+          <!-- Maths Secret Card -->
+          <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                <span>💡</span>
+                <span id="secretShiftLbl">Maths Secret</span>
+              </div>
+              <button type="button" onclick="speakTextById('secretShiftText')" class="tactile-btn px-2 py-0.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900" aria-label="Read secret aloud">🔊</button>
+            </div>
+            <p id="secretShiftText" class="text-xs text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+        </section>
+
+        <!-- ================= MODE 3: 6-QUESTION CHALLENGE ARENA (ANTI-SPOILER!) ================= -->
+        <section id="panelChallenge" class="hidden bg-white rounded-3xl p-5 shadow-xl border-2 border-fuchsia-300 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 id="challTitle" class="text-lg font-display font-bold text-slate-900">6-Question 3D Challenge Arena</h2>
+              <p id="challSub" class="text-xs text-slate-500">Prove your 6Np.01, 6Np.02 &amp; 6Np.03 mastery with Spoiler-Shield active!</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="challScorePill" class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 font-display font-bold text-xs mono-num">0 / 6</span>
+              <span id="challStreakPill" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-display font-bold text-xs mono-num">🔥 0</span>
+            </div>
+          </div>
+
+          <!-- 6 Progress Dots -->
+          <div id="challDots" class="flex items-center gap-1.5" aria-label="Challenge progress"></div>
+
+          <!-- Active Question Container -->
+          <div id="challQuestionBox" class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="challRoundLabel" class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-700">Question 1 of 6</span>
+              <span id="challSkillTag" class="px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Thousandths Value (6Np.01)</span>
+            </div>
+
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <p id="challPrompt" class="text-sm font-bold text-slate-900 leading-snug"></p>
+                <button type="button" onclick="speakChallengePrompt()" class="tactile-btn shrink-0 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-xs font-bold text-indigo-800" aria-label="Read question aloud">🔊</button>
+              </div>
+              <p id="challSubPrompt" class="text-xs text-slate-600 leading-relaxed"></p>
+            </div>
+
+            <!-- Hint Toggle -->
+            <div>
+              <button id="challHintBtn" type="button" onclick="toggleChallengeHint()" class="tactile-btn text-xs font-bold text-amber-700 hover:text-amber-900 underline">
+                💡 Need a Hint?
+              </button>
+              <div id="challHintBox" class="hidden mt-2 rounded-xl bg-amber-50 border border-amber-300 p-2.5 text-xs text-amber-950 font-medium"></div>
+            </div>
+
+            <!-- 4 Choices -->
+            <div id="challChoices" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+            <!-- Feedback & Next Button -->
+            <div id="challFeedbackBox" class="hidden rounded-2xl p-4 border-2 space-y-2.5">
+              <div id="challFeedbackTitle" class="font-display font-bold text-base"></div>
+              <p id="challFeedbackText" class="text-xs leading-relaxed font-medium"></p>
+              <button id="challNextBtn" type="button" onclick="nextChallengeRound()" class="tactile-btn w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm bg-slate-900 hover:bg-slate-800 text-white shadow">
+                Next Question ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Completion Summary Box -->
+          <div id="challSummaryBox" class="hidden rounded-2xl bg-slate-900 text-white p-5 border-2 border-amber-400/70 text-center space-y-4">
+            <div id="challTrophyIcon" class="text-5xl">🏆</div>
+            <div id="challMasteryBadgePill" class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-200 text-xs font-extrabold">
+              🏅 1.1 Place-Value Grandmaster Badge Unlocked!
+            </div>
+            <div>
+              <h3 id="challSummaryHeading" class="text-xl font-display font-bold text-white">Perfect 6 / 6!</h3>
+              <p id="challSummaryScore" class="text-xs text-cyan-300 font-bold mt-1 mono-num"></p>
+            </div>
+            <div id="challSkillBreakdown" class="grid grid-cols-3 gap-2 text-center"></div>
+            <button id="challReplayBtn" type="button" onclick="startChallenge(true)" class="tactile-btn pulse-gold w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-lg">
+              🔄 Play Challenge Again
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- LOWER TABBED EXPLORER (STRICTLY HIDDEN DURING CHALLENGE ARENA!) -->
+    <section id="lowerExplorerSection" class="bg-slate-950 text-white rounded-3xl p-5 shadow-xl border border-slate-800 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 id="expTitle" class="text-lg font-display font-bold text-cyan-300">Place-Value Discovery Deck</h2>
+          <p id="expSub" class="text-xs text-slate-400">Compare column relationships, bust common misconceptions, and launch live 3D demos!</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button id="expTabBtn1" type="button" onclick="setExplorerTab(1)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-400 text-slate-950">
+            1. Place-Value Secrets
+          </button>
+          <button id="expTabBtn2" type="button" onclick="setExplorerTab(2)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            2. Powers-of-10 Rules
+          </button>
+          <button id="expTabBtn3" type="button" onclick="setExplorerTab(3)" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
+            3. Launch 3D Demos
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Place-Value Secrets -->
+      <div id="expTabPanel1" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp1Card1Title" class="font-display font-bold text-amber-300 text-sm">×10 Left · ÷10 Right</div>
+          <p id="exp1Card1Body" class="text-slate-300 leading-relaxed">
+            Every step left multiplies a column's value by <strong>10</strong>. Every step right divides by <strong>10</strong>: 1 One = 10 tenths = 100 hundredths = 1000 thousandths!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp1Card2Title" class="font-display font-bold text-cyan-300 text-sm">Why Placeholder Zeros Matter</div>
+          <p id="exp1Card2Body" class="text-slate-300 leading-relaxed">
+            In <strong>6.084</strong>, the zero in the tenths column holds that pedestal open so the 8 stays in hundredths (0.08) and the 4 stays in thousandths (0.004). Without it, 6.84 is a completely different number!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp1Card3Title" class="font-display font-bold text-fuchsia-300 text-sm">Regrouping Keeps Total Equal</div>
+          <p id="exp1Card3Body" class="text-slate-300 leading-relaxed">
+            Trading <strong>1 tenth</strong> for <strong>10 hundredths</strong> changes how the blocks are grouped, NEVER the total value. That is why <strong>48.26 = 48 + 0.1 + 0.16</strong>!
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab 2: Powers-of-10 Rules -->
+      <div id="expTabPanel2" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp2Card1Title" class="font-display font-bold text-emerald-300 text-sm">Never "Just Add Zeros"!</div>
+          <p id="exp2Card1Body" class="text-slate-300 leading-relaxed">
+            Adding a zero to <strong>4.72</strong> gives <strong>4.720</strong> — the exact same value! To compute <strong>4.72 × 10</strong>, shift every digit 1 place LEFT across the fixed decimal pillar to get <strong>47.2</strong>.
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp2Card2Title" class="font-display font-bold text-sky-300 text-sm">Count the Zeros = Places Shifted</div>
+          <p id="exp2Card2Body" class="text-slate-300 leading-relaxed">
+            <strong>×10 / ÷10</strong> shifts <strong>1 place</strong>. <strong>×100 / ÷100</strong> shifts <strong>2 places</strong>. <strong>×1000 / ÷1000</strong> shifts <strong>3 places</strong>!
+          </p>
+        </div>
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-1.5">
+          <div id="exp2Card3Title" class="font-display font-bold text-amber-300 text-sm">Metric Unit Connection</div>
+          <p id="exp2Card3Body" class="text-slate-300 leading-relaxed">
+            Powers of 10 power metric conversions! <strong>1.45 metres × 100 = 145 centimetres</strong>, and <strong>629 mL ÷ 1000 = 0.629 litres</strong>!
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab 3: Launch 3D Demos -->
+      <div id="expTabPanel3" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <button type="button" onclick="launchFromExplorer('zeroGap')" class="tactile-btn text-left rounded-2xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 p-3.5 space-y-1">
+          <div class="font-display font-bold text-cyan-300 text-sm">🔍 6.084 Zero Ring</div>
+          <p id="exp3Btn1" class="text-slate-300">Inspect the glowing tenths placeholder ring in 3D!</p>
+        </button>
+        <button type="button" onclick="launchFromExplorer('regroupDemo')" class="tactile-btn text-left rounded-2xl bg-slate-900 hover:bg-slate-800 border border-fuchsia-500/40 p-3.5 space-y-1">
+          <div class="font-display font-bold text-fuchsia-300 text-sm">✨ 48.26 Regrouping Arc</div>
+          <p id="exp3Btn2" class="text-slate-300">Watch 1 tenth fly &amp; split into 10 hundredths!</p>
+        </button>
+        <button type="button" onclick="launchFromExplorer('shiftMul1000')" class="tactile-btn text-left rounded-2xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 p-3.5 space-y-1">
+          <div class="font-display font-bold text-emerald-300 text-sm">🚀 0.056 × 1000</div>
+          <p id="exp3Btn3" class="text-slate-300">Glide towers 3 places LEFT past the fixed decimal pillar!</p>
+        </button>
+        <button type="button" onclick="launchFromExplorer('shiftDiv1000')" class="tactile-btn text-left rounded-2xl bg-slate-900 hover:bg-slate-800 border border-sky-500/40 p-3.5 space-y-1">
+          <div class="font-display font-bold text-sky-300 text-sm">💧 629 ÷ 1000</div>
+          <p id="exp3Btn4" class="text-slate-300">Glide 629 mL ➔ 0.629 litres across the bridge!</p>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. COLUMN DEFINITIONS, BILINGUAL DICTIONARY & STATE
+    // =========================================================================
+    var COLS = [
+      { idx: 0, x: -7.2, label: '1000s', nameEN: 'Thousands',   nameVN: 'Hàng nghìn',        pow: 3,  unitVal: 1000,  frac: '1000',   hex: 0xf43f5e, cssBg: 'bg-rose-500',    cssText: 'text-rose-700',    cssSoft: 'bg-rose-50 border-rose-300',    plaqueBorder: '#fb7185' },
+      { idx: 1, x: -5.1, label: '100s',  nameEN: 'Hundreds',    nameVN: 'Hàng trăm',         pow: 2,  unitVal: 100,   frac: '100',    hex: 0xf97316, cssBg: 'bg-orange-500',  cssText: 'text-orange-700',  cssSoft: 'bg-orange-50 border-orange-300',plaqueBorder: '#fb923c' },
+      { idx: 2, x: -3.0, label: '10s',   nameEN: 'Tens',        nameVN: 'Hàng chục',         pow: 1,  unitVal: 10,    frac: '10',     hex: 0xf59e0b, cssBg: 'bg-amber-500',   cssText: 'text-amber-700',   cssSoft: 'bg-amber-50 border-amber-300',  plaqueBorder: '#fbbf24' },
+      { idx: 3, x: -0.9, label: '1s',    nameEN: 'Ones',        nameVN: 'Hàng đơn vị',       pow: 0,  unitVal: 1,     frac: '1',      hex: 0x10b981, cssBg: 'bg-emerald-500', cssText: 'text-emerald-700', cssSoft: 'bg-emerald-50 border-emerald-300', plaqueBorder: '#34d399' },
+      { idx: 4, x:  2.0, label: '0.1s',  nameEN: 'Tenths',      nameVN: 'Phần mười',         pow: -1, unitVal: 0.1,   frac: '10',     hex: 0x06b6d4, cssBg: 'bg-cyan-500',    cssText: 'text-cyan-700',    cssSoft: 'bg-cyan-50 border-cyan-300',    plaqueBorder: '#22d3ee' },
+      { idx: 5, x:  4.1, label: '0.01s', nameEN: 'Hundredths',  nameVN: 'Phần trăm',         pow: -2, unitVal: 0.01,  frac: '100',    hex: 0x6366f1, cssBg: 'bg-indigo-500',  cssText: 'text-indigo-700',  cssSoft: 'bg-indigo-50 border-indigo-300',plaqueBorder: '#818cf8' },
+      { idx: 6, x:  6.2, label: '0.001s',nameEN: 'Thousandths', nameVN: 'Phần nghìn',        pow: -3, unitVal: 0.001, frac: '1000',   hex: 0xd946ef, cssBg: 'bg-fuchsia-500', cssText: 'text-fuchsia-700', cssSoft: 'bg-fuchsia-50 border-fuchsia-300', plaqueBorder: '#e879f9' }
+    ];
+
+    var DECIMAL_PILLAR_X = 0.55;
+
+    // 100% Fresh Presets (ZERO reserved mock exam decimals!)
+    var BUILD_PRESETS = [
+      { label: '325.417', digits: [0, 3, 2, 5, 4, 1, 7], spot: 6 },
+      { label: '6.084',   digits: [0, 0, 0, 6, 0, 8, 4], spot: 4 },
+      { label: '1402.509',digits: [1, 4, 0, 2, 5, 0, 9], spot: 0 },
+      { label: '0.375',   digits: [0, 0, 0, 0, 3, 7, 5], spot: 6 },
+      { label: '48.26',   digits: [0, 0, 4, 8, 2, 6, 0], spot: 5 }
+    ];
+
+    var SHIFT_PRESETS = [
+      { label: '4.72',  digits: [0, 0, 0, 4, 7, 2, 0] },
+      { label: '0.056', digits: [0, 0, 0, 0, 0, 5, 6] },
+      { label: '83.5',  digits: [0, 0, 8, 3, 5, 0, 0] },
+      { label: '629',   digits: [0, 6, 2, 9, 0, 0, 0] },
+      { label: '0.408', digits: [0, 0, 0, 0, 4, 0, 8] }
+    ];
+
+    var I18N = {
+      en: {
+        hdrTitle: '3D Thousandths Place-Value Towers & Powers-of-10 Shifter',
+        hdrSubtitle: 'Cambridge Stage 6 Maths (1.1 Place Value · 6Np.01, 6Np.02, 6Np.03) · Week 1 Interactive 3D Lab',
+        modeBuild: '1. Build & Regroup',
+        modeShift: '2. Powers-of-10 Shifter',
+        modeChallenge: '3. Challenge Arena (6)',
+        refBtn: 'Reference',
+        sfxOn: 'SFX On',
+        muted: 'Muted',
+        ref1T: '1. Thousandths Place Value (6Np.01)',
+        ref1B: 'Each column to the right is <strong>10 times smaller</strong> (÷ 10). After the decimal point: <strong>0.1s</strong> (tenths), <strong>0.01s</strong> (hundredths), and <strong>0.001s</strong> (thousandths). Always keep placeholder zeros like <strong>6.084</strong>!',
+        ref2T: '2. Powers-of-10 Shifting (6Np.02)',
+        ref2B: 'The <strong>decimal point NEVER moves</strong>! Multiplying (<strong>×10, ×100, ×1000</strong>) shifts every digit <strong>1, 2, or 3 places LEFT</strong>. Dividing (<strong>÷10, ÷100, ÷1000</strong>) shifts every digit <strong>1, 2, or 3 places RIGHT</strong>.',
+        ref3T: '3. Flexible Regrouping (6Np.03)',
+        ref3B: 'A decimal can be decomposed in many equal ways! Borrowing <strong>1 tenth</strong> turns it into <strong>10 hundredths</strong>: e.g. <strong>48.26 = 40 + 8 + 0.2 + 0.06 = 40 + 8 + 0.1 + 0.16</strong>.',
+        buildTitle: 'Build & Decompose Towers',
+        buildSub: 'Dial any decimal to thousandths, inspect each digit, and test regrouping!',
+        buildPresetsLbl: '1. Quick Decimal Presets',
+        buildDialLbl: '2. Tap Columns to Inspect or Dial Digits (0–9)',
+        buildRandom: '🎲 Random',
+        buildClear: 'Zero All',
+        regroupTitle: '3. Flexible Regrouping (6Np.03)',
+        stdForm: 'Standard Form',
+        regroupedForm: 'Regrouped (Equal Value!)',
+        borrowOne: '1 One ➔ +10 Tenths',
+        borrowTenth: '1 Tenth ➔ +10 Hundredths',
+        borrowHund: '1 Hundredth ➔ +10 Thousandths',
+        resetRegroup: '↺ Standard Form',
+        inspectHdr: '🔍 Column Value Inspector',
+        secretLbl: 'Maths Secret',
+        secretBuild: 'Every column is 10 times greater than the column on its right! When you borrow 1 block and trade it for 10 blocks in the next column right, the shape changes — but the total value stays 100% identical!',
+        shiftTitle: 'Powers-of-10 Shifter Bridge',
+        shiftSub: 'Glide towers left or right past the FIXED decimal point pillar!',
+        shiftPresetsLbl: '1. Pick a Starting Number',
+        shiftMulLbl: '⬅ Multiply (Digits Glide LEFT — Value Gets Bigger!)',
+        shiftDivLbl: '➡ Divide (Digits Glide RIGHT — Value Gets Smaller!)',
+        resetShift: '↺ Reset Start',
+        shiftLogHdr: '⚡ Powers-of-10 Shift Proof',
+        secretShift: 'The glowing Decimal Point Pillar is bolted to the bridge and NEVER moves! Multiplying by 10, 100 or 1000 glides every digit 1, 2 or 3 places LEFT; dividing glides every digit 1, 2 or 3 places RIGHT!',
+        challTitle: '6-Question 3D Challenge Arena',
+        challSub: 'Prove your 6Np.01, 6Np.02 & 6Np.03 mastery with Spoiler-Shield active!',
+        hintBtn: '💡 Need a Hint?',
+        nextQ: 'Next Question ➔',
+        viewRes: 'View Mastery Results 🏆',
+        replayBtn: '🔄 Play Challenge Again',
+        expTitle: 'Place-Value Discovery Deck',
+        expSub: 'Compare column relationships, bust common misconceptions, and launch live 3D demos!',
+        expTab1: '1. Place-Value Secrets',
+        expTab2: '2. Powers-of-10 Rules',
+        expTab3: '3. Launch 3D Demos',
+        exp1C1T: '×10 Left · ÷10 Right',
+        exp1C1B: 'Every step left multiplies a column\'s value by <strong>10</strong>. Every step right divides by <strong>10</strong>: 1 One = 10 tenths = 100 hundredths = 1000 thousandths!',
+        exp1C2T: 'Why Placeholder Zeros Matter',
+        exp1C2B: 'In <strong>6.084</strong>, the zero in the tenths column holds that pedestal open so the 8 stays in hundredths (0.08) and the 4 stays in thousandths (0.004). Without it, 6.84 is a completely different number!',
+        exp1C3T: 'Regrouping Keeps Total Equal',
+        exp1C3B: 'Trading <strong>1 tenth</strong> for <strong>10 hundredths</strong> changes how the blocks are grouped, NEVER the total value. That is why <strong>48.26 = 48 + 0.1 + 0.16</strong>!',
+        exp2C1T: 'Never "Just Add Zeros"!',
+        exp2C1B: 'Adding a zero to <strong>4.72</strong> gives <strong>4.720</strong> — the exact same value! To compute <strong>4.72 × 10</strong>, shift every digit 1 place LEFT across the fixed decimal pillar to get <strong>47.2</strong>.',
+        exp2C2T: 'Count the Zeros = Places Shifted',
+        exp2C2B: '<strong>×10 / ÷10</strong> shifts <strong>1 place</strong>. <strong>×100 / ÷100</strong> shifts <strong>2 places</strong>. <strong>×1000 / ÷1000</strong> shifts <strong>3 places</strong>!',
+        exp2C3T: 'Metric Unit Connection',
+        exp2C3B: 'Powers of 10 power metric conversions! <strong>1.45 metres × 100 = 145 centimetres</strong>, and <strong>629 mL ÷ 1000 = 0.629 litres</strong>!',
+        exp3B1: 'Inspect the glowing tenths placeholder ring in 3D!',
+        exp3B2: 'Watch 1 tenth fly & split into 10 hundredths!',
+        exp3B3: 'Glide towers 3 places LEFT past the fixed decimal pillar!',
+        exp3B4: 'Glide 629 mL ➔ 0.629 litres across the bridge!',
+        leg1: '1000s–10s (Whole)',
+        leg2: '1s (Ones)',
+        leg3: 'Fixed Decimal Pillar (•)',
+        leg4: '0.1s · 0.01s · 0.001s',
+        pillarTop: 'FIXED (•)',
+        pillarBot: 'DECIMAL POINT',
+        hudTipBuild: 'Drag to orbit · Scroll to zoom · Tap any column to spotlight its 3D tower!',
+        hudTipShift: 'Drag to orbit · Press ×10, ×100, ×1000 or ÷10, ÷100, ÷1000 to glide towers!',
+        shieldOn: '🔒 Spoiler-Shield ON',
+        fbRight: '✅ Brilliant! Watch the 3D proof!',
+        fbWrong: '💡 Not quite — watch the 3D proof!',
+        cantShiftLeft: 'Cannot shift further left — exceeds 1000s bridge column!',
+        cantShiftRight: 'Cannot shift further right — exceeds 0.001s thousandths column!'
+      },
+      vn: {
+        hdrTitle: 'Tháp Giá Trị Hàng Phần Nghìn 3D & Bộ Dịch Chuyển Lũy Thừa 10',
+        hdrSubtitle: 'Toán Cambridge Stage 6 (1.1 Giá Trị Hàng · 6Np.01, 6Np.02, 6Np.03) · Phòng Thí Nghiệm 3D Tuần 1',
+        modeBuild: '1. Xây & Tách Số',
+        modeShift: '2. Dịch Chuyển ×/÷ 10',
+        modeChallenge: '3. Đấu Trường (6 Câu)',
+        refBtn: 'Sổ Tay',
+        sfxOn: 'Bật Tiếng',
+        muted: 'Tắt Tiếng',
+        ref1T: '1. Giá Trị Hàng Phần Nghìn (6Np.01)',
+        ref1B: 'Mỗi cột bên phải <strong>nhỏ hơn 10 lần</strong> (÷ 10). Sau dấu chấm thập phân: <strong>0.1</strong> (phần mười), <strong>0.01</strong> (phần trăm), <strong>0.001</strong> (phần nghìn). Luôn giữ chữ số 0 giữ chỗ như <strong>6.084</strong>!',
+        ref2T: '2. Nhân & Chia Cho 10, 100, 1000 (6Np.02)',
+        ref2B: '<strong>Dấu chấm thập phân KHÔNG BAO GIỜ di chuyển!</strong> Nhân (<strong>×10, ×100, ×1000</strong>) dịch các chữ số <strong>1, 2, 3 hàng sang TRÁI</strong>. Chia (<strong>÷10, ÷100, ÷1000</strong>) dịch <strong>1, 2, 3 hàng sang PHẢI</strong>.',
+        ref3T: '3. Nhóm Lại Linh Hoạt (6Np.03)',
+        ref3B: 'Một số thập phân có thể tách theo nhiều cách bằng nhau! Mượn <strong>1 phần mười</strong> đổi thành <strong>10 phần trăm</strong>: vd <strong>48.26 = 40 + 8 + 0.2 + 0.06 = 40 + 8 + 0.1 + 0.16</strong>.',
+        buildTitle: 'Xây Tháp & Phân Tích Số',
+        buildSub: 'Chỉnh bất kỳ số thập phân đến hàng phần nghìn, soi giá trị hàng và thử nhóm lại!',
+        buildPresetsLbl: '1. Chọn Nhanh Số Mẫu',
+        buildDialLbl: '2. Nhấn Cột Để Soi Hoặc Chỉnh Chữ Số (0–9)',
+        buildRandom: '🎲 Ngẫu Nhiên',
+        buildClear: 'Về 0',
+        regroupTitle: '3. Nhóm Lại Linh Hoạt (6Np.03)',
+        stdForm: 'Dạng Chuẩn',
+        regroupedForm: 'Đã Nhóm Lại (Bằng Nhau!)',
+        borrowOne: '1 Đơn vị ➔ +10 Phần mười',
+        borrowTenth: '1 Phần mười ➔ +10 Phần trăm',
+        borrowHund: '1 Phần trăm ➔ +10 Phần nghìn',
+        resetRegroup: '↺ Về Dạng Chuẩn',
+        inspectHdr: '🔍 Soi Giá Trị Từng Hàng',
+        secretLbl: 'Bí Mật Toán Học',
+        secretBuild: 'Mỗi cột lớn gấp 10 lần cột ngay bên phải nó! Khi mượn 1 khối đổi thành 10 khối ở cột bên phải, cách nhóm thay đổi nhưng tổng giá trị luôn giữ nguyên 100%!',
+        shiftTitle: 'Cầu Dịch Chuyển Lũy Thừa 10',
+        shiftSub: 'Xem các tháp chữ số trượt sang trái/phải qua trụ dấu thập phân CỐ ĐỊNH!',
+        shiftPresetsLbl: '1. Chọn Số Bắt Đầu',
+        shiftMulLbl: '⬅ Nhân (Chữ số trượt sang TRÁI — Giá trị LỚN hơn!)',
+        shiftDivLbl: '➡ Chia (Chữ số trượt sang PHẢI — Giá trị NHỎ hơn!)',
+        resetShift: '↺ Đặt Lại',
+        shiftLogHdr: '⚡ Chứng Minh Dịch Chuyển Lũy Thừa 10',
+        secretShift: 'Trụ Dấu Thập Phân được gắn CỐ ĐỊNH trên cầu và KHÔNG BAO GIỜ chạy! Nhân 10, 100, 1000 làm mọi chữ số trượt sang TRÁI 1, 2, 3 hàng; chia làm trượt sang PHẢI 1, 2, 3 hàng!',
+        challTitle: 'Đấu Trường Thử Thách 3D (6 Câu)',
+        challSub: 'Chứng minh thành thạo 6Np.01, 6Np.02 & 6Np.03 với Khiên Chống Lộ Đáp Án!',
+        hintBtn: '💡 Cần Gợi Ý?',
+        nextQ: 'Câu Tiếp Theo ➔',
+        viewRes: 'Xem Kết Quả 🏆',
+        replayBtn: '🔄 Chơi Lại Thử Thách',
+        expTitle: 'Kho Khám Phá Giá Trị Hàng',
+        expSub: 'So sánh quy luật cột, phá bỏ hiểu nhầm thường gặp và chạy mô phỏng 3D ngay!',
+        expTab1: '1. Bí Mật Giá Trị Hàng',
+        expTab2: '2. Quy Luật ×/÷ 10',
+        expTab3: '3. Chạy Mô Phỏng 3D',
+        exp1C1T: 'Sang Trái ×10 · Sang Phải ÷10',
+        exp1C1B: 'Mỗi bước sang trái tăng giá trị gấp <strong>10 lần</strong>. Sang phải giảm <strong>10 lần</strong>: 1 đơn vị = 10 phần mười = 100 phần trăm = 1000 phần nghìn!',
+        exp1C2T: 'Vai Trò Chữ Số 0 Giữ Chỗ',
+        exp1C2B: 'Trong <strong>6.084</strong>, số 0 ở hàng phần mười giữ chỗ để số 8 đứng ở phần trăm (0.08) và số 4 ở phần nghìn (0.004). Bỏ số 0 sẽ thành 6.84 — sai hoàn toàn!',
+        exp1C3T: 'Nhóm Lại Không Đổi Tổng',
+        exp1C3B: 'Đổi <strong>1 phần mười</strong> lấy <strong>10 phần trăm</strong> chỉ đổi cách nhóm khối, KHÔNG đổi tổng. Vì vậy <strong>48.26 = 48 + 0.1 + 0.16</strong>!',
+        exp2C1T: 'Không Bao Giờ "Chỉ Thêm Số 0"!',
+        exp2C1B: 'Thêm số 0 vào cuối <strong>4.72</strong> ra <strong>4.720</strong> — giá trị không đổi! Muốn tính <strong>4.72 × 10</strong>, phải dịch mọi chữ số sang TRÁI 1 hàng thành <strong>47.2</strong>.',
+        exp2C2T: 'Đếm Số 0 = Số Hàng Dịch Chuyển',
+        exp2C2B: '<strong>×10 / ÷10</strong> dịch <strong>1 hàng</strong>. <strong>×100 / ÷100</strong> dịch <strong>2 hàng</strong>. <strong>×1000 / ÷1000</strong> dịch <strong>3 hàng</strong>!',
+        exp2C3T: 'Kết Nối Đơn Vị Đo Lường',
+        exp2C3B: 'Lũy thừa 10 giúp đổi đơn vị nhanh! <strong>1.45 mét × 100 = 145 xăng-ti-mét</strong>, và <strong>629 mL ÷ 1000 = 0.629 lít</strong>!',
+        exp3B1: 'Soi vòng số 0 giữ chỗ phát sáng ở hàng phần mười!',
+        exp3B2: 'Xem 1 phần mười bay sang tách thành 10 phần trăm!',
+        exp3B3: 'Xem tháp trượt 3 hàng sang TRÁI qua trụ dấu thập phân!',
+        exp3B4: 'Xem 629 mL ➔ 0.629 lít trượt qua cầu 3D!',
+        leg1: '1000s–10s (Phần nguyên)',
+        leg2: '1s (Đơn vị)',
+        leg3: 'Trụ Dấu Thập Phân Cố Định (•)',
+        leg4: '0.1s · 0.01s · 0.001s',
+        pillarTop: 'CỐ ĐỊNH (•)',
+        pillarBot: 'DẤU THẬP PHÂN',
+        hudTipBuild: 'Kéo để xoay 3D · Cuộn để phóng to · Nhấn cột để soi tháp!',
+        hudTipShift: 'Kéo để xoay 3D · Nhấn ×10, ×100, ×1000 hoặc ÷10, ÷100, ÷1000 để dịch tháp!',
+        shieldOn: '🔒 Khiên Chống Lộ BẬT',
+        fbRight: '✅ Xuất sắc! Hãy xem chứng minh 3D!',
+        fbWrong: '💡 Chưa đúng — hãy xem chứng minh 3D!',
+        cantShiftLeft: 'Không thể dịch thêm sang trái — vượt quá cột hàng nghìn (1000s)!',
+        cantShiftRight: 'Không thể dịch thêm sang phải — vượt quá cột phần nghìn (0.001s)!'
+      }
+    };
+
+    var state = {
+      lang: 'en',
+      mode: 'build', // 'build' | 'shift' | 'challenge'
+      isMuted: false,
+      refOpen: false,
+      explorerTab: 1,
+
+      // Mode 1: Build & Regroup
+      buildStdDigits: [0, 3, 2, 5, 4, 1, 7],
+      buildDispCounts: [0, 3, 2, 5, 4, 1, 7],
+      buildSpotCol: 6,
+      isRegrouped: false,
+
+      // Mode 2: Powers-of-10 Shifter
+      shiftStartDigits: [0, 0, 0, 4, 7, 2, 0],
+      shiftCurDigits: [0, 0, 0, 4, 7, 2, 0],
+      shiftLastEq: '4.72',
+      shiftLastDir: 0,
+      shiftLastSteps: 0,
+
+      // Mode 3: Challenge Arena
+      challengeActive: false,
+      challengeCompleted: false,
+      challInProgress: false,
+      challRoundIdx: 0,
+      challScore: 0,
+      challStreak: 0,
+      challAnswered: false,
+      challChosenIdx: -1,
+      challHintOpen: false,
+      challResults: [],
+      challStartTime: 0,
+      challBaseElapsedSec: 0,
+      challElapsedSec: 0,
+      challTimerInterval: null,
+
+      // Active 3D Animation States
+      shiftAnim: {
+        active: false,
+        t: 0,
+        duration: 0.95,
+        fromDigits: null,
+        toDigits: null,
+        deltaCols: 0,
+        onComplete: null
+      },
+      regroupAnim: {
+        active: false,
+        t: 0,
+        duration: 0.72,
+        fromCol: 4,
+        toCol: 5,
+        onComplete: null
+      }
+    };
+
+    function T(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) ? I18N[state.lang][key] : (I18N.en[key] || key);
+    }
+
+    // =========================================================================
+    // 2. NUMBER FORMATTING & EXACT INTEGER-SCALED ARITHMETIC (NO FLOAT DRIFT!)
+    // =========================================================================
+    function digitsToThousandthsInt(arr) {
+      return (
+        arr[0] * 1000000 +
+        arr[1] * 100000 +
+        arr[2] * 10000 +
+        arr[3] * 1000 +
+        arr[4] * 100 +
+        arr[5] * 10 +
+        arr[6]
+      );
+    }
+
+    function formatDigitsClean(arr) {
+      // Computes clean standard decimal string from standard digits [0..9]
+      var intPart = arr[0] * 1000 + arr[1] * 100 + arr[2] * 10 + arr[3];
+      var fracStr = String(arr[4]) + String(arr[5]) + String(arr[6]);
+      fracStr = fracStr.replace(/0+$/, '');
+      if (fracStr.length === 0) return String(intPart);
+      return String(intPart) + '.' + fracStr;
+    }
+
+    function getSignificantZeroFlags(counts) {
+      // A 0 in column i is a significant placeholder if:
+      // - It's the Ones column (3) and all higher columns are 0 (so "0.xxx" or "0")
+      // - It's between a non-zero higher column and the Ones column (e.g. 1040)
+      // - It's in the decimal part (4,5) and there is a non-zero digit to its right (e.g. 6.084)
+      var flags = [false, false, false, false, false, false, false];
+      var firstNonZero = -1;
+      var lastNonZero = -1;
+      for (var i = 0; i < 7; i++) {
+        if (counts[i] > 0) {
+          if (firstNonZero === -1) firstNonZero = i;
+          lastNonZero = i;
+        }
+      }
+      if (firstNonZero === -1) {
+        flags[3] = true;
+        return flags;
+      }
+      for (var c = 0; c < 7; c++) {
+        if (counts[c] === 0) {
+          if (c === 3 && firstNonZero > 3) {
+            flags[c] = true; // Leading 0 before decimal point, e.g. 0.375
+          } else if (c <= 3 && firstNonZero < c) {
+            flags[c] = true; // Internal/trailing integer zero, e.g. 1402 or 3600
+          } else if (c > 3 && c < lastNonZero) {
+            flags[c] = true; // Internal decimal placeholder zero, e.g. 6.084
+          }
+        }
+      }
+      return flags;
+    }
+
+    function formatTermValue(colIdx, count) {
+      if (count === 0) return null;
+      var pow = COLS[colIdx].pow;
+      if (pow >= 0) {
+        return String(count * COLS[colIdx].unitVal);
+      }
+      var scaled = count * Math.pow(10, 3 + pow); // in thousandths
+      var whole = Math.floor(scaled / 1000);
+      var rem = scaled % 1000;
+      var frac = String(rem);
+      while (frac.length < 3) frac = '0' + frac;
+      frac = frac.replace(/0+$/, '');
+      if (frac.length === 0) return String(whole);
+      return String(whole) + '.' + frac;
+    }
+
+    function buildExpandedEquation(counts, stdDigits) {
+      var terms = [];
+      for (var i = 0; i < 7; i++) {
+        var term = formatTermValue(i, counts[i]);
+        if (term) terms.push(term);
+      }
+      var totalStr = formatDigitsClean(stdDigits);
+      if (terms.length === 0) return '0 = 0';
+      return terms.join(' + ') + ' = ' + totalStr;
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API OFFLINE SOUND EFFECTS & SPEECH SYNTHESIS
+    // =========================================================================
+    var audioCtx = null;
+
+    function ensureAudio() {
+      if (state.isMuted) return null;
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { audioCtx = new AC(); } catch (ignore) {}
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (ignore) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var now = ctx.currentTime + (delay || 0);
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.1, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (ignore) {}
+    }
+
+    function playClick() {
+      playTone(560, 0.055, 'triangle', 0.075, 0);
+    }
+
+    function playStackSfx(up) {
+      playTone(up ? 520 : 380, 0.07, 'triangle', 0.08, 0);
+      playTone(up ? 700 : 310, 0.08, 'sine', 0.07, 0.04);
+    }
+
+    function playRegroupSfx() {
+      playTone(440, 0.09, 'triangle', 0.09, 0);
+      playTone(554.37, 0.09, 'triangle', 0.09, 0.07);
+      playTone(659.25, 0.11, 'sine', 0.1, 0.14);
+      playTone(880, 0.2, 'sine', 0.11, 0.22);
+    }
+
+    function playShiftSfx(isMul) {
+      if (isMul) {
+        playTone(392, 0.09, 'triangle', 0.09, 0);
+        playTone(523.25, 0.11, 'triangle', 0.1, 0.08);
+        playTone(659.25, 0.18, 'sine', 0.11, 0.16);
+      } else {
+        playTone(659.25, 0.09, 'triangle', 0.09, 0);
+        playTone(523.25, 0.11, 'triangle', 0.1, 0.08);
+        playTone(392, 0.18, 'sine', 0.11, 0.16);
+      }
+    }
+
+    function playCorrectSfx() {
+      playTone(523.25, 0.14, 'triangle', 0.12, 0);
+      playTone(659.25, 0.16, 'triangle', 0.12, 0.08);
+      playTone(783.99, 0.26, 'sine', 0.14, 0.16);
+    }
+
+    function playWrongSfx() {
+      playTone(230, 0.18, 'sawtooth', 0.08, 0);
+      playTone(185, 0.24, 'triangle', 0.09, 0.12);
+    }
+
+    function playVictorySfx() {
+      playTone(523.25, 0.15, 'triangle', 0.13, 0);
+      playTone(659.25, 0.15, 'triangle', 0.13, 0.1);
+      playTone(783.99, 0.15, 'triangle', 0.13, 0.2);
+      playTone(1046.5, 0.42, 'sine', 0.15, 0.3);
+    }
+
+    function cancelSpeech() {
+      if (typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (ignore) {}
+      }
+    }
+
+    function speakText(txt) {
+      if (state.isMuted || typeof window.speechSynthesis === 'undefined') return;
+      cancelSpeech();
+      try {
+        var u = new SpeechSynthesisUtterance(txt);
+        u.lang = state.lang === 'vn' ? 'vi-VN' : 'en-GB';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (ignore) {}
+    }
+
+    window.speakTextById = function (id) {
+      var el = document.getElementById(id);
+      if (el && el.textContent) speakText(el.textContent);
+    };
+
+    window.speakChallengePrompt = function () {
+      var p = document.getElementById('challPrompt');
+      var s = document.getElementById('challSubPrompt');
+      if (p) speakText(p.textContent + '. ' + (s ? s.textContent : ''));
+    };
+
+    window.toggleMute = function () {
+      state.isMuted = !state.isMuted;
+      if (state.isMuted) cancelSpeech();
+      document.getElementById('muteIcon').textContent = state.isMuted ? '🔇' : '🔊';
+      document.getElementById('muteLabel').textContent = state.isMuted ? T('muted') : T('sfxOn');
+      document.getElementById('muteBtn').setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+      if (!state.isMuted) playClick();
+    };
+
+    // =========================================================================
+    // 4. THREE.JS r128 3D ENGINE, CLEAN DISPOSAL & SAFE PLAQUES (EXPLICIT maxWidth!)
+    // =========================================================================
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbitControls = null;
+    var webglReady = false;
+    var clockTime = 0;
+
+    var bridgeGroup = null;
+    var towersGroup = null;
+    var shiftRigGroup = null;
+    var pillarPlaqueSprite = null;
+    var decimalOrbMesh = null;
+    var decimalRingMesh = null;
+    var spotlightRingMesh = null;
+    var spotlightBeamMesh = null;
+    var regroupOrbMesh = null;
+    var celebrationGroup = null;
+    var celebrationParticles = [];
+
+    // Camera transition state
+    var camLerpActive = false;
+    var camTargetPos = null;
+    var camTargetLook = null;
+
+    // Fallback manual pointer orbit (with pointercancel, lostpointercapture & syncFallbackOrbitFromCamera!)
+    var fallbackOrbit = {
+      active: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      theta: 0.0,
+      phi: 1.12,
+      radius: 17.5,
+      target: null
+    };
+
+    function disposeGroupChildren(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        var child = grp.children[0];
+        grp.remove(child);
+        if (child.children && child.children.length > 0) {
+          disposeGroupChildren(child);
+        }
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            for (var m = 0; m < child.material.length; m++) {
+              if (child.material[m].map) child.material[m].map.dispose();
+              child.material[m].dispose();
+            }
+          } else {
+            if (child.material.map) child.material.map.dispose();
+            child.material.dispose();
+          }
+        }
+      }
+    }
+
+    // MANDATORY QA HYGIENE: Explicit maxWidth on EVERY ctx.fillText call!
+    function drawPlaqueCanvas(ctx, w, h, line1, line2, bgColor, borderColor, textColor, subColor) {
+      ctx.clearRect(0, 0, w, h);
+      var pad = 10;
+      var r = 22;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#38bdf8';
+      ctx.stroke();
+
+      var safeMaxW = w - 44;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (line2) {
+        var f1 = line1.length > 22 ? 26 : (line1.length > 14 ? 32 : 42);
+        ctx.font = 'bold ' + f1 + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h * 0.37, safeMaxW);
+
+        var f2 = line2.length > 22 ? 19 : 24;
+        ctx.font = 'bold ' + f2 + 'px Inter, sans-serif';
+        ctx.fillStyle = subColor || '#fde68a';
+        ctx.fillText(line2, w / 2, h * 0.72, safeMaxW);
+      } else {
+        var fSingle = line1.length > 20 ? 26 : (line1.length > 10 ? 34 : 46);
+        ctx.font = 'bold ' + fSingle + 'px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = textColor || '#ffffff';
+        ctx.fillText(line1, w / 2, h / 2 + 2, safeMaxW);
+      }
+    }
+
+    function createTextSprite(line1, bgColor, borderColor, textColor, scaleW, scaleH, line2, subColor) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = line2 ? 148 : 112;
+      var ctx = canvas.getContext('2d');
+      drawPlaqueCanvas(ctx, canvas.width, canvas.height, String(line1), line2 ? String(line2) : '', bgColor, borderColor, textColor, subColor);
+
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      var sprite = new THREE.Sprite(mat);
+      sprite.scale.set(scaleW || 2.1, scaleH || (line2 ? 0.72 : 0.56), 1);
+      return sprite;
+    }
+
+    function updatePillarPlaque() {
+      if (!bridgeGroup) return;
+      if (pillarPlaqueSprite) {
+        bridgeGroup.remove(pillarPlaqueSprite);
+        if (pillarPlaqueSprite.material && pillarPlaqueSprite.material.map) pillarPlaqueSprite.material.map.dispose();
+        if (pillarPlaqueSprite.material) pillarPlaqueSprite.material.dispose();
+      }
+      pillarPlaqueSprite = createTextSprite(
+        T('pillarTop'),
+        'rgba(15, 23, 42, 0.96)',
+        '#fbbf24',
+        '#fde68a',
+        2.35,
+        0.74,
+        T('pillarBot'),
+        '#38bdf8'
+      );
+      pillarPlaqueSprite.position.set(DECIMAL_PILLAR_X, 5.15, 0);
+      bridgeGroup.add(pillarPlaqueSprite);
+    }
+
+    function buildBridgeBase() {
+      bridgeGroup = new THREE.Group();
+      scene.add(bridgeGroup);
+
+      // Main Luminous Bridge Deck
+      var deck = new THREE.Mesh(
+        new THREE.BoxGeometry(17.8, 0.44, 4.2),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48, metalness: 0.42 })
+      );
+      deck.position.set(-0.3, -0.22, 0);
+      deck.receiveShadow = true;
+      bridgeGroup.add(deck);
+
+      // Twin Neon Shifter Rails (Front & Back)
+      var railMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.25 });
+      var frontRail = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.08, 0.14), railMat);
+      frontRail.position.set(-0.3, 0.03, 1.98);
+      bridgeGroup.add(frontRail);
+
+      var backRail = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.08, 0.14), railMat);
+      backRail.position.set(-0.3, 0.03, -1.98);
+      bridgeGroup.add(backRail);
+
+      // Whole vs Decimal Deck Glow Strips
+      var wholeStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(8.6, 0.04, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x0f766e, emissiveIntensity: 0.22 })
+      );
+      wholeStrip.position.set(-4.05, 0.02, 0);
+      bridgeGroup.add(wholeStrip);
+
+      var decStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 0.04, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x4f46e5, emissiveIntensity: 0.28 })
+      );
+      decStrip.position.set(4.1, 0.02, 0);
+      bridgeGroup.add(decStrip);
+
+      // 7 Pedestals & Front Column Header Plaques
+      for (var i = 0; i < COLS.length; i++) {
+        var col = COLS[i];
+        var ped = new THREE.Mesh(
+          new THREE.BoxGeometry(1.62, 0.22, 1.62),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.45 })
+        );
+        ped.position.set(col.x, 0.11, 0);
+        ped.receiveShadow = true;
+        bridgeGroup.add(ped);
+
+        var pedTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(1.68, 0.06, 1.68),
+          new THREE.MeshStandardMaterial({ color: col.hex, emissive: col.hex, emissiveIntensity: 0.55, roughness: 0.3 })
+        );
+        pedTrim.position.set(col.x, 0.23, 0);
+        bridgeGroup.add(pedTrim);
+
+        // Front Label Plaque
+        var lblSprite = createTextSprite(
+          col.label,
+          'rgba(15, 23, 42, 0.94)',
+          col.plaqueBorder,
+          '#ffffff',
+          1.78,
+          0.52
+        );
+        lblSprite.position.set(col.x, -0.34, 2.38);
+        bridgeGroup.add(lblSprite);
+      }
+
+      // FIXED GLOWING DECIMAL POINT PILLAR
+      var pillarBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.56, 0.32, 24),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.5 })
+      );
+      pillarBase.position.set(DECIMAL_PILLAR_X, 0.16, 0);
+      bridgeGroup.add(pillarBase);
+
+      var pillarCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.22, 3.6, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.3 })
+      );
+      pillarCore.position.set(DECIMAL_PILLAR_X, 2.0, 0);
+      bridgeGroup.add(pillarCore);
+
+      decimalOrbMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 28, 28),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.0, roughness: 0.12, metalness: 0.25 })
+      );
+      decimalOrbMesh.position.set(DECIMAL_PILLAR_X, 4.18, 0);
+      bridgeGroup.add(decimalOrbMesh);
+
+      decimalRingMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.64, 0.055, 16, 40),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 })
+      );
+      decimalRingMesh.position.set(DECIMAL_PILLAR_X, 4.18, 0);
+      bridgeGroup.add(decimalRingMesh);
+
+      updatePillarPlaque();
+
+      // Spotlight Ring & Vertical Beam (Mode 1 Column Inspector)
+      spotlightRingMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.06, 16, 40),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.95 })
+      );
+      spotlightRingMesh.rotation.x = Math.PI / 2;
+      spotlightRingMesh.position.set(COLS[6].x, 0.3, 0);
+      bridgeGroup.add(spotlightRingMesh);
+
+      spotlightBeamMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 1.05, 5.2, 28, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
+      );
+      spotlightBeamMesh.position.set(COLS[6].x, 2.8, 0);
+      bridgeGroup.add(spotlightBeamMesh);
+
+      // Flying Regrouping Energy Orb
+      regroupOrbMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.1 })
+      );
+      regroupOrbMesh.visible = false;
+      bridgeGroup.add(regroupOrbMesh);
+
+      towersGroup = new THREE.Group();
+      scene.add(towersGroup);
+
+      shiftRigGroup = new THREE.Group();
+      shiftRigGroup.visible = false;
+      scene.add(shiftRigGroup);
+
+      celebrationGroup = new THREE.Group();
+      celebrationGroup.visible = false;
+      scene.add(celebrationGroup);
+    }
+
+    function buildSingleTowerIntoGroup(parentGrp, colIdx, count, xPos, isZeroPlaceholder, maskLabel, customPlaqueText) {
+      var col = COLS[colIdx];
+      var colGrp = new THREE.Group();
+      colGrp.position.set(xPos, 0.26, 0);
+
+      // Visual block height adapts cleanly if regrouped count > 9 (e.g. 10..19)
+      var blockH = count > 9 ? 0.21 : 0.34;
+      var gap = count > 9 ? 0.035 : 0.055;
+      var stepY = blockH + gap;
+
+      if (count > 0) {
+        for (var b = 0; b < count; b++) {
+          var isBonus = (b >= 10);
+          var mat = new THREE.MeshStandardMaterial({
+            color: isBonus ? 0xfacc15 : col.hex,
+            emissive: isBonus ? 0xd97706 : col.hex,
+            emissiveIntensity: isBonus ? 0.55 : 0.28,
+            roughness: 0.25,
+            metalness: 0.22
+          });
+          var block = new THREE.Mesh(
+            new THREE.BoxGeometry(1.16, blockH, 1.16),
+            mat
+          );
+          block.position.y = (b * stepY) + (blockH / 2) + 0.04;
+          block.castShadow = true;
+          block.receiveShadow = true;
+          colGrp.add(block);
+        }
+      } else if (isZeroPlaceholder) {
+        // Luminous Hollow Placeholder Zero Ring!
+        var zeroRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.42, 0.09, 16, 36),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.2 })
+        );
+        zeroRing.position.y = 0.58;
+        zeroRing.userData = { pulseZero: true };
+        colGrp.add(zeroRing);
+      }
+
+      // Floating Top Digit Plaque
+      var topY = count > 0 ? (count * stepY + 0.62) : 1.38;
+      var showPlaque = (count > 0 || isZeroPlaceholder || maskLabel);
+      if (showPlaque) {
+        var plaqueStr = maskLabel ? '?' : (customPlaqueText || String(count));
+        var pBorder = maskLabel ? '#f59e0b' : col.plaqueBorder;
+        var pText = maskLabel ? '#fde68a' : (count === 0 ? '#7dd3fc' : '#ffffff');
+        var digitSprite = createTextSprite(plaqueStr, 'rgba(15, 23, 42, 0.94)', pBorder, pText, 1.18, 0.56);
+        digitSprite.position.set(0, topY, 0);
+        colGrp.add(digitSprite);
+      }
+
+      parentGrp.add(colGrp);
+    }
+
+    function renderTowers3D(counts, options) {
+      if (!webglReady || !towersGroup) return;
+      var opts = options || {};
+      disposeGroupChildren(towersGroup);
+
+      var zeroFlags = getSignificantZeroFlags(counts);
+      var maskAll = !!opts.maskAll;
+      var maskCols = opts.maskCols || null;
+      var spotCol = (typeof opts.spotCol === 'number') ? opts.spotCol : -1;
+
+      for (var i = 0; i < 7; i++) {
+        var shouldMask = maskAll || (maskCols && maskCols.indexOf(i) !== -1);
+        buildSingleTowerIntoGroup(
+          towersGroup,
+          i,
+          counts[i],
+          COLS[i].x,
+          zeroFlags[i],
+          shouldMask,
+          null
+        );
+      }
+
+      if (spotlightRingMesh && spotlightBeamMesh) {
+        if (spotCol >= 0 && spotCol < 7) {
+          spotlightRingMesh.visible = true;
+          spotlightBeamMesh.visible = true;
+          spotlightRingMesh.position.x = COLS[spotCol].x;
+          spotlightBeamMesh.position.x = COLS[spotCol].x;
+        } else {
+          spotlightRingMesh.visible = false;
+          spotlightBeamMesh.visible = false;
+        }
+      }
+    }
+
+    function startShift3DAnimation(fromDigits, toDigits, deltaCols, onComplete) {
+      if (!webglReady || !shiftRigGroup) {
+        if (onComplete) onComplete();
+        return;
+      }
+      disposeGroupChildren(towersGroup);
+      disposeGroupChildren(shiftRigGroup);
+
+      var zeroFlags = getSignificantZeroFlags(fromDigits);
+      for (var i = 0; i < 7; i++) {
+        if (fromDigits[i] > 0 || zeroFlags[i]) {
+          buildSingleTowerIntoGroup(shiftRigGroup, i, fromDigits[i], COLS[i].x, zeroFlags[i], false, null);
+        }
+      }
+      shiftRigGroup.position.set(0, 0, 0);
+      shiftRigGroup.visible = true;
+
+      state.shiftAnim = {
+        active: true,
+        t: 0,
+        duration: 0.92,
+        fromDigits: fromDigits.slice(),
+        toDigits: toDigits.slice(),
+        deltaCols: deltaCols, // positive = LEFT (multiply), negative = RIGHT (divide)
+        onComplete: onComplete || null
+      };
+    }
+
+    function startRegroup3DAnimation(fromCol, toCol, onComplete) {
+      if (!webglReady || !regroupOrbMesh) {
+        if (onComplete) onComplete();
+        return;
+      }
+      regroupOrbMesh.visible = true;
+      state.regroupAnim = {
+        active: true,
+        t: 0,
+        duration: 0.68,
+        fromCol: fromCol,
+        toCol: toCol,
+        onComplete: onComplete || null
+      };
+    }
+
+    function triggerCelebration3D() {
+      if (!webglReady || !celebrationGroup) return;
+      disposeGroupChildren(celebrationGroup);
+      celebrationParticles = [];
+      var palette = [0xfacc15, 0x38bdf8, 0x10b981, 0xd946ef, 0xf97316, 0xf43f5e];
+      for (var i = 0; i < 65; i++) {
+        var mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.24, 0.08),
+          new THREE.MeshStandardMaterial({
+            color: palette[i % palette.length],
+            emissive: palette[i % palette.length],
+            emissiveIntensity: 0.45
+          })
+        );
+        mesh.position.set((Math.random() - 0.5) * 12, 0.8 + Math.random() * 2.5, (Math.random() - 0.5) * 3.5);
+        celebrationGroup.add(mesh);
+        celebrationParticles.push({
+          mesh: mesh,
+          vx: (Math.random() - 0.5) * 0.06,
+          vy: 0.08 + Math.random() * 0.1,
+          vz: (Math.random() - 0.5) * 0.05,
+          rx: (Math.random() - 0.5) * 0.2,
+          ry: (Math.random() - 0.5) * 0.2
+        });
+      }
+      celebrationGroup.visible = true;
+    }
+
+    function hideCelebration3D() {
+      if (!celebrationGroup) return;
+      celebrationGroup.visible = false;
+      disposeGroupChildren(celebrationGroup);
+      celebrationParticles = [];
+    }
+
+    // =========================================================================
+    // 5. CAMERA PRESETS, ORBIT CONTROLS & syncFallbackOrbitFromCamera()
+    // =========================================================================
+    function init3DScene() {
+      var container = document.getElementById('stageContainer');
+      var canvas = document.getElementById('labCanvas');
+      var fallback = document.getElementById('webglFallback');
+
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js unavailable');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        var w = Math.max(container.clientWidth, 320);
+        var h = Math.max(container.clientHeight, 440);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 220);
+        camera.position.set(-0.2, 6.2, 16.8);
+        renderer.setSize(w, h, false);
+
+        // Luminous Studio Lighting
+        var hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x1e1b4b, 1.18);
+        scene.add(hemiLight);
+
+        var dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(10, 18, 12);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        var cyanRim = new THREE.PointLight(0x38bdf8, 1.2, 42);
+        cyanRim.position.set(-10, 6, 8);
+        scene.add(cyanRim);
+
+        var fuchsiaRim = new THREE.PointLight(0xd946ef, 1.0, 42);
+        fuchsiaRim.position.set(10, 6, 8);
+        scene.add(fuchsiaRim);
+
+        var goldRim = new THREE.PointLight(0xf59e0b, 1.1, 34);
+        goldRim.position.set(0.55, 7, -6);
+        scene.add(goldRim);
+
+        buildBridgeBase();
+
+        camTargetPos = new THREE.Vector3(-0.2, 6.2, 16.8);
+        camTargetLook = new THREE.Vector3(-0.3, 1.9, 0);
+
+        if (typeof THREE.OrbitControls === 'function') {
+          orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+          orbitControls.enableDamping = true;
+          orbitControls.dampingFactor = 0.08;
+          orbitControls.minDistance = 7.5;
+          orbitControls.maxDistance = 32;
+          orbitControls.maxPolarAngle = Math.PI * 0.48;
+          orbitControls.target.set(-0.3, 1.9, 0);
+          orbitControls.addEventListener('start', function () {
+            camLerpActive = false;
+          });
+          orbitControls.update();
+        } else {
+          setupFallbackPointerOrbit(renderer.domElement);
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(function () {
+            handleResize();
+          });
+          ro.observe(container);
+        }
+        window.addEventListener('resize', handleResize);
+
+        webglReady = true;
+        animateLoop();
+      } catch (err) {
+        webglReady = false;
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function releaseFallbackPointer(el) {
+      fallbackOrbit.active = false;
+      if (el && el.releasePointerCapture && fallbackOrbit.pointerId !== null) {
+        try { el.releasePointerCapture(fallbackOrbit.pointerId); } catch (ignore) {}
+      }
+      fallbackOrbit.pointerId = null;
+    }
+
+    function setupFallbackPointerOrbit(el) {
+      fallbackOrbit.target = new THREE.Vector3(-0.3, 1.9, 0);
+      el.addEventListener('pointerdown', function (e) {
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.active = true;
+        fallbackOrbit.pointerId = e.pointerId;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (ignore) {}
+        }
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!fallbackOrbit.active) return;
+        var dx = e.clientX - fallbackOrbit.lastX;
+        var dy = e.clientY - fallbackOrbit.lastY;
+        fallbackOrbit.lastX = e.clientX;
+        fallbackOrbit.lastY = e.clientY;
+        fallbackOrbit.theta -= dx * 0.008;
+        fallbackOrbit.phi = Math.max(0.18, Math.min(1.46, fallbackOrbit.phi - dy * 0.007));
+        updateFallbackCamera();
+      });
+      el.addEventListener('pointerup', function () { releaseFallbackPointer(el); });
+      el.addEventListener('pointercancel', function () { releaseFallbackPointer(el); });
+      el.addEventListener('lostpointercapture', function () { releaseFallbackPointer(el); });
+      el.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (camLerpActive) {
+          camLerpActive = false;
+          syncFallbackOrbitFromCamera();
+        }
+        fallbackOrbit.radius = Math.max(7.5, Math.min(32, fallbackOrbit.radius + e.deltaY * 0.01));
+        updateFallbackCamera();
+      }, { passive: false });
+      syncFallbackOrbitFromCamera();
+    }
+
+    function syncFallbackOrbitFromCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var dx = camera.position.x - fallbackOrbit.target.x;
+      var dy = camera.position.y - fallbackOrbit.target.y;
+      var dz = camera.position.z - fallbackOrbit.target.z;
+      var r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (r < 0.001) return;
+      fallbackOrbit.radius = Math.max(7.5, Math.min(32, r));
+      fallbackOrbit.phi = Math.max(0.18, Math.min(1.48, Math.acos(Math.max(-1, Math.min(1, dy / r)))));
+      fallbackOrbit.theta = Math.atan2(dx, dz);
+    }
+
+    function updateFallbackCamera() {
+      if (!camera || !fallbackOrbit.target) return;
+      var r = fallbackOrbit.radius;
+      var p = fallbackOrbit.phi;
+      var th = fallbackOrbit.theta;
+      camera.position.set(
+        fallbackOrbit.target.x + r * Math.sin(p) * Math.sin(th),
+        fallbackOrbit.target.y + r * Math.cos(p),
+        fallbackOrbit.target.z + r * Math.sin(p) * Math.cos(th)
+      );
+      camera.lookAt(fallbackOrbit.target);
+    }
+
+    function handleResize() {
+      if (!renderer || !camera) return;
+      var container = document.getElementById('stageContainer');
+      if (!container) return;
+      var w = Math.max(container.clientWidth, 280);
+      var h = Math.max(container.clientHeight, 360);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    window.setCameraView = function (preset) {
+      if (!webglReady || !camera) return;
+      playClick();
+      var pos = new THREE.Vector3(-0.2, 6.2, 16.8);
+      var look = new THREE.Vector3(-0.3, 1.9, 0);
+
+      if (preset === 'side') {
+        pos.set(-0.3, 2.5, 19.2);
+        look.set(-0.3, 2.0, 0);
+      } else if (preset === 'top') {
+        pos.set(-0.3, 18.8, 3.6);
+        look.set(-0.3, 0.4, 0);
+      } else {
+        pos.set(-0.2, 6.2, 16.8);
+        look.set(-0.3, 1.9, 0);
+      }
+
+      camTargetPos = pos;
+      camTargetLook = look;
+      camLerpActive = true;
+
+      var btnMap = { iso: 'camBtn3D', side: 'camBtnSide', top: 'camBtnTop', reset: 'camBtn3D' };
+      var activeId = btnMap[preset] || 'camBtn3D';
+      ['camBtn3D', 'camBtnSide', 'camBtnTop'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.className = (id === activeId)
+          ? 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 border border-amber-400/60'
+          : 'tactile-btn hud-glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-100 hover:text-amber-300 border border-slate-600/70';
+      });
+    };
+
+    var lastFrameMs = 0;
+    function animateLoop(nowMs) {
+      requestAnimationFrame(animateLoop);
+      if (!webglReady || !renderer || !scene || !camera) return;
+
+      var dt = lastFrameMs ? Math.min(0.05, (nowMs - lastFrameMs) / 1000) : 0.016;
+      lastFrameMs = nowMs || 0;
+      clockTime += dt;
+
+      // Pulse Fixed Decimal Point Pillar
+      if (decimalOrbMesh) {
+        decimalOrbMesh.position.y = 4.18 + Math.sin(clockTime * 3.0) * 0.1;
+      }
+      if (decimalRingMesh) {
+        decimalRingMesh.rotation.y += dt * 1.4;
+        decimalRingMesh.rotation.x = Math.sin(clockTime * 1.8) * 0.35;
+      }
+      if (spotlightRingMesh && spotlightRingMesh.visible) {
+        var s = 1.0 + Math.sin(clockTime * 4.2) * 0.05;
+        spotlightRingMesh.scale.set(s, s, 1);
+      }
+
+      // Gently spin placeholder zero rings
+      if (towersGroup) {
+        towersGroup.traverse(function (obj) {
+          if (obj.userData && obj.userData.pulseZero) {
+            obj.rotation.y += dt * 1.8;
+          }
+        });
+      }
+
+      // Powers-of-10 Smooth Glide Animation across FIXED Decimal Pillar!
+      if (state.shiftAnim.active && shiftRigGroup) {
+        state.shiftAnim.t += dt / state.shiftAnim.duration;
+        var p = Math.min(1, state.shiftAnim.t);
+        var ease = p < 0.5 ? (2 * p * p) : (1 - Math.pow(-2 * p + 2, 2) / 2);
+
+        // Average column spacing is 2.1 (with decimal pillar gap slightly wider, 2.9 across decimal)
+        // Compute exact average shift displacement in X
+        var totalShiftX = -state.shiftAnim.deltaCols * 2.22;
+        shiftRigGroup.position.x = totalShiftX * ease;
+        shiftRigGroup.position.y = Math.sin(Math.PI * p) * 0.45;
+
+        if (p >= 1) {
+          state.shiftAnim.active = false;
+          shiftRigGroup.visible = false;
+          disposeGroupChildren(shiftRigGroup);
+          var cb = state.shiftAnim.onComplete;
+          state.shiftAnim.onComplete = null;
+          if (cb) cb();
+        }
+      }
+
+      // Regrouping Energy Orb Arc Animation
+      if (state.regroupAnim.active && regroupOrbMesh) {
+        state.regroupAnim.t += dt / state.regroupAnim.duration;
+        var rp = Math.min(1, state.regroupAnim.t);
+        var x1 = COLS[state.regroupAnim.fromCol].x;
+        var x2 = COLS[state.regroupAnim.toCol].x;
+        regroupOrbMesh.position.x = x1 + (x2 - x1) * rp;
+        regroupOrbMesh.position.y = 1.8 + Math.sin(Math.PI * rp) * 2.6;
+        regroupOrbMesh.position.z = Math.sin(Math.PI * rp) * 0.7;
+
+        if (rp >= 1) {
+          state.regroupAnim.active = false;
+          regroupOrbMesh.visible = false;
+          var rcb = state.regroupAnim.onComplete;
+          state.regroupAnim.onComplete = null;
+          if (rcb) rcb();
+        }
+      }
+
+      // Celebration Confetti
+      if (celebrationGroup && celebrationGroup.visible && celebrationParticles.length > 0) {
+        for (var i = 0; i < celebrationParticles.length; i++) {
+          var cp = celebrationParticles[i];
+          cp.mesh.position.x += cp.vx;
+          cp.mesh.position.y += cp.vy;
+          cp.mesh.position.z += cp.vz;
+          cp.vy -= 0.0024;
+          cp.mesh.rotation.x += cp.rx;
+          cp.mesh.rotation.y += cp.ry;
+          if (cp.mesh.position.y < -1) {
+            cp.mesh.position.y = 5.5 + Math.random() * 2;
+            cp.vy = 0.02 + Math.random() * 0.05;
+          }
+        }
+      }
+
+      // Camera Preset Smooth Lerp + Sync Fallback Orbit!
+      if (camLerpActive && camTargetPos && camTargetLook) {
+        camera.position.lerp(camTargetPos, 0.12);
+        if (orbitControls) {
+          orbitControls.target.lerp(camTargetLook, 0.12);
+          orbitControls.update();
+        } else if (fallbackOrbit.target) {
+          fallbackOrbit.target.lerp(camTargetLook, 0.12);
+          camera.lookAt(fallbackOrbit.target);
+          syncFallbackOrbitFromCamera();
+        }
+        if (camera.position.distanceTo(camTargetPos) < 0.06) {
+          camera.position.copy(camTargetPos);
+          if (orbitControls) {
+            orbitControls.target.copy(camTargetLook);
+            orbitControls.update();
+          } else if (fallbackOrbit.target) {
+            fallbackOrbit.target.copy(camTargetLook);
+            camera.lookAt(fallbackOrbit.target);
+            syncFallbackOrbitFromCamera();
+          }
+          camLerpActive = false;
+        }
+      } else if (orbitControls) {
+        orbitControls.update();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 6. MODE SWITCHER, ANTI-SPOILER SHIELD & BILINGUAL ENGINE
+    // =========================================================================
+    function syncAntiSpoilerUI() {
+      var inChallenge = (state.mode === 'challenge');
+      var hideSpoilers = inChallenge && !state.challengeCompleted;
+
+      document.getElementById('hudReadoutCard').classList.toggle('hidden', inChallenge);
+      document.getElementById('hudBottomStrip').classList.toggle('hidden', inChallenge);
+      document.getElementById('stageLegendStrip').classList.toggle('hidden', inChallenge);
+      document.getElementById('lowerExplorerSection').classList.toggle('hidden', hideSpoilers);
+      document.getElementById('hudChallengeBar').classList.toggle('hidden', !inChallenge);
+      document.getElementById('refDrawerBtn').classList.toggle('hidden', hideSpoilers);
+      if (hideSpoilers) {
+        state.refOpen = false;
+        document.getElementById('refDrawerPanel').classList.add('hidden');
+        document.getElementById('refDrawerBtn').setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    window.toggleRefDrawer = function () {
+      if (state.mode === 'challenge' && !state.challengeCompleted) return;
+      playClick();
+      state.refOpen = !state.refOpen;
+      document.getElementById('refDrawerPanel').classList.toggle('hidden', !state.refOpen);
+      document.getElementById('refDrawerBtn').setAttribute('aria-expanded', state.refOpen ? 'true' : 'false');
+    };
+
+    window.setMode = function (newMode) {
+      if (state.mode === newMode && newMode !== 'challenge') return;
+      cancelSpeech();
+      playClick();
+
+      // Cancel any in-flight 3D shift or regroup animations cleanly
+      state.shiftAnim.active = false;
+      state.shiftAnim.onComplete = null;
+      if (shiftRigGroup) shiftRigGroup.visible = false;
+      state.regroupAnim.active = false;
+      state.regroupAnim.onComplete = null;
+      if (regroupOrbMesh) regroupOrbMesh.visible = false;
+
+      // Pause Challenge timer cleanly when leaving Challenge tab!
+      if (state.mode === 'challenge' && newMode !== 'challenge' && state.challengeActive && !state.challengeCompleted) {
+        state.challBaseElapsedSec += Math.max(0, Math.floor((Date.now() - state.challStartTime) / 1000));
+        stopChallengeTimer();
+      }
+
+      state.mode = newMode;
+
+      var panels = { build: 'panelBuild', shift: 'panelShift', challenge: 'panelChallenge' };
+      var btns = { build: 'modeBtnBuild', shift: 'modeBtnShift', challenge: 'modeBtnChallenge' };
+      ['build', 'shift', 'challenge'].forEach(function (m) {
+        var p = document.getElementById(panels[m]);
+        var b = document.getElementById(btns[m]);
+        if (p) p.classList.toggle('hidden', m !== newMode);
+        if (b) {
+          b.className = (m === newMode)
+            ? 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-400 text-slate-950 shadow'
+            : 'tactile-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      });
+
+      if (newMode === 'build') {
+        hideCelebration3D();
+        syncAntiSpoilerUI();
+        updateBuildUI();
+      } else if (newMode === 'shift') {
+        hideCelebration3D();
+        syncAntiSpoilerUI();
+        updateShiftUI();
+      } else if (newMode === 'challenge') {
+        if (state.challInProgress && !state.challengeCompleted) {
+          window.startChallenge(false);
+        } else {
+          window.startChallenge(true);
+        }
+      }
+    };
+
+    window.toggleLanguage = function () {
+      playClick();
+      state.lang = (state.lang === 'en') ? 'vn' : 'en';
+      applyLanguage();
+    };
+
+    function applyLanguage() {
+      document.getElementById('langLabel').textContent = state.lang === 'en' ? 'EN / VN' : 'VN / EN';
+      document.getElementById('hdrTitle').textContent = T('hdrTitle');
+      document.getElementById('hdrSubtitle').textContent = T('hdrSubtitle');
+      document.getElementById('modeBtnBuild').textContent = T('modeBuild');
+      document.getElementById('modeBtnShift').textContent = T('modeShift');
+      document.getElementById('modeBtnChallenge').textContent = T('modeChallenge');
+      document.getElementById('refBtnLbl').textContent = T('refBtn');
+      document.getElementById('muteLabel').textContent = state.isMuted ? T('muted') : T('sfxOn');
+
+      document.getElementById('refCard1Title').textContent = T('ref1T');
+      document.getElementById('refCard1Body').innerHTML = T('ref1B');
+      document.getElementById('refCard2Title').textContent = T('ref2T');
+      document.getElementById('refCard2Body').innerHTML = T('ref2B');
+      document.getElementById('refCard3Title').textContent = T('ref3T');
+      document.getElementById('refCard3Body').innerHTML = T('ref3B');
+
+      document.getElementById('buildTitle').textContent = T('buildTitle');
+      document.getElementById('buildSub').textContent = T('buildSub');
+      document.getElementById('buildPresetsLbl').textContent = T('buildPresetsLbl');
+      document.getElementById('buildDialLbl').textContent = T('buildDialLbl');
+      document.getElementById('buildRandomBtn').textContent = T('buildRandom');
+      document.getElementById('buildClearBtn').textContent = T('buildClear');
+      document.getElementById('regroupTitle').textContent = T('regroupTitle');
+      document.getElementById('btnBorrowOne').textContent = T('borrowOne');
+      document.getElementById('btnBorrowTenth').textContent = T('borrowTenth');
+      document.getElementById('btnBorrowHund').textContent = T('borrowHund');
+      document.getElementById('btnResetRegroup').textContent = T('resetRegroup');
+      document.getElementById('inspectHdr').textContent = T('inspectHdr');
+      document.getElementById('secretBuildLbl').textContent = T('secretLbl');
+      document.getElementById('secretBuildText').textContent = T('secretBuild');
+
+      document.getElementById('shiftTitle').textContent = T('shiftTitle');
+      document.getElementById('shiftSub').textContent = T('shiftSub');
+      document.getElementById('shiftPresetsLbl').textContent = T('shiftPresetsLbl');
+      document.getElementById('shiftMulLbl').textContent = T('shiftMulLbl');
+      document.getElementById('shiftDivLbl').textContent = T('shiftDivLbl');
+      document.getElementById('btnResetShift').textContent = T('resetShift');
+      document.getElementById('shiftLogHdr').textContent = T('shiftLogHdr');
+      document.getElementById('secretShiftLbl').textContent = T('secretLbl');
+      document.getElementById('secretShiftText').textContent = T('secretShift');
+
+      document.getElementById('challTitle').textContent = T('challTitle');
+      document.getElementById('challSub').textContent = T('challSub');
+      document.getElementById('challHintBtn').textContent = T('hintBtn');
+      document.getElementById('challReplayBtn').textContent = T('replayBtn');
+
+      document.getElementById('expTitle').textContent = T('expTitle');
+      document.getElementById('expSub').textContent = T('expSub');
+      document.getElementById('expTabBtn1').textContent = T('expTab1');
+      document.getElementById('expTabBtn2').textContent = T('expTab2');
+      document.getElementById('expTabBtn3').textContent = T('expTab3');
+      document.getElementById('exp1Card1Title').textContent = T('exp1C1T');
+      document.getElementById('exp1Card1Body').innerHTML = T('exp1C1B');
+      document.getElementById('exp1Card2Title').textContent = T('exp1C2T');
+      document.getElementById('exp1Card2Body').innerHTML = T('exp1C2B');
+      document.getElementById('exp1Card3Title').textContent = T('exp1C3T');
+      document.getElementById('exp1Card3Body').innerHTML = T('exp1C3B');
+      document.getElementById('exp2Card1Title').textContent = T('exp2C1T');
+      document.getElementById('exp2Card1Body').innerHTML = T('exp2C1B');
+      document.getElementById('exp2Card2Title').textContent = T('exp2C2T');
+      document.getElementById('exp2Card2Body').innerHTML = T('exp2C2B');
+      document.getElementById('exp2Card3Title').textContent = T('exp2C3T');
+      document.getElementById('exp2Card3Body').innerHTML = T('exp2C3B');
+      document.getElementById('exp3Btn1').textContent = T('exp3B1');
+      document.getElementById('exp3Btn2').textContent = T('exp3B2');
+      document.getElementById('exp3Btn3').textContent = T('exp3B3');
+      document.getElementById('exp3Btn4').textContent = T('exp3B4');
+
+      document.getElementById('legTxt1').textContent = T('leg1');
+      document.getElementById('legTxt2').textContent = T('leg2');
+      document.getElementById('legTxt3').textContent = T('leg3');
+      document.getElementById('legTxt4').textContent = T('leg4');
+
+      updatePillarPlaque();
+
+      if (state.mode === 'build') updateBuildUI();
+      else if (state.mode === 'shift') updateShiftUI();
+      else if (state.mode === 'challenge' && !state.challengeCompleted) restoreChallengeRoundUI(state.challRoundIdx);
+      else if (state.mode === 'challenge' && state.challengeCompleted) renderChallengeSummaryUI();
+    }
+
+    // =========================================================================
+    // 7. MODE 1 LOGIC: BUILD, DECOMPOSE & NON-STANDARD REGROUPING
+    // =========================================================================
+    function renderBuildPresets() {
+      var wrap = document.getElementById('buildPresetWrap');
+      if (!wrap) return;
+      var curStr = formatDigitsClean(state.buildStdDigits);
+      var html = '';
+      for (var i = 0; i < BUILD_PRESETS.length; i++) {
+        var p = BUILD_PRESETS[i];
+        var act = (p.label === curStr && !state.isRegrouped);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1 rounded-xl text-xs font-extrabold mono-num bg-cyan-600 text-white border border-cyan-800 shadow'
+          : 'tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold mono-num bg-slate-100 hover:bg-cyan-50 text-slate-800 border border-slate-300';
+        html += '<button type="button" onclick="selectBuildPreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectBuildPreset = function (idx) {
+      var p = BUILD_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.buildStdDigits = p.digits.slice();
+      state.buildDispCounts = p.digits.slice();
+      state.buildSpotCol = p.spot;
+      state.isRegrouped = false;
+      updateBuildUI();
+    };
+
+    window.loadRandomDecimal = function () {
+      playClick();
+      var d = [
+        Math.random() < 0.35 ? (1 + Math.floor(Math.random() * 4)) : 0,
+        Math.floor(Math.random() * 9),
+        Math.floor(Math.random() * 10),
+        1 + Math.floor(Math.random() * 8),
+        Math.floor(Math.random() * 10),
+        Math.floor(Math.random() * 10),
+        1 + Math.floor(Math.random() * 9)
+      ];
+      state.buildStdDigits = d.slice();
+      state.buildDispCounts = d.slice();
+      state.isRegrouped = false;
+      state.buildSpotCol = 6;
+      updateBuildUI();
+    };
+
+    window.clearBuildDigits = function () {
+      playClick();
+      state.buildStdDigits = [0, 0, 0, 0, 0, 0, 0];
+      state.buildDispCounts = [0, 0, 0, 0, 0, 0, 0];
+      state.isRegrouped = false;
+      updateBuildUI();
+    };
+
+    window.selectBuildCol = function (colIdx) {
+      playClick();
+      state.buildSpotCol = colIdx;
+      updateBuildUI();
+    };
+
+    window.nudgeBuildDigit = function (colIdx, delta) {
+      var nextVal = state.buildStdDigits[colIdx] + delta;
+      if (nextVal < 0) nextVal = 9;
+      if (nextVal > 9) nextVal = 0;
+      state.buildStdDigits[colIdx] = nextVal;
+      state.buildDispCounts = state.buildStdDigits.slice();
+      state.isRegrouped = false;
+      state.buildSpotCol = colIdx;
+      playStackSfx(delta > 0);
+      updateBuildUI();
+    };
+
+    window.regroupBorrow = function (fromCol) {
+      var toCol = fromCol + 1;
+      if (toCol > 6) return;
+      if (state.buildDispCounts[fromCol] < 1) {
+        playWrongSfx();
+        return;
+      }
+      if (state.buildDispCounts[toCol] + 10 > 19) {
+        playWrongSfx();
+        return;
+      }
+      playRegroupSfx();
+      state.buildSpotCol = toCol;
+      startRegroup3DAnimation(fromCol, toCol, function () {
+        state.buildDispCounts[fromCol] -= 1;
+        state.buildDispCounts[toCol] += 10;
+        state.isRegrouped = true;
+        updateBuildUI();
+      });
+    };
+
+    window.resetRegrouping = function () {
+      playClick();
+      state.buildDispCounts = state.buildStdDigits.slice();
+      state.isRegrouped = false;
+      updateBuildUI();
+    };
+
+    function renderDigitSpinners() {
+      var grid = document.getElementById('digitSpinnerGrid');
+      if (!grid) return;
+      var html = '';
+      for (var i = 0; i < 7; i++) {
+        var col = COLS[i];
+        var isSpot = (i === state.buildSpotCol);
+        var count = state.buildDispCounts[i];
+        var boxCls = isSpot
+          ? 'rounded-xl p-1 border-2 border-amber-400 bg-amber-50 flex flex-col items-center gap-0.5 shadow-sm'
+          : 'rounded-xl p-1 border border-slate-200 bg-white flex flex-col items-center gap-0.5';
+        html += '<div class="' + boxCls + '">' +
+          '<button type="button" onclick="selectBuildCol(' + i + ')" class="text-[9px] font-extrabold ' + col.cssText + ' leading-tight">' + col.label + '</button>' +
+          '<button type="button" onclick="nudgeBuildDigit(' + i + ', 1)" class="tactile-btn w-full py-0.5 rounded-md bg-slate-100 hover:bg-cyan-100 text-[10px] font-extrabold text-slate-700" aria-label="Increase ' + col.label + '">+</button>' +
+          '<button type="button" onclick="selectBuildCol(' + i + ')" class="font-display font-bold text-base mono-num ' + (count > 9 ? 'text-amber-700' : 'text-slate-900') + '">' + count + '</button>' +
+          '<button type="button" onclick="nudgeBuildDigit(' + i + ', -1)" class="tactile-btn w-full py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 text-[10px] font-extrabold text-slate-700" aria-label="Decrease ' + col.label + '">−</button>' +
+          '</div>';
+      }
+      grid.innerHTML = html;
+    }
+
+    function updateBuildUI() {
+      renderBuildPresets();
+      renderDigitSpinners();
+
+      var numStr = formatDigitsClean(state.buildStdDigits);
+      var col = COLS[state.buildSpotCol];
+      var cnt = state.buildDispCounts[state.buildSpotCol];
+      var colName = state.lang === 'vn' ? col.nameVN : col.nameEN;
+      var valTerm = formatTermValue(state.buildSpotCol, cnt) || '0';
+
+      document.getElementById('buildValuePill').textContent = numStr;
+      var rgBadge = document.getElementById('regroupModeBadge');
+      rgBadge.textContent = state.isRegrouped ? T('regroupedForm') : T('stdForm');
+      rgBadge.className = state.isRegrouped
+        ? 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-400'
+        : 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+      // Enable/disable borrow buttons cleanly
+      document.getElementById('btnBorrowOne').disabled = (state.buildDispCounts[3] < 1 || state.buildDispCounts[4] + 10 > 19);
+      document.getElementById('btnBorrowTenth').disabled = (state.buildDispCounts[4] < 1 || state.buildDispCounts[5] + 10 > 19);
+      document.getElementById('btnBorrowHund').disabled = (state.buildDispCounts[5] < 1 || state.buildDispCounts[6] + 10 > 19);
+      document.getElementById('btnResetRegroup').disabled = !state.isRegrouped;
+
+      document.getElementById('inspectSpotBadge').textContent = col.label + ' · ' + colName;
+      var fracPart = (col.pow < 0) ? (' = ' + cnt + '/' + col.frac) : '';
+      document.getElementById('inspectValueLine').textContent = cnt + ' × ' + col.label.replace('s', '') + ' = ' + valTerm + fracPart;
+      document.getElementById('expandedEquationBox').textContent = buildExpandedEquation(state.buildDispCounts, state.buildStdDigits);
+
+      if (state.mode === 'build') {
+        document.getElementById('hudModePill').textContent = state.lang === 'vn' ? 'Cầu Tháp Giá Trị Hàng 3D' : '3D Place-Value Tower Bridge';
+        document.getElementById('hudObjPill').textContent = '6Np.01 · 6Np.03';
+        document.getElementById('hudMainEquation').textContent = numStr;
+        document.getElementById('hudStageTip').textContent = T('hudTipBuild');
+        document.getElementById('hudStatusBadge').textContent = state.isRegrouped ? T('regroupedForm') : (col.label + ' = ' + valTerm);
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        if (state.isRegrouped) {
+          spBan.textContent = '✨ ' + buildExpandedEquation(state.buildDispCounts, state.buildStdDigits);
+          spBan.classList.remove('hidden');
+        } else {
+          spBan.classList.add('hidden');
+        }
+
+        document.getElementById('subLbl1').textContent = state.lang === 'vn' ? 'Số Hiện Tại' : 'Active Number';
+        document.getElementById('subVal1').textContent = numStr;
+        document.getElementById('subLbl2').textContent = state.lang === 'vn' ? 'Cột Đang Soi' : 'Spotlight Column';
+        document.getElementById('subVal2').textContent = col.label + ' (' + cnt + ')';
+        document.getElementById('subLbl3').textContent = state.lang === 'vn' ? 'Giá Trị Hàng' : 'Digit Value';
+        document.getElementById('subVal3').textContent = valTerm;
+
+        renderTowers3D(state.buildDispCounts, { spotCol: state.buildSpotCol });
+      }
+    }
+
+    // =========================================================================
+    // 8. MODE 2 LOGIC: POWERS-OF-10 SHIFTER (6Np.02)
+    // =========================================================================
+    function renderShiftPresets() {
+      var wrap = document.getElementById('shiftPresetWrap');
+      if (!wrap) return;
+      var startStr = formatDigitsClean(state.shiftStartDigits);
+      var html = '';
+      for (var i = 0; i < SHIFT_PRESETS.length; i++) {
+        var p = SHIFT_PRESETS[i];
+        var act = (p.label === startStr);
+        var cls = act
+          ? 'tactile-btn px-2.5 py-1 rounded-xl text-xs font-extrabold mono-num bg-amber-500 text-slate-950 border border-amber-700 shadow'
+          : 'tactile-btn px-2.5 py-1 rounded-xl text-xs font-bold mono-num bg-slate-100 hover:bg-amber-50 text-slate-800 border border-slate-300';
+        html += '<button type="button" onclick="selectShiftPreset(' + i + ')" class="' + cls + '">' + p.label + '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.selectShiftPreset = function (idx) {
+      var p = SHIFT_PRESETS[idx];
+      if (!p) return;
+      playClick();
+      state.shiftStartDigits = p.digits.slice();
+      state.shiftCurDigits = p.digits.slice();
+      state.shiftLastEq = p.label;
+      state.shiftLastDir = 0;
+      state.shiftLastSteps = 0;
+      document.getElementById('shiftGuardMsg').classList.add('hidden');
+      updateShiftUI();
+    };
+
+    window.resetShiftNumber = function () {
+      playClick();
+      state.shiftCurDigits = state.shiftStartDigits.slice();
+      state.shiftLastEq = formatDigitsClean(state.shiftStartDigits);
+      state.shiftLastDir = 0;
+      state.shiftLastSteps = 0;
+      document.getElementById('shiftGuardMsg').classList.add('hidden');
+      updateShiftUI();
+    };
+
+    function canShiftDigits(digits, deltaCols) {
+      // deltaCols > 0 means shift LEFT (multiply), deltaCols < 0 means shift RIGHT (divide)
+      for (var i = 0; i < 7; i++) {
+        if (digits[i] > 0) {
+          var dest = i - deltaCols;
+          if (dest < 0 || dest > 6) return false;
+        }
+      }
+      return true;
+    }
+
+    function applyShiftToDigits(digits, deltaCols) {
+      var out = [0, 0, 0, 0, 0, 0, 0];
+      for (var i = 0; i < 7; i++) {
+        var dest = i - deltaCols;
+        if (dest >= 0 && dest <= 6) {
+          out[dest] = digits[i];
+        }
+      }
+      return out;
+    }
+
+    window.triggerPowerShift = function (deltaCols) {
+      if (state.shiftAnim.active) return;
+      var guardEl = document.getElementById('shiftGuardMsg');
+      if (!canShiftDigits(state.shiftCurDigits, deltaCols)) {
+        playWrongSfx();
+        guardEl.textContent = deltaCols > 0 ? T('cantShiftLeft') : T('cantShiftRight');
+        guardEl.classList.remove('hidden');
+        return;
+      }
+      guardEl.classList.add('hidden');
+
+      var beforeStr = formatDigitsClean(state.shiftCurDigits);
+      var nextDigits = applyShiftToDigits(state.shiftCurDigits, deltaCols);
+      var afterStr = formatDigitsClean(nextDigits);
+      var factor = Math.pow(10, Math.abs(deltaCols));
+      var opStr = deltaCols > 0 ? ('× ' + factor) : ('÷ ' + factor);
+
+      playShiftSfx(deltaCols > 0);
+      var fromSnap = state.shiftCurDigits.slice();
+      state.shiftCurDigits = nextDigits;
+      state.shiftLastEq = beforeStr + ' ' + opStr + ' = ' + afterStr;
+      state.shiftLastDir = deltaCols > 0 ? 1 : -1;
+      state.shiftLastSteps = Math.abs(deltaCols);
+
+      startShift3DAnimation(fromSnap, nextDigits, deltaCols, function () {
+        updateShiftUI();
+      });
+      updateShiftUI(true);
+    };
+
+    function updateShiftUI(skipTowerRedraw) {
+      renderShiftPresets();
+      var curStr = formatDigitsClean(state.shiftCurDigits);
+      document.getElementById('shiftCurrentPill').textContent = curStr;
+
+      document.getElementById('btnMul10').disabled = !canShiftDigits(state.shiftCurDigits, 1);
+      document.getElementById('btnMul100').disabled = !canShiftDigits(state.shiftCurDigits, 2);
+      document.getElementById('btnMul1000').disabled = !canShiftDigits(state.shiftCurDigits, 3);
+      document.getElementById('btnDiv10').disabled = !canShiftDigits(state.shiftCurDigits, -1);
+      document.getElementById('btnDiv100').disabled = !canShiftDigits(state.shiftCurDigits, -2);
+      document.getElementById('btnDiv1000').disabled = !canShiftDigits(state.shiftCurDigits, -3);
+
+      document.getElementById('shiftEquationLine').textContent = state.shiftLastEq;
+      var badge = document.getElementById('shiftDirBadge');
+      var detail = document.getElementById('shiftDetailText');
+
+      if (state.shiftLastDir > 0) {
+        badge.textContent = state.lang === 'vn'
+          ? ('⬅ Trượt TRÁI ' + state.shiftLastSteps + ' hàng')
+          : ('⬅ Glided ' + state.shiftLastSteps + ' place' + (state.shiftLastSteps > 1 ? 's' : '') + ' LEFT');
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50';
+        detail.textContent = state.lang === 'vn'
+          ? 'Mỗi chữ số đã trượt sang TRÁI qua trụ dấu thập phân CỐ ĐỊNH. Các vòng số 0 giữ chỗ tự động sáng lên!'
+          : 'Every digit tower glided LEFT across the FIXED decimal point pillar — glowing placeholder zero rings lit up automatically!';
+      } else if (state.shiftLastDir < 0) {
+        badge.textContent = state.lang === 'vn'
+          ? ('➡ Trượt PHẢI ' + state.shiftLastSteps + ' hàng')
+          : ('➡ Glided ' + state.shiftLastSteps + ' place' + (state.shiftLastSteps > 1 ? 's' : '') + ' RIGHT');
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/25 text-sky-200 border border-sky-400/50';
+        detail.textContent = state.lang === 'vn'
+          ? 'Mỗi chữ số đã trượt sang PHẢI qua trụ dấu thập phân CỐ ĐỊNH. Chữ số 0 giữ chỗ bảo vệ giá trị hàng!'
+          : 'Every digit tower glided RIGHT across the FIXED decimal point pillar — placeholder zero rings protect the decimal value!';
+      } else {
+        badge.textContent = state.lang === 'vn' ? 'Sẵn sàng dịch chuyển' : 'Ready to Shift';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-cyan-500/25 text-cyan-200 border border-cyan-400/40';
+        detail.textContent = state.lang === 'vn'
+          ? 'Nhấn ×10, ×100, ×1000 hoặc ÷10, ÷100, ÷1000 để xem các tháp chữ số trượt qua trụ dấu thập phân cố định!'
+          : 'Press ×10, ×100, ×1000 or ÷10, ÷100, ÷1000 to watch the digit towers glide across the fixed decimal point pillar!';
+      }
+
+      if (state.mode === 'shift') {
+        document.getElementById('hudModePill').textContent = state.lang === 'vn' ? 'Cầu Dịch Chuyển Lũy Thừa 10' : '3D Powers-of-10 Shifter Bridge';
+        document.getElementById('hudObjPill').textContent = '6Np.02';
+        document.getElementById('hudMainEquation').textContent = state.shiftLastEq;
+        document.getElementById('hudStageTip').textContent = T('hudTipShift');
+        document.getElementById('hudStatusBadge').textContent = state.lang === 'vn' ? 'Dấu Thập Phân: CỐ ĐỊNH' : 'Decimal Point: FIXED';
+
+        var spBan = document.getElementById('hudSpecialBanner');
+        spBan.textContent = state.lang === 'vn'
+          ? '★ Dấu thập phân đứng yên — chỉ có các chữ số trượt!'
+          : '★ Decimal Point stays FIXED — only the digits glide!';
+        spBan.classList.remove('hidden');
+
+        document.getElementById('subLbl1').textContent = state.lang === 'vn' ? 'Số Bắt Đầu' : 'Start Number';
+        document.getElementById('subVal1').textContent = formatDigitsClean(state.shiftStartDigits);
+        document.getElementById('subLbl2').textContent = state.lang === 'vn' ? 'Trụ Dấu Phẩy' : 'Decimal Pillar';
+        document.getElementById('subVal2').textContent = state.lang === 'vn' ? 'CỐ ĐỊNH (•)' : 'FIXED (•)';
+        document.getElementById('subLbl3').textContent = state.lang === 'vn' ? 'Kết Quả Hiện Tại' : 'Current Result';
+        document.getElementById('subVal3').textContent = curStr;
+
+        if (!skipTowerRedraw) {
+          renderTowers3D(state.shiftCurDigits, { spotCol: -1 });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. MODE 3 LOGIC: 6-QUESTION TIMED CHALLENGE ARENA (ANTI-SPOILER!)
+    //    Balanced correctIdx: [1, 2, 0, 3, 2, 0] · ZERO reserved mock decimals!
+    // =========================================================================
+    var CHALLENGE_ROUNDS = [
+      {
+        id: 1,
+        bucket: 'pv',
+        type: 'inspect',
+        tagEN: 'Thousandths Value (6Np.01)',
+        tagVN: 'Giá Trị Phần Nghìn (6Np.01)',
+        startDigits: [0, 6, 1, 4, 2, 8, 5],
+        maskCols: [6],
+        spotCol: 6,
+        correctIdx: 1,
+        choicesEN: ['5 hundredths (0.05)', '5 thousandths (0.005)', '5 tenths (0.5)', '5 ones (5)'],
+        choicesVN: ['5 phần trăm (0.05)', '5 phần nghìn (0.005)', '5 phần mười (0.5)', '5 đơn vị (5)'],
+        promptEN: 'In the decimal 614.285, what is the exact place value of the digit 5?',
+        promptVN: 'Trong số thập phân 614.285, giá trị chính xác của chữ số 5 là gì?',
+        subEN: 'Count the columns to the right of the fixed decimal point pillar!',
+        subVN: 'Đếm số cột bên phải trụ dấu thập phân cố định!',
+        hintEN: 'First column after the decimal point is tenths (0.1), second is hundredths (0.01), third is thousandths (0.001).',
+        hintVN: 'Cột thứ nhất sau dấu thập phân là phần mười (0.1), thứ hai là phần trăm (0.01), thứ ba là phần nghìn (0.001).',
+        explainEN: 'The digit 5 sits in the 3rd column after the decimal point (0.001s), so its value is 5 thousandths = 0.005 = 5/1000!',
+        explainVN: 'Chữ số 5 nằm ở cột thứ 3 sau dấu thập phân (0.001s), nên giá trị là 5 phần nghìn = 0.005 = 5/1000!'
+      },
+      {
+        id: 2,
+        bucket: 'pv',
+        type: 'build',
+        tagEN: 'Placeholder Zero (6Np.01)',
+        tagVN: 'Chữ Số 0 Giữ Chỗ (6Np.01)',
+        startDigits: [0, 0, 0, 0, 0, 0, 0],
+        revealDigits: [0, 0, 0, 7, 0, 4, 9],
+        maskAll: true,
+        spotCol: 4,
+        correctIdx: 2,
+        choicesEN: ['7.49', '7.409', '7.049', '70.49'],
+        choicesVN: ['7.49', '7.409', '7.049', '70.49'],
+        promptEN: 'Which decimal has 7 ones, 0 tenths, 4 hundredths, and 9 thousandths?',
+        promptVN: 'Số thập phân nào gồm 7 đơn vị, 0 phần mười, 4 phần trăm và 9 phần nghìn?',
+        subEN: 'Watch out for the empty tenths column — what holds its place?',
+        subVN: 'Chú ý cột phần mười trống — chữ số nào giữ chỗ cho cột đó?',
+        hintEN: 'You must write a 0 in the tenths (0.1s) column between the decimal point and the 4 hundredths!',
+        hintVN: 'Bạn phải viết chữ số 0 ở hàng phần mười (0.1s) giữa dấu thập phân và 4 phần trăm!',
+        explainEN: '7 + 0.0 + 0.04 + 0.009 = 7.049! The glowing zero ring holds the tenths pedestal open.',
+        explainVN: '7 + 0.0 + 0.04 + 0.009 = 7.049! Vòng số 0 phát sáng giữ chỗ cho hàng phần mười.'
+      },
+      {
+        id: 3,
+        bucket: 'regroup',
+        type: 'regroup',
+        tagEN: 'Non-Standard Regrouping (6Np.03)',
+        tagVN: 'Nhóm Lại Không Chuẩn (6Np.03)',
+        startDigits: [0, 0, 0, 3, 6, 2, 0],
+        revealDigits: [0, 0, 0, 3, 5, 12, 0],
+        fromCol: 4,
+        toCol: 5,
+        maskCols: [4, 5],
+        spotCol: 5,
+        correctIdx: 0,
+        choicesEN: ['3 + 0.5 + 0.12', '3 + 0.5 + 0.02', '3 + 0.6 + 0.12', '2 + 0.5 + 0.12'],
+        choicesVN: ['3 + 0.5 + 0.12', '3 + 0.5 + 0.02', '3 + 0.6 + 0.12', '2 + 0.5 + 0.12'],
+        promptEN: 'A pupil regroups 3.62 by borrowing 1 tenth into the hundredths column. Which decomposition still equals 3.62?',
+        promptVN: 'Một học sinh nhóm lại 3.62 bằng cách mượn 1 phần mười chuyển sang hàng phần trăm. Cách tách nào vẫn bằng 3.62?',
+        subEN: 'Remember: 1 tenth traded right becomes 10 hundredths!',
+        subVN: 'Nhớ: 1 phần mười đổi sang phải thành 10 phần trăm!',
+        hintEN: '6 tenths − 1 tenth = 5 tenths (0.5). Then 2 hundredths + 10 hundredths = 12 hundredths (0.12)!',
+        hintVN: '6 phần mười − 1 phần mười = 5 phần mười (0.5). Sau đó 2 phần trăm + 10 phần trăm = 12 phần trăm (0.12)!',
+        explainEN: 'Borrowing 1 tenth turns 0.6 + 0.02 into 0.5 + 0.12, so 3 + 0.5 + 0.12 = 3.62!',
+        explainVN: 'Mượn 1 phần mười biến 0.6 + 0.02 thành 0.5 + 0.12, vậy 3 + 0.5 + 0.12 = 3.62!'
+      },
+      {
+        id: 4,
+        bucket: 'shift',
+        type: 'shift',
+        tagEN: 'Multiply by 100 (6Np.02)',
+        tagVN: 'Nhân Với 100 (6Np.02)',
+        startDigits: [0, 0, 0, 2, 4, 7, 0],
+        revealDigits: [0, 2, 4, 7, 0, 0, 0],
+        deltaCols: 2,
+        maskAll: true,
+        correctIdx: 3,
+        choicesEN: ['24.7', '0.0247', '2470', '247'],
+        choicesVN: ['24.7', '0.0247', '2470', '247'],
+        promptEN: 'What is 2.47 × 100? Think how many places LEFT every digit glides past the fixed decimal pillar!',
+        promptVN: 'Tính 2.47 × 100? Mỗi chữ số sẽ trượt bao nhiêu hàng sang TRÁI qua trụ dấu thập phân cố định?',
+        subEN: '100 has two zeros — shift every digit 2 columns to the LEFT!',
+        subVN: '100 có hai chữ số 0 — dịch mọi chữ số 2 cột sang TRÁI!',
+        hintEN: '2 Ones glides 2 places left to 2 Hundreds (200); 4 tenths glides to 4 Tens (40); 7 hundredths glides to 7 Ones (7).',
+        hintVN: '2 đơn vị trượt 2 hàng sang trái thành 2 trăm (200); 4 phần mười thành 4 chục (40); 7 phần trăm thành 7 đơn vị (7).',
+        explainEN: 'Shifting 2.47 two places LEFT across the fixed decimal point gives 247!',
+        explainVN: 'Dịch 2.47 hai hàng sang TRÁI qua dấu thập phân cố định cho kết quả 247!'
+      },
+      {
+        id: 5,
+        bucket: 'shift',
+        type: 'shift',
+        tagEN: 'Multiply by 1000 (6Np.02)',
+        tagVN: 'Nhân Với 1000 (6Np.02)',
+        startDigits: [0, 0, 0, 0, 0, 8, 2],
+        revealDigits: [0, 0, 8, 2, 0, 0, 0],
+        deltaCols: 3,
+        maskAll: true,
+        correctIdx: 2,
+        choicesEN: ['8.2', '0.82', '82', '820'],
+        choicesVN: ['8.2', '0.82', '82', '820'],
+        promptEN: 'A science sample has mass 0.082 kg. Multiply 0.082 × 1000 to convert it into grams!',
+        promptVN: 'Một mẫu thí nghiệm nặng 0.082 kg. Tính 0.082 × 1000 để đổi sang gam!',
+        subEN: 'Multiplying by 1000 glides every digit 3 places LEFT!',
+        subVN: 'Nhân với 1000 làm mọi chữ số trượt 3 hàng sang TRÁI!',
+        hintEN: '8 hundredths (0.08) shifted 3 places left becomes 8 Tens (80), and 2 thousandths (0.002) becomes 2 Ones (2)!',
+        hintVN: '8 phần trăm (0.08) dịch 3 hàng sang trái thành 8 chục (80), và 2 phần nghìn (0.002) thành 2 đơn vị (2)!',
+        explainEN: 'Shifting 0.082 three places LEFT past the fixed decimal point gives 82!',
+        explainVN: 'Dịch 0.082 ba hàng sang TRÁI qua dấu thập phân cố định cho kết quả 82!'
+      },
+      {
+        id: 6,
+        bucket: 'shift',
+        type: 'shift',
+        tagEN: 'Divide by 100 (6Np.02)',
+        tagVN: 'Chia Cho 100 (6Np.02)',
+        startDigits: [0, 0, 5, 3, 6, 0, 0],
+        revealDigits: [0, 0, 0, 0, 5, 3, 6],
+        deltaCols: -2,
+        maskAll: true,
+        correctIdx: 0,
+        choicesEN: ['0.536', '5.36', '5360', '0.0536'],
+        choicesVN: ['0.536', '5.36', '5360', '0.0536'],
+        promptEN: 'A ribbon is 53.6 centimetres long. Divide 53.6 ÷ 100 to find its length in metres!',
+        promptVN: 'Một dải ruy-băng dài 53.6 cm. Tính 53.6 ÷ 100 để tìm chiều dài theo mét!',
+        subEN: 'Dividing by 100 glides every digit 2 places RIGHT across the fixed decimal point!',
+        subVN: 'Chia cho 100 làm mọi chữ số trượt 2 hàng sang PHẢI qua dấu thập phân cố định!',
+        hintEN: '5 Tens glides 2 places right to 5 tenths (0.5), 3 Ones to 3 hundredths (0.03), and 6 tenths to 6 thousandths (0.006)!',
+        hintVN: '5 chục trượt 2 hàng sang phải thành 5 phần mười (0.5), 3 đơn vị thành 3 phần trăm (0.03), 6 phần mười thành 6 phần nghìn (0.006)!',
+        explainEN: 'Shifting 53.6 two places RIGHT gives 0.536 metres — notice the glowing 0 placeholder in the Ones column!',
+        explainVN: 'Dịch 53.6 hai hàng sang PHẢI cho 0.536 mét — chú ý chữ số 0 giữ chỗ ở hàng đơn vị!'
+      }
+    ];
+
+    function stopChallengeTimer() {
+      if (state.challTimerInterval) {
+        clearInterval(state.challTimerInterval);
+        state.challTimerInterval = null;
+      }
+    }
+
+    function updateChallengeTimerDisplay() {
+      // ONLY tick while Challenge tab is active and challenge is in progress!
+      if (state.mode !== 'challenge' || !state.challengeActive || state.challengeCompleted) {
+        stopChallengeTimer();
+        return;
+      }
+      var el = document.getElementById('hudChallTimer');
+      if (!el) return;
+      var sec = state.challBaseElapsedSec + Math.max(0, Math.floor((Date.now() - state.challStartTime) / 1000));
+      state.challElapsedSec = sec;
+      var mm = String(Math.floor(sec / 60));
+      var ss = String(sec % 60);
+      if (mm.length < 2) mm = '0' + mm;
+      if (ss.length < 2) ss = '0' + ss;
+      el.textContent = mm + ':' + ss;
+    }
+
+    window.startChallenge = function (reset) {
+      var doReset = (reset !== false);
+      cancelSpeech();
+      stopChallengeTimer();
+      hideCelebration3D();
+
+      if (doReset) {
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challInProgress = true;
+        state.challRoundIdx = 0;
+        state.challScore = 0;
+        state.challStreak = 0;
+        state.challAnswered = false;
+        state.challChosenIdx = -1;
+        state.challHintOpen = false;
+        state.challResults = [];
+        state.challBaseElapsedSec = 0;
+        state.challElapsedSec = 0;
+        state.challStartTime = Date.now();
+
+        document.getElementById('hudChallShield').textContent = T('shieldOn');
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        loadChallengeRound(0);
+      } else {
+        // Seamless resumption when returning to Challenge tab!
+        state.challengeActive = true;
+        state.challengeCompleted = false;
+        state.challStartTime = Date.now();
+
+        document.getElementById('challSummaryBox').classList.add('hidden');
+        document.getElementById('challQuestionBox').classList.remove('hidden');
+        document.getElementById('hudChallShield').textContent = T('shieldOn');
+
+        syncAntiSpoilerUI();
+        state.challTimerInterval = setInterval(updateChallengeTimerDisplay, 500);
+        updateChallengeTimerDisplay();
+        restoreChallengeRoundUI(state.challRoundIdx);
+        window.setCameraView('iso');
+      }
+    };
+
+    function renderChallengeDots() {
+      var wrap = document.getElementById('challDots');
+      if (!wrap) return;
+      var html = '';
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var res = state.challResults[i];
+        var cls = 'h-2.5 flex-1 rounded-full transition-all ';
+        if (res === true) cls += 'bg-emerald-500';
+        else if (res === false) cls += 'bg-rose-500';
+        else if (i === state.challRoundIdx && state.challengeActive) cls += 'bg-amber-400 ring-2 ring-amber-300';
+        else cls += 'bg-slate-200';
+        html += '<div class="' + cls + '"></div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function renderChallengeRound3D(round, revealed) {
+      if (!revealed) {
+        // ANTI-SPOILER: Mask target plaques neutrally before submission!
+        renderTowers3D(round.startDigits, {
+          maskAll: !!round.maskAll,
+          maskCols: round.maskCols || null,
+          spotCol: -1
+        });
+      } else {
+        if (round.type === 'shift') {
+          startShift3DAnimation(round.startDigits, round.revealDigits, round.deltaCols, function () {
+            renderTowers3D(round.revealDigits, { spotCol: -1 });
+          });
+        } else if (round.type === 'regroup') {
+          renderTowers3D(round.startDigits, { spotCol: round.toCol });
+          startRegroup3DAnimation(round.fromCol, round.toCol, function () {
+            renderTowers3D(round.revealDigits, { spotCol: round.toCol });
+          });
+        } else if (round.type === 'build') {
+          renderTowers3D(round.revealDigits, { spotCol: round.spotCol });
+        } else {
+          renderTowers3D(round.startDigits, { spotCol: round.spotCol });
+        }
+      }
+    }
+
+    function renderChallengeChoices(round) {
+      var wrap = document.getElementById('challChoices');
+      if (!wrap) return;
+      var letters = ['A', 'B', 'C', 'D'];
+      var choices = state.lang === 'vn' ? round.choicesVN : round.choicesEN;
+      var html = '';
+      for (var c = 0; c < choices.length; c++) {
+        var base = 'tactile-btn py-3 px-3 rounded-2xl font-display font-bold mono-num flex items-center justify-center gap-2 text-sm sm:text-base';
+        var cls = base + ' bg-slate-100 hover:bg-cyan-50 border-2 border-slate-300 hover:border-cyan-400 text-slate-900 shadow-sm';
+        var disAttr = '';
+        if (state.challAnswered || state.challengeCompleted) {
+          disAttr = ' disabled';
+          if (c === round.correctIdx) {
+            cls = base + ' bg-emerald-500 text-white border-2 border-emerald-700 shadow-md';
+          } else if (c === state.challChosenIdx && c !== round.correctIdx) {
+            cls = base + ' bg-rose-500 text-white border-2 border-rose-700 shadow-md';
+          } else {
+            cls = base + ' bg-slate-100 text-slate-400 border-2 border-slate-200';
+          }
+        }
+        html += '<button type="button" onclick="submitChallengeChoice(' + c + ')"' + disAttr + ' class="' + cls + '">' +
+          '<span class="px-2 py-0.5 rounded-lg bg-slate-900/10 text-xs font-extrabold shrink-0">' + letters[c] + '</span>' +
+          '<span>' + choices[c] + '</span>' +
+          '</button>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    function restoreChallengeRoundUI(idx) {
+      var round = CHALLENGE_ROUNDS[idx];
+      if (!round) return;
+
+      renderChallengeDots();
+      document.getElementById('challScorePill').textContent = state.challScore + ' / 6';
+      document.getElementById('challStreakPill').textContent = '🔥 ' + state.challStreak;
+      document.getElementById('hudChallRound').textContent = (state.lang === 'vn' ? 'Câu ' : 'Question ') + (idx + 1) + ' / 6';
+      document.getElementById('hudChallScore').textContent = (state.lang === 'vn' ? 'Điểm: ' : 'Score: ') + state.challScore;
+      document.getElementById('hudChallShield').textContent = T('shieldOn');
+
+      document.getElementById('challRoundLabel').textContent = (state.lang === 'vn' ? 'Câu ' : 'Question ') + (idx + 1) + (state.lang === 'vn' ? ' / 6' : ' of 6');
+      document.getElementById('challSkillTag').textContent = state.lang === 'vn' ? round.tagVN : round.tagEN;
+      document.getElementById('challPrompt').textContent = state.lang === 'vn' ? round.promptVN : round.promptEN;
+      document.getElementById('challSubPrompt').textContent = state.lang === 'vn' ? round.subVN : round.subEN;
+
+      var hintBox = document.getElementById('challHintBox');
+      hintBox.textContent = state.lang === 'vn' ? round.hintVN : round.hintEN;
+      hintBox.classList.toggle('hidden', !state.challHintOpen);
+
+      renderChallengeChoices(round);
+      renderChallengeRound3D(round, state.challAnswered);
+
+      var fbBox = document.getElementById('challFeedbackBox');
+      if (state.challAnswered) {
+        var isCorrect = (state.challChosenIdx === round.correctIdx);
+        fbBox.className = isCorrect
+          ? 'rounded-2xl p-4 border-2 space-y-2.5 bg-emerald-50 border-emerald-400 text-emerald-950'
+          : 'rounded-2xl p-4 border-2 space-y-2.5 bg-rose-50 border-rose-400 text-rose-950';
+        document.getElementById('challFeedbackTitle').textContent = isCorrect ? T('fbRight') : T('fbWrong');
+        document.getElementById('challFeedbackText').textContent = state.lang === 'vn' ? round.explainVN : round.explainEN;
+        document.getElementById('challNextBtn').textContent = (idx >= CHALLENGE_ROUNDS.length - 1)
+          ? T('viewRes')
+          : T('nextQ');
+        fbBox.classList.remove('hidden');
+      } else {
+        fbBox.classList.add('hidden');
+      }
+    }
+
+    function loadChallengeRound(idx) {
+      state.challRoundIdx = idx;
+      state.challAnswered = false;
+      state.challChosenIdx = -1;
+      state.challHintOpen = false;
+      syncAntiSpoilerUI();
+      restoreChallengeRoundUI(idx);
+      window.setCameraView('iso');
+    }
+
+    window.toggleChallengeHint = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      playClick();
+      state.challHintOpen = !state.challHintOpen;
+      document.getElementById('challHintBox').classList.toggle('hidden', !state.challHintOpen);
+    };
+
+    window.submitChallengeChoice = function (choiceIdx) {
+      if (state.challAnswered || !state.challengeActive || state.challengeCompleted) return;
+      state.challAnswered = true;
+      state.challChosenIdx = choiceIdx;
+
+      var round = CHALLENGE_ROUNDS[state.challRoundIdx];
+      var isCorrect = (choiceIdx === round.correctIdx);
+      state.challResults[state.challRoundIdx] = isCorrect;
+
+      if (isCorrect) {
+        state.challScore += 1;
+        state.challStreak += 1;
+        playCorrectSfx();
+      } else {
+        state.challStreak = 0;
+        playWrongSfx();
+      }
+
+      restoreChallengeRoundUI(state.challRoundIdx);
+    };
+
+    window.nextChallengeRound = function () {
+      if (!state.challengeActive || state.challengeCompleted) return;
+      cancelSpeech();
+      playClick();
+      if (state.challRoundIdx + 1 < CHALLENGE_ROUNDS.length) {
+        loadChallengeRound(state.challRoundIdx + 1);
+      } else {
+        finishChallengeRun();
+      }
+    };
+
+    function renderChallengeSummaryUI() {
+      var score = state.challScore;
+      var trophy = score >= 5 ? '🏆' : (score >= 4 ? '🌟' : '🧭');
+      var badgeTxt = score === 6
+        ? (state.lang === 'vn' ? '🏅 Huy Hiệu Bậc Thầy Giá Trị Hàng 1.1!' : '🏅 1.1 Place-Value Grandmaster Badge Unlocked!')
+        : (score >= 4
+          ? (state.lang === 'vn' ? '🌟 Huy Hiệu Nhà Thám Hiểm Thập Phân 1.1!' : '🌟 1.1 Place-Value Explorer Badge Unlocked!')
+          : (state.lang === 'vn' ? '🧭 Đã Hoàn Thành — Hãy Thử Lại Nhé!' : '🧭 1.1 Challenger Badge Earned — Try Again!'));
+      var heading = score === 6
+        ? (state.lang === 'vn' ? 'Tuyệt Đối 6 / 6 — Bậc Thầy Giá Trị Hàng!' : 'Perfect 6 / 6 — Place-Value Grandmaster!')
+        : (score >= 4
+          ? (state.lang === 'vn' ? 'Làm Tốt Lắm — Nhà Thám Hiểm 3D!' : 'Great Work — 3D Place-Value Explorer!')
+          : (state.lang === 'vn' ? 'Cố Gắng Tốt — Luyện Thêm Trong 3D Nhé!' : 'Good Effort — Keep Practising in 3D!'));
+
+      document.getElementById('hudChallRound').textContent = state.lang === 'vn' ? 'Hoàn Thành Thử Thách' : 'Challenge Complete';
+      document.getElementById('hudChallScore').textContent = (state.lang === 'vn' ? 'Điểm: ' : 'Score: ') + score + ' / 6';
+      document.getElementById('hudChallShield').textContent = '🏆 ' + score + '/6';
+
+      document.getElementById('challTrophyIcon').textContent = trophy;
+      document.getElementById('challMasteryBadgePill').textContent = badgeTxt;
+      document.getElementById('challSummaryHeading').textContent = heading;
+      document.getElementById('challSummaryScore').textContent = (state.lang === 'vn' ? 'Điểm: ' : 'Score: ') + score + ' / 6 · ' + (state.lang === 'vn' ? 'Thời gian: ' : 'Time: ') + state.challElapsedSec + (state.lang === 'vn' ? ' giây' : ' seconds');
+
+      var buckets = {
+        pv:      { ok: 0, tot: 0, label: state.lang === 'vn' ? 'Phần Nghìn' : 'Thousandths' },
+        regroup: { ok: 0, tot: 0, label: state.lang === 'vn' ? 'Nhóm Lại' : 'Regrouping' },
+        shift:   { ok: 0, tot: 0, label: state.lang === 'vn' ? 'Dịch ×/÷ 10' : 'Powers of 10' }
+      };
+      for (var i = 0; i < CHALLENGE_ROUNDS.length; i++) {
+        var r = CHALLENGE_ROUNDS[i];
+        buckets[r.bucket].tot += 1;
+        if (state.challResults[i]) buckets[r.bucket].ok += 1;
+      }
+
+      var bKeys = ['pv', 'regroup', 'shift'];
+      var bdHtml = '';
+      for (var k = 0; k < bKeys.length; k++) {
+        var b = buckets[bKeys[k]];
+        bdHtml += '<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-2.5">' +
+          '<div class="text-[10px] font-bold uppercase text-cyan-300">' + b.label + '</div>' +
+          '<div class="text-base font-display font-bold text-white mono-num">' + b.ok + ' / ' + b.tot + '</div>' +
+          '</div>';
+      }
+      document.getElementById('challSkillBreakdown').innerHTML = bdHtml;
+    }
+
+    function finishChallengeRun() {
+      stopChallengeTimer();
+      playVictorySfx();
+      state.challengeActive = false;
+      state.challengeCompleted = true;
+      state.challInProgress = false;
+
+      syncAntiSpoilerUI();
+      renderChallengeDots();
+      var lastRound = CHALLENGE_ROUNDS[CHALLENGE_ROUNDS.length - 1];
+      if (lastRound) renderTowers3D(lastRound.revealDigits, { spotCol: -1 });
+      triggerCelebration3D();
+
+      renderChallengeSummaryUI();
+
+      document.getElementById('challQuestionBox').classList.add('hidden');
+      document.getElementById('challSummaryBox').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. LOWER TABBED EXPLORER & ONE-CLICK 3D LAUNCHERS
+    // =========================================================================
+    window.setExplorerTab = function (tabNum) {
+      if (state.mode === 'challenge' && !state.challengeCompleted) return;
+      playClick();
+      state.explorerTab = tabNum;
+      for (var i = 1; i <= 3; i++) {
+        var btn = document.getElementById('expTabBtn' + i);
+        var panel = document.getElementById('expTabPanel' + i);
+        var act = (i === tabNum);
+        if (btn) {
+          btn.className = act
+            ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-400 text-slate-950'
+            : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white';
+        }
+        if (panel) panel.classList.toggle('hidden', !act);
+      }
+    };
+
+    window.launchFromExplorer = function (action) {
+      if (action === 'zeroGap') {
+        window.setMode('build');
+        window.selectBuildPreset(1); // 6.084
+      } else if (action === 'regroupDemo') {
+        window.setMode('build');
+        window.selectBuildPreset(4); // 48.26
+        setTimeout(function () { window.regroupBorrow(4); }, 220);
+      } else if (action === 'shiftMul1000') {
+        window.setMode('shift');
+        window.selectShiftPreset(1); // 0.056
+        setTimeout(function () { window.triggerPowerShift(3); }, 220);
+      } else if (action === 'shiftDiv1000') {
+        window.setMode('shift');
+        window.selectShiftPreset(3); // 629
+        setTimeout(function () { window.triggerPowerShift(-3); }, 220);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // =========================================================================
+    // 11. INITIALISATION
+    // =========================================================================
+    function initApp() {
+      init3DScene();
+      applyLanguage();
+      updateBuildUI();
+      syncAntiSpoilerUI();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  })();
+  </script>
+</body>
+</html>
