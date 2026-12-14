@@ -15,6 +15,7 @@
     customTopic: '',
     extraFocus: '',
     resourceType: 'worksheet',
+    sheetFormat: 'clean_doc',
     outputLang: 'en_child_bi_key',
     workingLevel: 'secure',
     challenge: 'steady',
@@ -51,6 +52,7 @@
         subject: state.subject,
         topicId: state.topicId,
         resourceType: state.resourceType,
+        sheetFormat: state.sheetFormat,
         outputLang: state.outputLang,
         workingLevel: state.workingLevel,
         challenge: state.challenge,
@@ -158,31 +160,43 @@
     const customThemeText = state.customTheme.trim();
     const extraFocusText = state.extraFocus.trim();
     const isPrintable = !!resObj.isPrintable;
+    const isHtmlSheet = isPrintable && state.sheetFormat === 'html_print';
+    const wantsHtmlOutput = !isPrintable || isHtmlSheet;
 
     const ageRange = state.stage === 'stage5'
       ? '9–10 years old (Grade 4 / Cambridge Primary Stage 5)'
       : '10–11 years old (Grade 5 / Cambridge Primary Stage 6)';
 
-    // Critical top-level delivery mandate so Gemini/Claude/ChatGPT build the real sheet or live app immediately
-    const deliveryMandate = isPrintable
-      ? [
-          `### CRITICAL OUTPUT FORMAT — PRINT-READY A4 SHEET (FOR PDF)`,
-          `- DO NOT output plain chat text or markdown prose. Immediately generate ONE complete, self-contained, A4 print-ready HTML document (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it renders visually right away in Gemini Canvas, Claude Artifacts, or a browser — ready to Save as PDF.`,
-          `- Keep any chat text outside the HTML file to 1 short sentence max; put 100% of the resource inside the HTML.`,
-          `- **A4 Layout & Visual Polish**: Use \`@page { size: A4; margin: 14mm; }\`, \`print-color-adjust: exact; -webkit-print-color-adjust: exact;\`, crisp Cambridge-style headers, tables, generous writing lines/boxes for primary handwriting, inline SVG visuals/diagrams where helpful, and full Vietnamese-compatible fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`). On screen, show clean white A4 sheet cards on a soft slate desk background.`,
-          `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Place the child’s main sheet inside \`<section class="sheet student-sheet">\` and place the complete Parent Answer Key inside a completely separate \`<section class="sheet answer-sheet">\` with \`@media print { .answer-sheet { page-break-before: always; break-before: page; } }\`. Never put answers on the same page as the child’s questions.`,
-          `- **Built-In Print / PDF Toolbar** (top bar hidden on print via \`@media print { .no-print { display: none !important; } }\`) with 4 working buttons:`,
-          `  1. \`🖨️ Save Full PDF / Print\` (calls \`window.print()\` — Student Sheet + Separate Answer Sheet)`,
-          `  2. \`📄 Student Sheet Only\` (temporarily hides \`.answer-sheet\` during print so parents can hand a clean sheet to their child)`,
-          `  3. \`✅ Answer Sheet Only\` (temporarily hides \`.student-sheet\` during print)`,
-          `  4. \`⬇️ Download Sheet (.html)\` (downloads \`document.documentElement.outerHTML\` via Blob so parents can open & Save as PDF in Chrome/Safari anytime)`
-        ].join('\n')
-      : [
-          `### CRITICAL OUTPUT FORMAT — AUTOMATIC LIVE INTERACTIVE WEB APP`,
-          `- DO NOT just describe, plan, or outline the app in chat text. Immediately build ONE complete, working, self-contained HTML5 application (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it launches live right away inside Gemini Canvas, Claude Artifacts, ChatGPT Canvas, or any web browser.`,
-          `- Keep any chat message outside the HTML file to 1 short sentence max; put 100% of the experience inside the working app.`,
-          `- Make it responsive and touch-friendly for iPad, phone, and laptop, using clean modern Cambridge Primary styling, inline SVGs/emojis, and Vietnamese-safe fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`
-        ].join('\n');
+    // Critical top-level delivery mandate
+    let deliveryMandate = '';
+    if (isPrintable && !isHtmlSheet) {
+      deliveryMandate = [
+        `### CRITICAL OUTPUT FORMAT — CLEAN REVIEWABLE SHEET (ZERO CODE!)`,
+        `- **DO NOT output HTML, CSS, JavaScript, Python, or any code blocks.**`,
+        `- Present the finished resource directly as a clean, publication-formatted, immediately reviewable Cambridge worksheet/handout using crisp headings, bold labels, clean Markdown tables, callout boxes, numbered questions, and clear handwriting blanks (\`________________\`).`,
+        `- Keep formatting super clean and uncluttered so a parent can immediately review it in chat AND export it straight to Google Docs / Word / PDF (e.g. via Gemini’s *Export to Docs* button) with zero cleanup.`,
+        `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Finish the ENTIRE Student Sheet first with zero answers or spoilers on it. Then insert a bold horizontal divider and start a brand-new section clearly labelled:`,
+        `  \`---\`\n  \`## 📄 NEW PAGE — SEPARATE PARENT ANSWER SHEET (TỜ ĐÁP ÁN TÁCH RIÊNG)\``,
+        `  Put all worked answers, explanations, and bilingual vocabulary support ONLY inside this separate Answer Sheet section at the end.`,
+        `- Start directly with the worksheet title (no long chat intro or outro).`
+      ].join('\n');
+    } else if (isHtmlSheet) {
+      deliveryMandate = [
+        `### CRITICAL OUTPUT FORMAT — PRINT-READY A4 HTML SHEET (FOR PDF)`,
+        `- DO NOT output plain chat text or markdown prose. Immediately generate ONE complete, self-contained, A4 print-ready HTML document (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it renders visually in Claude Artifacts, Gemini Canvas, or a browser — ready to Save as PDF.`,
+        `- Keep any chat text outside the HTML file to 1 short sentence max; put 100% of the resource inside the HTML.`,
+        `- **A4 Layout & Visual Polish**: Use \`@page { size: A4; margin: 14mm; }\`, \`print-color-adjust: exact; -webkit-print-color-adjust: exact;\`, crisp Cambridge-style headers, tables, generous writing lines/boxes, inline SVG visuals/diagrams where helpful, and full Vietnamese-compatible fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`,
+        `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Place the child’s main sheet inside \`<section class="sheet student-sheet">\` and place the complete Parent Answer Key inside a separate \`<section class="sheet answer-sheet">\` with \`@media print { .answer-sheet { page-break-before: always; break-before: page; } }\`.`,
+        `- **Built-In Print / PDF Toolbar** (hidden on print via \`@media print { .no-print { display: none !important; } }\`) with 4 working buttons: \`🖨️ Save Full PDF / Print\`, \`📄 Student Sheet Only\`, \`✅ Answer Sheet Only\`, and \`⬇️ Download Sheet (.html)\`.`
+      ].join('\n');
+    } else {
+      deliveryMandate = [
+        `### CRITICAL OUTPUT FORMAT — AUTOMATIC LIVE INTERACTIVE WEB APP`,
+        `- DO NOT just describe, plan, or outline the app in chat text. Immediately build ONE complete, working, self-contained HTML5 application (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it launches live right away in Claude Artifacts, Gemini Canvas, or any browser.`,
+        `- Keep any chat message outside the HTML file to 1 short sentence max; put 100% of the experience inside the working app.`,
+        `- Make it responsive and touch-friendly for iPad, phone, and laptop, using clean modern Cambridge Primary styling, inline SVGs/emojis, and Vietnamese-safe fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`
+      ].join('\n');
+    }
 
     // Output language instructions
     let languageBlock = '';
@@ -231,13 +245,13 @@
     const resourceBlueprint = {
       worksheet: [
         'RESOURCE TYPE: **Printable A4 Cambridge Worksheet + Separate Parent Answer Sheet**',
-        '- **Student Sheet (Page 1–2)**: Clean Cambridge banner header (`Name`, `Date`, `Score: ___ / ___`) + 1-sentence "Today’s Learning Goal", followed by numbered sections (Part A: Warm-Up, Part B: Core Practice, Part C: Think Deeper) with real write-in lines, boxes, tables, or crisp inline SVG diagrams.',
-        '- **Separate Answer Sheet (New Page via page-break-before: always)**: Complete worked answers, mark allocation, and parent marking tips.'
+        '- **Student Sheet**: Clean Cambridge header (`Name: _____________  Date: _____________  Score: ___ / ___`) + 1-sentence "Today’s Learning Goal", followed by numbered sections (Part A: Warm-Up, Part B: Core Practice, Part C: Think Deeper) with clear write-in lines, boxes, or clean tables.',
+        '- **Separate Answer Sheet (New Page / Section)**: Complete worked answers, mark allocation, and parent marking tips.'
       ].join('\n'),
       revision: [
-        'RESOURCE TYPE: **Printable A4 Bilingual Revision & Cheat Sheet + Separate Self-Check Answer Sheet**',
-        '- **Revision Sheet**: 5 scannable visual cards/boxes: (1) The Big Idea (EN + VI), (2) Key Vocabulary & Rules Table (EN | Example | Tiếng Việt), (3) 2 Step-by-Step Worked Examples, (4) Watch Out! Common Mistakes for Vietnamese learners, (5) Quick 5-Question Self-Check (in English with write-in lines).',
-        '- **Separate Answer Sheet (New Page)**: Full answers & Vietnamese explanations for the 5-Question Self-Check so the child cannot peek while testing themselves.'
+        'RESOURCE TYPE: **Printable Bilingual Revision & Cheat Sheet + Separate Self-Check Answer Sheet**',
+        '- **Revision Sheet**: 5 scannable blocks: (1) The Big Idea (EN + VI), (2) Key Vocabulary & Rules Table (EN | Example | Tiếng Việt), (3) 2 Step-by-Step Worked Examples, (4) Watch Out! Common Mistakes for Vietnamese learners, (5) Quick 5-Question Self-Check (in English with write-in lines).',
+        '- **Separate Answer Sheet (New Page / Section)**: Full answers & Vietnamese explanations for the 5-Question Self-Check so the child cannot peek while testing themselves.'
       ].join('\n'),
       webapp: [
         'RESOURCE TYPE: **Playable Interactive HTML5 Mini-Game / Practice App**',
@@ -262,14 +276,14 @@
         '  2. **🃏 Flashcards Mode**: 10 interactive click-to-flip study cards (English prompt/term on front → explanation/answer + Vietnamese note on back) + a **"🖨️ Print Flashcards / Handout"** button.'
       ].join('\n'),
       reading: [
-        'RESOURCE TYPE: **Printable A4 Reading Passage & Comprehension Pack + Separate Answer Sheet**',
-        '- **Student Sheet**: (1) Pre-Reading Key Vocabulary Box (5–6 words), (2) Original, engaging British English passage (~180–320 words matched to stage/level) formatted in crisp readable columns/paragraphs, (3) Comprehension Questions with handwriting lines (Literal → Vocabulary in Context → Inference → Short Written Response).',
-        '- **Separate Answer Sheet (New Page)**: Model answers with exact evidence quotes from the passage + Vietnamese vocabulary/parent support notes.'
+        'RESOURCE TYPE: **Printable Reading Passage & Comprehension Pack + Separate Answer Sheet**',
+        '- **Student Sheet**: (1) Pre-Reading Key Vocabulary Box (5–6 words), (2) Original, engaging British English passage (~180–320 words matched to stage/level) in crisp paragraphs, (3) Comprehension Questions with write-in lines (Literal → Vocabulary in Context → Inference → Short Written Response).',
+        '- **Separate Answer Sheet (New Page / Section)**: Model answers with exact evidence quotes from the passage + Vietnamese vocabulary/parent support notes.'
       ].join('\n'),
       parent_guide: [
-        'RESOURCE TYPE: **Printable A4 Bilingual Parent Home Coaching Handout**',
-        '- **Page 1–2 (Parent Handout)**: Clean visual bilingual (EN + VI) sections: (1) What Your Child Is Learning in Cambridge Stage, (2) How School Teaches This Step-by-Step (1–2 visual worked examples), (3) 3 Common Mistakes Vietnamese Learners Make & Gentle Fixes, (4) Encouraging EN/VI Phrases.',
-        '- **Separate Sheet (New Page)**: 5-Minute Everyday Home Practice Cards / Quick Oral Quiz Questions with full expected answers so parents can practise orally at home.'
+        'RESOURCE TYPE: **Printable Bilingual Parent Home Coaching Handout**',
+        '- **Parent Handout**: Clean visual bilingual (EN + VI) sections: (1) What Your Child Is Learning in Cambridge Stage, (2) How School Teaches This Step-by-Step (1–2 clear worked examples), (3) 3 Common Mistakes Vietnamese Learners Make & Gentle Fixes, (4) Encouraging EN/VI Phrases.',
+        '- **Separate Practice Sheet (New Page / Section)**: 5-Minute Everyday Home Practice Questions with full expected answers so parents can practise orally at home.'
       ].join('\n')
     }[state.resourceType];
 
@@ -286,7 +300,7 @@
       worked_example: 'Include a clear, step-by-step **Worked Example** before independent questions.',
       word_bank: 'Include a helpful **Key Vocabulary / Word Bank** box with key Cambridge terms.',
       answer_key: isPrintable
-        ? 'Include a complete **Separate Parent Answer Sheet** starting on a new page (`page-break-before: always`) with brief step-by-step explanations.'
+        ? 'Include a complete **Separate Parent Answer Sheet** starting in its own separate page/section with brief step-by-step explanations.'
         : 'Include clear **Answer Explanations / Review Feedback** for every question so parents can see why each answer is right.',
       common_mistakes: 'Include a short **"Watch Out! Common Mistakes"** box flagging typical errors to avoid.',
       sentence_starters: 'Provide helpful **Sentence Starters / Frames** for any written explanation questions.',
@@ -297,6 +311,10 @@
       .filter(Boolean)
       .map(line => `  • ${line}`)
       .join('\n');
+
+    const finalLine = wantsHtmlOutput
+      ? `Build the complete, ready-to-use HTML document right now.`
+      : `Create the clean, ready-to-review sheet right now (no raw HTML or code).`;
 
     const lines = [
       `Act as an experienced Cambridge Primary teacher in Vietnam creating a polished home learning resource for a parent and child.`,
@@ -322,7 +340,7 @@
       `- Double-check every calculation, scientific fact, and grammar answer so there are zero errors.`,
       activeScaffolds ? `\n### REQUIRED LEARNING SUPPORTS\n${activeScaffolds}` : null,
       ``,
-      `Build the complete, ready-to-use HTML document right now.`
+      finalLine
     ].filter(item => item !== null);
 
     return lines.join('\n');
@@ -472,6 +490,7 @@
 
     document.getElementById('step2Title').innerHTML = uiHtml('step2Title');
     document.getElementById('resourceTypeLabel').innerHTML = uiHtml('resourceTypeLabel', '·');
+    document.getElementById('sheetFormatLabel').innerHTML = uiHtml('sheetFormatLabel', '·');
     document.getElementById('outputLangLabel').innerHTML = uiHtml('outputLangLabel', '·');
     document.getElementById('outputLangAutoNote').innerHTML = uiHtml('outputLangAutoNote');
 
@@ -496,7 +515,9 @@
     document.getElementById('openChatGPTSub').innerHTML = uiHtml('openChatGPTSub');
     document.getElementById('openClaudeText').innerHTML = uiHtml('openClaude', '/');
     document.getElementById('openClaudeSub').innerHTML = uiHtml('openClaudeSub');
+    document.getElementById('claudeRecBadge').textContent = state.uiLang === 'vn' ? UI_TEXT.claudeRecBadge.vn : UI_TEXT.claudeRecBadge.en;
     document.getElementById('copyPromptText').innerHTML = uiHtml('copyPromptBtn', '/');
+    document.getElementById('openRunnerText').innerHTML = uiHtml('openRunnerText', '/');
 
     document.getElementById('previewToggleText').innerHTML = state.previewOpen
       ? uiHtml('previewToggleHide', '/')
@@ -514,6 +535,13 @@
     document.getElementById('modalStep3Title').innerHTML = uiHtml('modalStep3Title');
     document.getElementById('modalStep3Body').innerHTML = uiHtml('modalStep3Body');
     document.getElementById('modalCloseBtn').innerHTML = uiHtml('modalClose', '/');
+
+    // Runner modal texts
+    document.getElementById('runnerTitle').innerHTML = uiHtml('runnerTitle');
+    document.getElementById('runnerIntro').innerHTML = uiHtml('runnerIntro');
+    document.getElementById('runnerCodeInput').placeholder = uiPlain('runnerPlaceholder');
+    document.getElementById('runnerClearBtn').textContent = state.uiLang === 'vn' ? UI_TEXT.runnerClearBtn.vn : UI_TEXT.runnerClearBtn.en;
+    document.getElementById('runnerGoBtn').innerHTML = uiHtml('runnerGoBtn', '/');
   }
 
   function renderPresets() {
@@ -628,6 +656,30 @@
         state.resourceType = res.id;
         // Apply smart language default (worksheets in English, revision/parent guides bilingual)
         state.outputLang = res.defaultOutputLang;
+        state.manualPromptOverride = null;
+        saveState();
+        renderAll();
+      };
+    });
+
+    const activeRes = RESOURCE_TYPES.find(x => x.id === state.resourceType) || RESOURCE_TYPES[0];
+    const sfWrap = document.getElementById('sheetFormatWrap');
+    sfWrap.classList.toggle('hidden', !activeRes.isPrintable);
+
+    const sfGrid = document.getElementById('sheetFormatGrid');
+    sfGrid.innerHTML = SHEET_FORMATS.map(sf => `
+      <button type="button" class="choice-card ${state.sheetFormat === sf.id ? 'active' : ''}" data-sf="${sf.id}">
+        <span class="choice-top">
+          <span class="choice-icon">${sf.icon}</span>
+          <span>${txtHtml(sf)}</span>
+        </span>
+        <span class="choice-desc">${txtHtml({ en: sf.descEn, vn: sf.descVn })}</span>
+      </button>
+    `).join('');
+
+    sfGrid.querySelectorAll('.choice-card').forEach(btn => {
+      btn.onclick = () => {
+        state.sheetFormat = btn.dataset.sf;
         state.manualPromptOverride = null;
         saveState();
         renderAll();
@@ -784,9 +836,19 @@
 
     document.getElementById('blueprintTopic').innerHTML = getActiveTopicDisplay();
 
-    // Contextual AI tip
-    const tipKey = resObj && resObj.isPrintable ? 'aiTipWorksheet' : 'aiTipWebApp';
+    // Contextual AI tip & HTML runner visibility
+    const isPrintable = !!(resObj && resObj.isPrintable);
+    const isHtmlSheet = isPrintable && state.sheetFormat === 'html_print';
+    const wantsHtmlOutput = !isPrintable || isHtmlSheet;
+
+    const tipKey = !isPrintable
+      ? 'aiTipWebApp'
+      : isHtmlSheet
+        ? 'aiTipHtmlSheet'
+        : 'aiTipCleanSheet';
     document.getElementById('aiTipBox').innerHTML = '💡 ' + uiHtml(tipKey);
+    document.getElementById('claudeRecBadge').classList.toggle('hidden', !wantsHtmlOutput);
+    document.getElementById('openRunnerBtn').classList.toggle('hidden', !wantsHtmlOutput);
 
     // Prompt preview textarea & edited indicator
     const activePrompt = getActivePrompt();
@@ -805,6 +867,40 @@
     document.getElementById('previewToggleText').innerHTML = state.previewOpen
       ? uiHtml('previewToggleHide', '/')
       : uiHtml('previewToggleShow', '/');
+  }
+
+  function extractHtmlFromPaste(raw) {
+    const text = (raw || '').trim();
+    if (!text) return '';
+    // 1. Prefer fenced ```html ... ``` block if present
+    const fence = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+    const candidate = fence ? fence[1].trim() : text;
+    // 2. Slice from <!DOCTYPE html> or <html to </html> if present
+    const startIdx = candidate.search(/<!doctype\s+html|<html[\s>]/i);
+    if (startIdx !== -1) {
+      const endMatch = candidate.match(/<\/html>/i);
+      return endMatch
+        ? candidate.slice(startIdx, endMatch.index + endMatch[0].length)
+        : candidate.slice(startIdx);
+    }
+    // 3. Fallback: if it looks like an HTML fragment with tags, wrap cleanly
+    if (/<(div|section|main|style|script|h1|h2|table)\b/i.test(candidate)) {
+      return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head><body>${candidate}</body></html>`;
+    }
+    return '';
+  }
+
+  function launchPastedHtml() {
+    const raw = document.getElementById('runnerCodeInput').value;
+    const html = extractHtmlFromPaste(raw);
+    if (!html) {
+      showToast('⚠️ ' + uiHtml('runnerNoHtmlToast'));
+      return;
+    }
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function renderAll() {
@@ -928,9 +1024,28 @@
     modal.onclick = e => {
       if (e.target === modal) closeModal();
     };
+
+    // Instant HTML Runner modal
+    const runnerModal = document.getElementById('runnerModal');
+    const closeRunner = () => runnerModal.classList.add('hidden');
+    document.getElementById('openRunnerBtn').onclick = () => {
+      runnerModal.classList.remove('hidden');
+      document.getElementById('runnerCodeInput').focus();
+    };
+    document.getElementById('runnerCloseX').onclick = closeRunner;
+    document.getElementById('runnerClearBtn').onclick = () => {
+      document.getElementById('runnerCodeInput').value = '';
+      document.getElementById('runnerCodeInput').focus();
+    };
+    document.getElementById('runnerGoBtn').onclick = launchPastedHtml;
+    runnerModal.onclick = e => {
+      if (e.target === runnerModal) closeRunner();
+    };
+
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeModal();
+        closeRunner();
         toolsMenu.classList.remove('open');
         toolsTrigger.setAttribute('aria-expanded', 'false');
       }
