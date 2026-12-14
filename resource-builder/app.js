@@ -150,132 +150,144 @@
 
   // ---- Prompt Engine ----
   function generateAutoPrompt() {
-    const stageObj = STAGES.find(s => s.id === state.stage);
-    const subjObj = SUBJECTS.find(s => s.id === state.subject);
-    const resObj = RESOURCE_TYPES.find(r => r.id === state.resourceType);
-    const levelObj = WORKING_LEVELS.find(w => w.id === state.workingLevel);
-    const chalObj = CHALLENGE_LEVELS.find(c => c.id === state.challenge);
-    const lenObj = SESSION_LENGTHS.find(l => l.id === state.sessionLength);
+    const subjObj = SUBJECTS.find(s => s.id === state.subject) || SUBJECTS[0];
+    const resObj = RESOURCE_TYPES.find(r => r.id === state.resourceType) || RESOURCE_TYPES[0];
     const themeObj = THEMES.find(t => t.id === state.theme);
     const topicTitle = getActiveTopicTitleEn() || '[Insert Topic Here]';
     const foundUnit = !state.useCustomTopic ? getSelectedTopicObj() : null;
     const customThemeText = state.customTheme.trim();
     const extraFocusText = state.extraFocus.trim();
+    const isPrintable = !!resObj.isPrintable;
 
-    const ageRange = state.stage === 'stage5' ? '9–10 years old (Grade 4 / Cambridge Primary Stage 5)' : '10–11 years old (Grade 5 / Cambridge Primary Stage 6)';
+    const ageRange = state.stage === 'stage5'
+      ? '9–10 years old (Grade 4 / Cambridge Primary Stage 5)'
+      : '10–11 years old (Grade 5 / Cambridge Primary Stage 6)';
+
+    // Critical top-level delivery mandate so Gemini/Claude/ChatGPT build the real sheet or live app immediately
+    const deliveryMandate = isPrintable
+      ? [
+          `### CRITICAL OUTPUT FORMAT — PRINT-READY A4 SHEET (FOR PDF)`,
+          `- DO NOT output plain chat text or markdown prose. Immediately generate ONE complete, self-contained, A4 print-ready HTML document (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it renders visually right away in Gemini Canvas, Claude Artifacts, or a browser — ready to Save as PDF.`,
+          `- Keep any chat text outside the HTML file to 1 short sentence max; put 100% of the resource inside the HTML.`,
+          `- **A4 Layout & Visual Polish**: Use \`@page { size: A4; margin: 14mm; }\`, \`print-color-adjust: exact; -webkit-print-color-adjust: exact;\`, crisp Cambridge-style headers, tables, generous writing lines/boxes for primary handwriting, inline SVG visuals/diagrams where helpful, and full Vietnamese-compatible fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`). On screen, show clean white A4 sheet cards on a soft slate desk background.`,
+          `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Place the child’s main sheet inside \`<section class="sheet student-sheet">\` and place the complete Parent Answer Key inside a completely separate \`<section class="sheet answer-sheet">\` with \`@media print { .answer-sheet { page-break-before: always; break-before: page; } }\`. Never put answers on the same page as the child’s questions.`,
+          `- **Built-In Print / PDF Toolbar** (top bar hidden on print via \`@media print { .no-print { display: none !important; } }\`) with 4 working buttons:`,
+          `  1. \`🖨️ Save Full PDF / Print\` (calls \`window.print()\` — Student Sheet + Separate Answer Sheet)`,
+          `  2. \`📄 Student Sheet Only\` (temporarily hides \`.answer-sheet\` during print so parents can hand a clean sheet to their child)`,
+          `  3. \`✅ Answer Sheet Only\` (temporarily hides \`.student-sheet\` during print)`,
+          `  4. \`⬇️ Download Sheet (.html)\` (downloads \`document.documentElement.outerHTML\` via Blob so parents can open & Save as PDF in Chrome/Safari anytime)`
+        ].join('\n')
+      : [
+          `### CRITICAL OUTPUT FORMAT — AUTOMATIC LIVE INTERACTIVE WEB APP`,
+          `- DO NOT just describe, plan, or outline the app in chat text. Immediately build ONE complete, working, self-contained HTML5 application (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it launches live right away inside Gemini Canvas, Claude Artifacts, ChatGPT Canvas, or any web browser.`,
+          `- Keep any chat message outside the HTML file to 1 short sentence max; put 100% of the experience inside the working app.`,
+          `- Make it responsive and touch-friendly for iPad, phone, and laptop, using clean modern Cambridge Primary styling, inline SVGs/emojis, and Vietnamese-safe fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`
+        ].join('\n');
 
     // Output language instructions
     let languageBlock = '';
     if (state.outputLang === 'en_child_only') {
       languageBlock = [
         '- LANGUAGE RULE (100% ENGLISH): Write the entire resource in clear, natural, child-friendly **British English** (e.g. colour, maths, full stop, brackets, centimetre) aligned with Cambridge Primary expectations.',
-        '- Keep instructions short, clear, and accessible for a Vietnamese ESL learner studying in an international Cambridge programme — avoid overly dense or colloquial idioms unless that is the target skill.'
+        '- Keep instructions short, clear, and accessible for a Vietnamese ESL learner studying in an international Cambridge programme.'
       ].join('\n');
     } else if (state.outputLang === 'en_child_bi_key') {
       languageBlock = [
-        '- LANGUAGE RULE (ENGLISH FOR CHILD + BILINGUAL PARENT SUPPORT):',
-        '  1. ALL student-facing instructions, texts, and questions MUST be written **strictly in British English** (zero Vietnamese inside the child’s practice section) so the student practises authentic Cambridge Primary English.',
-        '  2. At the very end, add a clearly separated section titled **"Parent Answer Key & Bilingual Support (Đáp Án & Hỗ Trợ Phụ Huynh)"** containing full step-by-step answers plus brief Vietnamese explanations for tricky concepts and a mini English–Vietnamese glossary of 5–8 key terms.'
+        '- LANGUAGE RULE (ENGLISH STUDENT SHEET + BILINGUAL SEPARATE ANSWER SHEET):',
+        '  1. ALL student-facing instructions, texts, and questions on the Student Sheet MUST be **strictly in British English** (zero Vietnamese on the child’s sheet) so the student practises authentic Cambridge Primary English.',
+        '  2. On the **Separate Answer Sheet** (new page), title it **"Parent Answer Sheet & Bilingual Guide (Tờ Đáp Án & Hỗ Trợ Phụ Huynh)"** with full step-by-step answers, brief Vietnamese explanations for tricky concepts, and a mini English–Vietnamese glossary of 5–8 key terms.'
       ].join('\n');
     } else {
       languageBlock = [
-        '- LANGUAGE RULE (ENGLISH + VIETNAMESE BILINGUAL REVISION SUPPORT):',
+        '- LANGUAGE RULE (ENGLISH + VIETNAMESE BILINGUAL SUPPORT):',
         '  1. Keep all official Cambridge academic vocabulary, formulas, grammar labels, and sample questions in **British English**.',
-        '  2. Pair every key concept, explanation, tip, and parent note with clear, natural **Vietnamese** explanations so both the student and Vietnamese-speaking parents can understand and revise together confidently.',
+        '  2. Pair every key concept, explanation, tip, and parent note with clear, natural **Vietnamese** explanations so the student and Vietnamese-speaking parents can study together confidently.',
         '  3. Include a clean bilingual Key Vocabulary table (English Term | Simple English Meaning | Nghĩa Tiếng Việt).'
       ].join('\n');
     }
 
     // Working level guidance
     const levelGuidance = {
-      developing: 'Current Working Level: **Developing (Needs Support)**. Break tasks into small, manageable steps, use clear accessible English sentences, provide helpful visual cues/hints, and build core accuracy before introducing complexity.',
-      secure: 'Current Working Level: **Secure (Working at Expected Cambridge Standard)**. Match core Cambridge Primary Stage expectations with solid conceptual understanding, standard academic vocabulary, and balanced independent practice.',
-      exceeding: 'Current Working Level: **Exceeding (Mastery)**. Include deeper reasoning, multi-step problems, rich academic vocabulary, error-spotting ("Find and fix the mistake"), and open-ended extension thinking.'
+      developing: 'Current Working Level: **Developing (Needs Support)**. Break tasks into small steps, use clear accessible English sentences, provide visual cues/hints, and build core accuracy first.',
+      secure: 'Current Working Level: **Secure (Working at Expected Cambridge Standard)**. Match core Cambridge Primary Stage expectations with solid conceptual understanding and balanced independent practice.',
+      exceeding: 'Current Working Level: **Exceeding (Mastery)**. Include deeper reasoning, multi-step problems, rich academic vocabulary, error-spotting ("Find and fix the mistake"), and extension thinking.'
     }[state.workingLevel];
 
     // Challenge & confidence guidance
     const challengeGuidance = {
-      confidence: 'Confidence & Challenge Goal: **Confidence Builder**. Start with gentle, high-success warm-up questions to build momentum, keep the tone warm and encouraging, and gradually step up without overwhelming the learner.',
-      steady: 'Confidence & Challenge Goal: **Steady Practice**. Follow a smooth progression: quick warm-up (20%), solid core practice (60%), and a thoughtful check/mini-challenge at the end (20%).',
-      stretch: 'Confidence & Challenge Goal: **Stretch & Challenge**. Keep warm-up brief, focus on Cambridge Checkpoint-style reasoning ("Show how you know" / "Explain why"), non-routine twists, and end with a "Boss Challenge" question.'
+      confidence: 'Confidence & Challenge Goal: **Confidence Builder**. Start with gentle, high-success warm-up questions to build momentum, keep the tone warm and encouraging, and step up smoothly.',
+      steady: 'Confidence & Challenge Goal: **Steady Practice**. Smooth progression: quick warm-up (20%), solid core practice (60%), and a thoughtful check/mini-challenge at the end (20%).',
+      stretch: 'Confidence & Challenge Goal: **Stretch & Challenge**. Keep warm-up brief, focus on Cambridge Checkpoint-style reasoning ("Show how you know" / "Explain why"), non-routine twists, and a "Boss Challenge" question.'
     }[state.challenge];
 
     // Session length calibration
     const lengthGuidance = {
-      '10min': 'Target Session Length: **10 minutes (Quick Boost)** — keep it crisp and focused (e.g., 5–6 targeted questions or a compact 1-page mini-session so the child finishes feeling proud).',
-      '20min': 'Target Session Length: **20 minutes (Standard Home Session)** — well-paced set of ~8–12 varied items or a complete 2-page printable resource.',
-      '35min': 'Target Session Length: **30–40 minutes (Deep Dive)** — thorough multi-part session (~12–16 varied questions across fluency, application, and reasoning, or a full revision pack).'
+      '10min': 'Target Session Length: **10 minutes (Quick Boost)** — crisp and focused (5–6 targeted questions or a tight 1-page Student Sheet + Separate Answer Sheet).',
+      '20min': 'Target Session Length: **20 minutes (Standard Home Session)** — well-paced set of 8–12 varied items (1–2 Student Sheet pages + Separate Answer Sheet).',
+      '35min': 'Target Session Length: **30–40 minutes (Deep Dive)** — thorough multi-part session (12–16 varied questions across fluency, application, and reasoning + Separate Answer Sheet).'
     }[state.sessionLength];
 
     // Resource-specific blueprint
     const resourceBlueprint = {
       worksheet: [
-        'FORMAT: **Printable A4-Ready Worksheet**',
-        '- Start with a clean header block (`Name: _____________  Date: _____________  Score: ____ / ____`) and a 1-sentence "Today’s Learning Goal".',
-        '- Organise into clear, numbered sections (e.g. Part A: Warm-Up, Part B: Core Practice, Part C: Think Deeper / Apply).',
-        '- Use clean formatting, bullet alignment, tables, or clearly indicated blank lines (`________`) so a parent can print or copy directly into Word / Google Docs.',
-        '- Keep visual layout uncluttered with generous spacing for a primary student to write answers.'
+        'RESOURCE TYPE: **Printable A4 Cambridge Worksheet + Separate Parent Answer Sheet**',
+        '- **Student Sheet (Page 1–2)**: Clean Cambridge banner header (`Name`, `Date`, `Score: ___ / ___`) + 1-sentence "Today’s Learning Goal", followed by numbered sections (Part A: Warm-Up, Part B: Core Practice, Part C: Think Deeper) with real write-in lines, boxes, tables, or crisp inline SVG diagrams.',
+        '- **Separate Answer Sheet (New Page via page-break-before: always)**: Complete worked answers, mark allocation, and parent marking tips.'
       ].join('\n'),
       revision: [
-        'FORMAT: **Bilingual Revision & Study Sheet (Cheat Sheet)**',
-        '- Structure clearly into 5 scannable blocks:',
-        '  1. **The Big Idea** (plain-English summary + clear Vietnamese explanation).',
-        '  2. **Key Vocabulary & Rules Table** (English Cambridge Term | Example | Vietnamese Explanation).',
-        '  3. **Step-by-Step Worked Examples** (2 clear examples showing the exact method taught in Cambridge Primary).',
-        '  4. **Watch Out! Common Mistakes** (especially pitfalls Vietnamese ESL learners often make in this topic).',
-        '  5. **Quick 5-Question Self-Check** (in English) with an answer key at the bottom so the child can test themselves immediately.'
+        'RESOURCE TYPE: **Printable A4 Bilingual Revision & Cheat Sheet + Separate Self-Check Answer Sheet**',
+        '- **Revision Sheet**: 5 scannable visual cards/boxes: (1) The Big Idea (EN + VI), (2) Key Vocabulary & Rules Table (EN | Example | Tiếng Việt), (3) 2 Step-by-Step Worked Examples, (4) Watch Out! Common Mistakes for Vietnamese learners, (5) Quick 5-Question Self-Check (in English with write-in lines).',
+        '- **Separate Answer Sheet (New Page)**: Full answers & Vietnamese explanations for the 5-Question Self-Check so the child cannot peek while testing themselves.'
       ].join('\n'),
       webapp: [
-        'FORMAT: **Single-File Interactive Web App / Mini-Game (HTML + CSS + JavaScript in ONE self-contained file)**',
-        '- Output ONE complete, ready-to-run `index.html` code block with all CSS and JavaScript inline (zero external libraries or internet assets required — use clean inline SVG or emoji visuals) so it runs immediately in Gemini Canvas, Claude Artifacts, ChatGPT Canvas, or any browser.',
-        '- Design a bright, friendly, touch-ready interface suitable for a 9–11 year old on iPad or laptop:',
-        '  • Start screen with topic title, short kid-friendly instructions, and a big "Start" button.',
-        '  • Interactive rounds (e.g. multiple-choice, fill-in-the-blank, sorting/matching, or step-by-step challenge depending on the topic) with a progress bar, star/score counter, and optional "Hint" button.',
-        '  • Instant, encouraging feedback explaining *why* an answer is right or gently guiding them if they miss it.',
-        '  • End summary screen showing score, stars earned, any missed questions to review, and a "Play Again" button.'
+        'RESOURCE TYPE: **Playable Interactive HTML5 Mini-Game / Practice App**',
+        '- Build a bright, rewarding, kid-friendly game for a 9–11 year old:',
+        '  • Welcome screen with topic badge, short instructions, difficulty indicator, and big "Start Game" button.',
+        '  • Varied interactive rounds suited to the topic (multiple-choice, drag/tap sorting, fill-in-the-blank, or visual interactive challenge) with progress bar, star/streak counter, and optional "Hint" button.',
+        '  • Instant, encouraging feedback explaining *why* each answer is right or gently coaching if missed.',
+        '  • Celebration summary screen showing score, stars earned, review of any missed questions, and a "Play Again" button.'
+      ].join('\n'),
+      portal: [
+        'RESOURCE TYPE: **Interactive Bilingual Cambridge Learning Portal (Mini Parent & Student Hub)**',
+        '- Build a sleek, modern 4-tab interactive learning portal (matching Cambridge Primary navy/gold/clean-card styling) with a top EN / VI / Bilingual toggle:',
+        '  1. **📖 Learn & Explore**: Bite-sized visual concept cards, an interactive inline SVG visual model or slider/stepper for the topic, and plain EN + VI explanations.',
+        '  2. **🔊 Vocabulary Wall (UK Audio)**: 8–10 key Cambridge terms with working British English (`en-GB`) speak buttons using `window.speechSynthesis`, child-friendly English example sentences, and Vietnamese translations.',
+        '  3. **✏️ Worked Examples & Pitfalls**: Interactive "Show Next Step" worked examples + a "Watch Out!" card for common Vietnamese ESL mistakes.',
+        '  4. **🏆 Quick Self-Check Quiz**: 6–8 interactive questions in British English with instant feedback, hints, and final score.'
       ].join('\n'),
       slides: [
-        'FORMAT: **Visual Teaching Slides / Study Flashcards**',
-        '- Create 8–10 crisp, structured slides (or printable Q&A flashcards) suitable for a parent and child to go through together on screen or turn into PowerPoint / Google Slides:',
-        '  • Slide 1: Engaging Title + Learning Objective.',
-        '  • Slides 2–6: One bite-sized concept per slide (max 4 short bullets per slide + a concrete visual/diagram idea described in `[Visual idea: ...]`).',
-        '  • Slides 7–9: Interactive "Your Turn!" mini-check slides (question first, then revealed answer).',
-        '  • Final Slide: Key Takeaways & Home Challenge.',
-        '- Beneath each slide, include concise **Parent Speaker Notes** (with Vietnamese support if bilingual mode is selected) so the parent knows exactly what to say and ask.'
+        'RESOURCE TYPE: **Interactive Slide Deck & Flippable Flashcard Studio**',
+        '- Build a live, interactive presentation & study-card web app with two modes (tabs):',
+        '  1. **📽️ Teaching Slides Mode**: 8–10 clean visual slides (Previous/Next buttons + keyboard arrows + slide progress bar) covering Objective → Bite-Sized Concepts (with inline SVG diagrams) → "Your Turn!" check slides with click-to-reveal answers. Include a toggleable **"Parent Speaker Notes (EN/VI)"** panel below each slide.',
+        '  2. **🃏 Flashcards Mode**: 10 interactive click-to-flip study cards (English prompt/term on front → explanation/answer + Vietnamese note on back) + a **"🖨️ Print Flashcards / Handout"** button.'
       ].join('\n'),
       reading: [
-        'FORMAT: **Levelled Reading Passage & Comprehension Pack**',
-        '- Write an original, engaging reading text tailored to Cambridge Primary Stage 5/6 ESL learners (~180–320 words depending on session length and working level) that naturally connects to the topic.',
-        '- Include:',
-        '  1. **Pre-Reading Vocabulary Box** (5–6 key words from the text).',
-        '  2. **The Reading Text** (clear paragraphs, British English spelling, rich yet accessible phrasing).',
-        '  3. **Comprehension Questions** progressing through: Literal (find it in the text) → Vocabulary in Context → Inference ("Why do you think...?") → 1 short Personal/Writing Response.',
-        '  4. **Parent Answer Key** with exact evidence quotes from the text.'
+        'RESOURCE TYPE: **Printable A4 Reading Passage & Comprehension Pack + Separate Answer Sheet**',
+        '- **Student Sheet**: (1) Pre-Reading Key Vocabulary Box (5–6 words), (2) Original, engaging British English passage (~180–320 words matched to stage/level) formatted in crisp readable columns/paragraphs, (3) Comprehension Questions with handwriting lines (Literal → Vocabulary in Context → Inference → Short Written Response).',
+        '- **Separate Answer Sheet (New Page)**: Model answers with exact evidence quotes from the passage + Vietnamese vocabulary/parent support notes.'
       ].join('\n'),
       parent_guide: [
-        'FORMAT: **Parent Home Coaching Guide**',
-        '- Write a warm, practical, jargon-free guide empowering a Vietnamese parent to support their child at home (even if the parent is not a fluent English speaker):',
-        '  1. **What Your Child Is Learning** (clear overview in English + Vietnamese).',
-        '  2. **How Cambridge Teaches This Step-by-Step** (1–2 crystal-clear worked examples so the parent uses the same method as school).',
-        '  3. **3 Common Mistakes & How to Gently Help** (specifically highlighting English-language or conceptual traps for Vietnamese learners).',
-        '  4. **5-Minute Everyday Home Practice** (3 quick oral questions or mini-activities parents can do at the dinner table or in the car — with expected answers).',
-        '  5. **Encouraging Phrases** (useful positive English & Vietnamese prompts to boost confidence without giving away the answer).'
+        'RESOURCE TYPE: **Printable A4 Bilingual Parent Home Coaching Handout**',
+        '- **Page 1–2 (Parent Handout)**: Clean visual bilingual (EN + VI) sections: (1) What Your Child Is Learning in Cambridge Stage, (2) How School Teaches This Step-by-Step (1–2 visual worked examples), (3) 3 Common Mistakes Vietnamese Learners Make & Gentle Fixes, (4) Encouraging EN/VI Phrases.',
+        '- **Separate Sheet (New Page)**: 5-Minute Everyday Home Practice Cards / Quick Oral Quiz Questions with full expected answers so parents can practise orally at home.'
       ].join('\n')
     }[state.resourceType];
 
     // Theme line
     let themeLine = '';
     if (customThemeText) {
-      themeLine = `- Engaging Theme: Weave in examples, names, and scenarios inspired by **"${customThemeText}"** to make the practice fun and motivating for the child.`;
+      themeLine = `- Engaging Theme: Weave in examples, names, and scenarios inspired by **"${customThemeText}"** to make practice motivating.`;
     } else if (themeObj && themeObj.id !== 'none') {
       themeLine = `- Engaging Theme: Weave in kid-friendly scenarios and examples around **${themeObj.en}** to boost engagement.`;
     }
 
     // Scaffolds list
     const scaffoldPrompts = {
-      worked_example: 'Include a clear, step-by-step **Worked Example** before the child attempts independent questions.',
+      worked_example: 'Include a clear, step-by-step **Worked Example** before independent questions.',
       word_bank: 'Include a helpful **Key Vocabulary / Word Bank** box with key Cambridge terms.',
-      answer_key: 'Include a complete **Parent Answer Key** at the end with brief explanations (not just final answers).',
+      answer_key: isPrintable
+        ? 'Include a complete **Separate Parent Answer Sheet** starting on a new page (`page-break-before: always`) with brief step-by-step explanations.'
+        : 'Include clear **Answer Explanations / Review Feedback** for every question so parents can see why each answer is right.',
       common_mistakes: 'Include a short **"Watch Out! Common Mistakes"** box flagging typical errors to avoid.',
       sentence_starters: 'Provide helpful **Sentence Starters / Frames** for any written explanation questions.',
       checkpoint_style: 'Include 1–2 authentic **Cambridge Primary Checkpoint exam-style questions** (focusing on application and reasoning).'
@@ -287,28 +299,30 @@
       .join('\n');
 
     const lines = [
-      `Act as an experienced Cambridge Primary teacher in Vietnam creating a high-quality home learning resource for a parent to use with their child.`,
+      `Act as an experienced Cambridge Primary teacher in Vietnam creating a polished home learning resource for a parent and child.`,
+      ``,
+      deliveryMandate,
       ``,
       `### STUDENT & CURRICULUM PROFILE`,
       `- Learner: Vietnamese ESL student studying Cambridge Primary (${ageRange}).`,
       `- Subject: **Cambridge Primary ${subjObj.en}**`,
       `- Topic: **${topicTitle}**${foundUnit ? ` (${foundUnit.unitEn})` : ''}`,
-      extraFocusText ? `- Specific Parent Note / Focus Area: **${extraFocusText}**` : null,
+      extraFocusText ? `- Specific Parent Focus / Tricky Area: **${extraFocusText}**` : null,
       `- ${levelGuidance}`,
       `- ${challengeGuidance}`,
       `- ${lengthGuidance}`,
       themeLine || null,
       ``,
-      `### RESOURCE SPECIFICATION`,
+      `### RESOURCE CONTENT BLUEPRINT`,
       resourceBlueprint,
       ``,
-      `### LANGUAGE & QUALITY STANDARDS`,
+      `### LANGUAGE & ACCURACY STANDARDS`,
       languageBlock,
-      `- Use **British English** spelling, grammar terminology, and metric units (cm, m, kg, °C, £/VND where appropriate) throughout.`,
-      `- Double-check every mathematical calculation, scientific fact, and grammar answer so there are zero errors.`,
+      `- Use **British English** spelling, grammar terms, and metric units (cm, m, kg, °C) throughout.`,
+      `- Double-check every calculation, scientific fact, and grammar answer so there are zero errors.`,
       activeScaffolds ? `\n### REQUIRED LEARNING SUPPORTS\n${activeScaffolds}` : null,
       ``,
-      `Please create the complete resource cleanly now, ready to use straight away.`
+      `Build the complete, ready-to-use HTML document right now.`
     ].filter(item => item !== null);
 
     return lines.join('\n');
@@ -771,11 +785,7 @@
     document.getElementById('blueprintTopic').innerHTML = getActiveTopicDisplay();
 
     // Contextual AI tip
-    const tipKey = state.resourceType === 'webapp'
-      ? 'aiTipWebApp'
-      : state.resourceType === 'worksheet'
-        ? 'aiTipWorksheet'
-        : 'aiTipDefault';
+    const tipKey = resObj && resObj.isPrintable ? 'aiTipWorksheet' : 'aiTipWebApp';
     document.getElementById('aiTipBox').innerHTML = '💡 ' + uiHtml(tipKey);
 
     // Prompt preview textarea & edited indicator

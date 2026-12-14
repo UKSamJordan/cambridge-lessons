@@ -171,8 +171,8 @@ const UI_TEXT = {
     vn: 'Mở bằng Gemini'
   },
   openGeminiSub: {
-    en: 'Copies prompt & opens Gemini — just Paste!',
-    vn: 'Tự sao chép & mở Gemini — chỉ cần Dán!'
+    en: 'Copies prompt — turn on Canvas in Gemini, then Paste!',
+    vn: 'Sao chép sẵn — bật Canvas trong Gemini rồi Dán!'
   },
   openChatGPT: {
     en: 'Open in ChatGPT',
@@ -187,8 +187,8 @@ const UI_TEXT = {
     vn: 'Mở bằng Claude'
   },
   openClaudeSub: {
-    en: 'Pre-fills prompt — great for Interactive Apps!',
-    vn: 'Điền sẵn câu lệnh — cực tốt cho Trò chơi / Web App!'
+    en: 'Pre-fills prompt — renders sheets & apps live in Artifacts!',
+    vn: 'Điền sẵn câu lệnh — hiển thị phiếu & ứng dụng trực tiếp!'
   },
   copyPromptBtn: {
     en: 'Copy Prompt Only',
@@ -215,48 +215,48 @@ const UI_TEXT = {
     vn: 'Đặt lại tất cả'
   },
   aiTipWebApp: {
-    en: 'Tip for Interactive Web Apps: Claude (Artifacts) and Gemini (Canvas) can run the game right inside the chat!',
-    vn: 'Mẹo cho Ứng dụng / Trò chơi tương tác: Claude (Artifacts) và Gemini (Canvas) có thể chạy trò chơi ngay trong khung chat!'
+    en: 'Gemini Tip: Click "Canvas" (under the chat box) before pasting so Gemini automatically builds & launches the live Web App / Learning Portal! (Claude opens Artifacts automatically.)',
+    vn: 'Mẹo dùng Gemini: Nhấn bật "Canvas" (ngay dưới ô nhắn tin) trước khi Dán để Gemini tự động dựng và chạy Ứng dụng / Cổng học tập trực tiếp!'
   },
   aiTipWorksheet: {
-    en: 'Tip for Printing: After the AI replies, you can ask it to "format cleanly for A4 printing" or copy into Google Docs / Word.',
-    vn: 'Mẹo in ấn: Sau khi AI tạo xong, phụ huynh có thể nhắn thêm "format for A4 print" hoặc dán vào Word / Google Docs để in.'
+    en: 'How to get an actual PDF Sheet: In Gemini, turn on "Canvas" before pasting! Your real A4 sheet will render live with 1-click "Save as PDF / Print Student Sheet" and a Separate Answer Sheet page.',
+    vn: 'Cách xuất file PDF chuẩn đẹp: Trong Gemini, hãy bật "Canvas" trước khi Dán! Phiếu A4 thật sẽ hiện ra ngay cùng nút "Lưu PDF / In đề riêng" và tờ Đáp án tách trang.'
   },
   aiTipDefault: {
-    en: 'Tip: If the first result is slightly too easy or hard, just reply "make it slightly easier" or "add 3 more challenge questions".',
-    vn: 'Mẹo nhỏ: Nếu kết quả hơi dễ hoặc hơi khó, chỉ cần nhắn tiếp cho AI "làm dễ hơn một chút" hoặc "thêm 3 câu nâng cao".'
+    en: 'Gemini Tip: Turn on "Canvas" before pasting so your sheet or app renders visually instead of plain chat text. You can also ask "make it easier" or "add 3 more questions" afterwards.',
+    vn: 'Mẹo dùng Gemini: Hãy bật "Canvas" trước khi Dán để tài liệu hiện ra dạng trang in hoặc ứng dụng trực quan thay vì chữ thường.'
   },
   footerNote: {
-    en: 'Built for Cambridge Primary Stage 5 & 6 families · Works with free or paid Gemini, ChatGPT & Claude accounts.',
-    vn: 'Thiết kế riêng cho phụ huynh Cambridge Primary Stage 5 & 6 · Dùng tốt với cả bản miễn phí và trả phí của Gemini, ChatGPT & Claude.'
+    en: 'Built for Cambridge Primary Stage 5 & 6 families · Works with free or paid Gemini (Canvas), ChatGPT & Claude accounts.',
+    vn: 'Thiết kế riêng cho phụ huynh Cambridge Primary Stage 5 & 6 · Dùng tốt với Gemini (Canvas), ChatGPT & Claude bản miễn phí hoặc trả phí.'
   },
   modalTitle: {
-    en: 'How to use this tool in 3 easy steps',
-    vn: 'Hướng dẫn sử dụng trong 3 bước đơn giản'
+    en: 'How to get a real PDF Sheet or Live App in 3 steps',
+    vn: 'Cách tạo Phiếu PDF thật hoặc Ứng dụng tương tác trong 3 bước'
   },
   modalStep1Title: {
-    en: '1. Choose what your child needs',
-    vn: '1. Chọn nội dung phù hợp với con'
+    en: '1. Choose your child’s topic, format & level',
+    vn: '1. Chọn chủ đề, loại tài liệu & trình độ của con'
   },
   modalStep1Body: {
-    en: 'Pick their Cambridge Stage (5 or 6), subject, curriculum topic (or type your own), resource format, and how confident they feel right now.',
-    vn: 'Chọn cấp độ Cambridge (Stage 5 hoặc 6), môn học, chủ đề (có sẵn hoặc tự nhập), loại tài liệu và mức độ tự tin hiện tại của con.'
+    en: 'Pick Stage 5 or 6, subject, topic (pre-loaded or custom), and whether you want an A4 printable PDF sheet (with answers on a separate page) or a live Interactive Web App / Learning Portal.',
+    vn: 'Chọn Stage 5 hoặc 6, môn học, chủ đề (có sẵn hoặc tự nhập), rồi chọn Phiếu A4 in PDF (đáp án tách riêng) hoặc Ứng dụng / Cổng học tập tương tác.'
   },
   modalStep2Title: {
-    en: '2. Click Gemini, ChatGPT, or Claude',
-    vn: '2. Nhấn chọn Gemini, ChatGPT hoặc Claude'
+    en: '2. Launch Gemini (turn on Canvas!), Claude, or ChatGPT',
+    vn: '2. Mở Gemini (nhớ bật Canvas!), Claude hoặc ChatGPT'
   },
   modalStep2Body: {
-    en: 'ChatGPT and Claude automatically pre-fill your prompt. For Gemini, the prompt is automatically copied — simply click the message box and press Paste (Ctrl+V / Cmd+V) and Send!',
-    vn: 'ChatGPT và Claude sẽ tự động điền sẵn câu lệnh. Với Gemini, câu lệnh đã được tự động sao chép — phụ huynh chỉ cần bấm vào ô nhắn tin, chọn Dán (Ctrl+V / chạm giữ → Dán) và nhấn Gửi!'
+    en: 'In Gemini: click the "Canvas" button below the message box, press Paste (Ctrl+V / Cmd+V), and Send! In Claude & ChatGPT, your prompt is pre-filled automatically.',
+    vn: 'Trong Gemini: bấm bật nút "Canvas" ngay dưới ô nhập tin, sau đó Dán (Ctrl+V) và Gửi! Với Claude & ChatGPT, câu lệnh được điền sẵn tự động.'
   },
   modalStep3Title: {
-    en: '3. Use or tweak right away',
-    vn: '3. Sử dụng ngay hoặc tinh chỉnh thêm'
+    en: '3. Print / Save as PDF — or play right away!',
+    vn: '3. In / Lưu file PDF — hoặc học & chơi ngay!'
   },
   modalStep3Body: {
-    en: 'Children’s worksheets are generated in authentic Cambridge British English, while revision notes and parent guides include clear Vietnamese explanations so you can support at home with confidence.',
-    vn: 'Phiếu bài tập cho con luôn được tạo bằng tiếng Anh chuẩn Cambridge (Anh-Anh), trong khi tài liệu ôn tập và hướng dẫn phụ huynh có kèm giải thích tiếng Việt rõ ràng.'
+    en: 'Every printable sheet includes a built-in toolbar to Save as PDF, print the Student Sheet Only, or print the Separate Answer Sheet. Interactive Apps & Portals launch live immediately!',
+    vn: 'Mọi phiếu bài tập đều có sẵn thanh nút để Lưu PDF, chỉ in Phiếu cho con, hoặc in riêng Tờ Đáp Án. Ứng dụng & Cổng học tập sẽ chạy tương tác ngay trên màn hình!'
   },
   modalClose: {
     en: 'Got it, let’s build!',
@@ -267,8 +267,8 @@ const UI_TEXT = {
     vn: 'Đã sao chép câu lệnh vào bộ nhớ tạm!'
   },
   toastGemini: {
-    en: 'Prompt copied! Opening Gemini — click the chat box and Paste (Ctrl+V).',
-    vn: 'Đã sao chép! Đang mở Gemini — hãy bấm vào ô nhập tin và Dán (Ctrl+V).'
+    en: 'Prompt copied! In Gemini: turn on Canvas, click the box & Paste (Ctrl+V).',
+    vn: 'Đã sao chép! Trong Gemini: bật Canvas, bấm vào ô nhập tin & Dán (Ctrl+V).'
   },
   toastChatGPT: {
     en: 'Opening ChatGPT (also copied to clipboard as backup).',
@@ -600,56 +600,72 @@ const RESOURCE_TYPES = [
   {
     id: 'worksheet',
     icon: '📝',
+    isPrintable: true,
     defaultOutputLang: 'en_child_bi_key',
-    en: 'Printable Worksheet',
-    vn: 'Phiếu Bài Tập (In được)',
-    descEn: 'Child-ready English tasks + Parent Answer Key',
-    descVn: 'Bài tập tiếng Anh chuẩn cho con + Đáp án phụ huynh'
+    en: 'Printable A4 Worksheet (PDF)',
+    vn: 'Phiếu Bài Tập A4 (Xuất PDF)',
+    descEn: 'Real A4 English sheet + Separate Answer Sheet & PDF button',
+    descVn: 'Phiếu A4 tiếng Anh thật + Tờ Đáp Án tách riêng & nút xuất PDF'
   },
   {
     id: 'revision',
     icon: '🗂️',
+    isPrintable: true,
     defaultOutputLang: 'bi_support',
-    en: 'Bilingual Revision Sheet',
-    vn: 'Tóm Tắt Ôn Tập Song Ngữ',
-    descEn: 'Key concepts, worked examples & Vietnamese notes',
-    descVn: 'Kiến thức cốt lõi, ví dụ mẫu & giải thích tiếng Việt'
+    en: 'Bilingual Revision Sheet (PDF)',
+    vn: 'Tóm Tắt Ôn Tập Song Ngữ (PDF)',
+    descEn: 'A4 visual cheat sheet (EN + VI) + Separate Answer Sheet',
+    descVn: 'Tờ tóm tắt A4 trực quan (Anh–Việt) + Đáp án tự kiểm tra tách trang'
   },
   {
     id: 'webapp',
     icon: '🎮',
+    isPrintable: false,
     defaultOutputLang: 'en_child_only',
     en: 'Interactive Web App / Game',
     vn: 'Trò Chơi / Web App Tương Tác',
-    descEn: 'Playable HTML mini-game for Gemini Canvas / Claude',
-    descVn: 'Trò chơi HTML tương tác chạy ngay trên Gemini / Claude'
+    descEn: 'Auto-builds a playable HTML5 mini-game in Canvas / Artifacts',
+    descVn: 'Tự động dựng trò chơi HTML5 tương tác ngay trên Canvas / Artifacts'
+  },
+  {
+    id: 'portal',
+    icon: '🌐',
+    isPrintable: false,
+    defaultOutputLang: 'bi_support',
+    en: 'Interactive Learning Portal',
+    vn: 'Cổng Học Tập Tương Tác (Song Ngữ)',
+    descEn: 'Auto-builds a mini portal: Learn + UK Audio Vocab + Quiz',
+    descVn: 'Tự dựng cổng học tập: Bài học + Từ vựng phát âm Anh-Anh + Trắc nghiệm'
   },
   {
     id: 'slides',
     icon: '📽️',
+    isPrintable: false,
     defaultOutputLang: 'bi_support',
-    en: 'Teaching Slides / Flashcards',
-    vn: 'Slide Bài Giảng / Thẻ Ghi Nhớ',
-    descEn: 'Visual slide deck or Q&A flashcards + parent notes',
-    descVn: 'Slide trực quan hoặc thẻ hỏi-đáp + ghi chú phụ huynh'
+    en: 'Interactive Slides & Flashcards',
+    vn: 'Slide Tương Tác & Thẻ Ghi Nhớ',
+    descEn: 'Live clickable slide deck + flippable study cards & print view',
+    descVn: 'Bộ slide trình chiếu tương tác + thẻ lật ôn tập & chế độ in'
   },
   {
     id: 'reading',
     icon: '📚',
+    isPrintable: true,
     defaultOutputLang: 'en_child_bi_key',
-    en: 'Reading & Comprehension',
-    vn: 'Bài Đọc Hiểu & Từ Vựng',
-    descEn: 'Levelled English text + questions & vocab support',
-    descVn: 'Đoạn đọc tiếng Anh đúng trình độ + câu hỏi & từ vựng'
+    en: 'Reading & Comprehension (PDF)',
+    vn: 'Bài Đọc Hiểu & Từ Vựng (PDF)',
+    descEn: 'A4 English reading sheet + Separate Parent Answer Sheet',
+    descVn: 'Phiếu đọc hiểu A4 tiếng Anh + Tờ Đáp Án tách riêng'
   },
   {
     id: 'parent_guide',
     icon: '🤝',
+    isPrintable: true,
     defaultOutputLang: 'bi_support',
-    en: 'Parent Home Coaching Guide',
-    vn: 'Cẩm Nang Phụ Huynh Kèm Con',
-    descEn: 'How to explain, spot mistakes & practise at home',
-    descVn: 'Cách giảng dễ hiểu, lỗi hay gặp & câu hỏi luyện tại nhà'
+    en: 'Parent Coaching Handout (PDF)',
+    vn: 'Cẩm Nang Phụ Huynh Kèm Con (PDF)',
+    descEn: 'Printable bilingual A4 guide: methods, pitfalls & 5-min games',
+    descVn: 'Tài liệu A4 song ngữ in được: cách giảng, lỗi hay gặp & câu hỏi tại nhà'
   }
 ];
 
@@ -665,8 +681,8 @@ const OUTPUT_LANG_MODES = [
     id: 'en_child_bi_key',
     en: 'English Task + Bilingual Parent Key',
     vn: 'Đề Tiếng Anh + Đáp Án / Giải Thích Song Ngữ',
-    hintEn: 'Child’s section stays strictly in English; parent answer key & tricky vocab include Vietnamese.',
-    hintVn: 'Phần làm bài của con 100% tiếng Anh; phần đáp án & từ khó cho phụ huynh có tiếng Việt.'
+    hintEn: 'Child’s section stays strictly in English; separate parent answer sheet includes Vietnamese.',
+    hintVn: 'Phiếu làm bài của con 100% tiếng Anh; tờ đáp án tách riêng cho phụ huynh có tiếng Việt.'
   },
   {
     id: 'bi_support',
@@ -775,8 +791,8 @@ const SCAFFOLDS = [
   {
     id: 'answer_key',
     defaultOn: true,
-    en: 'Full parent answer key with explanations',
-    vn: 'Đáp án đầy đủ kèm giải thích cho phụ huynh'
+    en: 'Separate Answer Sheet (prints on its own page)',
+    vn: 'Tờ Đáp Án tách riêng (in sang trang mới)'
   },
   {
     id: 'common_mistakes',
@@ -802,8 +818,8 @@ const QUICK_PRESETS = [
   {
     id: 'preset-confidence',
     icon: '💛',
-    en: '10-Min Confidence Worksheet',
-    vn: 'Phiếu 10 Phút Tăng Tự Tin',
+    en: '10-Min Confidence PDF Sheet',
+    vn: 'Phiếu PDF 10 Phút Tăng Tự Tin',
     apply: {
       resourceType: 'worksheet',
       outputLang: 'en_child_bi_key',
@@ -816,15 +832,29 @@ const QUICK_PRESETS = [
   {
     id: 'preset-revision',
     icon: '🗂️',
-    en: 'Pre-Test Bilingual Revision Sheet',
-    vn: 'Tóm Tắt Song Ngữ Trước Kiểm Tra',
+    en: 'Pre-Test Bilingual Revision PDF',
+    vn: 'Tóm Tắt Song Ngữ PDF Trước Thi',
     apply: {
       resourceType: 'revision',
       outputLang: 'bi_support',
       workingLevel: 'secure',
       challenge: 'steady',
       sessionLength: '20min',
-      scaffolds: ['worked_example', 'word_bank', 'common_mistakes', 'checkpoint_style']
+      scaffolds: ['worked_example', 'word_bank', 'answer_key', 'common_mistakes', 'checkpoint_style']
+    }
+  },
+  {
+    id: 'preset-portal',
+    icon: '🌐',
+    en: 'Bilingual Learning Portal + Audio',
+    vn: 'Cổng Học Tập Song Ngữ + Phát Âm',
+    apply: {
+      resourceType: 'portal',
+      outputLang: 'bi_support',
+      workingLevel: 'secure',
+      challenge: 'steady',
+      sessionLength: '20min',
+      scaffolds: ['worked_example', 'word_bank', 'common_mistakes']
     }
   },
   {
@@ -844,8 +874,8 @@ const QUICK_PRESETS = [
   {
     id: 'preset-stretch',
     icon: '🚀',
-    en: 'Checkpoint Stretch Challenge',
-    vn: 'Thử Thách Nâng Cao Checkpoint',
+    en: 'Checkpoint Stretch PDF Pack',
+    vn: 'Phiếu PDF Nâng Cao Checkpoint',
     apply: {
       resourceType: 'worksheet',
       outputLang: 'en_child_bi_key',
