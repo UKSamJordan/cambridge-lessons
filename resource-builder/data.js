@@ -170,13 +170,25 @@ const UI_TEXT = {
     en: 'Open in Gemini',
     vn: 'Mở bằng Gemini'
   },
-  sheetFormatLabel: {
-    en: 'How should the AI present the sheet?',
-    vn: 'AI nên trình bày phiếu theo kiểu nào?'
+  canvasCalloutTitle: {
+    en: 'Using Gemini? Remember to press Canvas!',
+    vn: 'Dùng Gemini? Nhớ nhấn nút Canvas trước khi Gửi!'
+  },
+  canvasStep1: {
+    en: 'Click "Open in Gemini" below (your prompt copies automatically).',
+    vn: 'Nhấn "Mở bằng Gemini" bên dưới (câu lệnh tự động được sao chép).'
+  },
+  canvasStep2: {
+    en: 'In Gemini, click the Canvas button (under the chat box — or Tools → Canvas).',
+    vn: 'Trong Gemini, bấm bật nút Canvas (ngay dưới ô nhắn tin, hoặc Công cụ → Canvas).'
+  },
+  canvasStep3: {
+    en: 'Paste (Ctrl+V / tap Paste) & Send — your real printable PDF sheet or live app appears!',
+    vn: 'Dán (Ctrl+V / chạm Dán) & Gửi — phiếu A4 in PDF hoặc ứng dụng tương tác sẽ hiện ngay!'
   },
   openGeminiSub: {
-    en: 'Copies prompt & opens Gemini — just Paste & Send!',
-    vn: 'Sao chép sẵn & mở Gemini — chỉ cần Dán và Gửi!'
+    en: 'Copies prompt — press Canvas in Gemini, then Paste & Send!',
+    vn: 'Sao chép sẵn — bật Canvas trong Gemini, rồi Dán & Gửi!'
   },
   openChatGPT: {
     en: 'Open in ChatGPT',
@@ -191,12 +203,12 @@ const UI_TEXT = {
     vn: 'Mở bằng Claude'
   },
   openClaudeSub: {
-    en: 'Pre-fills prompt straight into Claude',
-    vn: 'Điền sẵn câu lệnh trực tiếp vào Claude'
+    en: 'Pre-fills prompt & displays the real sheet/app automatically',
+    vn: 'Điền sẵn câu lệnh & tự động hiển thị phiếu / ứng dụng thật'
   },
   claudeRecBadge: {
-    en: '⭐ Auto-runs live!',
-    vn: '⭐ Tự chạy ngay!'
+    en: '⭐ Auto-renders live!',
+    vn: '⭐ Tự hiện trang thật!'
   },
   copyPromptBtn: {
     en: 'Copy Prompt Only',
@@ -222,77 +234,81 @@ const UI_TEXT = {
     en: 'Reset selections',
     vn: 'Đặt lại tất cả'
   },
-  aiTipCleanSheet: {
-    en: 'Easy 1-Click Printing: Works straight in Gemini, ChatGPT & Claude with zero code! In Gemini, scroll to the bottom of the reply and click Share & Export → Export to Docs (or Copy) to print or Save as PDF — the Answer Sheet is kept in its own separate section.',
-    vn: 'In ấn cực dễ (không hiện mã code!): Mở trực tiếp trên Gemini, ChatGPT hoặc Claude. Trong Gemini, bấm Chia sẻ & xuất → Xuất sang Google Tài liệu (Export to Docs) để in hoặc lưu PDF — Tờ Đáp Án đã được tách thành phần riêng.'
-  },
-  aiTipHtmlSheet: {
-    en: 'A4 Print-to-PDF HTML Mode: Claude opens this live automatically! If Gemini shows code, just click Copy in Gemini and use the blue "Paste & Launch Here" button below to print or save as PDF.',
-    vn: 'Chế độ Phiếu A4 HTML: Claude sẽ tự động hiển thị trang in! Nếu Gemini hiện mã code, chỉ cần Sao chép rồi bấm nút xanh "Dán & Mở Tại Đây" bên dưới để in hoặc lưu PDF.'
+  aiTipWorksheet: {
+    en: 'Inside the finished sheet: click "Save Full PDF / Print", "Student Sheet Only", or "Answer Sheet Only" — answers always print on a separate page!',
+    vn: 'Trong phiếu vừa tạo: bấm "Lưu PDF / In đầy đủ", "Chỉ in Phiếu cho con", hoặc "Chỉ in Tờ Đáp Án" — đáp án luôn in tách trang riêng!'
   },
   aiTipWebApp: {
-    en: 'Interactive App Tip: Claude automatically launches playable Web Apps & Learning Portals live with zero extra clicks! If you use Gemini and it shows code, just Copy it and tap the blue "Paste & Launch Here" button below to play right away.',
-    vn: 'Mẹo chạy Ứng dụng / Trò chơi: Claude sẽ tự động mở và chạy trực tiếp! Nếu dùng Gemini và thấy hiện mã code, chỉ cần Sao chép rồi bấm nút xanh "Dán & Mở Tại Đây" bên dưới để chơi ngay.'
+    en: 'No Google or Claude account? ChatGPT works free, and any parent with Gmail already has free Gemini access!',
+    vn: 'Chưa có tài khoản? Mọi phụ huynh dùng Gmail đều đã có sẵn Gemini miễn phí, và ChatGPT cũng dùng miễn phí!'
   },
   openRunnerText: {
-    en: 'Got code from Gemini? Paste & Launch / Print Here',
-    vn: 'Gemini hiện mã code? Dán & Mở / In Ngay Tại Đây'
+    en: 'Turn AI Code into Printable PDF / Live App',
+    vn: 'Biến Mã Code AI Thành Phiếu In PDF / Ứng Dụng'
+  },
+  openRunnerSub: {
+    en: 'Forgot to press Canvas (or used ChatGPT)? Copy the AI’s reply & paste here!',
+    vn: 'Quên bật Canvas (hoặc dùng ChatGPT)? Sao chép câu trả lời của AI & dán vào đây!'
   },
   runnerTitle: {
-    en: 'Instant App & Printable PDF Sheet Launcher',
-    vn: 'Trình Mở Nhanh Ứng Dụng & Phiếu In PDF'
+    en: 'Turn AI Code into Printable PDF / Live App',
+    vn: 'Chuyển Mã Code AI Thành Phiếu In PDF / Ứng Dụng'
   },
   runnerIntro: {
-    en: 'Did Gemini or ChatGPT reply with HTML code? Click "Copy" on the AI’s reply, paste it below, and click Launch — your playable mini-game, learning portal, or A4 Print-to-PDF sheet will open full-screen right away!',
-    vn: 'Nếu Gemini hoặc ChatGPT trả về mã code HTML, hãy bấm "Sao chép" câu trả lời của AI, dán vào khung dưới đây và nhấn Mở — trò chơi, cổng học tập hoặc phiếu in PDF A4 sẽ chạy toàn màn hình ngay lập tức!'
+    en: 'If Gemini or ChatGPT showed code (or plain text), click Copy on its reply, paste it below, and tap Open — we’ll immediately turn it into a real Cambridge A4 Printable PDF Sheet (with Separate Answer Sheet!) or launch your live Web App!',
+    vn: 'Nếu Gemini hoặc ChatGPT hiện mã code (hoặc chữ thường), hãy bấm Sao chép câu trả lời của AI, dán vào khung dưới đây và nhấn Mở — trang sẽ lập tức biến thành Phiếu A4 in PDF chuẩn Cambridge (có Tờ Đáp Án riêng!) hoặc mở Ứng dụng tương tác ngay!'
   },
   runnerPlaceholder: {
-    en: 'Paste the AI’s reply (or HTML code) here...',
-    vn: 'Dán câu trả lời (hoặc mã HTML) từ AI vào đây...'
+    en: 'Paste the AI’s code (or reply) here...',
+    vn: 'Dán mã code (hoặc câu trả lời) từ AI vào đây...'
+  },
+  runnerPasteBtn: {
+    en: '📋 Paste',
+    vn: '📋 Dán'
   },
   runnerClearBtn: {
     en: 'Clear',
     vn: 'Xóa'
   },
   runnerGoBtn: {
-    en: 'Launch Live / Print PDF ↗',
-    vn: 'Mở Trực Tiếp / In PDF ↗'
+    en: 'Open Printable PDF / Live App ↗',
+    vn: 'Mở Phiếu In PDF / Ứng Dụng ↗'
   },
   runnerNoHtmlToast: {
-    en: 'Could not find HTML code in what you pasted — please copy the AI’s full code reply first.',
-    vn: 'Không tìm thấy mã HTML trong nội dung vừa dán — vui lòng sao chép đầy đủ phần mã code từ AI.'
+    en: 'Please paste the AI’s reply or code into the box first.',
+    vn: 'Vui lòng dán mã code hoặc câu trả lời của AI vào khung trước.'
   },
   footerNote: {
-    en: 'Built for Cambridge Primary Stage 5 & 6 families · Works with free or paid Gemini, ChatGPT & Claude accounts.',
-    vn: 'Thiết kế riêng cho phụ huynh Cambridge Primary Stage 5 & 6 · Dùng tốt với Gemini, ChatGPT & Claude bản miễn phí hoặc trả phí.'
+    en: 'Built for Cambridge Primary Stage 5 & 6 families · 100% free — works with your own Gemini (Canvas), Claude, or ChatGPT account.',
+    vn: 'Thiết kế riêng cho phụ huynh Cambridge Primary Stage 5 & 6 · Miễn phí 100% — dùng trực tiếp với tài khoản Gemini (Canvas), Claude hoặc ChatGPT.'
   },
   modalTitle: {
-    en: 'How to use this tool in 3 easy steps',
-    vn: 'Hướng dẫn sử dụng trong 3 bước đơn giản'
+    en: 'How to get a real Printable PDF or Live App in 3 steps',
+    vn: 'Cách tạo Phiếu In PDF thật hoặc Ứng dụng tương tác trong 3 bước'
   },
   modalStep1Title: {
     en: '1. Choose your child’s topic, format & level',
     vn: '1. Chọn chủ đề, loại tài liệu & trình độ của con'
   },
   modalStep1Body: {
-    en: 'Pick Stage 5 or 6, subject, topic (pre-loaded or custom), and whether you want a reviewable Printable Sheet (with a separate Answer Sheet) or a live Interactive Web App / Learning Portal.',
-    vn: 'Chọn Stage 5 hoặc 6, môn học, chủ đề (có sẵn hoặc tự nhập), rồi chọn Phiếu bài tập (đáp án tách riêng) hoặc Ứng dụng / Cổng học tập tương tác.'
+    en: 'Pick Stage 5 or 6, subject, topic (pre-loaded or custom), and whether you want a Printable A4 Worksheet/Revision PDF (Separate Answer Sheet included) or a live Interactive Web App / Learning Portal.',
+    vn: 'Chọn Stage 5 hoặc 6, môn học, chủ đề (có sẵn hoặc tự nhập), rồi chọn Phiếu A4 in PDF (có Tờ Đáp Án tách riêng) hoặc Ứng dụng / Cổng học tập tương tác.'
   },
   modalStep2Title: {
-    en: '2. Click Gemini, ChatGPT, or Claude',
-    vn: '2. Nhấn chọn Gemini, ChatGPT hoặc Claude'
+    en: '2. Press Canvas in Gemini (or use Claude automatically)',
+    vn: '2. Nhấn bật Canvas trong Gemini (hoặc dùng Claude tự động)'
   },
   modalStep2Body: {
-    en: 'ChatGPT and Claude pre-fill your prompt automatically. For Gemini, it’s copied automatically — simply Paste (Ctrl+V) and press Send! Worksheets render cleanly right in the chat with zero code.',
-    vn: 'ChatGPT và Claude tự động điền sẵn câu lệnh. Với Gemini, câu lệnh đã được sao chép sẵn — chỉ cần Dán (Ctrl+V) và Gửi! Phiếu bài tập sẽ hiển thị sạch đẹp ngay lập tức, không hiện mã code.'
+    en: 'Click "Open in Gemini" — your prompt is copied automatically. In Gemini, press the Canvas button below the chat box, then Paste (Ctrl+V) & Send! (In Claude, it opens and renders live with zero extra clicks.)',
+    vn: 'Nhấn "Mở bằng Gemini" — câu lệnh đã tự động sao chép. Trong Gemini, nhấn bật nút Canvas dưới ô nhắn tin, rồi Dán (Ctrl+V) & Gửi! (Với Claude, trang sẽ tự mở và hiển thị ngay.)'
   },
   modalStep3Title: {
-    en: '3. Print, Export to Docs, or Play Live!',
-    vn: '3. In, Xuất sang Docs hoặc Chơi trực tiếp!'
+    en: '3. Print / Save as PDF — or use our built-in converter!',
+    vn: '3. In / Lưu file PDF — hoặc dùng nút chuyển đổi ngay trên trang!'
   },
   modalStep3Body: {
-    en: 'In Gemini, click Share & Export → Export to Docs to print or save as PDF cleanly. For Interactive Web Apps & Learning Portals, Claude runs them automatically — or paste Gemini’s code into our built-in "Paste & Launch" button!',
-    vn: 'Trong Gemini, bấm Chia sẻ & xuất → Xuất sang Google Tài liệu để in hoặc lưu PDF. Với Ứng dụng / Trò chơi tương tác, Claude tự chạy ngay — hoặc dán mã code từ Gemini vào nút "Dán & Mở Tại Đây" của trang!'
+    en: 'Every sheet has 1-click "Save Full PDF", "Student Sheet Only", and "Answer Sheet Only" buttons. Forgot to click Canvas and got code? Just Copy it and click "Turn AI Code into Printable PDF / Live App" right here!',
+    vn: 'Mỗi phiếu đều có nút bấm "Lưu PDF đầy đủ", "Chỉ in Phiếu cho con", và "Chỉ in Tờ Đáp Án". Nếu lỡ quên bật Canvas và AI hiện mã code? Chỉ cần Sao chép và bấm "Biến Mã Code AI Thành Phiếu In PDF" ngay tại trang này!'
   },
   modalClose: {
     en: 'Got it, let’s build!',
@@ -303,8 +319,8 @@ const UI_TEXT = {
     vn: 'Đã sao chép câu lệnh vào bộ nhớ tạm!'
   },
   toastGemini: {
-    en: 'Prompt copied! Opening Gemini — just click the box, Paste (Ctrl+V) & Send.',
-    vn: 'Đã sao chép! Đang mở Gemini — chỉ cần bấm vào ô nhập tin, Dán (Ctrl+V) & Gửi.'
+    en: 'Prompt copied! In Gemini: 1) Press Canvas  2) Paste (Ctrl+V) & Send!',
+    vn: 'Đã sao chép! Trong Gemini: 1) Nhấn nút Canvas  2) Dán (Ctrl+V) & Gửi!'
   },
   toastChatGPT: {
     en: 'Opening ChatGPT (also copied to clipboard as backup).',
@@ -702,25 +718,6 @@ const RESOURCE_TYPES = [
     vn: 'Cẩm Nang Phụ Huynh Kèm Con (PDF)',
     descEn: 'Printable bilingual A4 guide: methods, pitfalls & 5-min games',
     descVn: 'Tài liệu A4 song ngữ in được: cách giảng, lỗi hay gặp & câu hỏi tại nhà'
-  }
-];
-
-const SHEET_FORMATS = [
-  {
-    id: 'clean_doc',
-    icon: '📄',
-    en: 'Clean Reviewable Sheet (Recommended)',
-    vn: 'Phiếu Đọc Trực Tiếp — Không Mã Code (Khuyên dùng)',
-    descEn: 'Renders cleanly in Gemini, ChatGPT & Claude immediately — click Export to Docs or Copy to print',
-    descVn: 'Hiển thị sạch đẹp ngay trên Gemini, ChatGPT & Claude — bấm Xuất sang Docs hoặc Sao chép để in'
-  },
-  {
-    id: 'html_print',
-    icon: '🖨️',
-    en: 'A4 Auto-Print HTML Sheet (Advanced)',
-    vn: 'Phiếu A4 HTML Có Nút In PDF Riêng (Nâng cao)',
-    descEn: 'Includes 1-click Print Student Sheet / Separate Answer Sheet buttons (auto-runs in Claude or via Paste & Launch)',
-    descVn: 'Có sẵn nút in Đề riêng / Đáp án riêng (tự chạy trên Claude hoặc mở bằng nút Dán & Mở Tại Đây)'
   }
 ];
 

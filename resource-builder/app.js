@@ -160,43 +160,31 @@
     const customThemeText = state.customTheme.trim();
     const extraFocusText = state.extraFocus.trim();
     const isPrintable = !!resObj.isPrintable;
-    const isHtmlSheet = isPrintable && state.sheetFormat === 'html_print';
-    const wantsHtmlOutput = !isPrintable || isHtmlSheet;
 
     const ageRange = state.stage === 'stage5'
       ? '9–10 years old (Grade 4 / Cambridge Primary Stage 5)'
       : '10–11 years old (Grade 5 / Cambridge Primary Stage 6)';
 
-    // Critical top-level delivery mandate
-    let deliveryMandate = '';
-    if (isPrintable && !isHtmlSheet) {
-      deliveryMandate = [
-        `### CRITICAL OUTPUT FORMAT — CLEAN REVIEWABLE SHEET (ZERO CODE!)`,
-        `- **DO NOT output HTML, CSS, JavaScript, Python, or any code blocks.**`,
-        `- Present the finished resource directly as a clean, publication-formatted, immediately reviewable Cambridge worksheet/handout using crisp headings, bold labels, clean Markdown tables, callout boxes, numbered questions, and clear handwriting blanks (\`________________\`).`,
-        `- Keep formatting super clean and uncluttered so a parent can immediately review it in chat AND export it straight to Google Docs / Word / PDF (e.g. via Gemini’s *Export to Docs* button) with zero cleanup.`,
-        `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Finish the ENTIRE Student Sheet first with zero answers or spoilers on it. Then insert a bold horizontal divider and start a brand-new section clearly labelled:`,
-        `  \`---\`\n  \`## 📄 NEW PAGE — SEPARATE PARENT ANSWER SHEET (TỜ ĐÁP ÁN TÁCH RIÊNG)\``,
-        `  Put all worked answers, explanations, and bilingual vocabulary support ONLY inside this separate Answer Sheet section at the end.`,
-        `- Start directly with the worksheet title (no long chat intro or outro).`
-      ].join('\n');
-    } else if (isHtmlSheet) {
-      deliveryMandate = [
-        `### CRITICAL OUTPUT FORMAT — PRINT-READY A4 HTML SHEET (FOR PDF)`,
-        `- DO NOT output plain chat text or markdown prose. Immediately generate ONE complete, self-contained, A4 print-ready HTML document (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it renders visually in Claude Artifacts, Gemini Canvas, or a browser — ready to Save as PDF.`,
-        `- Keep any chat text outside the HTML file to 1 short sentence max; put 100% of the resource inside the HTML.`,
-        `- **A4 Layout & Visual Polish**: Use \`@page { size: A4; margin: 14mm; }\`, \`print-color-adjust: exact; -webkit-print-color-adjust: exact;\`, crisp Cambridge-style headers, tables, generous writing lines/boxes, inline SVG visuals/diagrams where helpful, and full Vietnamese-compatible fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`,
-        `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Place the child’s main sheet inside \`<section class="sheet student-sheet">\` and place the complete Parent Answer Key inside a separate \`<section class="sheet answer-sheet">\` with \`@media print { .answer-sheet { page-break-before: always; break-before: page; } }\`.`,
-        `- **Built-In Print / PDF Toolbar** (hidden on print via \`@media print { .no-print { display: none !important; } }\`) with 4 working buttons: \`🖨️ Save Full PDF / Print\`, \`📄 Student Sheet Only\`, \`✅ Answer Sheet Only\`, and \`⬇️ Download Sheet (.html)\`.`
-      ].join('\n');
-    } else {
-      deliveryMandate = [
-        `### CRITICAL OUTPUT FORMAT — AUTOMATIC LIVE INTERACTIVE WEB APP`,
-        `- DO NOT just describe, plan, or outline the app in chat text. Immediately build ONE complete, working, self-contained HTML5 application (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it launches live right away in Claude Artifacts, Gemini Canvas, or any browser.`,
-        `- Keep any chat message outside the HTML file to 1 short sentence max; put 100% of the experience inside the working app.`,
-        `- Make it responsive and touch-friendly for iPad, phone, and laptop, using clean modern Cambridge Primary styling, inline SVGs/emojis, and Vietnamese-safe fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`
-      ].join('\n');
-    }
+    // Critical top-level delivery mandate (designed for Gemini Canvas, Claude Artifacts, or our built-in PDF converter)
+    const deliveryMandate = isPrintable
+      ? [
+          `### CRITICAL OUTPUT FORMAT — PRINT-READY A4 SHEET (FOR PDF)`,
+          `- DO NOT output plain chat text or markdown prose. Immediately generate ONE complete, self-contained, A4 print-ready HTML document (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it renders visually right away in Gemini Canvas, Claude Artifacts, or our built-in PDF viewer.`,
+          `- Keep any chat text outside the HTML file to 1 short sentence max; put 100% of the resource inside the HTML.`,
+          `- **A4 Layout & Visual Polish**: Use \`@page { size: A4; margin: 14mm; }\`, \`print-color-adjust: exact; -webkit-print-color-adjust: exact;\`, crisp Cambridge-style headers, tables, generous writing lines/boxes for primary handwriting, inline SVG visuals/diagrams where helpful, and full Vietnamese-compatible fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`). On screen, show crisp white A4 sheet cards on a light slate desk background.`,
+          `- **SEPARATE ANSWER SHEET RULE (MANDATORY)**: Place the child’s main sheet inside \`<section class="sheet student-sheet">\` and place the complete Parent Answer Key inside a completely separate \`<section class="sheet answer-sheet">\` with \`@media print { .answer-sheet { page-break-before: always; break-before: page; } }\`. Never put answers on the same page as the child’s questions.`,
+          `- **Built-In Print / PDF Toolbar** (top bar hidden on print via \`@media print { .no-print { display: none !important; } }\`) with 4 working buttons:`,
+          `  1. \`🖨️ Save Full PDF / Print\` (calls \`window.print()\` — Student Sheet + Separate Answer Sheet)`,
+          `  2. \`📄 Student Sheet Only\` (temporarily hides \`.answer-sheet\` during print so parents can hand a clean sheet to their child)`,
+          `  3. \`✅ Answer Sheet Only\` (temporarily hides \`.student-sheet\` during print)`,
+          `  4. \`⬇️ Download Sheet (.html)\` (downloads \`document.documentElement.outerHTML\` via Blob so parents can save & print anytime)`
+        ].join('\n')
+      : [
+          `### CRITICAL OUTPUT FORMAT — AUTOMATIC LIVE INTERACTIVE WEB APP`,
+          `- DO NOT just describe, plan, or outline the app in chat text. Immediately build ONE complete, working, self-contained HTML5 application (\`<!DOCTYPE html>\` with all CSS and JavaScript inline, zero external JS libraries) so it launches live right away in Gemini Canvas, Claude Artifacts, or any web browser.`,
+          `- Keep any chat message outside the HTML file to 1 short sentence max; put 100% of the experience inside the working app.`,
+          `- Make it responsive and touch-friendly for iPad, phone, and laptop, using clean modern Cambridge Primary styling, inline SVGs/emojis, and Vietnamese-safe fonts (\`'Segoe UI', system-ui, -apple-system, Arial, sans-serif\`).`
+        ].join('\n');
 
     // Output language instructions
     let languageBlock = '';
@@ -300,7 +288,7 @@
       worked_example: 'Include a clear, step-by-step **Worked Example** before independent questions.',
       word_bank: 'Include a helpful **Key Vocabulary / Word Bank** box with key Cambridge terms.',
       answer_key: isPrintable
-        ? 'Include a complete **Separate Parent Answer Sheet** starting in its own separate page/section with brief step-by-step explanations.'
+        ? 'Include a complete **Separate Parent Answer Sheet** starting on a new page (`page-break-before: always`) with brief step-by-step explanations.'
         : 'Include clear **Answer Explanations / Review Feedback** for every question so parents can see why each answer is right.',
       common_mistakes: 'Include a short **"Watch Out! Common Mistakes"** box flagging typical errors to avoid.',
       sentence_starters: 'Provide helpful **Sentence Starters / Frames** for any written explanation questions.',
@@ -311,10 +299,6 @@
       .filter(Boolean)
       .map(line => `  • ${line}`)
       .join('\n');
-
-    const finalLine = wantsHtmlOutput
-      ? `Build the complete, ready-to-use HTML document right now.`
-      : `Create the clean, ready-to-review sheet right now (no raw HTML or code).`;
 
     const lines = [
       `Act as an experienced Cambridge Primary teacher in Vietnam creating a polished home learning resource for a parent and child.`,
@@ -340,7 +324,7 @@
       `- Double-check every calculation, scientific fact, and grammar answer so there are zero errors.`,
       activeScaffolds ? `\n### REQUIRED LEARNING SUPPORTS\n${activeScaffolds}` : null,
       ``,
-      finalLine
+      `Build the complete, ready-to-use HTML document right now.`
     ].filter(item => item !== null);
 
     return lines.join('\n');
@@ -490,7 +474,6 @@
 
     document.getElementById('step2Title').innerHTML = uiHtml('step2Title');
     document.getElementById('resourceTypeLabel').innerHTML = uiHtml('resourceTypeLabel', '·');
-    document.getElementById('sheetFormatLabel').innerHTML = uiHtml('sheetFormatLabel', '·');
     document.getElementById('outputLangLabel').innerHTML = uiHtml('outputLangLabel', '·');
     document.getElementById('outputLangAutoNote').innerHTML = uiHtml('outputLangAutoNote');
 
@@ -507,6 +490,10 @@
     document.getElementById('launchSub').innerHTML = uiHtml('launchSub');
     document.getElementById('summaryHeading').textContent = state.uiLang === 'vn' ? UI_TEXT.summaryHeading.vn : UI_TEXT.summaryHeading.en;
     document.getElementById('resetAllBtn').textContent = state.uiLang === 'vn' ? UI_TEXT.resetAllBtn.vn : UI_TEXT.resetAllBtn.en;
+    document.getElementById('canvasCalloutTitle').innerHTML = uiHtml('canvasCalloutTitle');
+    document.getElementById('canvasStep1').innerHTML = uiHtml('canvasStep1');
+    document.getElementById('canvasStep2').innerHTML = uiHtml('canvasStep2');
+    document.getElementById('canvasStep3').innerHTML = uiHtml('canvasStep3');
     document.getElementById('launchButtonsLabel').innerHTML = uiHtml('launchButtonsLabel', '·');
 
     document.getElementById('openGeminiText').innerHTML = uiHtml('openGemini', '/');
@@ -517,7 +504,8 @@
     document.getElementById('openClaudeSub').innerHTML = uiHtml('openClaudeSub');
     document.getElementById('claudeRecBadge').textContent = state.uiLang === 'vn' ? UI_TEXT.claudeRecBadge.vn : UI_TEXT.claudeRecBadge.en;
     document.getElementById('copyPromptText').innerHTML = uiHtml('copyPromptBtn', '/');
-    document.getElementById('openRunnerText').innerHTML = uiHtml('openRunnerText', '/');
+    document.getElementById('openRunnerText').innerHTML = uiHtml('openRunnerText');
+    document.getElementById('openRunnerSub').innerHTML = uiHtml('openRunnerSub');
 
     document.getElementById('previewToggleText').innerHTML = state.previewOpen
       ? uiHtml('previewToggleHide', '/')
@@ -540,6 +528,7 @@
     document.getElementById('runnerTitle').innerHTML = uiHtml('runnerTitle');
     document.getElementById('runnerIntro').innerHTML = uiHtml('runnerIntro');
     document.getElementById('runnerCodeInput').placeholder = uiPlain('runnerPlaceholder');
+    document.getElementById('runnerPasteBtn').textContent = state.uiLang === 'vn' ? UI_TEXT.runnerPasteBtn.vn : UI_TEXT.runnerPasteBtn.en;
     document.getElementById('runnerClearBtn').textContent = state.uiLang === 'vn' ? UI_TEXT.runnerClearBtn.vn : UI_TEXT.runnerClearBtn.en;
     document.getElementById('runnerGoBtn').innerHTML = uiHtml('runnerGoBtn', '/');
   }
@@ -656,30 +645,6 @@
         state.resourceType = res.id;
         // Apply smart language default (worksheets in English, revision/parent guides bilingual)
         state.outputLang = res.defaultOutputLang;
-        state.manualPromptOverride = null;
-        saveState();
-        renderAll();
-      };
-    });
-
-    const activeRes = RESOURCE_TYPES.find(x => x.id === state.resourceType) || RESOURCE_TYPES[0];
-    const sfWrap = document.getElementById('sheetFormatWrap');
-    sfWrap.classList.toggle('hidden', !activeRes.isPrintable);
-
-    const sfGrid = document.getElementById('sheetFormatGrid');
-    sfGrid.innerHTML = SHEET_FORMATS.map(sf => `
-      <button type="button" class="choice-card ${state.sheetFormat === sf.id ? 'active' : ''}" data-sf="${sf.id}">
-        <span class="choice-top">
-          <span class="choice-icon">${sf.icon}</span>
-          <span>${txtHtml(sf)}</span>
-        </span>
-        <span class="choice-desc">${txtHtml({ en: sf.descEn, vn: sf.descVn })}</span>
-      </button>
-    `).join('');
-
-    sfGrid.querySelectorAll('.choice-card').forEach(btn => {
-      btn.onclick = () => {
-        state.sheetFormat = btn.dataset.sf;
         state.manualPromptOverride = null;
         saveState();
         renderAll();
@@ -836,19 +801,9 @@
 
     document.getElementById('blueprintTopic').innerHTML = getActiveTopicDisplay();
 
-    // Contextual AI tip & HTML runner visibility
-    const isPrintable = !!(resObj && resObj.isPrintable);
-    const isHtmlSheet = isPrintable && state.sheetFormat === 'html_print';
-    const wantsHtmlOutput = !isPrintable || isHtmlSheet;
-
-    const tipKey = !isPrintable
-      ? 'aiTipWebApp'
-      : isHtmlSheet
-        ? 'aiTipHtmlSheet'
-        : 'aiTipCleanSheet';
+    // Contextual AI tip
+    const tipKey = resObj && resObj.isPrintable ? 'aiTipWorksheet' : 'aiTipWebApp';
     document.getElementById('aiTipBox').innerHTML = '💡 ' + uiHtml(tipKey);
-    document.getElementById('claudeRecBadge').classList.toggle('hidden', !wantsHtmlOutput);
-    document.getElementById('openRunnerBtn').classList.toggle('hidden', !wantsHtmlOutput);
 
     // Prompt preview textarea & edited indicator
     const activePrompt = getActivePrompt();
@@ -883,20 +838,131 @@
         ? candidate.slice(startIdx, endMatch.index + endMatch[0].length)
         : candidate.slice(startIdx);
     }
-    // 3. Fallback: if it looks like an HTML fragment with tags, wrap cleanly
+    // 3. If it looks like an HTML fragment with tags, wrap cleanly
     if (/<(div|section|main|style|script|h1|h2|table)\b/i.test(candidate)) {
       return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head><body>${candidate}</body></html>`;
     }
     return '';
   }
 
+  function simpleMarkdownToHtml(md) {
+    const lines = md.replace(/\r\n/g, '\n').split('\n');
+    let out = [];
+    let inList = false;
+    const inline = s => escHtml(s)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>');
+
+    for (const line of lines) {
+      const t = line.trim();
+      if (!t) {
+        if (inList) { out.push('</ul>'); inList = false; }
+        continue;
+      }
+      if (/^---+$/.test(t)) {
+        if (inList) { out.push('</ul>'); inList = false; }
+        out.push('<hr>');
+        continue;
+      }
+      const h = t.match(/^(#{1,3})\s+(.*)$/);
+      if (h) {
+        if (inList) { out.push('</ul>'); inList = false; }
+        const lvl = Math.min(h[1].length + 1, 4);
+        out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`);
+        continue;
+      }
+      const li = t.match(/^[-*•]\s+(.*)$/);
+      if (li) {
+        if (!inList) { out.push('<ul>'); inList = true; }
+        out.push(`<li>${inline(li[1])}</li>`);
+        continue;
+      }
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(`<p>${inline(t)}</p>`);
+    }
+    if (inList) out.push('</ul>');
+    return out.join('\n');
+  }
+
+  function buildCambridgeA4FromText(rawText) {
+    const topicTitle = getActiveTopicTitleEn() || 'Cambridge Primary Practice';
+    const splitMatch = rawText.search(/(?:^|\n)(?:#+\s*)?(?:📄\s*)?(?:NEW PAGE\s*[—–-]\s*)?(?:SEPARATE\s+)?(?:PARENT\s+)?(?:ANSWER\s*(?:KEY|SHEET)|ĐÁP\s*ÁN)/i);
+    const studentRaw = splitMatch > 40 ? rawText.slice(0, splitMatch).trim() : rawText.trim();
+    const answerRaw = splitMatch > 40 ? rawText.slice(splitMatch).trim() : '';
+
+    return `<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${escHtml(topicTitle)} — Cambridge Printable Sheet</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif; background: #e2e8f0; color: #0f172a; line-height: 1.55; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .toolbar { position: sticky; top: 0; z-index: 20; background: #0b1630; color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; border-bottom: 2px solid #f59e0b; }
+  .toolbar button { border: none; border-radius: 8px; padding: 8px 13px; font-weight: 700; font-size: 13px; cursor: pointer; background: #fbbf24; color: #0b1630; }
+  .toolbar button.sec { background: #1e293b; color: #fff; border: 1px solid #475569; }
+  .sheet { max-width: 210mm; margin: 18px auto; background: #fff; padding: 18mm 16mm; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.15); }
+  .sheet-hdr { border-bottom: 3px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .sheet-hdr h1 { margin: 0; font-size: 19px; color: #0b1630; }
+  .meta { font-size: 12.5px; color: #475569; margin-top: 6px; }
+  h2, h3, h4 { color: #1e3a8a; margin: 14px 0 6px; }
+  p, li { font-size: 13.5px; margin: 6px 0; }
+  ul { padding-left: 20px; }
+  hr { border: none; border-top: 1px solid #cbd5e1; margin: 14px 0; }
+  .answer-sheet { border-top: 4px solid #059669; }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .sheet { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
+    .answer-sheet { page-break-before: always; break-before: page; border-top: none; }
+    body.print-student-only .answer-sheet { display: none !important; }
+    body.print-answers-only .student-sheet { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button onclick="doPrint('')">🖨️ Save Full PDF / Print</button>
+    ${answerRaw ? `<button class="sec" onclick="doPrint('print-student-only')">📄 Student Sheet Only</button>
+    <button class="sec" onclick="doPrint('print-answers-only')">✅ Answer Sheet Only</button>` : ''}
+  </div>
+  <section class="sheet student-sheet">
+    <div class="sheet-hdr">
+      <div>
+        <h1>Mr Sam’s Cambridge Primary Practice Sheet</h1>
+        <div class="meta">Topic: <strong>${escHtml(topicTitle)}</strong></div>
+      </div>
+      <div class="meta">Name: ___________________ &nbsp; Date: __________</div>
+    </div>
+    ${simpleMarkdownToHtml(studentRaw)}
+  </section>
+  ${answerRaw ? `<section class="sheet answer-sheet">
+    <div class="sheet-hdr">
+      <div><h1>Parent Answer Sheet (Separate Page)</h1></div>
+    </div>
+    ${simpleMarkdownToHtml(answerRaw)}
+  </section>` : ''}
+  <script>
+    function doPrint(cls) {
+      document.body.className = cls;
+      window.print();
+      setTimeout(() => { document.body.className = ''; }, 500);
+    }
+  <\/script>
+</body>
+</html>`;
+  }
+
   function launchPastedHtml() {
-    const raw = document.getElementById('runnerCodeInput').value;
-    const html = extractHtmlFromPaste(raw);
-    if (!html) {
+    const raw = document.getElementById('runnerCodeInput').value.trim();
+    if (!raw) {
       showToast('⚠️ ' + uiHtml('runnerNoHtmlToast'));
       return;
     }
+    const html = extractHtmlFromPaste(raw) || buildCambridgeA4FromText(raw);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank');
@@ -1025,7 +1091,7 @@
       if (e.target === modal) closeModal();
     };
 
-    // Instant HTML Runner modal
+    // Instant HTML / Text -> Printable PDF / Live App Runner modal
     const runnerModal = document.getElementById('runnerModal');
     const closeRunner = () => runnerModal.classList.add('hidden');
     document.getElementById('openRunnerBtn').onclick = () => {
@@ -1033,6 +1099,16 @@
       document.getElementById('runnerCodeInput').focus();
     };
     document.getElementById('runnerCloseX').onclick = closeRunner;
+    document.getElementById('runnerPasteBtn').onclick = async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip) {
+          document.getElementById('runnerCodeInput').value = clip;
+        }
+      } catch {
+        document.getElementById('runnerCodeInput').focus();
+      }
+    };
     document.getElementById('runnerClearBtn').onclick = () => {
       document.getElementById('runnerCodeInput').value = '';
       document.getElementById('runnerCodeInput').focus();
