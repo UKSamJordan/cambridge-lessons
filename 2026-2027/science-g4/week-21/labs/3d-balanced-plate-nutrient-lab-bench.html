@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Balanced Plate &amp; Nutrient Lab Bench — Cambridge Stage 5 Science</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 50%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .stage-bg {
+      background: radial-gradient(circle at 50% 42%, #1e293b 0%, #0f172a 68%, #020617 100%);
+    }
+    .tactile-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.18s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(2px) scale(0.985);
+    }
+    .pin-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.18s ease, opacity 0.2s ease;
+      pointer-events: auto;
+      z-index: 15;
+    }
+    .pin-3d:hover {
+      transform: translate(-50%, -54%) scale(1.07);
+      z-index: 25;
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mode-pill-active {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+    }
+    .progress-bar-fill {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+    .pulse-emerald {
+      animation: pulseGlow 1.9s infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-200 selection:text-emerald-950">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-amber-400 flex items-center justify-center text-2xl shadow-md">
+          🥗
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-display font-bold text-slate-900 tracking-tight">
+              3D Balanced Plate &amp; Nutrient Lab Bench
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              Cambridge Stage 5 • 5Bp.01
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Interactive 3D Nutrition Sandbox, Fair-Test Grease Bench &amp; Body Explorer — Unit 4.2 Balanced Diet
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="toggleLabelsBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-sky-100 text-sky-800 border border-sky-200 hover:bg-sky-200 flex items-center gap-1.5" title="Toggle 3D floating labels">
+          <span>🏷️</span><span id="labelsBtnText">Labels: ON</span>
+        </button>
+        <button id="muteBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200 flex items-center gap-1.5" title="Toggle sound effects">
+          <span id="muteIcon">🔊</span><span id="muteText">SFX ON</span>
+        </button>
+        <button id="jumpQuizBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 shadow-sm flex items-center gap-1.5">
+          <span>🧪</span><span>Mastery: <strong id="headerQuizScore">0/6</strong></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- 3 Interactive Mode Switcher -->
+    <nav class="bg-white/90 rounded-2xl p-2 shadow-sm border border-emerald-100 grid grid-cols-1 sm:grid-cols-3 gap-2" aria-label="3D Lab Modes">
+      <button data-mode="plate" class="mode-btn mode-pill-active tactile-btn px-4 py-3 rounded-xl text-left flex items-center gap-3">
+        <span class="text-2xl">🍽️</span>
+        <div>
+          <div class="font-display font-bold text-sm sm:text-base leading-tight">Mode 1: 3D Balanced Plate</div>
+          <div class="text-xs opacity-90">Build meals &amp; watch 3D nutrient bars rise</div>
+        </div>
+      </button>
+      <button data-mode="grease" class="mode-btn tactile-btn px-4 py-3 rounded-xl text-left flex items-center gap-3 bg-slate-50 text-slate-700 hover:bg-emerald-50 border border-slate-200/80">
+        <span class="text-2xl">🔬</span>
+        <div>
+          <div class="font-display font-bold text-sm sm:text-base leading-tight">Mode 2: 3D Grease-Spot Bench</div>
+          <div class="text-xs opacity-80">10 s fair test &amp; exact mm grease rings</div>
+        </div>
+      </button>
+      <button data-mode="body" class="mode-btn tactile-btn px-4 py-3 rounded-xl text-left flex items-center gap-3 bg-slate-50 text-slate-700 hover:bg-emerald-50 border border-slate-200/80">
+        <span class="text-2xl">💎</span>
+        <div>
+          <div class="font-display font-bold text-sm sm:text-base leading-tight">Mode 3: Nutrient-to-Body Jobs</div>
+          <div class="text-xs opacity-80">Click 6 crystals to light up body jobs</div>
+        </div>
+      </button>
+    </nav>
+
+    <!-- Main 12-Column Interactive Stage + Control Deck -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <!-- LEFT 7 COLUMNS: Three.js 3D Stage -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div id="stageWrapper" class="relative w-full h-[460px] sm:h-[540px] lg:h-[610px] rounded-3xl overflow-hidden shadow-xl border-2 border-slate-800/80 stage-bg select-none">
+          <!-- Three.js Mount -->
+          <div id="threeContainer" class="w-full h-full touch-none cursor-grab active:cursor-grabbing"></div>
+
+          <!-- WebGL Fallback Overlay (hidden unless WebGL fails) -->
+          <div id="webglFallback" class="hidden absolute inset-0 bg-slate-900/95 text-slate-100 p-6 flex flex-col items-center justify-center text-center z-40">
+            <div class="text-5xl mb-3">🧪</div>
+            <h2 class="text-xl font-display font-bold text-emerald-300 mb-2">Interactive 2D Lab Mode Active</h2>
+            <p class="text-sm text-slate-300 max-w-md mb-4">
+              Your browser does not currently support WebGL 3D rendering. You can still use all food controls, fair-test readings, nutrient-job cards and the 6-question Mastery Challenge on the right!
+            </p>
+            <div id="fallbackSummary" class="w-full max-w-md bg-slate-800/90 border border-slate-700 rounded-2xl p-4 text-left text-xs space-y-1.5">
+              <div class="font-semibold text-amber-300">Live Lab Readout:</div>
+              <div id="fallbackText">Select foods, run the fair test, or click a nutrient crystal to view live scientific data.</div>
+            </div>
+          </div>
+
+          <!-- 3D Projected Labels Layer -->
+          <div id="labelsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+          <!-- Top HUD: Mode Badge & Camera Presets -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-20">
+            <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+              <div id="hudModeBadge" class="glass-hud px-3 py-1.5 rounded-2xl border border-white/15 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg">
+                <span id="hudModeIcon">🍽️</span>
+                <span id="hudModeName">Balanced Plate Architect</span>
+              </div>
+              <div id="hudStatusBadge" class="glass-hud px-3 py-1.5 rounded-2xl border border-emerald-400/40 text-emerald-200 text-xs font-semibold shadow-lg">
+                Drag to orbit • Scroll to zoom
+              </div>
+            </div>
+
+            <div class="glass-hud p-1 rounded-2xl border border-white/15 flex items-center gap-1 pointer-events-auto shadow-lg">
+              <button data-cam="default" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold bg-emerald-500 text-white transition">3D View</button>
+              <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">Top</button>
+              <button data-cam="side" class="cam-btn px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">Side</button>
+              <button id="resetCamBtn" class="px-2 py-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 transition" title="Reset camera">↺</button>
+            </div>
+          </div>
+
+          <!-- Bottom HUD: Live Narrator Banner -->
+          <div class="absolute bottom-3 left-3 right-3 pointer-events-none z-20">
+            <div class="glass-hud px-4 py-2.5 rounded-2xl border border-white/15 text-xs sm:text-sm text-slate-100 flex items-center justify-between gap-3 shadow-lg">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="hudTipIcon" class="text-lg shrink-0">💡</span>
+                <span id="hudNarrator" class="truncate sm:whitespace-normal font-medium">
+                  Click foods on the right to place 3D portions onto the balanced plate and watch the nutrient columns rise!
+                </span>
+              </div>
+              <span id="hudMetricPill" class="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold text-xs">
+                Balance: 0%
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLUMNS: Mode-Specific Interactive Controls -->
+      <div class="lg:col-span-5 flex flex-col">
+        <!-- PANEL 1: Balanced Plate Architect -->
+        <div id="panel-plate" class="mode-panel bg-white rounded-3xl shadow-lg border border-emerald-100 p-5 flex-1 flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-display font-bold text-slate-900">Build a Balanced Meal</h2>
+                <p class="text-xs text-slate-500">Click foods to add or remove 3D portions on the plate.</p>
+              </div>
+              <div class="flex gap-1.5">
+                <button id="loadIdealBtn" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200">
+                  ✨ Ideal Meal
+                </button>
+                <button id="clearPlateBtn" class="tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <!-- Food Picker Grid -->
+            <div id="foodGrid" class="grid grid-cols-2 gap-2 max-h-[245px] overflow-y-auto pr-1"></div>
+
+            <!-- Water Toggle -->
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-sky-50 border border-sky-200">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">💧</span>
+                <div>
+                  <div class="text-xs font-bold text-sky-900">Hydration: Fresh Water Glass</div>
+                  <div class="text-[11px] text-sky-700">Water carries nutrients in blood &amp; cools the body</div>
+                </div>
+              </div>
+              <button id="toggleWaterBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 shadow-sm">
+                Add Water
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Nutrient Balance Readout -->
+          <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Live Nutrient Bars</span>
+              <span id="plateScoreLabel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">0% Balanced</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div>
+                <div class="flex justify-between font-medium"><span class="text-amber-700">⚡ Energy (Carbohydrates)</span><span id="barValCarbs">0%</span></div>
+                <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="barCarbs" class="progress-bar-fill h-full bg-amber-500 rounded-full" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-medium"><span class="text-rose-700">💪 Growth &amp; Repair (Proteins)</span><span id="barValProtein">0%</span></div>
+                <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="barProtein" class="progress-bar-fill h-full bg-rose-500 rounded-full" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-medium"><span class="text-emerald-700">🛡️ Health &amp; Fibre (Fruit &amp; Veg)</span><span id="barValVeg">0%</span></div>
+                <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="barVeg" class="progress-bar-fill h-full bg-emerald-500 rounded-full" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-medium"><span class="text-sky-700">🥑 Healthy Fats &amp; Dairy (Small)</span><span id="barValFat">0%</span></div>
+                <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="barFat" class="progress-bar-fill h-full bg-sky-500 rounded-full" style="width:0%"></div></div>
+              </div>
+            </div>
+            <p id="plateFeedback" class="text-xs text-slate-700 bg-white rounded-xl p-2.5 border border-slate-200 leading-relaxed">
+              Start by adding a carbohydrate, a protein, plenty of fruit or vegetables, a small healthy fat and a glass of water!
+            </p>
+          </div>
+        </div>
+
+        <!-- PANEL 2: Grease-Spot Fat Test Bench -->
+        <div id="panel-grease" class="mode-panel hidden bg-white rounded-3xl shadow-lg border border-amber-100 p-5 flex-1 flex flex-col justify-between gap-4">
+          <div class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-display font-bold text-slate-900">Fair-Test Grease-Spot Bench</h2>
+                <p class="text-xs text-slate-500">Test 5 foods on brown paper to compare fat content.</p>
+              </div>
+              <span id="greasePhaseBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                Ready
+              </span>
+            </div>
+
+            <!-- Fair Test Control Box -->
+            <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 text-xs space-y-1">
+              <div class="font-bold text-amber-900 flex items-center gap-1.5"><span>⚖️</span> Fair Test Variables Locked:</div>
+              <div class="text-slate-700"><strong>Change (Independent):</strong> Type of food (5 samples)</div>
+              <div class="text-slate-700"><strong>Measure (Dependent):</strong> Translucent grease-spot diameter (mm)</div>
+              <div class="text-slate-700"><strong>Keep Same (Control):</strong> Brown paper, <strong>10 s</strong> rub, 2 g sample, 5 min drying</div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-2">
+              <button id="runFairTestBtn" class="tactile-btn pulse-emerald px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md flex items-center justify-center gap-2">
+                <span>▶️</span><span>Run Fair Test</span>
+              </button>
+              <button id="resetFairTestBtn" class="tactile-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-2">
+                <span>↺</span><span>Reset Bench</span>
+              </button>
+            </div>
+
+            <!-- Live Measurement Table -->
+            <div class="border border-slate-200 rounded-2xl overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-600 font-bold">
+                  <tr>
+                    <th class="px-3 py-2">Food Sample</th>
+                    <th class="px-3 py-2 text-right">Spot (mm)</th>
+                    <th class="px-3 py-2 text-right">Fat Level</th>
+                  </tr>
+                </thead>
+                <tbody id="greaseTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="greaseConclusionBox" class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+            <strong>Predict first!</strong> Which food will leave the widest glowing translucent grease ring after drying, and which food will dry to <strong>0 mm</strong>? Click <em>Run Fair Test</em> to find out!
+          </div>
+        </div>
+
+        <!-- PANEL 3: Nutrient-to-Body-Job Explorer -->
+        <div id="panel-body" class="mode-panel hidden bg-white rounded-3xl shadow-lg border border-violet-100 p-5 flex-1 flex flex-col justify-between gap-4">
+          <div class="space-y-3.5">
+            <div>
+              <h2 class="text-lg font-display font-bold text-slate-900">Nutrient-to-Body-Job Explorer</h2>
+              <p class="text-xs text-slate-500">Click any nutrient crystal (in 3D or below) to illuminate its job in the body.</p>
+            </div>
+
+            <!-- 6 Nutrient Crystal Buttons -->
+            <div id="crystalButtons" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- Active Nutrient Scientific Card -->
+          <div id="nutrientDetailCard" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 shadow-inner space-y-2.5 border border-slate-700">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="ndIcon" class="text-2xl">⚡</span>
+                <div>
+                  <div id="ndName" class="font-display font-bold text-base text-amber-300">Carbohydrates</div>
+                  <div id="ndTarget" class="text-[11px] text-slate-300">Target Region: Muscles &amp; Brain</div>
+                </div>
+              </div>
+              <span id="ndBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">Main Fuel</span>
+            </div>
+            <p id="ndJob" class="text-xs text-slate-200 leading-relaxed">
+              Carbohydrates give our muscles and brain the main energy we need to run, play, think and learn throughout the day.
+            </p>
+            <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+              <div class="bg-white/10 rounded-xl p-2">
+                <div class="text-slate-400 font-semibold">Good Food Sources</div>
+                <div id="ndFoods" class="text-white font-medium mt-0.5">Brown rice, oats, wholemeal bread, potatoes</div>
+              </div>
+              <div class="bg-white/10 rounded-xl p-2">
+                <div class="text-slate-400 font-semibold">If Too Little...</div>
+                <div id="ndLack" class="text-amber-200 font-medium mt-0.5">Body feels tired and low on energy quickly.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6-QUESTION ANTI-SPOILER MASTERY CHALLENGE -->
+    <section id="masterySection" class="bg-white rounded-3xl shadow-lg border border-violet-100 p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center text-xl font-bold">
+            🏆
+          </div>
+          <div>
+            <h2 class="text-xl font-display font-bold text-slate-900">6-Question Balanced Diet &amp; Fair-Test Mastery Challenge</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Fresh foods and brand-new lab data — test your Cambridge Stage 5 scientific thinking!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-3.5 py-1.5 rounded-2xl bg-violet-50 border border-violet-200 text-sm font-bold text-violet-800">
+            Score: <span id="quizScoreText">0</span> / 6
+          </div>
+          <button id="resetQuizBtn" class="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            Reset Quiz
+          </button>
+        </div>
+      </div>
+
+      <div id="quizGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-slate-500">
+    Cambridge Primary Science Stage 5 (0097) • Unit 4.2 Balanced Diet — Interactive 3D Sandbox &amp; Fair-Test Lab Bench
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. WEB AUDIO SFX ENGINE
+      // ============================================================
+      let sfxMuted = false;
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (sfxMuted) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration = 0.14, type = 'sine', gainVal = 0.12, delay = 0) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function sfxPop() { playTone(520, 0.11, 'triangle', 0.14); playTone(740, 0.12, 'sine', 0.1, 0.05); }
+      function sfxRemove() { playTone(380, 0.1, 'triangle', 0.1); playTone(260, 0.12, 'sine', 0.08, 0.04); }
+      function sfxSuccess() { playTone(523.25, 0.12, 'triangle', 0.13, 0); playTone(659.25, 0.12, 'triangle', 0.13, 0.09); playTone(783.99, 0.22, 'sine', 0.14, 0.18); }
+      function sfxError() { playTone(240, 0.16, 'sawtooth', 0.08, 0); playTone(195, 0.22, 'sawtooth', 0.08, 0.11); }
+      function sfxCrystal() { playTone(660, 0.15, 'sine', 0.12, 0); playTone(990, 0.24, 'triangle', 0.1, 0.06); }
+      function sfxRubTick() { playTone(190 + Math.random() * 55, 0.06, 'triangle', 0.06); }
+
+      // ============================================================
+      // 2. LAB DATA DEFINITIONS
+      // ============================================================
+      const PLATE_FOODS = [
+        { id: 'rice', name: 'Brown Rice', icon: '🍚', group: 'carbs', colour: 0xd97706, desc: 'Wholegrain energy', pos: [-1.15, 0.34, 0.55], shape: 'mound' },
+        { id: 'bread', name: 'Wholemeal Bread', icon: '🍞', group: 'carbs', colour: 0xb45309, desc: 'Carbs + fibre', pos: [-0.72, 0.3, 1.12], shape: 'loaf' },
+        { id: 'sweetpot', name: 'Sweet Potato', icon: '🍠', group: 'carbs', colour: 0xea580c, desc: 'Slow-release energy', pos: [-1.32, 0.28, -0.15], shape: 'wedge' },
+        { id: 'broccoli', name: 'Broccoli Florets', icon: '🥦', group: 'veg', colour: 0x16a34a, desc: 'Vitamins & fibre', pos: [-0.35, 0.36, -1.08], shape: 'tree' },
+        { id: 'mango', name: 'Mango Slices', icon: '🥭', group: 'veg', colour: 0xf59e0b, desc: 'Vitamin C & fibre', pos: [0.45, 0.28, -1.12], shape: 'slices' },
+        { id: 'carrot', name: 'Carrot Sticks', icon: '🥕', group: 'veg', colour: 0xf97316, desc: 'Vitamin A for eyes', pos: [-0.95, 0.26, -0.82], shape: 'sticks' },
+        { id: 'salmon', name: 'Grilled Salmon', icon: '🐟', group: 'protein', colour: 0xf43f5e, desc: 'Protein for growth', pos: [1.15, 0.3, -0.35], shape: 'fillet' },
+        { id: 'eggs', name: 'Boiled Eggs', icon: '🥚', group: 'protein', colour: 0xfef3c7, desc: 'Muscle repair', pos: [1.05, 0.32, 0.45], shape: 'eggs' },
+        { id: 'tofu', name: 'Tofu Cubes', icon: '🧊', group: 'protein', colour: 0xfef9c3, desc: 'Plant protein', pos: [0.55, 0.28, 0.15], shape: 'cubes' },
+        { id: 'avocado', name: 'Avocado Slices', icon: '🥑', group: 'fat', colour: 0x65a30d, desc: 'Healthy plant fat', pos: [0.52, 0.26, 1.08], shape: 'avocado' },
+        { id: 'yoghurt', name: 'Plain Yoghurt', icon: '🥛', group: 'fat', colour: 0xe0f2fe, desc: 'Calcium & dairy', pos: [0.02, 0.32, 1.25], shape: 'cup' },
+        { id: 'doughnut', name: 'Fried Doughnut', icon: '🍩', group: 'treat', colour: 0xec4899, desc: 'High fat & sugar!', pos: [0.0, 0.34, 0.0], shape: 'torus' }
+      ];
+
+      const GREASE_SAMPLES = [
+        { id: 'almond', name: 'Almond', icon: '🌰', mm: 26, level: 'High (Healthy Oil)', badgeClass: 'bg-amber-100 text-amber-800', foodColour: 0x92400e, shape: 'almond', note: 'Nuts are rich in natural plant oils, leaving a 26 mm translucent ring.' },
+        { id: 'crisps', name: 'Potato Crisps', icon: '🥔', mm: 32, level: 'Very High Fat', badgeClass: 'bg-rose-100 text-rose-800', foodColour: 0xfacc15, shape: 'crisp', note: 'Deep-fried crisps soak up cooking oil, producing the largest 32 mm grease spot!' },
+        { id: 'watermelon', name: 'Watermelon', icon: '🍉', mm: 0, level: '0 mm (Water Only)', badgeClass: 'bg-emerald-100 text-emerald-800', foodColour: 0xef4444, shape: 'melon', note: 'The wet patch is water — once dried for 5 minutes it evaporates completely to 0 mm!' },
+        { id: 'biscuit', name: 'Oat Biscuit', icon: '🍪', mm: 18, level: 'Moderate Fat', badgeClass: 'bg-yellow-100 text-yellow-800', foodColour: 0xd97706, shape: 'biscuit', note: 'Baked with butter or oil, leaving a medium 18 mm translucent spot.' },
+        { id: 'cheese', name: 'Cheddar Cheese', icon: '🧀', mm: 22, level: 'High Dairy Fat', badgeClass: 'bg-orange-100 text-orange-800', foodColour: 0xf59e0b, shape: 'cheese', note: 'Dairy cheese contains milk fats, creating a clear 22 mm translucent spot.' }
+      ];
+
+      const NUTRIENT_CRYSTALS = [
+        {
+          id: 'carbs', name: 'Carbohydrates', icon: '⚡', colour: 0xf59e0b, hex: '#f59e0b', badge: 'Main Fuel',
+          targetLabel: 'Muscles & Brain Energy', region: 'energy',
+          job: 'Carbohydrates provide the main energy our muscles and brain need to run, play, think and stay active all day.',
+          foods: 'Brown rice, oats, wholemeal bread, pasta, sweet potatoes',
+          lack: 'You feel tired, weak and lose concentration quickly.'
+        },
+        {
+          id: 'protein', name: 'Proteins', icon: '💪', colour: 0xf43f5e, hex: '#f43f5e', badge: 'Growth & Repair',
+          targetLabel: 'Arm & Leg Muscles', region: 'muscles',
+          job: 'Proteins are the building blocks that help children grow taller and repair damaged muscles, skin and body tissues.',
+          foods: 'Fish, eggs, chicken, tofu, lentils, beans',
+          lack: 'Slower growth and muscles take longer to heal after exercise.'
+        },
+        {
+          id: 'fats', name: 'Healthy Fats', icon: '🔥', colour: 0xeab308, hex: '#eab308', badge: 'Stored Energy',
+          targetLabel: 'Torso Warmth & Energy Store', region: 'insulation',
+          job: 'Small amounts of healthy fats store extra energy, keep our body warm (insulation) and protect vital organs.',
+          foods: 'Avocado, almonds, walnuts, olive oil, oily fish',
+          lack: 'Body struggles to absorb certain vitamins and keep warm.'
+        },
+        {
+          id: 'vitamins', name: 'Vitamins & Minerals', icon: '🛡️', colour: 0x10b981, hex: '#10b981', badge: 'Body Protection',
+          targetLabel: 'Bones, Teeth & Immunity', region: 'bones',
+          job: 'Vitamins and minerals keep bones and teeth strong (calcium), eyes sharp (vitamin A) and help fight off illness (vitamin C).',
+          foods: 'Broccoli, oranges, berries, spinach, milk, plain yoghurt',
+          lack: 'Weaker bones/teeth and catching colds or infections more easily.'
+        },
+        {
+          id: 'fibre', name: 'Fibre', icon: '🌿', colour: 0x14b8a6, hex: '#14b8a6', badge: 'Smooth Digestion',
+          targetLabel: 'Stomach & Intestines', region: 'gut',
+          job: 'Fibre is plant roughage that keeps food moving smoothly through the digestive system and prevents constipation.',
+          foods: 'Wholegrain cereals, apples with skin, beans, peas, broccoli',
+          lack: 'Digestion slows down and waste becomes hard to pass.'
+        },
+        {
+          id: 'water', name: 'Water', icon: '💧', colour: 0x0ea5e9, hex: '#0ea5e9', badge: 'Hydration & Flow',
+          targetLabel: 'Whole-Body Blood & Cooling', region: 'water',
+          job: 'Water hydrates every cell, carries dissolved nutrients around the blood, and cools the body through sweat.',
+          foods: 'Drinking water, watermelon, cucumber, soups, milk',
+          lack: 'Dehydration causes headaches, dizziness and dark urine.'
+        }
+      ];
+
+      // 6-Question Anti-Spoiler Mastery Challenge (fresh foods & numbers, 100% disjoint)
+      const QUIZ_DATA = [
+        {
+          q: '1. A pupil eats only white noodles and a fizzy drink for lunch. Which key nutrient is MOST missing for muscle growth and tissue repair?',
+          options: ['Carbohydrates', 'Proteins', 'Added sugar', 'Cooking oil'],
+          answer: 1,
+          explain: 'Noodles provide carbohydrates and fizzy drinks provide sugar, but proteins (such as grilled fish, lentils or eggs) are needed for growth and muscle repair.'
+        },
+        {
+          q: '2. In a new fair test, three foods are rubbed on brown paper for 12 s and dried: Walnut = 34 mm, Buttered Toast = 14 mm, Cucumber = 0 mm. Why did Cucumber score 0 mm?',
+          options: [
+            'Cucumber contains no water',
+            'The wet mark was water, which evaporated when dried',
+            'Cucumber was rubbed too gently',
+            'Brown paper absorbs green colours'
+          ],
+          answer: 1,
+          explain: 'Watery vegetables like cucumber leave a wet patch that evaporates completely on drying, leaving 0 mm of translucent fat.'
+        },
+        {
+          q: '3. Priya tests sunflower seeds and a pear slice for fat. She rubs the seeds for 25 seconds and the pear for 5 seconds. Why is this test UNFAIR?',
+          options: [
+            'She used two different foods',
+            'She did not keep the rubbing time (control variable) the same',
+            'She measured the grease spot in millimetres',
+            'Pears are sweeter than sunflower seeds'
+          ],
+          answer: 1,
+          explain: 'In a fair test, only the independent variable (type of food) should change. Rubbing time is a control variable and must stay identical.'
+        },
+        {
+          q: '4. Which pair correctly matches a nutrient to its scientific job in the human body?',
+          options: [
+            'Fibre — keeps food moving smoothly through the intestines',
+            'Carbohydrates — builds strong calcium teeth',
+            'Proteins — cools the body through sweat',
+            'Water — stores thick layers of body fat'
+          ],
+          answer: 0,
+          explain: 'Fibre keeps the digestive system moving smoothly! Carbohydrates supply main energy, proteins build/repair, and water hydrates and cools.'
+        },
+        {
+          q: '5. A balanced dinner plate has grilled mackerel, wholemeal chapatti, steamed peas and a glass of water. Why is this a balanced meal?',
+          options: [
+            'Every food item has the exact same mass in grams',
+            'It contains zero fats of any kind',
+            'It provides carbohydrates, protein, vitamins, minerals, fibre, healthy fats and water in sensible proportions',
+            'It only includes plant foods'
+          ],
+          answer: 2,
+          explain: 'A balanced diet combines all essential nutrient groups in sensible proportions — not equal piles and not zero fat.'
+        },
+        {
+          q: '6. Looking at the Walnut (34 mm) vs Buttered Toast (14 mm) grease-spot test, which variable is the DEPENDENT variable?',
+          options: [
+            'The type of brown paper used',
+            'The type of food tested',
+            'The diameter of the translucent grease spot in mm',
+            'The 5-minute drying time'
+          ],
+          answer: 2,
+          explain: 'The dependent variable is what we measure to get our results — the diameter of the translucent grease spot in millimetres.'
+        }
+      ];
+
+      // ============================================================
+      // 3. STATE VARIABLES
+      // ============================================================
+      let currentMode = 'plate'; // 'plate' | 'grease' | 'body'
+      let labelsVisible = true;
+      let selectedFoods = new Set();
+      let hasWater = false;
+      let activeCrystalId = 'carbs';
+
+      // Grease test animation state
+      let greaseState = 'idle'; // 'idle' | 'rubbing' | 'drying' | 'done'
+      let greaseTimer = 0;
+      let rubTickAccum = 0;
+      let focusedGreaseId = null;
+
+      // Quiz state
+      const quizAnswered = new Map();
+
+      // ============================================================
+      // 4. THREE.JS SCENE & WEBGL FALLBACK SETUP
+      // ============================================================
+      const container = document.getElementById('threeContainer');
+      const labelsLayer = document.getElementById('labelsLayer');
+      const fallbackEl = document.getElementById('webglFallback');
+      const fallbackText = document.getElementById('fallbackText');
+
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let webglOk = false;
+
+      // Camera orbit spherical coordinates
+      const camTarget = new THREE.Vector3(0, 0.8, 0);
+      const desiredTarget = new THREE.Vector3(0, 0.8, 0);
+      let camTheta = 0.55;
+      let camPhi = 1.05;
+      let camRadius = 8.4;
+      let desiredTheta = 0.55;
+      let desiredPhi = 1.05;
+      let desiredRadius = 8.4;
+
+      // Scene mode root groups
+      let plateGroup = null;
+      let greaseGroup = null;
+      let bodyGroup = null;
+
+      // Mode 1 dynamic objects
+      let plateTurntable = null;
+      const foodMeshes = new Map();
+      let waterGlassLiquid = null;
+      let waterGlassGroup = null;
+      const bar3DMeshes = {};
+
+      // Mode 2 dynamic objects
+      const greaseSampleObjs = [];
+      let backlightPlane = null;
+
+      // Mode 3 dynamic objects
+      let bodyAvatar = null;
+      const bodyRegions = {};
+      const crystalMeshes = [];
+      let beamParticles = null;
+      let beamActive = 0;
+      let beamOrigin = new THREE.Vector3();
+      let beamDest = new THREE.Vector3();
+
+      // Raycaster for 3D clicking
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isDragging = false;
+      let dragMoved = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      // Projected 3D label descriptors
+      let activeLabels = [];
+
+      function initThree() {
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(container.clientWidth || 640, container.clientHeight || 520);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          container.appendChild(renderer.domElement);
+
+          scene = new THREE.Scene();
+          camera = new THREE.PerspectiveCamera(42, (container.clientWidth || 640) / (container.clientHeight || 520), 0.1, 100);
+
+          // Studio lighting
+          const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.9);
+          scene.add(hemi);
+
+          const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+          dirLight.position.set(5, 10, 6);
+          dirLight.castShadow = true;
+          dirLight.shadow.mapSize.width = 1024;
+          dirLight.shadow.mapSize.height = 1024;
+          scene.add(dirLight);
+
+          const rimLight = new THREE.PointLight(0x38bdf8, 0.65, 22);
+          rimLight.position.set(-6, 5, -5);
+          scene.add(rimLight);
+
+          buildPlateScene();
+          buildGreaseScene();
+          buildBodyScene();
+
+          setMode('plate', true);
+          webglOk = true;
+          bindPointerEvents();
+          window.addEventListener('resize', onResize);
+          animate();
+        } catch (err) {
+          webglOk = false;
+          fallbackEl.classList.remove('hidden');
+          console.warn('WebGL fallback triggered:', err);
+        }
+      }
+
+      // ============================================================
+      // 5. MODE 1: 3D BALANCED PLATE ARCHITECT
+      // ============================================================
+      function buildPlateScene() {
+        plateGroup = new THREE.Group();
+        scene.add(plateGroup);
+
+        // Lab mat
+        const matGeo = new THREE.CylinderGeometry(4.4, 4.5, 0.12, 48);
+        const matMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, metalness: 0.1 });
+        const labMat = new THREE.Mesh(matGeo, matMat);
+        labMat.position.y = -0.08;
+        labMat.receiveShadow = true;
+        plateGroup.add(labMat);
+
+        // Rotating plate turntable
+        plateTurntable = new THREE.Group();
+        plateTurntable.position.set(-0.55, 0, 0.2);
+        plateGroup.add(plateTurntable);
+
+        // Ceramic plate base & rim
+        const plateBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.35, 1.95, 0.22, 48),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.08 })
+        );
+        plateBase.position.y = 0.08;
+        plateBase.receiveShadow = true;
+        plateBase.castShadow = true;
+        plateTurntable.add(plateBase);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(2.28, 0.09, 16, 64),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.15 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.2;
+        plateTurntable.add(rim);
+
+        // 4 colour-coded flat wedge segments on the plate surface
+        const wedges = [
+          { start: Math.PI * 0.48, len: Math.PI * 0.65, colour: 0xfef3c7, label: 'Carbs' },      // Amber (Left-bottom)
+          { start: Math.PI * 1.13, len: Math.PI * 0.70, colour: 0xd1fae5, label: 'Fruit & Veg' }, // Green (Top)
+          { start: Math.PI * 1.83, len: Math.PI * 0.42, colour: 0xffe4e6, label: 'Proteins' },    // Rose (Right)
+          { start: Math.PI * 0.25, len: Math.PI * 0.23, colour: 0xe0f2fe, label: 'Fats/Dairy' }   // Sky (Bottom-right)
+        ];
+        wedges.forEach((w) => {
+          const shape = new THREE.Shape();
+          shape.moveTo(0, 0);
+          shape.absarc(0, 0, 2.08, w.start, w.start + w.len, false);
+          shape.lineTo(0, 0);
+          const geo = new THREE.ShapeGeometry(shape, 28);
+          const mesh = new THREE.Mesh(
+            geo,
+            new THREE.MeshStandardMaterial({ color: w.colour, roughness: 0.45, side: THREE.DoubleSide })
+          );
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.y = 0.205;
+          plateTurntable.add(mesh);
+        });
+
+        // 3D Water Glass beside the plate
+        waterGlassGroup = new THREE.Group();
+        waterGlassGroup.position.set(2.35, 0, 1.55);
+        plateGroup.add(waterGlassGroup);
+
+        const glassShell = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.46, 0.36, 1.25, 24, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide })
+        );
+        glassShell.position.y = 0.64;
+        waterGlassGroup.add(glassShell);
+
+        const glassBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.36, 0.36, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.5 })
+        );
+        glassBase.position.y = 0.04;
+        waterGlassGroup.add(glassBase);
+
+        waterGlassLiquid = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.41, 0.34, 1.0, 24),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.82, roughness: 0.15 })
+        );
+        waterGlassLiquid.position.y = 0.08;
+        waterGlassLiquid.scale.y = 0.01;
+        waterGlassLiquid.visible = false;
+        waterGlassGroup.add(waterGlassLiquid);
+
+        // 3D Nutrient Bar Columns behind/right of the plate
+        const barSpecs = [
+          { key: 'carbs', x: 2.35, z: -1.45, colour: 0xf59e0b, label: 'Energy' },
+          { key: 'protein', x: 2.95, z: -1.05, colour: 0xf43f5e, label: 'Growth' },
+          { key: 'veg', x: 3.35, z: -0.45, colour: 0x10b981, label: 'Health' },
+          { key: 'fat', x: 3.55, z: 0.25, colour: 0x38bdf8, label: 'Fats' }
+        ];
+        barSpecs.forEach((b) => {
+          const pedestal = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.28, 0.12, 20),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+          );
+          pedestal.position.set(b.x, 0.06, b.z);
+          plateGroup.add(pedestal);
+
+          const colGeo = new THREE.CylinderGeometry(0.18, 0.18, 1, 20);
+          colGeo.translate(0, 0.5, 0);
+          const colMesh = new THREE.Mesh(
+            colGeo,
+            new THREE.MeshStandardMaterial({ color: b.colour, emissive: b.colour, emissiveIntensity: 0.22, roughness: 0.3 })
+          );
+          colMesh.position.set(b.x, 0.12, b.z);
+          colMesh.scale.y = 0.05;
+          colMesh.castShadow = true;
+          plateGroup.add(colMesh);
+          bar3DMeshes[b.key] = { mesh: colMesh, targetScale: 0.05 };
+        });
+      }
+
+      function createFood3DMesh(food) {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: food.colour, roughness: 0.45 });
+        if (food.shape === 'mound') {
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.26, 20), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.3 }));
+          const rice = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe7d3b0, roughness: 0.8 }));
+          rice.position.y = 0.08;
+          g.add(bowl, rice);
+        } else if (food.shape === 'loaf') {
+          const slice1 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.45), mat);
+          const slice2 = slice1.clone();
+          slice2.position.set(0.08, 0.11, -0.05);
+          slice2.rotation.y = 0.25;
+          g.add(slice1, slice2);
+        } else if (food.shape === 'wedge') {
+          const w1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.46, 12), mat);
+          w1.rotation.z = Math.PI / 2;
+          g.add(w1);
+        } else if (food.shape === 'tree') {
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+          const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26), mat);
+          crown1.position.set(0, 0.22, 0);
+          const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2), mat);
+          crown2.position.set(0.18, 0.16, 0.12);
+          g.add(stem, crown1, crown2);
+        } else if (food.shape === 'slices') {
+          for (let i = 0; i < 3; i++) {
+            const sl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.16), mat);
+            sl.position.set((i - 1) * 0.14, i * 0.04, (i - 1) * 0.1);
+            sl.rotation.y = i * 0.4;
+            g.add(sl);
+          }
+        } else if (food.shape === 'sticks') {
+          for (let i = 0; i < 4; i++) {
+            const st = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.56, 8), mat);
+            st.rotation.z = Math.PI / 2;
+            st.rotation.y = (i - 1.5) * 0.25;
+            st.position.set(0, 0.05 + (i % 2) * 0.06, (i - 1.5) * 0.11);
+            g.add(st);
+          }
+        } else if (food.shape === 'fillet') {
+          const fillet = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.36), mat);
+          fillet.rotation.y = -0.3;
+          g.add(fillet);
+        } else if (food.shape === 'eggs') {
+          for (let i = 0; i < 2; i++) {
+            const white = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), mat);
+            white.scale.set(1, 0.65, 1.25);
+            white.position.set(i * 0.34 - 0.17, 0, i * 0.12);
+            const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+            yolk.position.set(i * 0.34 - 0.17, 0.1, i * 0.12);
+            g.add(white, yolk);
+          }
+        } else if (food.shape === 'cubes') {
+          for (let i = 0; i < 4; i++) {
+            const c = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), mat);
+            c.position.set((i % 2) * 0.24 - 0.12, 0.05, Math.floor(i / 2) * 0.24 - 0.12);
+            c.rotation.y = i * 0.3;
+            g.add(c);
+          }
+        } else if (food.shape === 'avocado') {
+          const half = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), mat);
+          half.scale.set(1, 0.45, 1.35);
+          const pit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          pit.position.y = 0.08;
+          g.add(half, pit);
+        } else if (food.shape === 'cup') {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.34, 18), mat);
+          const berry = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshStandardMaterial({ color: 0x6366f1 }));
+          berry.position.y = 0.19;
+          g.add(cup, berry);
+        } else if (food.shape === 'torus') {
+          const dough = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.12, 14, 28), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+          dough.rotation.x = Math.PI / 2;
+          const icing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.105, 14, 28), mat);
+          icing.rotation.x = Math.PI / 2;
+          icing.position.y = 0.04;
+          g.add(dough, icing);
+        }
+
+        g.position.set(food.pos[0], food.pos[1] + 1.8, food.pos[2]);
+        g.userData.targetY = food.pos[1];
+        g.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        return g;
+      }
+
+      // ============================================================
+      // 6. MODE 2: 3D GREASE-SPOT FAT TEST BENCH
+      // ============================================================
+      function buildGreaseScene() {
+        greaseGroup = new THREE.Group();
+        greaseGroup.visible = false;
+        scene.add(greaseGroup);
+
+        // Wooden lab bench top
+        const bench = new THREE.Mesh(
+          new THREE.BoxGeometry(8.6, 0.36, 3.8),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72, metalness: 0.05 })
+        );
+        bench.position.set(0, -0.18, 0);
+        bench.receiveShadow = true;
+        greaseGroup.add(bench);
+
+        // Subtle backlight strip under paper row
+        backlightPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(7.8, 1.5),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.0 })
+        );
+        backlightPlane.rotation.x = -Math.PI / 2;
+        backlightPlane.position.set(0, 0.005, 0.25);
+        greaseGroup.add(backlightPlane);
+
+        // 5 brown-paper squares + 3D food samples + grease rings + 3D bar columns
+        GREASE_SAMPLES.forEach((sample, idx) => {
+          const x = (idx - 2) * 1.55;
+
+          // Brown paper test square
+          const paper = new THREE.Mesh(
+            new THREE.BoxGeometry(1.22, 0.025, 1.22),
+            new THREE.MeshStandardMaterial({ color: 0xc2956e, roughness: 0.92 })
+          );
+          paper.position.set(x, 0.015, 0.25);
+          paper.receiveShadow = true;
+          paper.userData = { greaseId: sample.id };
+          greaseGroup.add(paper);
+
+          // Translucent grease ring (glows when backlight activates)
+          const ringGeo = new THREE.CircleGeometry(0.52, 32);
+          const ringMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.45,
+            transparent: true,
+            opacity: 0.0,
+            roughness: 0.25
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(x, 0.032, 0.25);
+          ring.scale.set(0.01, 0.01, 1);
+          greaseGroup.add(ring);
+
+          // Wet water sheen (specifically visible during rubbing for watermelon, then evaporates!)
+          const wetMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.0,
+            roughness: 0.1
+          });
+          const wetSpot = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24), wetMat);
+          wetSpot.rotation.x = -Math.PI / 2;
+          wetSpot.position.set(x, 0.031, 0.25);
+          greaseGroup.add(wetSpot);
+
+          // 3D Food Sample resting in front of its square
+          let foodMesh;
+          const fMat = new THREE.MeshStandardMaterial({ color: sample.foodColour, roughness: 0.5 });
+          if (sample.shape === 'almond') {
+            foodMesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), fMat);
+            foodMesh.scale.set(0.85, 0.65, 1.45);
+          } else if (sample.shape === 'crisp') {
+            foodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 18), fMat);
+            foodMesh.rotation.z = 0.22;
+          } else if (sample.shape === 'melon') {
+            foodMesh = new THREE.Group();
+            const flesh = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.42, 4), fMat);
+            flesh.rotation.x = -Math.PI / 2;
+            const rind = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.08), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+            rind.position.z = 0.22;
+            foodMesh.add(flesh, rind);
+          } else if (sample.shape === 'biscuit') {
+            foodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 20), fMat);
+          } else {
+            foodMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.3), fMat);
+          }
+          const restPos = new THREE.Vector3(x, 0.18, 1.32);
+          foodMesh.position.copy(restPos);
+          foodMesh.userData = { greaseId: sample.id };
+          greaseGroup.add(foodMesh);
+
+          // 3D Bar Comparison Column behind each square
+          const barGeo = new THREE.BoxGeometry(0.55, 1, 0.45);
+          barGeo.translate(0, 0.5, 0);
+          const barColour = sample.mm === 0 ? 0x10b981 : (sample.mm >= 26 ? 0xf43f5e : 0xf59e0b);
+          const bar = new THREE.Mesh(
+            barGeo,
+            new THREE.MeshStandardMaterial({ color: barColour, emissive: barColour, emissiveIntensity: 0.18, roughness: 0.35 })
+          );
+          bar.position.set(x, 0.0, -1.15);
+          bar.scale.y = 0.02;
+          bar.castShadow = true;
+          greaseGroup.add(bar);
+
+          greaseSampleObjs.push({
+            sample,
+            x,
+            paper,
+            ring,
+            wetSpot,
+            foodMesh,
+            restPos,
+            bar,
+            targetRingScale: sample.mm / 36, // proportional to exact mm
+            targetBarHeight: Math.max(0.05, (sample.mm / 32) * 2.45)
+          });
+        });
+      }
+
+      // ============================================================
+      // 7. MODE 3: 3D NUTRIENT-TO-BODY-JOB EXPLORER
+      // ============================================================
+      function buildBodyScene() {
+        bodyGroup = new THREE.Group();
+        bodyGroup.visible = false;
+        scene.add(bodyGroup);
+
+        // Glowing lab pedestal
+        const ped = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.45, 1.7, 0.22, 36),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 })
+        );
+        ped.position.y = -0.11;
+        bodyGroup.add(ped);
+
+        const pedRing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.48, 0.04, 12, 48),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.8 })
+        );
+        pedRing.rotation.x = Math.PI / 2;
+        pedRing.position.y = 0.01;
+        bodyGroup.add(pedRing);
+
+        // Stylised 3D Human Body Avatar
+        bodyAvatar = new THREE.Group();
+        bodyGroup.add(bodyAvatar);
+
+        const baseBodyMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.45,
+          roughness: 0.3,
+          metalness: 0.1
+        });
+
+        // Head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 20), baseBodyMat.clone());
+        head.position.set(0, 3.05, 0);
+        bodyAvatar.add(head);
+
+        // Torso
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.46, 1.38, 24), baseBodyMat.clone());
+        torso.position.set(0, 1.92, 0);
+        bodyAvatar.add(torso);
+
+        // Arms
+        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 1.15, 16), baseBodyMat.clone());
+        armL.position.set(-0.78, 1.92, 0);
+        armL.rotation.z = 0.18;
+        const armR = armL.clone();
+        armR.position.x = 0.78;
+        armR.rotation.z = -0.18;
+        bodyAvatar.add(armL, armR);
+
+        // Legs
+        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 1.25, 16), baseBodyMat.clone());
+        legL.position.set(-0.26, 0.65, 0);
+        const legR = legL.clone();
+        legR.position.x = 0.26;
+        bodyAvatar.add(legL, legR);
+
+        // --- Highlightable Inner Body Job Systems ---
+        // 1. Energy (Brain + limb energy rings)
+        const energyGrp = new THREE.Group();
+        const brainGlow = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.9 }));
+        brainGlow.position.set(0, 3.08, 0);
+        const legRingL = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 10, 24), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
+        legRingL.rotation.x = Math.PI / 2;
+        legRingL.position.set(-0.26, 0.75, 0);
+        const legRingR = legRingL.clone();
+        legRingR.position.x = 0.26;
+        energyGrp.add(brainGlow, legRingL, legRingR);
+        bodyAvatar.add(energyGrp);
+        bodyRegions.energy = energyGrp;
+
+        // 2. Muscles (Glowing muscle bands on arms & core)
+        const muscleGrp = new THREE.Group();
+        const mMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.85 });
+        const bL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), mMat);
+        bL.scale.set(0.9, 1.5, 0.9);
+        bL.position.set(-0.78, 2.08, 0);
+        const bR = bL.clone();
+        bR.position.x = 0.78;
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.42, 0.48), mMat);
+        chest.position.set(0, 2.22, 0.04);
+        muscleGrp.add(bL, bR, chest);
+        bodyAvatar.add(muscleGrp);
+        bodyRegions.muscles = muscleGrp;
+
+        // 3. Insulation / Stored Energy (Warm golden aura around torso)
+        const insulGrp = new THREE.Group();
+        const aura = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.58, 1.48, 24),
+          new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0xeab308, emissiveIntensity: 0.65, transparent: true, opacity: 0.42 })
+        );
+        aura.position.set(0, 1.92, 0);
+        insulGrp.add(aura);
+        bodyAvatar.add(insulGrp);
+        bodyRegions.insulation = insulGrp;
+
+        // 4. Bones & Immunity (Emerald skeleton spine + shield ring)
+        const boneGrp = new THREE.Group();
+        const bMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.9 });
+        const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 12), bMat);
+        spine.position.set(0, 1.95, 0);
+        const femurL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.05, 10), bMat);
+        femurL.position.set(-0.26, 0.68, 0);
+        const femurR = femurL.clone();
+        femurR.position.x = 0.26;
+        const shield = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.045, 12, 36), bMat);
+        shield.position.set(0, 2.05, 0);
+        boneGrp.add(spine, femurL, femurR, shield);
+        bodyAvatar.add(boneGrp);
+        bodyRegions.bones = boneGrp;
+
+        // 5. Fibre / Gut Pathway (Glowing coiled digestive tube in lower torso)
+        const gutGrp = new THREE.Group();
+        const gMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, emissive: 0x14b8a6, emissiveIntensity: 0.9 });
+        for (let i = 0; i < 3; i++) {
+          const coil = new THREE.Mesh(new THREE.TorusGeometry(0.24 - i * 0.02, 0.06, 10, 24), gMat);
+          coil.rotation.x = Math.PI / 2;
+          coil.position.set(0, 1.42 + i * 0.16, 0.08);
+          gutGrp.add(coil);
+        }
+        bodyAvatar.add(gutGrp);
+        bodyRegions.gut = gutGrp;
+
+        // 6. Water (Flowing blue circulation rings from head to toe)
+        const waterGrp = new THREE.Group();
+        const wMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 0.9 });
+        [0.5, 1.25, 2.0, 2.85].forEach((y, i) => {
+          const r = new THREE.Mesh(new THREE.TorusGeometry(0.65 - (i === 3 ? 0.15 : 0), 0.035, 10, 32), wMat);
+          r.rotation.x = Math.PI / 2;
+          r.position.y = y;
+          waterGrp.add(r);
+        });
+        bodyAvatar.add(waterGrp);
+        bodyRegions.water = waterGrp;
+
+        // 6 Orbiting 3D Nutrient Crystals
+        NUTRIENT_CRYSTALS.forEach((c, idx) => {
+          const angle = (idx / NUTRIENT_CRYSTALS.length) * Math.PI * 2 - Math.PI / 2;
+          const radius = 2.65;
+          const mesh = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.36, 0),
+            new THREE.MeshStandardMaterial({
+              color: c.colour,
+              emissive: c.colour,
+              emissiveIntensity: 0.35,
+              roughness: 0.18,
+              metalness: 0.25
+            })
+          );
+          mesh.position.set(Math.cos(angle) * radius, 1.75 + Math.sin(idx) * 0.2, Math.sin(angle) * radius);
+          mesh.userData = { crystalId: c.id, baseY: mesh.position.y, angle };
+          bodyGroup.add(mesh);
+          crystalMeshes.push(mesh);
+        });
+
+        // Particle beam for crystal -> body transfer
+        const pCount = 24;
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(pCount * 3);
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const pMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0.9 });
+        beamParticles = new THREE.Points(pGeo, pMat);
+        beamParticles.visible = false;
+        bodyGroup.add(beamParticles);
+
+        selectCrystal('carbs', true);
+      }
+
+      // ============================================================
+      // 8. INTERACTION & MODE LOGIC
+      // ============================================================
+      function setMode(mode, silent = false) {
+        currentMode = mode;
+        if (!silent) sfxPop();
+
+        // Update nav pills
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          const active = btn.dataset.mode === mode;
+          btn.classList.toggle('mode-pill-active', active);
+          btn.classList.toggle('bg-slate-50', !active);
+          btn.classList.toggle('text-slate-700', !active);
+          btn.classList.toggle('border', !active);
+        });
+
+        // Show active right panel
+        document.querySelectorAll('.mode-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById('panel-' + mode).classList.remove('hidden');
+
+        // Toggle 3D groups & camera framing
+        if (plateGroup) plateGroup.visible = mode === 'plate';
+        if (greaseGroup) greaseGroup.visible = mode === 'grease';
+        if (bodyGroup) bodyGroup.visible = mode === 'body';
+
+        const modeMeta = {
+          plate: { icon: '🍽️', name: 'Balanced Plate Architect', theta: 0.45, phi: 0.98, radius: 8.6, ty: 0.55 },
+          grease: { icon: '🔬', name: 'Grease-Spot Fat Test Bench', theta: 0.12, phi: 0.95, radius: 9.4, ty: 0.45 },
+          body: { icon: '💎', name: 'Nutrient-to-Body Explorer', theta: 0.35, phi: 1.24, radius: 8.2, ty: 1.75 }
+        }[mode];
+
+        document.getElementById('hudModeIcon').textContent = modeMeta.icon;
+        document.getElementById('hudModeName').textContent = modeMeta.name;
+        desiredTheta = modeMeta.theta;
+        desiredPhi = modeMeta.phi;
+        desiredRadius = modeMeta.radius;
+        desiredTarget.set(0, modeMeta.ty, 0);
+
+        rebuild3DLabels();
+        updateModeNarrator();
+      }
+
+      function updateModeNarrator() {
+        const nar = document.getElementById('hudNarrator');
+        const pill = document.getElementById('hudMetricPill');
+        if (currentMode === 'plate') {
+          updatePlateMetrics();
+        } else if (currentMode === 'grease') {
+          if (greaseState === 'idle') {
+            nar.textContent = '5 foods are ready on brown paper. Click "Run Fair Test" to rub for 10 s, dry, and measure mm grease rings!';
+            pill.textContent = '5 Samples Ready';
+          } else if (greaseState === 'done') {
+            nar.textContent = 'Fair test complete! Click any paper square in 3D or inspect the table: Potato Crisps (32 mm) had the most fat; Watermelon dried to 0 mm!';
+            pill.textContent = 'Max: 32 mm';
+          }
+        } else if (currentMode === 'body') {
+          const c = NUTRIENT_CRYSTALS.find((x) => x.id === activeCrystalId);
+          nar.textContent = `${c.name}: ${c.job}`;
+          pill.textContent = c.badge;
+        }
+        fallbackText.textContent = nar.textContent;
+      }
+
+      // --- Mode 1: Plate Helpers ---
+      function renderFoodPicker() {
+        const grid = document.getElementById('foodGrid');
+        grid.innerHTML = '';
+        const groupStyles = {
+          carbs: 'border-amber-200 bg-amber-50/70 hover:bg-amber-100',
+          veg: 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100',
+          protein: 'border-rose-200 bg-rose-50/70 hover:bg-rose-100',
+          fat: 'border-sky-200 bg-sky-50/70 hover:bg-sky-100',
+          treat: 'border-pink-300 bg-pink-50/80 hover:bg-pink-100'
+        };
+        PLATE_FOODS.forEach((f) => {
+          const active = selectedFoods.has(f.id);
+          const btn = document.createElement('button');
+          btn.className = `tactile-btn p-2 rounded-xl border text-left flex items-center gap-2 transition ${active ? 'ring-2 ring-emerald-500 bg-white border-emerald-400 shadow-sm' : groupStyles[f.group]}`;
+          btn.innerHTML = `
+            <span class="text-xl shrink-0">${f.icon}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${f.name}</div>
+              <div class="text-[10px] text-slate-600 truncate">${f.desc}</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => toggleFood(f.id));
+          grid.appendChild(btn);
+        });
+      }
+
+      function toggleFood(id) {
+        const food = PLATE_FOODS.find((f) => f.id === id);
+        if (!food) return;
+        if (selectedFoods.has(id)) {
+          selectedFoods.delete(id);
+          sfxRemove();
+          if (foodMeshes.has(id) && plateTurntable) {
+            plateTurntable.remove(foodMeshes.get(id));
+            foodMeshes.delete(id);
+          }
+        } else {
+          selectedFoods.add(id);
+          sfxPop();
+          if (plateTurntable) {
+            const mesh = createFood3DMesh(food);
+            plateTurntable.add(mesh);
+            foodMeshes.set(id, mesh);
+          }
+        }
+        renderFoodPicker();
+        updatePlateMetrics();
+      }
+
+      function toggleWater() {
+        hasWater = !hasWater;
+        const btn = document.getElementById('toggleWaterBtn');
+        btn.textContent = hasWater ? 'Water Added ✓' : 'Add Water';
+        btn.className = hasWater
+          ? 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
+          : 'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 shadow-sm';
+        if (waterGlassLiquid) waterGlassLiquid.visible = hasWater;
+        hasWater ? sfxPop() : sfxRemove();
+        updatePlateMetrics();
+      }
+
+      function updatePlateMetrics() {
+        let carbs = 0, protein = 0, veg = 0, fat = 0, treats = 0;
+        selectedFoods.forEach((id) => {
+          const f = PLATE_FOODS.find((x) => x.id === id);
+          if (!f) return;
+          if (f.group === 'carbs') carbs += 50;
+          if (f.group === 'protein') protein += 50;
+          if (f.group === 'veg') veg += 40;
+          if (f.group === 'fat') fat += 55;
+          if (f.group === 'treat') treats += 1;
+        });
+        carbs = Math.min(100, carbs);
+        protein = Math.min(100, protein);
+        veg = Math.min(100, veg);
+        fat = Math.min(100, fat + (treats ? 45 : 0));
+
+        // Update 2D bars
+        document.getElementById('barCarbs').style.width = carbs + '%';
+        document.getElementById('barValCarbs').textContent = carbs + '%';
+        document.getElementById('barProtein').style.width = protein + '%';
+        document.getElementById('barValProtein').textContent = protein + '%';
+        document.getElementById('barVeg').style.width = veg + '%';
+        document.getElementById('barValVeg').textContent = veg + '%';
+        document.getElementById('barFat').style.width = fat + '%';
+        document.getElementById('barValFat').textContent = fat + '%';
+
+        // Update 3D bar target scales
+        if (bar3DMeshes.carbs) bar3DMeshes.carbs.targetScale = Math.max(0.08, (carbs / 100) * 2.4);
+        if (bar3DMeshes.protein) bar3DMeshes.protein.targetScale = Math.max(0.08, (protein / 100) * 2.4);
+        if (bar3DMeshes.veg) bar3DMeshes.veg.targetScale = Math.max(0.08, (veg / 100) * 2.4);
+        if (bar3DMeshes.fat) bar3DMeshes.fat.targetScale = Math.max(0.08, (fat / 100) * 2.4);
+
+        // Compute overall Balance Score
+        let score = 0;
+        if (carbs >= 50) score += 22;
+        if (protein >= 50) score += 22;
+        if (veg >= 80) score += 26; else if (veg >= 40) score += 14;
+        if (fat >= 50 && treats === 0) score += 15;
+        if (hasWater) score += 15;
+        if (treats > 0) score = Math.max(0, score - 25);
+
+        const label = document.getElementById('plateScoreLabel');
+        label.textContent = score + '% Balanced';
+        label.className = score >= 85
+          ? 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+          : score >= 50
+            ? 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800'
+            : 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700';
+
+        // Feedback text
+        const fb = document.getElementById('plateFeedback');
+        let msg = '';
+        if (selectedFoods.size === 0 && !hasWater) {
+          msg = 'Start by adding a carbohydrate, a protein, plenty of fruit or vegetables, a small healthy fat and a glass of water!';
+        } else if (treats > 0) {
+          msg = '⚠️ Watch out! Fried doughnuts add excess unhealthy fat and sugar — keep treats tiny and occasional, not the centre of a meal.';
+        } else if (score >= 95) {
+          msg = '🌟 Brilliant Balanced Plate! You included slow-release energy (carbs), muscle-building protein, rich vitamins & fibre, a small healthy fat and fresh water!';
+          sfxSuccess();
+        } else {
+          const missing = [];
+          if (carbs < 50) missing.push('carbohydrates for energy');
+          if (protein < 50) missing.push('protein for growth & repair');
+          if (veg < 80) missing.push('more fruit & vegetables for vitamins & fibre');
+          if (fat < 50) missing.push('a small portion of healthy fat/dairy');
+          if (!hasWater) missing.push('a glass of water for hydration');
+          msg = 'Almost there! Try adding ' + missing.slice(0, 2).join(' and ') + '.';
+        }
+        fb.textContent = msg;
+
+        if (currentMode === 'plate') {
+          document.getElementById('hudNarrator').textContent = msg;
+          document.getElementById('hudMetricPill').textContent = 'Balance: ' + score + '%';
+          fallbackText.textContent = msg;
+        }
+      }
+
+      // --- Mode 2: Grease-Spot Fair Test Helpers ---
+      function renderGreaseTable(revealed = false) {
+        const tbody = document.getElementById('greaseTableBody');
+        tbody.innerHTML = '';
+        GREASE_SAMPLES.forEach((s) => {
+          const tr = document.createElement('tr');
+          tr.className = `cursor-pointer transition hover:bg-amber-50/70 ${focusedGreaseId === s.id ? 'bg-amber-100/70' : ''}`;
+          tr.innerHTML = `
+            <td class="px-3 py-2 font-semibold text-slate-800 flex items-center gap-1.5"><span>${s.icon}</span><span>${s.name}</span></td>
+            <td class="px-3 py-2 text-right font-mono font-bold text-slate-900">${revealed ? s.mm + ' mm' : '—'}</td>
+            <td class="px-3 py-2 text-right">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${revealed ? s.badgeClass : 'bg-slate-100 text-slate-500'}">
+                ${revealed ? s.level : 'Not tested'}
+              </span>
+            </td>
+          `;
+          tr.addEventListener('click', () => inspectGreaseSample(s.id));
+          tbody.appendChild(tr);
+        });
+      }
+
+      function inspectGreaseSample(id) {
+        const s = GREASE_SAMPLES.find((x) => x.id === id);
+        if (!s) return;
+        focusedGreaseId = id;
+        sfxPop();
+        renderGreaseTable(greaseState === 'done');
+        const box = document.getElementById('greaseConclusionBox');
+        if (greaseState === 'done') {
+          box.innerHTML = `<strong>${s.icon} ${s.name} (${s.mm} mm):</strong> ${s.note}`;
+          document.getElementById('hudNarrator').textContent = `${s.name}: ${s.mm} mm grease spot — ${s.note}`;
+          document.getElementById('hudMetricPill').textContent = `${s.name}: ${s.mm} mm`;
+        } else {
+          box.innerHTML = `<strong>${s.icon} ${s.name}:</strong> Ready on the bench. Click <em>Run Fair Test</em> to rub all 5 foods fairly for 10 s!`;
+        }
+      }
+
+      function startFairTest() {
+        if (greaseState === 'rubbing' || greaseState === 'drying') return;
+        greaseState = 'rubbing';
+        greaseTimer = 0;
+        rubTickAccum = 0;
+        focusedGreaseId = null;
+        sfxPop();
+        document.getElementById('greasePhaseBadge').textContent = 'Step 1: Rubbing (10 s)...';
+        document.getElementById('greasePhaseBadge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200';
+        document.getElementById('hudNarrator').textContent = 'Rubbing all 5 samples onto brown paper for exactly 10 seconds (control variable)...';
+        document.getElementById('hudMetricPill').textContent = 'Rubbing: 10 s';
+
+        // If WebGL fallback is active, finish immediately after a brief timeout
+        if (!webglOk) {
+          setTimeout(finishFairTest, 900);
+        }
+      }
+
+      function finishFairTest() {
+        greaseState = 'done';
+        sfxSuccess();
+        document.getElementById('greasePhaseBadge').textContent = 'Complete ✓';
+        document.getElementById('greasePhaseBadge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        renderGreaseTable(true);
+        document.getElementById('greaseConclusionBox').innerHTML =
+          '<strong>Scientific Conclusion:</strong> <em>Potato Crisps (32 mm)</em> contained the most fat, followed by <em>Almond (26 mm)</em>, <em>Cheddar Cheese (22 mm)</em> and <em>Oat Biscuit (18 mm)</em>. <em>Watermelon (0 mm)</em> left no grease spot because its wet patch was water and evaporated when dried!';
+        updateModeNarrator();
+        rebuild3DLabels();
+      }
+
+      function resetFairTest() {
+        greaseState = 'idle';
+        greaseTimer = 0;
+        focusedGreaseId = null;
+        sfxRemove();
+        document.getElementById('greasePhaseBadge').textContent = 'Ready';
+        document.getElementById('greasePhaseBadge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200';
+        if (backlightPlane) backlightPlane.material.opacity = 0;
+        greaseSampleObjs.forEach((o) => {
+          o.foodMesh.position.copy(o.restPos);
+          o.ring.material.opacity = 0;
+          o.ring.scale.set(0.01, 0.01, 1);
+          o.wetSpot.material.opacity = 0;
+          o.bar.scale.y = 0.02;
+        });
+        renderGreaseTable(false);
+        document.getElementById('greaseConclusionBox').innerHTML =
+          '<strong>Predict first!</strong> Which food will leave the widest glowing translucent grease ring after drying, and which food will dry to <strong>0 mm</strong>? Click <em>Run Fair Test</em> to find out!';
+        updateModeNarrator();
+        rebuild3DLabels();
+      }
+
+      // --- Mode 3: Nutrient-to-Body-Job Helpers ---
+      function renderCrystalButtons() {
+        const box = document.getElementById('crystalButtons');
+        box.innerHTML = '';
+        NUTRIENT_CRYSTALS.forEach((c) => {
+          const active = c.id === activeCrystalId;
+          const btn = document.createElement('button');
+          btn.className = `tactile-btn p-2.5 rounded-xl border text-left flex items-center gap-2 transition ${active ? 'bg-slate-900 text-white border-slate-900 shadow-md' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}`;
+          btn.innerHTML = `
+            <span class="text-lg shrink-0">${c.icon}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${c.name}</div>
+              <div class="text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'} truncate">${c.badge}</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => selectCrystal(c.id));
+          box.appendChild(btn);
+        });
+      }
+
+      function selectCrystal(id, silent = false) {
+        const c = NUTRIENT_CRYSTALS.find((x) => x.id === id);
+        if (!c) return;
+        activeCrystalId = id;
+        if (!silent) sfxCrystal();
+
+        // Highlight matching body region
+        Object.keys(bodyRegions).forEach((rk) => {
+          bodyRegions[rk].visible = (rk === c.region);
+        });
+
+        // Trigger particle beam from selected crystal to body centre
+        const cMesh = crystalMeshes.find((m) => m.userData.crystalId === id);
+        if (cMesh && beamParticles) {
+          beamOrigin.copy(cMesh.position);
+          beamDest.set(0, c.region === 'gut' ? 1.55 : c.region === 'energy' ? 2.9 : 2.0, 0);
+          beamParticles.material.color.setHex(c.colour);
+          beamParticles.visible = true;
+          beamActive = 1.0;
+        }
+
+        // Update detail card
+        document.getElementById('ndIcon').textContent = c.icon;
+        document.getElementById('ndName').textContent = c.name;
+        document.getElementById('ndName').style.color = c.hex;
+        document.getElementById('ndTarget').textContent = 'Target Region: ' + c.targetLabel;
+        document.getElementById('ndBadge').textContent = c.badge;
+        document.getElementById('ndJob').textContent = c.job;
+        document.getElementById('ndFoods').textContent = c.foods;
+        document.getElementById('ndLack').textContent = c.lack;
+
+        renderCrystalButtons();
+        if (currentMode === 'body') updateModeNarrator();
+      }
+
+      // ============================================================
+      // 9. 3D FLOATING LABELS
+      // ============================================================
+      function rebuild3DLabels() {
+        labelsLayer.innerHTML = '';
+        activeLabels = [];
+        if (!labelsVisible) return;
+
+        let items = [];
+        if (currentMode === 'plate') {
+          items = [
+            { text: 'Carbs', pos: new THREE.Vector3(-1.7, 0.55, 0.8), bg: 'bg-amber-500/90' },
+            { text: 'Fruit & Veg', pos: new THREE.Vector3(-0.55, 0.55, -1.2), bg: 'bg-emerald-600/90' },
+            { text: 'Proteins', pos: new THREE.Vector3(0.75, 0.55, 0.0), bg: 'bg-rose-500/90' },
+            { text: 'Healthy Fats', pos: new THREE.Vector3(0.15, 0.55, 1.45), bg: 'bg-sky-500/90' },
+            { text: '3D Nutrient Bars', pos: new THREE.Vector3(3.0, 2.35, -0.5), bg: 'bg-slate-900/85' }
+          ];
+        } else if (currentMode === 'grease') {
+          items = GREASE_SAMPLES.map((s, idx) => ({
+            text: greaseState === 'done' ? `${s.name}: ${s.mm} mm` : s.name,
+            pos: new THREE.Vector3((idx - 2) * 1.55, greaseState === 'done' ? 0.5 + (s.mm / 32) * 2.2 : 0.65, greaseState === 'done' ? -1.15 : 0.25),
+            bg: greaseState === 'done' && s.mm === 0 ? 'bg-emerald-600/90' : 'bg-slate-900/85',
+            onClick: () => inspectGreaseSample(s.id)
+          }));
+        } else if (currentMode === 'body') {
+          items = NUTRIENT_CRYSTALS.map((c, idx) => {
+            const angle = (idx / NUTRIENT_CRYSTALS.length) * Math.PI * 2 - Math.PI / 2;
+            return {
+              text: `${c.icon} ${c.name}`,
+              pos: new THREE.Vector3(Math.cos(angle) * 2.65, 2.35, Math.sin(angle) * 2.65),
+              bg: 'bg-slate-900/85',
+              onClick: () => selectCrystal(c.id)
+            };
+          });
+        }
+
+        items.forEach((it) => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = `pin-3d px-2 py-0.5 rounded-full text-[11px] font-bold text-white shadow-md border border-white/25 ${it.bg}`;
+          el.textContent = it.text;
+          if (it.onClick) el.addEventListener('click', it.onClick);
+          labelsLayer.appendChild(el);
+          activeLabels.push({ el, pos: it.pos });
+        });
+      }
+
+      function update3DLabelsProjection() {
+        if (!webglOk || !labelsVisible || !camera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        const v = new THREE.Vector3();
+        activeLabels.forEach((item) => {
+          v.copy(item.pos).project(camera);
+          if (v.z > 1) {
+            item.el.style.opacity = '0';
+          } else {
+            item.el.style.opacity = '1';
+            item.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+            item.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+          }
+        });
+      }
+
+      // ============================================================
+      // 10. POINTER ORBIT, ZOOM & 3D RAYCASTING
+      // ============================================================
+      function bindPointerEvents() {
+        const dom = renderer.domElement;
+
+        dom.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          dragMoved = false;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          dom.setPointerCapture(e.pointerId);
+        });
+
+        dom.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          desiredTheta -= dx * 0.008;
+          desiredPhi = Math.max(0.25, Math.min(1.48, desiredPhi - dy * 0.007));
+        });
+
+        dom.addEventListener('pointerup', (e) => {
+          isDragging = false;
+          if (!dragMoved) handle3DClick(e);
+        });
+
+        dom.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          desiredRadius = Math.max(5.0, Math.min(13.5, desiredRadius + e.deltaY * 0.006));
+        }, { passive: false });
+      }
+
+      function handle3DClick(e) {
+        if (!webglOk || !camera) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        if (currentMode === 'body') {
+          const hits = raycaster.intersectObjects(crystalMeshes, false);
+          if (hits.length > 0 && hits[0].object.userData.crystalId) {
+            selectCrystal(hits[0].object.userData.crystalId);
+          }
+        } else if (currentMode === 'grease') {
+          const clickables = greaseSampleObjs.map((o) => o.paper);
+          const hits = raycaster.intersectObjects(clickables, false);
+          if (hits.length > 0 && hits[0].object.userData.greaseId) {
+            inspectGreaseSample(hits[0].object.userData.greaseId);
+          }
+        }
+      }
+
+      function onResize() {
+        if (!webglOk || !renderer || !camera) return;
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 520;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      // ============================================================
+      // 11. ANIMATION LOOP
+      // ============================================================
+      let clockPrev = performance.now();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - clockPrev) / 1000);
+        clockPrev = now;
+        const t = now * 0.001;
+
+        // Smooth camera damping
+        camTheta += (desiredTheta - camTheta) * 0.1;
+        camPhi += (desiredPhi - camPhi) * 0.1;
+        camRadius += (desiredRadius - camRadius) * 0.1;
+        camTarget.lerp(desiredTarget, 0.1);
+
+        camera.position.set(
+          camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta),
+          camTarget.y + camRadius * Math.cos(camPhi),
+          camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta)
+        );
+        camera.lookAt(camTarget);
+
+        // Mode 1 animations
+        if (currentMode === 'plate' && plateTurntable) {
+          plateTurntable.rotation.y += dt * 0.16;
+          foodMeshes.forEach((m) => {
+            if (m.position.y > m.userData.targetY) {
+              m.position.y = Math.max(m.userData.targetY, m.position.y - dt * 5.2);
+            }
+          });
+          Object.values(bar3DMeshes).forEach((b) => {
+            b.mesh.scale.y += (b.targetScale - b.mesh.scale.y) * 0.12;
+          });
+          if (waterGlassLiquid && waterGlassLiquid.visible) {
+            waterGlassLiquid.scale.y += (1.0 - waterGlassLiquid.scale.y) * 0.14;
+            waterGlassLiquid.position.y = 0.08 + 0.5 * waterGlassLiquid.scale.y;
+          }
+        }
+
+        // Mode 2 animations (Fair-Test Grease Spot Bench)
+        if (currentMode === 'grease') {
+          if (greaseState === 'rubbing') {
+            greaseTimer += dt;
+            rubTickAccum += dt;
+            if (rubTickAccum > 0.24) { rubTickAccum = 0; sfxRubTick(); }
+            const prog = Math.min(1, greaseTimer / 3.2);
+            greaseSampleObjs.forEach((o, i) => {
+              const ang = greaseTimer * 9 + i;
+              o.foodMesh.position.set(o.x + Math.cos(ang) * 0.22, 0.16, 0.25 + Math.sin(ang) * 0.22);
+              if (o.sample.mm === 0) {
+                o.wetSpot.material.opacity = Math.min(0.65, prog * 0.65);
+              } else {
+                o.ring.material.opacity = prog * 0.45;
+                const sc = Math.max(0.05, o.targetRingScale * prog * 0.7);
+                o.ring.scale.set(sc, sc, 1);
+              }
+            });
+            if (greaseTimer >= 3.2) {
+              greaseState = 'drying';
+              greaseTimer = 0;
+              document.getElementById('greasePhaseBadge').textContent = 'Step 2: Drying (5 min)...';
+              document.getElementById('hudNarrator').textContent = 'Drying for 5 minutes: watch the watermelon water mark evaporate while oily spots stay translucent!';
+              document.getElementById('hudMetricPill').textContent = 'Drying...';
+            }
+          } else if (greaseState === 'drying') {
+            greaseTimer += dt;
+            const prog = Math.min(1, greaseTimer / 2.0);
+            if (backlightPlane) backlightPlane.material.opacity = prog * 0.35;
+            greaseSampleObjs.forEach((o) => {
+              o.foodMesh.position.lerp(o.restPos, 0.12);
+              if (o.sample.mm === 0) {
+                o.wetSpot.material.opacity = Math.max(0, 0.65 * (1 - prog));
+              } else {
+                o.ring.material.opacity = 0.45 + prog * 0.48;
+                const sc = o.targetRingScale * (0.7 + prog * 0.3);
+                o.ring.scale.set(sc, sc, 1);
+              }
+              o.bar.scale.y += (o.targetBarHeight * prog - o.bar.scale.y) * 0.18;
+            });
+            if (greaseTimer >= 2.0) {
+              finishFairTest();
+            }
+          } else if (greaseState === 'done') {
+            greaseSampleObjs.forEach((o) => {
+              o.bar.scale.y += (o.targetBarHeight - o.bar.scale.y) * 0.12;
+              if (o.sample.mm > 0) {
+                o.ring.material.emissiveIntensity = 0.42 + Math.sin(t * 3.5) * 0.16;
+              }
+            });
+          }
+        }
+
+        // Mode 3 animations (Nutrient Crystals + Body Avatar)
+        if (currentMode === 'body') {
+          crystalMeshes.forEach((m, idx) => {
+            const isSel = m.userData.crystalId === activeCrystalId;
+            m.rotation.y += dt * (isSel ? 2.2 : 0.85);
+            m.position.y = m.userData.baseY + Math.sin(t * 2.2 + idx) * 0.11;
+            const targetSc = isSel ? 1.32 : 0.92;
+            m.scale.lerp(new THREE.Vector3(targetSc, targetSc, targetSc), 0.12);
+            m.material.emissiveIntensity = isSel ? 0.78 : 0.25;
+          });
+          if (bodyAvatar) {
+            bodyAvatar.rotation.y = Math.sin(t * 0.65) * 0.22;
+          }
+          if (beamParticles && beamActive > 0) {
+            beamActive = Math.max(0, beamActive - dt * 0.9);
+            const arr = beamParticles.geometry.attributes.position.array;
+            const count = arr.length / 3;
+            for (let i = 0; i < count; i++) {
+              const frac = ((i / count) + (1 - beamActive) * 1.4) % 1;
+              arr[i * 3] = THREE.MathUtils.lerp(beamOrigin.x, beamDest.x, frac);
+              arr[i * 3 + 1] = THREE.MathUtils.lerp(beamOrigin.y, beamDest.y, frac) + Math.sin(frac * Math.PI) * 0.45;
+              arr[i * 3 + 2] = THREE.MathUtils.lerp(beamOrigin.z, beamDest.z, frac);
+            }
+            beamParticles.geometry.attributes.position.needsUpdate = true;
+            if (beamActive <= 0) beamParticles.visible = false;
+          }
+        }
+
+        renderer.render(scene, camera);
+        update3DLabelsProjection();
+      }
+
+      // ============================================================
+      // 12. 6-QUESTION ANTI-SPOILER MASTERY CHALLENGE
+      // ============================================================
+      function renderQuiz() {
+        const grid = document.getElementById('quizGrid');
+        grid.innerHTML = '';
+        QUIZ_DATA.forEach((item, qIdx) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3';
+          const chosen = quizAnswered.get(qIdx);
+          const isDone = chosen !== undefined;
+
+          let optsHtml = '';
+          item.options.forEach((opt, oIdx) => {
+            let cls = 'bg-white border-slate-200 text-slate-800 hover:bg-violet-50 hover:border-violet-300';
+            if (isDone) {
+              if (oIdx === item.answer) cls = 'bg-emerald-100 border-emerald-400 text-emerald-950 font-bold';
+              else if (oIdx === chosen) cls = 'bg-rose-100 border-rose-400 text-rose-900';
+              else cls = 'bg-white/60 border-slate-200 text-slate-400';
+            }
+            optsHtml += `<button data-q="${qIdx}" data-o="${oIdx}" ${isDone ? 'disabled' : ''} class="quiz-opt tactile-btn w-full text-left px-3 py-2 rounded-xl border text-xs transition ${cls}">${opt}</button>`;
+          });
+
+          card.innerHTML = `
+            <div class="space-y-2.5">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${item.q}</div>
+              <div class="space-y-1.5">${optsHtml}</div>
+            </div>
+            <div class="text-xs rounded-xl p-2.5 ${isDone ? (chosen === item.answer ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200') : 'bg-white text-slate-500 border border-slate-100'}">
+              ${isDone ? (chosen === item.answer ? '✅ Correct! ' : '💡 Tip: ') + item.explain : 'Choose the best scientific answer above.'}
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll('.quiz-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qIdx = Number(btn.dataset.q);
+            const oIdx = Number(btn.dataset.o);
+            if (quizAnswered.has(qIdx)) return;
+            quizAnswered.set(qIdx, oIdx);
+            if (oIdx === QUIZ_DATA[qIdx].answer) sfxSuccess(); else sfxError();
+            updateQuizScore();
+            renderQuiz();
+          });
+        });
+      }
+
+      function updateQuizScore() {
+        let score = 0;
+        quizAnswered.forEach((oIdx, qIdx) => {
+          if (oIdx === QUIZ_DATA[qIdx].answer) score++;
+        });
+        document.getElementById('quizScoreText').textContent = score;
+        document.getElementById('headerQuizScore').textContent = score + '/6';
+      }
+
+      // ============================================================
+      // 13. EVENT BINDINGS & BOOTSTRAP
+      // ============================================================
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cam-btn').forEach((b) => {
+            b.classList.remove('bg-emerald-500', 'text-white');
+            b.classList.add('text-slate-200');
+          });
+          btn.classList.add('bg-emerald-500', 'text-white');
+          btn.classList.remove('text-slate-200');
+          const c = btn.dataset.cam;
+          if (c === 'default') { desiredTheta = 0.42; desiredPhi = 1.02; desiredRadius = 8.6; }
+          if (c === 'top') { desiredTheta = 0.01; desiredPhi = 0.28; desiredRadius = 8.8; }
+          if (c === 'side') { desiredTheta = 1.48; desiredPhi = 1.28; desiredRadius = 8.4; }
+          sfxPop();
+        });
+      });
+
+      document.getElementById('resetCamBtn').addEventListener('click', () => {
+        setMode(currentMode, false);
+      });
+
+      document.getElementById('toggleLabelsBtn').addEventListener('click', () => {
+        labelsVisible = !labelsVisible;
+        document.getElementById('labelsBtnText').textContent = labelsVisible ? 'Labels: ON' : 'Labels: OFF';
+        rebuild3DLabels();
+        sfxPop();
+      });
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        sfxMuted = !sfxMuted;
+        document.getElementById('muteIcon').textContent = sfxMuted ? '🔇' : '🔊';
+        document.getElementById('muteText').textContent = sfxMuted ? 'SFX OFF' : 'SFX ON';
+      });
+
+      document.getElementById('jumpQuizBtn').addEventListener('click', () => {
+        document.getElementById('masterySection').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('toggleWaterBtn').addEventListener('click', toggleWater);
+
+      document.getElementById('clearPlateBtn').addEventListener('click', () => {
+        selectedFoods.clear();
+        if (plateTurntable) {
+          foodMeshes.forEach((m) => plateTurntable.remove(m));
+          foodMeshes.clear();
+        }
+        if (hasWater) toggleWater();
+        sfxRemove();
+        renderFoodPicker();
+        updatePlateMetrics();
+      });
+
+      document.getElementById('loadIdealBtn').addEventListener('click', () => {
+        selectedFoods.clear();
+        if (plateTurntable) {
+          foodMeshes.forEach((m) => plateTurntable.remove(m));
+          foodMeshes.clear();
+        }
+        ['rice', 'broccoli', 'mango', 'salmon', 'avocado'].forEach((id) => {
+          selectedFoods.add(id);
+          const f = PLATE_FOODS.find((x) => x.id === id);
+          if (plateTurntable && f) {
+            const mesh = createFood3DMesh(f);
+            plateTurntable.add(mesh);
+            foodMeshes.set(id, mesh);
+          }
+        });
+        if (!hasWater) toggleWater();
+        renderFoodPicker();
+        updatePlateMetrics();
+      });
+
+      document.getElementById('runFairTestBtn').addEventListener('click', startFairTest);
+      document.getElementById('resetFairTestBtn').addEventListener('click', resetFairTest);
+
+      document.getElementById('resetQuizBtn').addEventListener('click', () => {
+        quizAnswered.clear();
+        updateQuizScore();
+        renderQuiz();
+        sfxRemove();
+      });
+
+      // Boot UI
+      renderFoodPicker();
+      renderGreaseTable(false);
+      renderCrystalButtons();
+      renderQuiz();
+      initThree();
+    })();
+  </script>
+</body>
+</html>
